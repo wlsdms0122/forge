@@ -13,7 +13,6 @@ actor UnixSocketServer {
     let path: String
     
     private var listenFD: Int32 = -1
-    private var acceptTask: Task<Void, Never>?
     private var continuation: AsyncStream<Connection>.Continuation?
     
     // MARK: - Initializer
@@ -125,10 +124,12 @@ actor UnixSocketServer {
             Task { await self?.publish(connection) }
         }
         
-        acceptTask = Task.detached(priority: .userInitiated) {
+        // `accept` blocks for as long as nobody connects, so it gets a thread
+        // of its own. Closing the listening descriptor ends it.
+        let thread = Thread {
             var consecutiveFailures = 0
             
-            while !Task.isCancelled {
+            while true {
                 var clientAddress = sockaddr_un()
                 var length: socklen_t = socklen_t(MemoryLayout<sockaddr_un>.size)
                 let clientFD = withUnsafeMutablePointer(to: &clientAddress) { pointer in
@@ -152,7 +153,7 @@ actor UnixSocketServer {
                         "forge: accept failed (errno \(acceptErrno), consecutive \(consecutiveFailures)), retrying in \(backoffMs)ms\n".utf8
                     ))
                     
-                    try? await Task.sleep(nanoseconds: UInt64(backoffMs) * 1_000_000)
+                    Thread.sleep(forTimeInterval: Double(backoffMs) / 1_000)
                     
                     continue
                 }
@@ -171,6 +172,8 @@ actor UnixSocketServer {
                 publish(Connection(fd: clientFD))
             }
         }
+        thread.name = "forge.socket.accept"
+        thread.start()
         
         return stream
     }
@@ -181,8 +184,6 @@ actor UnixSocketServer {
             listenFD = -1
         }
         
-        acceptTask?.cancel()
-        acceptTask = nil
         continuation?.finish()
         continuation = nil
         
