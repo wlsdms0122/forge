@@ -13,12 +13,12 @@ actor Connection {
     let id: UUID = UUID()
     
     private let fd: Int32
+    private let readQueue = DispatchQueue(label: "forge.conn.read")
     private let writeQueue = DispatchQueue(label: "forge.conn.write")
     
     private var lineBuffer = LineBuffer()
     private var continuation: AsyncStream<Data>.Continuation?
-    private var readTask: Task<Void, Never>?
-    private var started = false
+    private var source: (any DispatchSourceRead)?
     private var closed = false
     
     // MARK: - Initializer
@@ -32,8 +32,10 @@ actor Connection {
             self.continuation = continuation
         }
         
-        if !started {
-            started = true
+        if closed {
+            continuation?.finish()
+            continuation = nil
+        } else if source == nil {
             spawnReadLoop()
         }
         
@@ -71,29 +73,49 @@ actor Connection {
     }
     
     func close() {
-        finish()
+        guard !closed else { return }
+        
+        closed = true
+        
+        continuation?.finish()
+        continuation = nil
+        
+        // A source that reads the descriptor has to be done with it first:
+        // its cancellation ends the read loop, which closes the descriptor.
+        if let source {
+            source.cancel()
+        } else {
+            closeDescriptor()
+        }
     }
     
     // MARK: - Private
     private func spawnReadLoop() {
-        let capturedFD = fd
+        let descriptor = fd
+        let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: readQueue)
+        let (chunks, chunkContinuation) = AsyncStream<Data>.makeStream()
         
-        readTask = Task.detached(priority: .userInitiated) { [weak self] in
+        // The descriptor stays blocking for the write queue, so each read asks
+        // not to wait on its own.
+        source.setEventHandler { [weak source] in
             var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+            let count = recv(descriptor, &buffer, buffer.count, MSG_DONTWAIT)
             
-            while !Task.isCancelled {
-                let count = buffer.withUnsafeMutableBufferPointer { pointer in
-                    read(capturedFD, pointer.baseAddress, pointer.count)
-                }
-                
-                if count > 0 {
-                    await self?.absorb(Data(buffer[0..<count]))
-                } else {
-                    await self?.finish()
-                    
-                    break
-                }
+            if count > 0 {
+                chunkContinuation.yield(Data(buffer[0..<count]))
+            } else if count == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+                source?.cancel()
             }
+        }
+        source.setCancelHandler { chunkContinuation.finish() }
+        source.resume()
+        
+        self.source = source
+        
+        Task {
+            for await chunk in chunks { absorb(chunk) }
+            
+            finish()
         }
     }
     
@@ -103,17 +125,21 @@ actor Connection {
         }
     }
     
+    // Runs once the source is cancelled and its handlers have returned.
     private func finish() {
-        guard !closed else { return }
-        
         closed = true
-        
-        let capturedFD = fd
-        writeQueue.async { _ = Darwin.close(capturedFD) }
         
         continuation?.finish()
         continuation = nil
-        readTask?.cancel()
-        readTask = nil
+        source = nil
+        
+        closeDescriptor()
+    }
+    
+    // Queued behind the writes already accepted, so they reach the peer first.
+    private func closeDescriptor() {
+        let descriptor = fd
+        
+        writeQueue.async { _ = Darwin.close(descriptor) }
     }
 }
