@@ -27,7 +27,7 @@ struct ForgeConfig: Sendable {
         let maximumActiveRuns: Int
         
         // MARK: - Initializer
-        init(maximumConcurrentSteps: Int = 4, maximumActiveRuns: Int = 256) {
+        init(maximumConcurrentSteps: Int = 10, maximumActiveRuns: Int = 256) {
             self.maximumConcurrentSteps = maximumConcurrentSteps
             self.maximumActiveRuns = maximumActiveRuns
         }
