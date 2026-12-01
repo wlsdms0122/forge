@@ -15,8 +15,8 @@ struct AgentSessionSettings: Sendable {
     let cwd: String?
     let permissionMode: String?
     let envExtra: [String: String]
-    let shareSession: Bool
-    let session: SessionName?
+    // nil for a session of the invoke's own, which ends with it.
+    let session: SessionSelection?
     let compact: CompactionPolicy
     let compactMode: CompactionMode
 
@@ -27,8 +27,7 @@ struct AgentSessionSettings: Sendable {
         cwd: String? = nil,
         permissionMode: String? = nil,
         envExtra: [String: String] = [:],
-        shareSession: Bool = false,
-        session: SessionName? = nil,
+        session: SessionSelection? = nil,
         compact: CompactionPolicy = .automatic,
         compactMode: CompactionMode = .automatic
     ) {
@@ -37,7 +36,6 @@ struct AgentSessionSettings: Sendable {
         self.cwd = cwd
         self.permissionMode = permissionMode
         self.envExtra = envExtra
-        self.shareSession = shareSession
         self.session = session
         self.compact = compact
         self.compactMode = compactMode

@@ -60,8 +60,7 @@ enum Library {
               - env_extra: { type: "Dictionary<String, String>", default: {}, hint: "variables set over the agent's environment" }
               - cwd: { type: String?, hint: "the directory the session works in, the backend's own where left out" }
               - permission_mode: { type: String?, hint: "bypass, safe or restrict, the backend's own where left out" }
-              - share_session: { type: Bool, default: false, hint: "reuse the session of an enclosing invoke where there is one" }
-              - session: { type: String?, hint: "the name of a session kept past this invoke, made where there is none; left out, the session ends with the invoke" }
+              - session: { type: Forge.Session?, hint: "the session the body speaks through: shared the session of an enclosing invoke where there is one, named the session of that name kept past this invoke, made where there is none; left out, one of the invoke's own, which ends with it" }
               - on: { type: Forge.Events?, hint: "the handlers of the session's and its turns' events, made by events; none where left out" }
               - compact: { type: Forge.Compaction, default: { case: auto }, hint: "when the daemon compacts a kept session as an invoke takes it up: auto past the daemon's sizes, none never, limit past its tokens; the session's own where it already exists" }
               - compact_mode: { type: Forge.CompactionMode, default: { case: auto }, hint: "whose compaction shrinks the conversation: auto the provider's own where it has one and Forge's where it has none, provider the provider's own, builtin Forge's, which has the conversation summarize itself and opens a new one with the summary; the session's own where it already exists" }
@@ -72,7 +71,7 @@ enum Library {
             result:
               call:
                 procedure: Forge.Native.invoke
-                arguments: [ { ref: model }, { ref: allowed }, { ref: env_extra }, { ref: cwd }, { ref: permission_mode }, { ref: share_session }, { ref: session }, { ref: on }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
+                arguments: [ { ref: model }, { ref: allowed }, { ref: env_extra }, { ref: cwd }, { ref: permission_mode }, { ref: session }, { ref: on }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
         
           events:
             description: The handlers an invoke brings for the events of its session and of the turns it sends, each under its event's name and none for an event left out.
@@ -193,6 +192,10 @@ enum Library {
           (field root_id String)
           (field run_id String))
         
+        (enum Forge.Session
+          (case named (field name String))
+          (case shared))
+        
         (struct Forge.Turn
           (field failed Bool)
           (field prompt String)
@@ -244,8 +247,7 @@ enum Library {
           (parameter env_extra (type (dictionary String String)))
           (parameter cwd (type (optional String)))
           (parameter permission_mode (type (optional String)))
-          (parameter share_session (type Bool))
-          (parameter session (type (optional String)))
+          (parameter session (type (optional Forge.Session)))
           (parameter on (type (optional Forge.Events)))
           (parameter compact (type Forge.Compaction))
           (parameter compact_mode (type Forge.CompactionMode))

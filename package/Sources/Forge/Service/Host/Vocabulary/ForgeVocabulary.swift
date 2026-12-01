@@ -20,6 +20,8 @@ struct ForgeVocabulary: Sendable {
     // The structs forge's verbs return.
     static let runType: Warp.Name = "Forge.Run"
     static let originType: Warp.Name = "Forge.Origin"
+    // Which session an `invoke` speaks through, where it is not one of its own.
+    static let sessionType: Warp.Name = "Forge.Session"
     // When the daemon compacts a kept session, which `invoke` takes.
     static let compactionType: Warp.Name = "Forge.Compaction"
     // Whose compaction shrinks a session's conversation, which `invoke` takes.
@@ -85,6 +87,7 @@ struct ForgeVocabulary: Sendable {
             types: [
                 runType: .struct(["run_id": .string, "root_id": .string]),
                 originType: .struct(["kind": .string, "id": .optional(.string)]),
+                sessionType: .enum(["shared": [:], "named": ["name": .string]]),
                 compactionType: .enum(["auto": [:], "none": [:], "limit": ["tokens": .int]]),
                 compactionModeType: .enum(["auto": [:], "builtin": [:], "provider": [:]]),
                 eventsType: .struct(eventsFields),

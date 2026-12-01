@@ -19,7 +19,6 @@ struct InvokeAction: ForgeAction {
         case envExtra
         case cwd
         case permissionMode
-        case shareSession
         case session
         case on
         case compact
@@ -45,11 +44,8 @@ struct InvokeAction: ForgeAction {
             case .permissionMode:
                 Parameter(name: "permission_mode", type: .optional(.string))
 
-            case .shareSession:
-                Parameter(name: "share_session", type: .bool)
-
             case .session:
-                Parameter(name: "session", type: .optional(.string))
+                Parameter(name: "session", type: .optional(.named(ForgeVocabulary.sessionType)))
 
             case .on:
                 Parameter(name: "on", type: .optional(.named(ForgeVocabulary.eventsType)))
@@ -97,16 +93,10 @@ struct InvokeAction: ForgeAction {
             cwd: try Self.nonEmpty(invocation.string(.cwd), field: "cwd"),
             permissionMode: try Self.nonEmpty(invocation.string(.permissionMode), field: "permission_mode"),
             envExtra: try ValueBridge.strings(invocation[.envExtra]),
-            shareSession: invocation[.shareSession] == .bool(true),
-            session: try Self.nonEmpty(invocation.string(.session), field: "session").map(SessionName.init),
+            session: try Self.session(invocation[.session]),
             compact: try Self.compaction(invocation[.compact]),
             compactMode: try Self.compactionMode(invocation[.compactMode])
         )
-
-        // Both say which session the body speaks through, so they cannot both stand.
-        guard !(settings.shareSession && settings.session != nil) else {
-            throw RunRefused("invoke: session and share_session: true cannot be given together")
-        }
 
         let lifecycle = Self.lifecycle(of: invocation)
 
@@ -155,6 +145,22 @@ struct InvokeAction: ForgeAction {
         guard case let .procedure(closure)? = value else { return nil }
 
         return closure
+    }
+
+    // null is a session of the invoke's own.
+    private static func session(_ value: Warp.Value) throws -> SessionSelection? {
+        guard case let .struct(session) = value else { return nil }
+
+        // A value of an enum carries its case's spelling.
+        let shared: Warp.Name = "Forge.Session.shared"
+
+        if session.name == shared { return .shared }
+
+        guard case let .string(name)? = session.values.first else {
+            throw RunRefused("invoke: session is no case of \(ForgeVocabulary.sessionType)")
+        }
+
+        return .named(try SessionName(name))
     }
 
     private static func compaction(_ value: Warp.Value) throws -> CompactionPolicy {
