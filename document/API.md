@@ -94,7 +94,7 @@ its kind does not read skips the provider as a missing one does.
 | `[directory]` `policy` | `<instanceHome>/policy` | policy files; a relative value resolves against the toml's directory. |
 | `[log]` `jsonl` / `error` | `<instanceHome>/log/forge.log.jsonl` · `…/error.log` | structured + stderr logs |
 | `[log]` `maximum_bytes` | `52428800` (50 MiB) | single-file rotation threshold; ≤0 disables rotation |
-| `[pool]` `maximum_concurrent_steps` | `4` | concurrent step cap (each `shell` run and each `agent` turn holds a slot); excess queues FIFO |
+| `[pool]` `maximum_concurrent_steps` | `10` | concurrent step cap (each `shell` run and each `agent` turn holds a slot); excess queues FIFO |
 | `[pool]` `maximum_active_runs` | `256` | concurrent registered-run cap |
 | `[session]` `context_limit` | `250000` | the conversation size, in tokens, past which a kept session is compacted as an `invoke` takes it up |
 | `[session]` `cold_compact_floor` | `80000` | the size past which a kept session is compacted as an `invoke` takes it up once the backend's cache of it has expired |
