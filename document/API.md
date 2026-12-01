@@ -542,6 +542,24 @@ forge token issue <principal> [--json]
 The issuer states the identity explicitly. See section 5 for the
 issue gate. The very first token comes from the daemon's boot fd, not this call.
 
+### `forge hook`
+
+Internal. What the daemon has an agent backend run as its hook around a tool,
+where an `invoke` brings a `tool_start` or a `tool_end` handler. RPC:
+`hook.call`.
+
+```
+forge hook <name>
+```
+
+`<name>` is the daemon's, given for one agent process and gone with it. The
+hook's input is read from stdin as the backend writes it and handed to the
+daemon, which runs the handlers. The command writes the output the daemon
+answers with, to stdout where the exit is 0 and to stderr otherwise, and
+exits as the daemon answers. Where it could not ask (no token, no daemon, a
+name no process waits under, an input that is not JSON) it exits 2, the code
+a backend blocks the tool on.
+
 ---
 
 ## 3. RPC transport
@@ -611,6 +629,7 @@ under attenuation from the presenter's principal (section 5).
 | `policy.list` | token | no | `policy list` |
 | `policy.check` | token | no | `policy check` |
 | `token.issue` | token | no | `token issue` |
+| `hook.call` | token | no | `hook` |
 | `daemon.status` | none | no | `status` |
 | `service.send` | token | no | `service send` |
 | `service.list` | token | no | `service list` / `service describe` |
@@ -1021,6 +1040,16 @@ Requires a presented token and mints under attenuation: only `system:admin` /
 `admin:*` presenters may delegate (section 5). Issuable principals: `system:runner`,
 `system:admin`, `admin:*`.
 
+### `hook.call`
+
+**params** `{"token","hook","payload"}`. **result** `{"output","exit_code"}`.
+
+`hook` is the name the daemon gave one agent process's hooks, and `payload`
+the hook's input as the backend wrote it. The daemon runs the tool handlers
+of the `invoke` the process runs for and answers with what the hook process
+writes and exits with. A name no process waits under fails with
+`BackendHookUnknown`.
+
 ### `service.send`
 
 Send a payload to a registered external service.
@@ -1223,6 +1252,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot or ending in `.json`), no session is kept under it, its record does not read, or it is held by a running `invoke` (`session.delete`) |
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |
 | `BackendSessionLost` | a backend no longer has the conversation a session names. An `invoke` does not surface it: taking up a kept session, the name starts a new conversation and the daemon logs `session.lost`; later in the body the turn fails with the backend's `BackendNonzeroExit` |
+| `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |
 | `AgentSessionMissing` | an `agent` step ran outside an `invoke`, where no agent session is open; fix the workflow |
 | `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file |
 | `ServiceFailed` | the service handling a `service.send` answered with an error; the message is the service's |

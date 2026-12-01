@@ -245,7 +245,7 @@ for is not dropped.
 
 ### `Forge.events`
 
-`events(session_start: (() throws -> Null)?, context_start: (() throws -> Null)?, turn_start: ((String) throws -> Null)?, turn_end: ((Forge.Turn) throws -> Null)?) -> Forge.Events`,
+`events(session_start: (() throws -> Null)?, context_start: (() throws -> Null)?, turn_start: ((String) throws -> Null)?, turn_end: ((Forge.Turn) throws -> Null)?, tool_start: (isolated (Forge.ToolUse) throws -> Forge.ToolDecision?)?, tool_end: (isolated (Forge.ToolUse, Forge.ToolOutcome) throws -> Null)?) -> Forge.Events`,
 const.
 
 A session's life has events, and an `invoke` may bring a closure, a handler,
@@ -298,11 +298,78 @@ sends.
   failed one.
 - `turn_end`: the turn is over. Every turn `turn_start` came for has it,
   failed or not. It is handed a `Forge.Turn`: `prompt`; `failed`, `true`
-  where the turn failed; and `text`, what the turn returned, or the
-  failure's message. The `agent` step of a failed turn fails as the
+  where the turn failed; `text`, what the turn returned, or the failure's
+  message; and `tools`, the tool calls the turn made, in the order they
+  started, each a `Forge.ToolCall` of `use`, a `Forge.ToolUse`, and
+  `outcome`, a `Forge.ToolOutcome` whose `output` is cut at 300 characters.
+  The list is read from the backend's record of the turn, so every backend
+  gives it, `codex` among them, whether or not the `invoke` brings a tool
+  handler. A failed turn leaves no record, and its `tools` is empty. The
+  `agent` step of a failed turn fails as the
   turn did, whatever its handler does; a handler that fails there is logged
   as `session.handler_failed`. One that fails after a turn that returned
   fails the `agent` step, and the turn stays in the conversation.
+
+The agent of a turn calls tools, and its backend runs them inside its own
+process. Two events are each tool call's. Forge hands their handlers to the
+backend as the backend's own hooks, so it is the backend that calls them, for
+the tools it runs hooks for, a subagent's among them. `claude` calls both.
+An OpenAI-compatible backend has Forge run its tools, and Forge calls both
+around each. `codex` calls neither, and runs its turns without the two. The two cover every process the backend starts for the
+session while the `invoke` holds it: the turns of the body, the turns a
+handler sends, and a compaction.
+
+- `tool_start`: a tool is about to run, and waits for the handler. It is
+  handed the `Forge.ToolUse` and returns a `Forge.ToolDecision`,
+  `{ case: allow }` or `{ case: { deny: { reason: <why> } } }`, or `null`. A
+  denied tool does not run, and the agent reads the reason where it would
+  have read the tool's output. The decision goes to the backend as its hook's
+  own. `allowed` and `permission_mode` judge a call before any handler does,
+  and `tool_start` stands between that and the tool: an allowed call runs
+  without asking for permission, one `allowed` leaves out among them. `null` decides nothing, and
+  the call is held to the session's `allowed` and `permission_mode` as it is
+  without a handler.
+- `tool_end`: the call is over. Every call has it, whether its tool ran or
+  not. It is handed the `Forge.ToolUse` and a `Forge.ToolOutcome`: `status`, a
+  `Forge.ToolStatus`, which is `succeeded` where the tool did what it was
+  called for, `failed` where it did not, and `denied` where `tool_start`
+  denied it; and `output`, what the tool returned, or why it did not. A call the backend's own permission rules refused ends as a
+  failed one, with the refusal as its output. A call still open as the
+  backend's process ends has its `tool_end` then, as a failed one.
+
+A `Forge.ToolUse` is one call of a tool: `id`, the backend's name for the
+call, the same at its start and its end, which tells it from the other calls
+of its turn and may name a call of another turn too; `tool`, the name
+`allowed` spells the tool with (`files.read`, `files.write`, `web`,
+`delegate`, `schedule`, `command` or `mcp`), or `null` for one `allowed` has
+no name for; `name`, the backend's own name for it; `input`, what the agent
+called it with, as the backend holds it; and `command`, the command line of
+a `command`. A backend tells of a call what it knows of it: `tool` is the
+tool the backend ran, so an agent that reads a file with a command made a
+`command` call, the calls a subagent makes are among a turn's only where the
+backend reports them, and `output` is empty where the backend holds none.
+
+A handler of the two that fails fails the turn. The tool of a failed
+`tool_start` does not run, the call ends as a failed one, the backend starts
+no more tools and ends the turn, and the `agent` step fails with the
+handler's failure. Where more than one fails the first is the turn's, and
+the rest are logged as `session.handler_failed`.
+
+A turn may use several tools at once, and their handlers run beside one
+another, so the two are isolated closures. A turn is as long as its handlers
+make it. The turn holds its step slot while a tool of it runs and lets go of
+it while every open call waits for a handler, and a step in a handler takes
+a slot as any step does. A `delegate` that runs is its subagent at work, and
+holds the slot only as the subagent's own calls do. In a run that is
+cancelled the handlers of the calls still open are called, and a step in one
+fails as cancelled.
+
+The two are the backend's hooks, and a handler of one runs apart from the
+session: its turn is still going, and nothing in the handler speaks to it.
+No `invoke` is around the handler's steps, so an `agent` or a `compact` in
+one is refused as one outside every `invoke` is, and an `invoke` in it opens
+a session of its own, whose `agent` steps are that session's turns. The
+session the handler's turn belongs to cannot be entered from it.
 
 ### `Forge.agent`
 
