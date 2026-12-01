@@ -9,7 +9,7 @@ import Foundation
 
 enum AgentEventLog {
     // MARK: - Property
-    private static let category = "hook.logging"
+    private static let category = "agent"
     
     // MARK: - Initializer
     // MARK: - Public

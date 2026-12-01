@@ -9,7 +9,7 @@ import Foundation
 
 struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
     // MARK: - Property
-    private static let category = "hook.logging"
+    private static let category = "agent"
     private static let userPreviewLimit = 2000
     
     let name = "logging"
