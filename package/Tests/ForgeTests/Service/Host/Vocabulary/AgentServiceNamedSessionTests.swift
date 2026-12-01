@@ -159,7 +159,7 @@ struct AgentServiceNamedSessionTests {
         #expect(reply == .string("o1,o2"))
         await #expect(throws: RunRefused.self) {
             _ = try await sut.withSession(outer) {
-                try await AgentSession.asFanOutPiece {
+                try await AgentSession.apart {
                     try await sut.withSession(inner) { .null }
                 }
             }
@@ -223,7 +223,7 @@ struct AgentServiceNamedSessionTests {
         // When / Then
         await #expect(throws: RunRefused.self) {
             _ = try await sut.withSession(settings) {
-                try await AgentSession.asFanOutPiece {
+                try await AgentSession.apart {
                     try await sut.withSession(settings) { .null }
                 }
             }

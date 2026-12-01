@@ -34,6 +34,29 @@ struct ClaudeBackendToolCaptureTests {
         #expect(result.usage?["input_tokens"] == 5)
     }
     
+    @Test("an observed turn tells the observer of each call's end as its result is read")
+    func observedTurnTellsOfEachResultRead() async throws {
+        // Given
+        let exe = try makeFakeClaude()
+        defer { try? FileManager.default.removeItem(at: exe.deletingLastPathComponent()) }
+        let observer = StubToolCallObserver()
+        let sut = ClaudeBackend(executable: exe.path, hooks: BackendHookRelay())
+
+        // When
+        _ = try await sut.invoke(
+            AgentInvocation(id: "t", agent: try Agent(model: "claude:sonnet", allowed: []), prompt: "go", toolCalls: observer)
+        )
+
+        // Then
+        // The reader tells without waiting, so the word may come after the turn.
+        for _ in 0 ..< 200 where observer.ended.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(observer.ended.map(\.use.id) == ["tu1"])
+        #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "hi")])
+    }
+    
     // MARK: - Private
     private func makeFakeClaude() throws -> URL {
         let directory = FileManager.default.temporaryDirectory

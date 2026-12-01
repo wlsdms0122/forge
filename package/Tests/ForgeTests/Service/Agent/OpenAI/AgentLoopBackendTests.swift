@@ -305,6 +305,131 @@ struct AgentLoopBackendTests {
         #expect(result.toolEvents.count == 3)
     }
     
+    @Test("an observed turn tells the observer of each call's start, with its command line, and of its end")
+    func observedTurnTellsOfEachCall() async throws {
+        // Given
+        let transport = StubChatTransport([commandCall("echo seen"), ChatCompletion(text: "done")])
+        let observer = StubToolCallObserver(decision: .allow)
+        let sut = AgentLoopBackend(transport: transport)
+
+        // When
+        _ = try await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: profile([.command(try commandPattern(["echo", "*"]))]),
+                prompt: "go",
+                toolCalls: observer
+            )
+        )
+
+        // Then
+        #expect(observer.started.map(\.id) == ["c1"])
+        #expect(observer.started.map(\.kind) == [.command])
+        #expect(observer.started.map(\.command) == ["echo seen"])
+        #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "seen\n")])
+    }
+    
+    @Test("a call the observer denies does not run, and the model reads the reason")
+    func deniedCallDoesNotRun() async throws {
+        // Given
+        let transport = StubChatTransport([commandCall("echo unseen"), ChatCompletion(text: "done")])
+        let observer = StubToolCallObserver(decision: .deny(reason: "not here"))
+        let sut = AgentLoopBackend(transport: transport)
+
+        // When
+        let result = try await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: profile([.command(try commandPattern(["echo", "*"]))]),
+                prompt: "go",
+                toolCalls: observer
+            )
+        )
+
+        // Then
+        let answers = await transport.lastMessages.filter { message in message.role == .tool }.map(\.content)
+
+        #expect(answers == ["not here"])
+        #expect(result.toolEvents.map(\.isError) == [true])
+        #expect(observer.ended.isEmpty)
+    }
+    
+    @Test("a call the observer allows runs though the session's patterns leave it out")
+    func allowedCallRunsOutsideThePatterns() async throws {
+        // Given
+        let transport = StubChatTransport([commandCall("echo seen"), ChatCompletion(text: "done")])
+        let observer = StubToolCallObserver(decision: .allow)
+        let sut = AgentLoopBackend(transport: transport)
+
+        // When
+        _ = try await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: profile([.command(try commandPattern(["ls", "*"]))]),
+                prompt: "go",
+                toolCalls: observer
+            )
+        )
+
+        // Then
+        #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "seen\n")])
+    }
+    
+    @Test("a call the observer decides nothing of is held to the session's patterns")
+    func undecidedCallIsHeldToThePatterns() async throws {
+        // Given
+        let transport = StubChatTransport([commandCall("echo unseen"), ChatCompletion(text: "done")])
+        let observer = StubToolCallObserver()
+        let sut = AgentLoopBackend(transport: transport)
+
+        // When
+        _ = try await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: profile([.command(try commandPattern(["ls", "*"]))]),
+                prompt: "go",
+                toolCalls: observer
+            )
+        )
+
+        // Then
+        #expect(observer.ended.map(\.outcome.status) == [.failed])
+    }
+    
+    @Test("an observer that fails fails the turn, and the conversation still answers every call of the round")
+    func failingObserverFailsTheTurnAndKeepsTheConversationWhole() async throws {
+        // Given
+        let first = commandCall("echo one", id: "c1")
+        let second = commandCall("echo two", id: "c2")
+        let transport = StubChatTransport([
+            ChatCompletion(text: "", toolCalls: first.toolCalls + second.toolCalls, finishReason: .toolCalls),
+            ChatCompletion(text: "recovered")
+        ])
+        let sut = AgentLoopBackend(transport: transport)
+        let agent = profile([.command(try commandPattern(["echo", "*"]))])
+        let session = sut.openSession()
+
+        // When
+        await #expect(throws: BackendProtocolViolation.self) {
+            try await sut.invoke(
+                AgentInvocation(
+                    id: "t",
+                    agent: agent,
+                    prompt: "go",
+                    session: session,
+                    toolCalls: StubToolCallObserver(failure: BackendProtocolViolation("no"))
+                )
+            )
+        }
+
+        _ = try await sut.invoke(AgentInvocation(id: "next", agent: agent, prompt: "again", session: session))
+
+        // Then
+        let answered = await transport.lastMessages.filter { message in message.role == .tool }.map(\.toolCallID)
+
+        #expect(answered == ["c1", "c2"])
+    }
+    
     // MARK: - Private
     private func profile(_ allowed: [AgentTool]) -> Agent {
         try! Agent(model: "local:m", allowed: allowed)
