@@ -40,12 +40,19 @@ struct AgentExecutor: Sendable {
     func compact(
         _ session: any BackendSession,
         agent: Agent,
-        on backend: any CompactingBackend
+        on backend: any CompactingBackend,
+        toolCalls: (any ToolCallObserving)? = nil
     ) async throws -> AgentInvocationResult {
         let started = ContinuousClock.now
         let response = try await backend.compact(session) { prompt in
             try await respond(
-                to: AgentInvocation(id: UUID().uuidString, agent: agent, prompt: prompt, session: session)
+                to: AgentInvocation(
+                    id: UUID().uuidString,
+                    agent: agent,
+                    prompt: prompt,
+                    session: session,
+                    toolCalls: toolCalls
+                )
             )
         }
         

@@ -15,6 +15,8 @@ struct EventsQuery: Warp.Query {
         case contextStart
         case turnStart
         case turnEnd
+        case toolStart
+        case toolEnd
 
         // MARK: - Property
         var declared: Parameter {
@@ -35,6 +37,12 @@ struct EventsQuery: Warp.Query {
 
             case .turnEnd:
                 "turn_end"
+
+            case .toolStart:
+                "tool_start"
+
+            case .toolEnd:
+                "tool_end"
             }
         }
 

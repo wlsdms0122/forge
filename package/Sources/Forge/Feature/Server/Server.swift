@@ -53,10 +53,11 @@ package actor Server {
         self.instance = instance
         self.bootedAt = Date()
         
+        let hookRelay = BackendHookRelay()
         var byProvider: [String: any Backend] = [:]
         
         for provider in config.providers {
-            byProvider[provider.name] = BackendFactory.make(provider.backend)
+            byProvider[provider.name] = BackendFactory.make(provider.backend, hooks: hookRelay)
         }
         
         let backends = BackendRegistry(byProvider)
@@ -184,6 +185,7 @@ package actor Server {
         )
         let job = JobNamespace(store: jobStoreLocal, workRegistry: workRegistryLocal)
         let session = SessionNamespace(store: sessionStore)
+        let hook = HookNamespace(relay: hookRelay)
         let resource = ResourceNamespace(workingDirectory: workingDirectory)
         let policy = PolicyNamespace(store: policyStoreLocal)
         let token = TokenNamespace(authority: tokenAuthorityLocal)
@@ -201,6 +203,7 @@ package actor Server {
                 + schedule.methods
                 + job.methods
                 + session.methods
+                + hook.methods
                 + resource.methods
                 + policy.methods
                 + token.methods

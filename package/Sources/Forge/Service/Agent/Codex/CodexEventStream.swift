@@ -125,6 +125,29 @@ enum CodexEventStream {
             .contains(type)
         }
         
+        // The tool of `allowed` an item of this type goes under.
+        private static func kind(_ type: String) -> ToolKind? {
+            switch type {
+            case "command_execution":
+                return .command
+            
+            case "file_change":
+                return .filesWrite
+            
+            case "mcp_tool_call":
+                return .modelContextProtocol
+            
+            case "web_search":
+                return .web
+            
+            case "collab_tool_call":
+                return .delegate
+            
+            default:
+                return nil
+            }
+        }
+        
         private static func toolName(_ type: String, item: [String: Any]) -> String {
             switch type {
             case "command_execution":
@@ -170,7 +193,7 @@ enum CodexEventStream {
         
         private static func result(_ item: [String: Any]) -> String {
             for key in [
-                "aggregated_output", "output", "result", "error", "content_items",
+                "aggregated_output", "output", "result", "results", "error", "content_items",
                 "contentItems", "success"
             ] {
                 if let value = item[key] as? String { return value }
@@ -249,19 +272,16 @@ enum CodexEventStream {
             if let existing = indexByIdentifier[identifier] {
                 index = existing
             } else {
-                var tool = ToolEvent(
-                    id: identifier,
-                    name: Self.toolName(itemType, item: item),
-                    input: Self.input(itemType, item: item),
-                    startedAt: date
-                )
-                
-                if event == "item.completed" { tool.completedAt = date }
-                
-                toolEvents.append(tool)
+                toolEvents.append(ToolEvent(id: identifier, startedAt: date, kind: Self.kind(itemType)))
                 index = toolEvents.count - 1
                 indexByIdentifier[identifier] = index
             }
+            
+            // An item tells more of its call as it goes: a search has its
+            // query only once it is over.
+            toolEvents[index].name = Self.toolName(itemType, item: item)
+            toolEvents[index].input = Self.input(itemType, item: item)
+            toolEvents[index].command = itemType == "command_execution" ? item["command"] as? String : nil
             
             if event == "item.completed" {
                 toolEvents[index].completedAt = date

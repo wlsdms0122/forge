@@ -66,6 +66,19 @@ struct ClaudeTranslator: AgentTranslator {
         return toolNames.first { tool in tool.names.contains(name) }?.kind
     }
     
+    // One call of one of claude's tools, as the name and the input tell of it.
+    static func toolUse(id: String, name: String, input: JSONValue) -> ToolUse {
+        let kind = kind(ofToolNamed: name)
+        
+        return ToolUse(
+            id: id,
+            kind: kind,
+            name: name,
+            input: input,
+            command: kind == .command ? input["command"]?.stringValue : nil
+        )
+    }
+    
     static func shellWord(_ value: String) -> String {
         let safe = CharacterSet(
             charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-=,:@+"

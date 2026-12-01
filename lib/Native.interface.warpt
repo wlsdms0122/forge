@@ -25,6 +25,8 @@
   (parameter context_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
   (parameter turn_start (type (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
   (parameter turn_end (type (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null)))))
+  (parameter tool_start (type (optional (procedure (isolated) (parameters Forge.ToolUse) (failing (anything)) (returns (optional Forge.ToolDecision))))))
+  (parameter tool_end (type (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns Null)))))
   (returns Forge.Events))
 
 (procedure Forge.Native.extract

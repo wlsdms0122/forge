@@ -16,6 +16,8 @@ struct AgentInvocation: Sendable, Equatable {
     // Whether the prompt asks the conversation for its summary, which is a
     // reading of what is already there.
     let isSummaryRequest: Bool
+    // Who the backend tells of the turn's tool calls; nil where no one asks.
+    let toolCalls: (any ToolCallObserving)?
 
     // MARK: - Initializer
     init(
@@ -23,13 +25,15 @@ struct AgentInvocation: Sendable, Equatable {
         agent: Agent,
         prompt: String,
         session: (any BackendSession)? = nil,
-        isSummaryRequest: Bool = false
+        isSummaryRequest: Bool = false,
+        toolCalls: (any ToolCallObserving)? = nil
     ) {
         self.id = id
         self.agent = agent
         self.prompt = prompt
         self.session = session
         self.isSummaryRequest = isSummaryRequest
+        self.toolCalls = toolCalls
     }
 
     // MARK: - Public

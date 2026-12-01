@@ -30,6 +30,13 @@ struct ForgeVocabulary: Sendable {
     // The handlers an `invoke` takes under `on`, and the turn one of them is handed.
     static let eventsType: Warp.Name = "Forge.Events"
     static let turnType: Warp.Name = "Forge.Turn"
+    // A tool call a tool handler is handed, what `tool_start` returns of it
+    // and how it ended.
+    static let toolUseType: Warp.Name = "Forge.ToolUse"
+    static let toolCallType: Warp.Name = "Forge.ToolCall"
+    static let toolDecisionType: Warp.Name = "Forge.ToolDecision"
+    static let toolOutcomeType: Warp.Name = "Forge.ToolOutcome"
+    static let toolStatusType: Warp.Name = "Forge.ToolStatus"
 
     // The fields of `Forge.Events`: an event's name, and the type of its
     // handler, which an `invoke` may leave out.
@@ -37,7 +44,9 @@ struct ForgeVocabulary: Sendable {
         "session_start": handler(),
         "context_start": handler(),
         "turn_start": handler(handed: .string),
-        "turn_end": handler(handed: .named(turnType))
+        "turn_end": handler(handed: .named(turnType)),
+        "tool_start": toolHandler(handed: .named(toolUseType), returns: .optional(.named(toolDecisionType))),
+        "tool_end": toolHandler(handed: .named(toolUseType), .named(toolOutcomeType), returns: .null)
     ]
 
     // The modules the front end is handed: the library a workflow writes
@@ -91,7 +100,22 @@ struct ForgeVocabulary: Sendable {
                 compactionType: .enum(["auto": [:], "none": [:], "limit": ["tokens": .int]]),
                 compactionModeType: .enum(["auto": [:], "builtin": [:], "provider": [:]]),
                 eventsType: .struct(eventsFields),
-                turnType: .struct(["prompt": .string, "failed": .bool, "text": .string])
+                turnType: .struct(
+                    ["prompt": .string, "failed": .bool, "text": .string, "tools": .array(.named(toolCallType))]
+                ),
+                toolCallType: .struct(["use": .named(toolUseType), "outcome": .named(toolOutcomeType)]),
+                toolUseType: .struct(
+                    [
+                        "id": .string,
+                        "tool": .optional(.string),
+                        "name": .string,
+                        "input": .any,
+                        "command": .optional(.string)
+                    ]
+                ),
+                toolDecisionType: .enum(["allow": [:], "deny": ["reason": .string]]),
+                toolOutcomeType: .struct(["status": .named(toolStatusType), "output": .string]),
+                toolStatusType: .enum(["succeeded": [:], "failed": [:], "denied": [:]])
             ],
             procedures: [
                 "Forge.Native.shell": Procedure(signature: ShellAction.signature, implementation: ShellAction()),
@@ -121,5 +145,16 @@ struct ForgeVocabulary: Sendable {
     // MARK: - Private
     private static func handler(handed parameters: TypeExpression...) -> TypeExpression {
         .optional(.procedure(ProcedureType(parameters: parameters, returns: .null, failing: .anything)))
+    }
+
+    // The tool calls of a turn come beside one another, so their handlers are isolated.
+    private static func toolHandler(handed parameters: TypeExpression..., returns: TypeExpression) -> TypeExpression {
+        .optional(
+            .procedure(
+                ProcedureType(parameters: parameters, returns: returns, failing: .anything),
+                .unstated,
+                .isolated
+            )
+        )
     }
 }
