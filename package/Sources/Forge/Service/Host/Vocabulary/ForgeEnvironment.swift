@@ -45,7 +45,7 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
     func isolateConcurrentWork<T: Sendable>(
         _ work: @Sendable () async throws -> T
     ) async throws -> T {
-        try await AgentSession.asFanOutPiece(work)
+        try await AgentSession.apart(work)
     }
 
     // MARK: - Public

@@ -59,10 +59,10 @@ struct AgentService: AgentServing {
             return try await bind(held.session, lifecycle: lifecycle.joining(held.lifecycle), body: body)
         }
 
-        guard !AgentSession.heldAroundFanOut.contains(name) else {
+        guard !AgentSession.heldByWaitingInvokes.contains(name) else {
             throw RunRefused(
-                "invoke: session '\(name)' is held by an invoke around this fan-out,"
-                    + " which waits for this piece — a piece cannot enter it"
+                "invoke: session '\(name)' is held by an invoke that waits for this"
+                    + " step — it cannot be entered from here"
             )
         }
 
