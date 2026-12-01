@@ -1,0 +1,61 @@
+(interface "0.1")
+
+(enum Forge.Compaction
+  (case auto)
+  (case limit (field tokens Int))
+  (case none))
+
+(enum Forge.CompactionMode
+  (case auto)
+  (case builtin)
+  (case provider))
+
+(struct Forge.Events
+  (field context_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
+  (field session_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
+  (field tool_end (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns Null))))
+  (field tool_start (optional (procedure (isolated) (parameters Forge.ToolUse) (failing (anything)) (returns (optional Forge.ToolDecision)))))
+  (field turn_end (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null))))
+  (field turn_start (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
+
+(struct Forge.Origin
+  (field id (optional String))
+  (field kind String))
+
+(struct Forge.Run
+  (field root_id String)
+  (field run_id String))
+
+(enum Forge.Session
+  (case named (field name String))
+  (case shared))
+
+(struct Forge.ToolCall
+  (field outcome Forge.ToolOutcome)
+  (field use Forge.ToolUse))
+
+(enum Forge.ToolDecision
+  (case allow)
+  (case deny (field reason String)))
+
+(struct Forge.ToolOutcome
+  (field output String)
+  (field status Forge.ToolStatus))
+
+(enum Forge.ToolStatus
+  (case denied)
+  (case failed)
+  (case succeeded))
+
+(struct Forge.ToolUse
+  (field command (optional String))
+  (field id String)
+  (field input Any)
+  (field name String)
+  (field tool (optional String)))
+
+(struct Forge.Turn
+  (field failed Bool)
+  (field prompt String)
+  (field text String)
+  (field tools (array Forge.ToolCall)))

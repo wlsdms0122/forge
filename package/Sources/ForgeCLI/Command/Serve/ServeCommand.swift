@@ -51,7 +51,7 @@ struct ServeCommand: AsyncParsableCommand {
                         not configurable.)
                 [log]   jsonl · error · maximum_bytes (default 50 MiB). Default under
                         `<instanceHome>/log`.
-                [pool]  maximum_concurrent_steps (default 4): leaf-step concurrency cap.
+                [pool]  maximum_concurrent_steps (default 10): leaf-step concurrency cap.
                         maximum_active_runs (default 256): concurrent registered-run cap.
                 [session]  context_limit (default 250000): the conversation size, in
                         tokens, past which a session is compacted before its next turn.
@@ -74,7 +74,7 @@ struct ServeCommand: AsyncParsableCommand {
                         command (argv) · working_directory · environment · auto_spawn · log_file ·
                         restart_backoff_initial_milliseconds · restart_backoff_maximum_milliseconds · restart_crash_loop_limit.
                         A block without `command` is skipped with a warning.
-                [hooks] logging (default true).
+                [interceptors] logging (default true).
                 A key outside this schema, or a value of another type than its
                 key takes, fails serve (and `service reload`) naming the table.
                 Inspect the resolved values + their source with `forge status`.

@@ -7,8 +7,8 @@
 
 import Foundation
 
-// The texts of `lib/Forge.yaml` and `lib/Native.interface.warpt`, as they
-// stand in the repository.
+// The texts of `lib/Forge.yaml`, `lib/Forge.interface.warpt` and
+// `lib/Native.interface.warpt`, as they stand in the repository.
 enum Library {
     static let text = """
         # Forge's grammar: the verbs a workflow writes, each over the native verb
@@ -60,10 +60,8 @@ enum Library {
               - env_extra: { type: "Dictionary<String, String>", default: {}, hint: "variables set over the agent's environment" }
               - cwd: { type: String?, hint: "the directory the session works in, the backend's own where left out" }
               - permission_mode: { type: String?, hint: "bypass, safe or restrict, the backend's own where left out" }
-              - share_session: { type: Bool, default: false, hint: "reuse the session of an enclosing invoke where there is one" }
-              - session: { type: String?, hint: "the name of a session kept past this invoke, made where there is none; left out, the session ends with the invoke" }
-              - on_session_start: { type: "(() throws -> Null)?", hint: "run inside the session before a turn once the backend has opened it: the session is new, or the conversation a kept one named was gone" }
-              - on_context_start: { type: "(() throws -> Null)?", hint: "what builds the session's context; run inside the session before a turn whenever the conversation holds none of it: the session started, or was compacted since this last ran" }
+              - session: { type: Forge.Session?, hint: "the session the body speaks through: shared the session of an enclosing invoke where there is one, named the session of that name kept past this invoke, made where there is none; left out, one of the invoke's own, which ends with it" }
+              - on: { type: Forge.Events?, hint: "the handlers of the events of the session, its turns and their tool calls, made by events; none where left out" }
               - compact: { type: Forge.Compaction, default: { case: auto }, hint: "when the daemon compacts a kept session as an invoke takes it up: auto past the daemon's sizes, none never, limit past its tokens; the session's own where it already exists" }
               - compact_mode: { type: Forge.CompactionMode, default: { case: auto }, hint: "whose compaction shrinks the conversation: auto the provider's own where it has one and Forge's where it has none, provider the provider's own, builtin Forge's, which has the conversation summarize itself and opens a new one with the summary; the session's own where it already exists" }
               - timeout: { type: Double?, hint: "seconds before the invoke fails with timeout, the wait for a held session counted" }
@@ -73,7 +71,24 @@ enum Library {
             result:
               call:
                 procedure: Forge.Native.invoke
-                arguments: [ { ref: model }, { ref: allowed }, { ref: env_extra }, { ref: cwd }, { ref: permission_mode }, { ref: share_session }, { ref: session }, { ref: on_session_start }, { ref: on_context_start }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
+                arguments: [ { ref: model }, { ref: allowed }, { ref: env_extra }, { ref: cwd }, { ref: permission_mode }, { ref: session }, { ref: on }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
+        
+          events:
+            description: The handlers an invoke brings for the events of its session, of the turns it sends and of the tool calls of the session's turns, each under its event's name and none for an event left out.
+            access: public
+            const: true
+            parameters:
+              - session_start: { type: "(() throws -> Null)?", hint: "run inside the session before a turn once the backend has opened it: the session is new, or the conversation a kept one named was gone" }
+              - context_start: { type: "(() throws -> Null)?", hint: "what builds the session's context; run inside the session before a turn whenever the conversation holds none of it: the session started, or was compacted since this last ran" }
+              - turn_start: { type: "((String) throws -> Null)?", hint: "run before each turn the body sends, handed its prompt" }
+              - turn_end: { type: "((Forge.Turn) throws -> Null)?", hint: "run after each turn the body sends, returned or failed, handed the turn" }
+              - tool_start: { type: "(isolated (Forge.ToolUse) throws -> Forge.ToolDecision?)?", hint: "run before each tool call of the session's turns, handed the call; returns allow, deny with a reason, or null for no decision" }
+              - tool_end: { type: "(isolated (Forge.ToolUse, Forge.ToolOutcome) throws -> Null)?", hint: "run after each tool call of the session's turns, handed the call and how it ended: succeeded, failed or denied" }
+            returns: Forge.Events
+            result:
+              call:
+                procedure: Forge.Native.events
+                arguments: [ { ref: session_start }, { ref: context_start }, { ref: turn_start }, { ref: turn_end }, { ref: tool_start }, { ref: tool_end } ]
         
           agent:
             description: One prompt turn in the session the enclosing invoke opened, holding a step slot, and the reply.
@@ -152,7 +167,7 @@ enum Library {
             result: { call: { procedure: Forge.Native.origin } }
         """
 
-    static let nativeInterface = """
+    static let typeInterface = """
         (interface "0.1")
         
         (enum Forge.Compaction
@@ -165,6 +180,14 @@ enum Library {
           (case builtin)
           (case provider))
         
+        (struct Forge.Events
+          (field context_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
+          (field session_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
+          (field tool_end (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns Null))))
+          (field tool_start (optional (procedure (isolated) (parameters Forge.ToolUse) (failing (anything)) (returns (optional Forge.ToolDecision)))))
+          (field turn_end (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null))))
+          (field turn_start (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
+        
         (struct Forge.Origin
           (field id (optional String))
           (field kind String))
@@ -172,6 +195,44 @@ enum Library {
         (struct Forge.Run
           (field root_id String)
           (field run_id String))
+        
+        (enum Forge.Session
+          (case named (field name String))
+          (case shared))
+        
+        (struct Forge.ToolCall
+          (field outcome Forge.ToolOutcome)
+          (field use Forge.ToolUse))
+        
+        (enum Forge.ToolDecision
+          (case allow)
+          (case deny (field reason String)))
+        
+        (struct Forge.ToolOutcome
+          (field output String)
+          (field status Forge.ToolStatus))
+        
+        (enum Forge.ToolStatus
+          (case denied)
+          (case failed)
+          (case succeeded))
+        
+        (struct Forge.ToolUse
+          (field command (optional String))
+          (field id String)
+          (field input Any)
+          (field name String)
+          (field tool (optional String)))
+        
+        (struct Forge.Turn
+          (field failed Bool)
+          (field prompt String)
+          (field text String)
+          (field tools (array Forge.ToolCall)))
+        """
+
+    static let nativeInterface = """
+        (interface "0.1")
         
         (procedure Forge.Native.agent
           (isolated)
@@ -192,6 +253,16 @@ enum Library {
           (returns Any)
           (failing child_run_failed timeout))
         
+        (procedure Forge.Native.events
+          (const)
+          (parameter session_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
+          (parameter context_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
+          (parameter turn_start (type (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
+          (parameter turn_end (type (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null)))))
+          (parameter tool_start (type (optional (procedure (isolated) (parameters Forge.ToolUse) (failing (anything)) (returns (optional Forge.ToolDecision))))))
+          (parameter tool_end (type (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns Null)))))
+          (returns Forge.Events))
+        
         (procedure Forge.Native.extract
           (const)
           (isolated)
@@ -207,10 +278,8 @@ enum Library {
           (parameter env_extra (type (dictionary String String)))
           (parameter cwd (type (optional String)))
           (parameter permission_mode (type (optional String)))
-          (parameter share_session (type Bool))
-          (parameter session (type (optional String)))
-          (parameter on_session_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
-          (parameter on_context_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
+          (parameter session (type (optional Forge.Session)))
+          (parameter on (type (optional Forge.Events)))
           (parameter compact (type Forge.Compaction))
           (parameter compact_mode (type Forge.CompactionMode))
           (parameter timeout (type (optional Double)))

@@ -137,10 +137,12 @@ once it is past a size, or past a smaller one when the backend's cache of it
 has gone cold. The turns of one `invoke` are left whole. The backend's own
 compaction does it where there is one, and Forge's where there is none or the
 `invoke` asks for it with `compact_mode`: the dialogue summarizes itself and
-a new one opens with the summary. An `invoke` may bring `on_context_start`, the turns that build the
-session's context; the daemon runs it when the dialogue is new or was
-compacted, and the workflow never asks which. `on_session_start` runs once
-for each session the backend opens.
+a new one opens with the summary. An `invoke` may bring handlers for the events of its session under `on`.
+The `context_start` handler holds the turns that build the session's
+context; the daemon runs it when the dialogue is new or was compacted, and
+the workflow never asks which. `session_start` runs once for each session
+the backend opens, and `turn_start` and `turn_end` around every turn the
+body sends.
 
 ## Philosophy
 

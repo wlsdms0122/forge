@@ -36,6 +36,32 @@ struct StreamJSONReaderTests {
         ))
     }
     
+    @Test("a call's record tells its tool and its command line, a subagent's call among them")
+    func callRecordTellsOfTheCall() {
+        // Given
+        let sut = StreamJSON.Reader()
+
+        // When
+        sut.feed(
+            line: #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Agent","input":{"subagent_type":"Explore","prompt":"look"}}]}}"#,
+            at: .fixture
+        )
+        sut.feed(
+            line: #"{"type":"assistant","parent_tool_use_id":"t1","message":{"content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"ls"}}]}}"#,
+            at: .fixture
+        )
+        sut.feed(
+            line: #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t3","name":"Read","input":{"file_path":"/tmp/a"}}]}}"#,
+            at: .fixture
+        )
+
+        // Then
+        let events = sut.snapshot().toolEvents
+
+        #expect(events.map(\.kind) == [.delegate, .command, .filesRead])
+        #expect(events.map(\.command) == [nil, "ls", nil])
+    }
+
     @Test("the conversation's size is what the turn's last request carried in, cached or not")
     func contextIsTheLastRequestsInput() {
         // Given

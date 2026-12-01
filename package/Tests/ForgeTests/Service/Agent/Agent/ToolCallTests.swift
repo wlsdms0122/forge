@@ -1,0 +1,58 @@
+//
+//  ToolCallTests.swift
+//  ForgeTests
+//
+//  Created by JSilver on 12/1/26.
+//
+
+import Foundation
+import Testing
+@testable import Forge
+
+@Suite("ToolCall Tests")
+struct ToolCallTests {
+    // MARK: - Property
+    // MARK: - Initializer
+    // MARK: - Test
+    @Test("a turn's record of a call reads as the call and how it ended")
+    func recordReadsAsTheCallAndItsOutcome() {
+        // Given
+        var event = ToolEvent(
+            id: "c1",
+            name: "Bash",
+            input: #"{"command":"ls"}"#,
+            resultPreview: "refused",
+            isError: true,
+            kind: .command,
+            command: "ls"
+        )
+
+        event.isDenied = true
+
+        // When
+        let sut = ToolCall(event)
+
+        // Then
+        #expect(
+            sut.use == ToolUse(
+                id: "c1",
+                kind: .command,
+                name: "Bash",
+                input: ["command": "ls"],
+                command: "ls"
+            )
+        )
+        #expect(sut.outcome == ToolOutcome(status: .denied, output: "refused"))
+    }
+
+    @Test("an input that is not JSON is kept as its text")
+    func inputThatIsNotJSONIsKeptAsText() {
+        // When
+        let sut = ToolCall(ToolEvent(id: "c1", name: "tool", input: "plain"))
+
+        // Then
+        #expect(sut.use.input == .string("plain"))
+    }
+
+    // MARK: - Private
+}

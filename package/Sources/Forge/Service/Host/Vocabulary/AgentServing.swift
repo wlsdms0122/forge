@@ -12,8 +12,9 @@ import Warp
 // through it, and `parallel` children do not inherit it. The provider owns that
 // scoping; actions only open sessions and send prompts.
 protocol AgentServing: Sendable {
-    // A hook of `lifecycle` runs inside the session, before a turn, when its
-    // event has happened and no hook has run for it since.
+    // A handler of `lifecycle` runs inside the session when its event happens:
+    // the session's before a turn, once for each time the event happened, and
+    // a turn's around every turn the body sends.
     func withSession(
         _ settings: AgentSessionSettings,
         lifecycle: AgentSessionLifecycle,
@@ -21,7 +22,7 @@ protocol AgentServing: Sendable {
     ) async throws -> Warp.Value
 
     // One turn of the current session. Each agent process the turn runs holds
-    // a step slot of `slots`; a hook the turn calls for runs holding none,
+    // a step slot of `slots`; a handler the turn calls for runs holding none,
     // since its own steps take theirs.
     func send(prompt: String, slots: any StepSlotProviding) async throws -> String
 

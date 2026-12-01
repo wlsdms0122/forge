@@ -94,7 +94,7 @@ its kind does not read skips the provider as a missing one does.
 | `[directory]` `policy` | `<instanceHome>/policy` | policy files; a relative value resolves against the toml's directory. |
 | `[log]` `jsonl` / `error` | `<instanceHome>/log/forge.log.jsonl` · `…/error.log` | structured + stderr logs |
 | `[log]` `maximum_bytes` | `52428800` (50 MiB) | single-file rotation threshold; ≤0 disables rotation |
-| `[pool]` `maximum_concurrent_steps` | `4` | concurrent step cap (each `shell` run and each `agent` turn holds a slot); excess queues FIFO |
+| `[pool]` `maximum_concurrent_steps` | `10` | concurrent step cap (each `shell` run and each `agent` turn holds a slot); excess queues FIFO |
 | `[pool]` `maximum_active_runs` | `256` | concurrent registered-run cap |
 | `[session]` `context_limit` | `250000` | the conversation size, in tokens, past which a kept session is compacted as an `invoke` takes it up |
 | `[session]` `cold_compact_floor` | `80000` | the size past which a kept session is compacted as an `invoke` takes it up once the backend's cache of it has expired |
@@ -102,7 +102,7 @@ its kind does not read skips the provider as a missing one does.
 | `[session]` `compaction_prompt` | the one the binary ships | a file holding the prompt Forge's own compaction asks a conversation for its summary with; a relative path resolves against the toml's directory, and a file that does not read or holds nothing stops `serve` as it starts |
 | `[provider.<name>]` `kind` (+ settings) | one `claude` (claude-cli) | backend instances. `kind` = `claude-cli` \| `codex-cli` \| `openai-compat`. CLI kinds accept `executable` (default: the CLI's name on `PATH`); `openai-compat` requires `endpoint`, the base URL, and an Agent reference without a model leaves the choice to the endpoint. A provider without a known `kind` or a required setting, or with a setting its kind does not read, is skipped with a warning on stderr. Declaring any drops the built-in claude default, so list it explicitly alongside others. API keys via `FORGE_PROVIDER_<NAME>_API_KEY` env only. |
 | `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. A block without `command` is skipped with a warning on stderr. See CONFIG SCHEMA in `forge serve --help` |
-| `[hooks]` `logging` | `true` | log each agent invocation (request, response, error) to the forge log |
+| `[interceptors]` `logging` | `true` | log each agent invocation (request, response, error) to the forge log |
 
 The socket is not a config key; it lives at `<instanceHome>/forged.sock`
 (see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's
@@ -542,6 +542,24 @@ forge token issue <principal> [--json]
 The issuer states the identity explicitly. See section 5 for the
 issue gate. The very first token comes from the daemon's boot fd, not this call.
 
+### `forge hook`
+
+Internal. What the daemon has an agent backend run as its hook around a tool,
+where an `invoke` brings a `tool_start` or a `tool_end` handler. RPC:
+`hook.call`.
+
+```
+forge hook <name>
+```
+
+`<name>` is the daemon's, given for one agent process and gone with it. The
+hook's input is read from stdin as the backend writes it and handed to the
+daemon, which runs the handlers. The command writes the output the daemon
+answers with, to stdout where the exit is 0 and to stderr otherwise, and
+exits as the daemon answers. Where it could not ask (no token, no daemon, a
+name no process waits under, an input that is not JSON) it exits 2, the code
+a backend blocks the tool on.
+
 ---
 
 ## 3. RPC transport
@@ -611,6 +629,7 @@ under attenuation from the presenter's principal (section 5).
 | `policy.list` | token | no | `policy list` |
 | `policy.check` | token | no | `policy check` |
 | `token.issue` | token | no | `token issue` |
+| `hook.call` | token | no | `hook` |
 | `daemon.status` | none | no | `status` |
 | `service.send` | token | no | `service send` |
 | `service.list` | token | no | `service list` / `service describe` |
@@ -957,9 +976,9 @@ it up (`"auto"`, `"none"` or a size in tokens), `compact_mode` whose compaction
 shrinks it (`"auto"`, `"provider"` or `"builtin"`),
 and `compactions` how many times the conversation was compacted, by the
 daemon or by a turn. `needs_session_start` is whether the
-session started and no `invoke`'s `on_session_start` has run since, and
+session started and no `invoke`'s `session_start` handler has run since, and
 `needs_context_start` whether the conversation holds no context an
-`on_context_start` built: the session started or was compacted since one ran. `summary` is what
+`context_start` handler built: the session started or was compacted since one ran. `summary` is what
 Forge's compaction left of the conversation it replaced, present until a turn
 has opened the new one with it. `held` is whether an `invoke` holds the session now, and
 `waiting` how many wait behind it.
@@ -1020,6 +1039,16 @@ marker line.
 Requires a presented token and mints under attenuation: only `system:admin` /
 `admin:*` presenters may delegate (section 5). Issuable principals: `system:runner`,
 `system:admin`, `admin:*`.
+
+### `hook.call`
+
+**params** `{"token","hook","payload"}`. **result** `{"output","exit_code"}`.
+
+`hook` is the name the daemon gave one agent process's hooks, and `payload`
+the hook's input as the backend wrote it. The daemon runs the tool handlers
+of the `invoke` the process runs for and answers with what the hook process
+writes and exits with. A name no process waits under fails with
+`BackendHookUnknown`.
 
 ### `service.send`
 
@@ -1223,6 +1252,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot or ending in `.json`), no session is kept under it, its record does not read, or it is held by a running `invoke` (`session.delete`) |
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |
 | `BackendSessionLost` | a backend no longer has the conversation a session names. An `invoke` does not surface it: taking up a kept session, the name starts a new conversation and the daemon logs `session.lost`; later in the body the turn fails with the backend's `BackendNonzeroExit` |
+| `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |
 | `AgentSessionMissing` | an `agent` step ran outside an `invoke`, where no agent session is open; fix the workflow |
 | `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file |
 | `ServiceFailed` | the service handling a `service.send` answered with an error; the message is the service's |

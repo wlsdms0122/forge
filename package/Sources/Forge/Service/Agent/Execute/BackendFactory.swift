@@ -11,10 +11,10 @@ enum BackendFactory {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Public
-    static func make(_ configuration: BackendConfiguration) -> any Backend {
+    static func make(_ configuration: BackendConfiguration, hooks: BackendHookRelay) -> any Backend {
         switch configuration {
         case let .claudeCLI(executable):
-            return ClaudeBackend(executable: executable)
+            return ClaudeBackend(executable: executable, hooks: hooks)
         
         case let .codexCLI(executable):
             return CodexBackend(executable: executable)

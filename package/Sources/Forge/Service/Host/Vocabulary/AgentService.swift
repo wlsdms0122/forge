@@ -40,30 +40,30 @@ struct AgentService: AgentServing {
         lifecycle: AgentSessionLifecycle,
         body: @Sendable () async throws -> Warp.Value
     ) async throws -> Warp.Value {
-        // share_session is a conditional join: settings ride along as the
-        // pre-injection for the fallback — with an outer session they are
-        // ignored and the body joins it, without one they open a new session.
-        // Callers cannot know at authoring time which side they will land on.
-        if settings.shareSession, let current = AgentSession.current {
+        // A shared session is a conditional join: with an outer session the
+        // settings are ignored and the body joins it, without one they open a
+        // new session. Callers cannot know at authoring time which side they
+        // will land on.
+        if settings.session == .shared, let current = AgentSession.current {
             return try await bind(current.session, lifecycle: lifecycle.joining(current.lifecycle), body: body)
+        }
+
+        // A session without a name ends with this invoke, and no other invoke can ask for it.
+        guard case let .named(name) = settings.session else {
+            return try await bind(try open(settings), lifecycle: lifecycle, body: body)
         }
 
         // An invoke around this one already holds the name, so waiting for it
         // would wait for this task itself.
-        if let name = settings.session, let held = AgentSession.held[name] {
+        if let held = AgentSession.held[name] {
             return try await bind(held.session, lifecycle: lifecycle.joining(held.lifecycle), body: body)
         }
 
-        if let name = settings.session, AgentSession.heldAroundFanOut.contains(name) {
+        guard !AgentSession.heldByWaitingInvokes.contains(name) else {
             throw RunRefused(
-                "invoke: session '\(name)' is held by an invoke around this fan-out,"
-                    + " which waits for this piece — a piece cannot enter it"
+                "invoke: session '\(name)' is held by an invoke that waits for this"
+                    + " step — it cannot be entered from here"
             )
-        }
-
-        // A session without a name ends with this invoke, and no other invoke can ask for it.
-        guard let name = settings.session else {
-            return try await bind(try open(settings), lifecycle: lifecycle, body: body)
         }
 
         try await sessions.acquire(name)
@@ -90,43 +90,27 @@ struct AgentService: AgentServing {
             )
         }
 
-        let session = binding.session
-
         return try await LogContext.childNode {
-            let result: AgentInvocationResult
-
-            do {
-                result = try await deliver(prompt, through: binding, slots: slots)
-            } catch let lost as BackendSessionLost {
-                // Only a kept session's first turn can find the conversation
-                // gone and start over; later, the body has turns in it that a
-                // new conversation would not hold.
-                guard case let .record(record, name, isConfirmed: false) = session.keeping else {
-                    throw lost.exit
-                }
-
-                try await renew(session, named: name, from: record)
-                result = try await deliver(prompt, through: binding, slots: slots)
-            }
-
-            return result.text
+            try await exchange(prompt, through: binding, slots: slots).text
         }
     }
 
     func compact(slots: any StepSlotProviding) async throws -> Bool {
-        guard let session = AgentSession.current?.session else {
+        guard let binding = AgentSession.current else {
             throw AgentSessionMissing(
                 "compact step has no active agent session — run it inside an `invoke`'s"
                     + " steps (directly, or via dispatch from within one)"
             )
         }
 
+        let session = binding.session
+
         // A conversation no turn has gone into holds nothing to compact.
         guard session.usedAt != nil, session.summary == nil else { return false }
 
         return try await LogContext.childNode {
             do {
-                try await compact(session, for: .requested, slots: slots)
+                try await compact(session, for: .requested, with: binding.lifecycle, slots: slots)
             } catch let lost as BackendSessionLost {
                 // As a turn does: only a kept session's first step can find
                 // the conversation gone, and the new one holds nothing yet.
@@ -280,12 +264,17 @@ struct AgentService: AgentServing {
         )
     }
 
-    private func turn(_ prompt: String, in session: AgentSession) async throws -> AgentInvocationResult {
+    private func turn(
+        _ prompt: String,
+        in session: AgentSession,
+        toolCalls: (any ToolCallObserving)?
+    ) async throws -> AgentInvocationResult {
         let invocation = AgentInvocation(
             id: UUID().uuidString,
             agent: session.agent,
             prompt: session.summary.map { summary in summaryCompaction.opening(prompt, after: summary) } ?? prompt,
-            session: session.handle
+            session: session.handle,
+            toolCalls: toolCalls
         )
         let result = try await logged(in: session) { try await executor.run(invocation) }
 
@@ -319,7 +308,7 @@ struct AgentService: AgentServing {
         session.handle = session.backend.openSession()
         session.contextTokens = nil
         session.usedAt = nil
-        // Both events happened again. A hook this happens during runs its
+        // Both events happened again. A handler this happens during runs its
         // turns in the new conversation, so its event is not due once more.
         session.due = Set(AgentSessionEvent.allCases).subtracting([session.running].compactMap { event in event })
         session.keeping = .record(
@@ -338,9 +327,85 @@ struct AgentService: AgentServing {
         )
     }
 
-    // One turn of the session, after whatever the conversation needs first.
-    // The compaction and the turn are each an agent process and hold a step
-    // slot; the hooks between them hold none, since their own turns take theirs.
+    // One turn of the session between the handlers of its two events. The
+    // turns a handler sends pass through here and call for neither.
+    private func exchange(
+        _ prompt: String,
+        through binding: AgentSessionBinding,
+        slots: any StepSlotProviding
+    ) async throws -> AgentInvocationResult {
+        let session = binding.session
+        let isHandlerTurn = session.running != nil || session.isRunningTurnHandler
+        let lifecycle = isHandlerTurn ? AgentSessionLifecycle() : binding.lifecycle
+
+        do {
+            try await prepare(session, with: binding.lifecycle, slots: slots)
+        } catch let lost as BackendSessionLost {
+            try await restart(session, after: lost)
+            try await prepare(session, with: binding.lifecycle, slots: slots)
+        }
+
+        let result: AgentInvocationResult
+
+        // A turn its start handler was called for ends at its end handler,
+        // whether the start handler, the turn or neither failed.
+        do {
+            if let onTurnStart = lifecycle.onTurnStart {
+                try await handlingTurn(of: session) { try await onTurnStart(prompt) }
+            }
+
+            result = try await deliver(prompt, through: binding, slots: slots)
+        } catch {
+            if let onTurnEnd = lifecycle.onTurnEnd {
+                let turn = AgentTurn(prompt: prompt, isFailed: true, text: Self.message(of: error))
+
+                // The step fails as the turn did, whatever its handler does.
+                do {
+                    try await handlingTurn(of: session) { try await onTurnEnd(turn) }
+                } catch let handlerError {
+                    await Log.shared.append(
+                        "session.handler_failed",
+                        LogPayload(["event": "turn_end", "message": Self.message(of: handlerError)]),
+                        level: .error,
+                        category: Self.category
+                    )
+                }
+            }
+
+            throw error
+        }
+
+        if let onTurnEnd = lifecycle.onTurnEnd {
+            let turn = AgentTurn(
+                prompt: prompt,
+                isFailed: false,
+                text: result.text,
+                tools: result.toolEvents.map { event in ToolCall(event) }
+            )
+
+            try await handlingTurn(of: session) { try await onTurnEnd(turn) }
+        }
+
+        return result
+    }
+
+    private func handlingTurn(
+        of session: AgentSession,
+        _ handler: @Sendable () async throws -> Void
+    ) async throws {
+        session.isRunningTurnHandler = true
+
+        defer { session.isRunningTurnHandler = false }
+
+        try await handler()
+    }
+
+    private static func message(of error: any Error) -> String {
+        (error as? any ForgeError)?.message ?? String(describing: error)
+    }
+
+    // The turn itself, in the conversation the session has or, where a kept
+    // one's was gone, in a new one.
     private func deliver(
         _ prompt: String,
         through binding: AgentSessionBinding,
@@ -348,10 +413,50 @@ struct AgentService: AgentServing {
     ) async throws -> AgentInvocationResult {
         let session = binding.session
 
-        try await compactIfDue(session, slots: slots)
-        try await startIfDue(session, with: binding.lifecycle)
+        do {
+            return try await turn(prompt, in: session, with: binding.lifecycle, slots: slots)
+        } catch let lost as BackendSessionLost {
+            try await restart(session, after: lost)
+            try await prepare(session, with: binding.lifecycle, slots: slots)
 
-        let result = try await slots.withStepSlot { try await turn(prompt, in: session) }
+            return try await turn(prompt, in: session, with: binding.lifecycle, slots: slots)
+        }
+    }
+
+    // Only a kept session's first turn can find the conversation gone and
+    // start over; later, the body has turns in it that a new conversation
+    // would not hold.
+    private func restart(_ session: AgentSession, after lost: BackendSessionLost) async throws {
+        guard case let .record(record, name, isConfirmed: false) = session.keeping else {
+            throw lost.exit
+        }
+
+        try await renew(session, named: name, from: record)
+    }
+
+    // What the conversation needs before a turn. The compaction is an agent
+    // process and holds a step slot; the handlers after it hold none, since
+    // their own turns take theirs.
+    private func prepare(
+        _ session: AgentSession,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) async throws {
+        try await compactIfDue(session, with: lifecycle, slots: slots)
+        try await startIfDue(session, with: lifecycle)
+    }
+
+    // One agent process holding a step slot, between the lifecycle's tool
+    // handlers, and the session's record of it.
+    private func turn(
+        _ prompt: String,
+        in session: AgentSession,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) async throws -> AgentInvocationResult {
+        let result = try await ToolEventLoop(lifecycle: lifecycle, slots: slots).run { toolCalls in
+            try await turn(prompt, in: session, toolCalls: toolCalls)
+        }
 
         session.usedAt = Date()
 
@@ -373,8 +478,8 @@ struct AgentService: AgentServing {
         return result
     }
 
-    // Runs the hook of each event that is due. A hook's own turns pass through
-    // here while it runs, and an invoke that brings no hook for an event
+    // Runs the handler of each event that is due. A handler's own turns pass
+    // through here while it runs, and an invoke that brings none for an event
     // leaves it due.
     private func startIfDue(_ session: AgentSession, with lifecycle: AgentSessionLifecycle) async throws {
         guard session.running == nil else { return }
@@ -382,15 +487,15 @@ struct AgentService: AgentServing {
         var ran = false
 
         for event in AgentSessionEvent.allCases {
-            guard session.due.contains(event), let hook = lifecycle.hook(for: event) else { continue }
+            guard session.due.contains(event), let handler = lifecycle.handler(for: event) else { continue }
 
-            // Taken off before the hook runs, so the event happening again
+            // Taken off before the handler runs, so the event happening again
             // during it leaves it due once more.
             session.due.remove(event)
             session.running = event
 
             do {
-                try await hook()
+                try await handler()
             } catch {
                 session.running = nil
                 session.due.insert(event)
@@ -402,7 +507,7 @@ struct AgentService: AgentServing {
             ran = true
         }
 
-        // Hooks whose turns finished are on record before the turn they ran
+        // Handlers whose turns finished are on record before the turn they ran
         // for; ones that sent none have no conversation to keep yet.
         guard ran, case let .record(record, _, _) = session.keeping, record.turns > 0 else { return }
 
@@ -412,7 +517,11 @@ struct AgentService: AgentServing {
     // An invoke that takes up a kept conversation past its sizes compacts it
     // before the first turn. Once the invoke has a turn in it, the body's
     // turns stand on one another and the conversation is left whole.
-    private func compactIfDue(_ session: AgentSession, slots: any StepSlotProviding) async throws {
+    private func compactIfDue(
+        _ session: AgentSession,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) async throws {
         guard
             case .record(_, _, isConfirmed: false) = session.keeping,
             let reason = compactionReason(for: session)
@@ -420,19 +529,27 @@ struct AgentService: AgentServing {
             return
         }
 
-        try await compact(session, for: reason, slots: slots)
+        try await compact(session, for: reason, with: lifecycle, slots: slots)
     }
 
     private func compact(
         _ session: AgentSession,
         for reason: CompactionReason,
+        with lifecycle: AgentSessionLifecycle,
         slots: any StepSlotProviding
     ) async throws {
-        let result = try await slots.withStepSlot {
+        let result = try await ToolEventLoop(lifecycle: lifecycle, slots: slots).run { toolCalls in
             try await logged(in: session) {
-                guard let backend = session.compactingBackend else { return try await summarize(session) }
+                guard let backend = session.compactingBackend else {
+                    return try await summarize(session, toolCalls: toolCalls)
+                }
 
-                return try await executor.compact(session.handle, agent: session.agent, on: backend)
+                return try await executor.compact(
+                    session.handle,
+                    agent: session.agent,
+                    on: backend,
+                    toolCalls: toolCalls
+                )
             }
         }
 
@@ -450,14 +567,18 @@ struct AgentService: AgentServing {
 
     // Forge's own compaction. The size the summarizing turn measured is the
     // old conversation's, so the new one has none until a turn reports it.
-    private func summarize(_ session: AgentSession) async throws -> AgentInvocationResult {
+    private func summarize(
+        _ session: AgentSession,
+        toolCalls: (any ToolCallObserving)?
+    ) async throws -> AgentInvocationResult {
         let result = try await executor.run(
             AgentInvocation(
                 id: UUID().uuidString,
                 agent: session.agent,
                 prompt: summaryCompaction.request,
                 session: session.handle,
-                isSummaryRequest: true
+                isSummaryRequest: true,
+                toolCalls: toolCalls
             )
         )
 
@@ -473,7 +594,7 @@ struct AgentService: AgentServing {
         )
     }
 
-    // A summary stands where the context a hook built was, and the
+    // A summary stands where the context a handler built was, and the
     // conversation is as large as the turns after the cut measured it.
     private func compacted(
         _ session: AgentSession,
@@ -533,7 +654,7 @@ struct AgentService: AgentServing {
         record.handle = try session.backend.record(of: session.handle)
         record.usedAt = session.usedAt.map(ISO8601.string) ?? record.usedAt
         record.contextTokens = session.contextTokens
-        // A hook still running has not finished what its event calls for.
+        // A handler still running has not finished what its event calls for.
         record.due = session.due.union([session.running].compactMap { event in event })
         record.summary = session.summary
         change(&record)

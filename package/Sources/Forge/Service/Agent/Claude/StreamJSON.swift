@@ -23,8 +23,12 @@ enum StreamJSON {
         private var contextTokens: Int?
         private var sawCompaction = false
         
+        // Told of each tool call as its result is read.
+        private let onToolResult: (@Sendable (ToolEvent) -> Void)?
+        
         // MARK: - Initializer
-        init() {
+        init(onToolResult: (@Sendable (ToolEvent) -> Void)? = nil) {
+            self.onToolResult = onToolResult
         }
         
         // MARK: - Public
@@ -144,6 +148,15 @@ enum StreamJSON {
                             input: inputJSON
                         )
                         event.startedAt = now
+                        
+                        if let id = event.id, let name = event.name {
+                            let input = block["input"].flatMap { input in try? JSONValue(jsonObject: input) }
+                            let use = ClaudeTranslator.toolUse(id: id, name: name, input: input ?? .null)
+                            
+                            event.kind = use.kind
+                            event.command = use.command
+                        }
+                        
                         toolEvents.append(event)
                         
                         if let id = event.id { byID[id] = toolEvents.count - 1 }
@@ -186,6 +199,8 @@ enum StreamJSON {
                     toolEvents[index].resultPreview = String(text.prefix(300))
                     toolEvents[index].isError = (block["is_error"] as? Bool) ?? false
                     toolEvents[index].completedAt = now
+                    
+                    onToolResult?(toolEvents[index])
                 }
             
             default:

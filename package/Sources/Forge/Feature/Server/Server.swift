@@ -53,31 +53,32 @@ package actor Server {
         self.instance = instance
         self.bootedAt = Date()
         
+        let hookRelay = BackendHookRelay()
         var byProvider: [String: any Backend] = [:]
         
         for provider in config.providers {
-            byProvider[provider.name] = BackendFactory.make(provider.backend)
+            byProvider[provider.name] = BackendFactory.make(provider.backend, hooks: hookRelay)
         }
         
         let backends = BackendRegistry(byProvider)
         let jobDirectoryLocal = config.stateDirectory.appendingPathComponent("jobs")
         let jobStoreLocal = JobStore(directory: jobDirectoryLocal)
         
-        var preHooks: [any PreHook] = []
-        var postHooks: [any PostHook] = []
-        var errorHooks: [any ErrorHook] = []
+        var preInterceptors: [any PreInterceptor] = []
+        var postInterceptors: [any PostInterceptor] = []
+        var errorInterceptors: [any ErrorInterceptor] = []
         
-        let logging = LoggingHook()
+        let logging = LoggingInterceptor()
         
-        if config.hooks.logging { preHooks.append(logging) }
-        if config.hooks.logging { postHooks.append(logging) }
-        if config.hooks.logging { errorHooks.append(logging) }
+        if config.interceptors.logging { preInterceptors.append(logging) }
+        if config.interceptors.logging { postInterceptors.append(logging) }
+        if config.interceptors.logging { errorInterceptors.append(logging) }
         
         let executor = AgentExecutor(
             backends: backends,
-            preHooks: preHooks,
-            postHooks: postHooks,
-            errorHooks: errorHooks
+            preInterceptors: preInterceptors,
+            postInterceptors: postInterceptors,
+            errorInterceptors: errorInterceptors
         )
         let scheduleStore = ScheduleStore(
             directory: config.stateDirectory.appendingPathComponent("schedule"),
@@ -184,6 +185,7 @@ package actor Server {
         )
         let job = JobNamespace(store: jobStoreLocal, workRegistry: workRegistryLocal)
         let session = SessionNamespace(store: sessionStore)
+        let hook = HookNamespace(relay: hookRelay)
         let resource = ResourceNamespace(workingDirectory: workingDirectory)
         let policy = PolicyNamespace(store: policyStoreLocal)
         let token = TokenNamespace(authority: tokenAuthorityLocal)
@@ -201,6 +203,7 @@ package actor Server {
                 + schedule.methods
                 + job.methods
                 + session.methods
+                + hook.methods
                 + resource.methods
                 + policy.methods
                 + token.methods

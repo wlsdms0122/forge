@@ -154,6 +154,26 @@ struct CodexEventStreamTests {
         #expect(parsed.toolEvents.first?.resultPreview == "/tmp")
     }
     
+    @Test("a call's record holds what its item tells once it is over, and the tool allowed names it by")
+    func callRecordHoldsWhatTheCompletedItemTells() {
+        // Given
+        let raw = #"""
+        {"type":"item.started","item":{"id":"item_3","type":"web_search","query":""}}
+        {"type":"item.completed","item":{"id":"item_3","type":"web_search","query":"swift 6","results":[{"title":"Swift"}]}}
+        {"type":"item.started","item":{"id":"item_4","type":"command_execution","command":"date","status":"in_progress"}}
+        {"type":"item.completed","item":{"id":"item_4","type":"command_execution","command":"date","aggregated_output":"now","exit_code":0,"status":"completed"}}
+        """#
+
+        // When
+        let sut = CodexEventStream.parse(raw)
+
+        // Then
+        #expect(sut.toolEvents.map(\.kind) == [.web, .command])
+        #expect(sut.toolEvents.map(\.input) == [#"{"query":"swift 6"}"#, #"{"command":"date"}"#])
+        #expect(sut.toolEvents.map(\.command) == [nil, "date"])
+        #expect(sut.toolEvents.map(\.resultPreview) == [#"[{"title":"Swift"}]"#, "now"])
+    }
+    
     @Test("a broken frame is counted as malformed")
     func invalidUTF8FrameIsMalformed() {
         // Given

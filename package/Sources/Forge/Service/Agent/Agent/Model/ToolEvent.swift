@@ -16,6 +16,12 @@ struct ToolEvent: Sendable, Equatable {
     var isError: Bool
     var startedAt: Date?
     var completedAt: Date?
+    // What the backend's record tells of the call beyond its name and input,
+    // as a `ToolUse` holds it.
+    var kind: ToolKind?
+    var command: String?
+    // A `tool_start` handler denied the call.
+    var isDenied = false
 
     var durationMs: Int? {
         guard let startedAt, let completedAt else { return nil }
@@ -31,7 +37,9 @@ struct ToolEvent: Sendable, Equatable {
         resultPreview: String = "",
         isError: Bool = false,
         startedAt: Date? = nil,
-        completedAt: Date? = nil
+        completedAt: Date? = nil,
+        kind: ToolKind? = nil,
+        command: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -40,6 +48,8 @@ struct ToolEvent: Sendable, Equatable {
         self.isError = isError
         self.startedAt = startedAt
         self.completedAt = completedAt
+        self.kind = kind
+        self.command = command
     }
 
     // MARK: - Public

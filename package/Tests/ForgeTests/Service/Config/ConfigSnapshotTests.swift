@@ -17,7 +17,7 @@ struct ConfigSnapshotTests {
     func updateServicesReplacesOnlyServiceEntries() async {
         // Given
         let boot = ConfigReport(tomlPath: "/a.toml", entries: [
-                .init(key: "pool.maximum_concurrent_steps", value: "4", source: .builtin),
+                .init(key: "pool.maximum_concurrent_steps", value: "10", source: .builtin),
                 .init(key: "service.slack", value: "old-cmd", source: .toml),
         ])
         let snapshot = ConfigSnapshot(boot)
@@ -33,7 +33,7 @@ struct ConfigSnapshotTests {
         // Then
         let current = await snapshot.current()
         #expect(
-            current.entries.first { entry in entry.key == "pool.maximum_concurrent_steps" }?.value == "4",
+            current.entries.first { entry in entry.key == "pool.maximum_concurrent_steps" }?.value == "10",
             "reload reapplies services only — pool keeps the boot value")
         #expect(current.entries.first { entry in entry.key == "service.slack" }?.value == "new-cmd")
         #expect(current.entries.first { entry in entry.key == "service.jira" }?.value == "added")

@@ -20,10 +20,34 @@ struct ForgeVocabulary: Sendable {
     // The structs forge's verbs return.
     static let runType: Warp.Name = "Forge.Run"
     static let originType: Warp.Name = "Forge.Origin"
+    // Which session an `invoke` speaks through, where it is not one of its own.
+    static let sessionType: Warp.Name = "Forge.Session"
     // When the daemon compacts a kept session, which `invoke` takes.
     static let compactionType: Warp.Name = "Forge.Compaction"
     // Whose compaction shrinks a session's conversation, which `invoke` takes.
     static let compactionModeType: Warp.Name = "Forge.CompactionMode"
+
+    // The handlers an `invoke` takes under `on`, and the turn one of them is handed.
+    static let eventsType: Warp.Name = "Forge.Events"
+    static let turnType: Warp.Name = "Forge.Turn"
+    // A tool call a tool handler is handed, what `tool_start` returns of it
+    // and how it ended.
+    static let toolUseType: Warp.Name = "Forge.ToolUse"
+    static let toolCallType: Warp.Name = "Forge.ToolCall"
+    static let toolDecisionType: Warp.Name = "Forge.ToolDecision"
+    static let toolOutcomeType: Warp.Name = "Forge.ToolOutcome"
+    static let toolStatusType: Warp.Name = "Forge.ToolStatus"
+
+    // The fields of `Forge.Events`: an event's name, and the type of its
+    // handler, which an `invoke` may leave out.
+    static let eventsFields: [Warp.Name: TypeExpression] = [
+        "session_start": handler(),
+        "context_start": handler(),
+        "turn_start": handler(handed: .string),
+        "turn_end": handler(handed: .named(turnType)),
+        "tool_start": toolHandler(handed: .named(toolUseType), returns: .optional(.named(toolDecisionType))),
+        "tool_end": toolHandler(handed: .named(toolUseType), .named(toolOutcomeType), returns: .null)
+    ]
 
     // The modules the front end is handed: the library a workflow writes
     // under `uses:`, and the native verbs the library is written over.
@@ -45,15 +69,23 @@ struct ForgeVocabulary: Sendable {
 
     // MARK: - Initializer
     init() throws {
-        let natives = Dependency.interface(Data(Library.nativeInterface.utf8), module: Self.nativeModule)
-        let spent = try YAMLFrontend().depending(on: [natives]).document(from: Library.text)
+        // The types are the library's, so a workflow names them, and the
+        // natives' too, whose signatures are written in them.
+        let types = Data(Library.typeInterface.utf8)
+        let natives = [
+            Dependency.interface(types, module: Self.nativeModule),
+            Dependency.interface(Data(Library.nativeInterface.utf8), module: Self.nativeModule)
+        ]
+        let spent = try YAMLFrontend().depending(on: natives).document(from: Library.text)
         let library = try BinaryEncoding().value(from: spent.document)
         let loaded = try Loader().load(library)
 
         self.library = library
         self.linkables = [loaded, try Self.natives()] + Module.standard
         self.verbs = Set(loaded.procedures.keys)
-        self.frontend = try YAMLFrontend().depending(on: [natives, .text(Library.text, module: Self.module)])
+        self.frontend = try YAMLFrontend().depending(
+            on: natives + [.interface(types, module: Self.module), .text(Library.text, module: Self.module)]
+        )
     }
 
     // MARK: - Public
@@ -64,12 +96,31 @@ struct ForgeVocabulary: Sendable {
             types: [
                 runType: .struct(["run_id": .string, "root_id": .string]),
                 originType: .struct(["kind": .string, "id": .optional(.string)]),
+                sessionType: .enum(["shared": [:], "named": ["name": .string]]),
                 compactionType: .enum(["auto": [:], "none": [:], "limit": ["tokens": .int]]),
-                compactionModeType: .enum(["auto": [:], "builtin": [:], "provider": [:]])
+                compactionModeType: .enum(["auto": [:], "builtin": [:], "provider": [:]]),
+                eventsType: .struct(eventsFields),
+                turnType: .struct(
+                    ["prompt": .string, "failed": .bool, "text": .string, "tools": .array(.named(toolCallType))]
+                ),
+                toolCallType: .struct(["use": .named(toolUseType), "outcome": .named(toolOutcomeType)]),
+                toolUseType: .struct(
+                    [
+                        "id": .string,
+                        "tool": .optional(.string),
+                        "name": .string,
+                        "input": .any,
+                        "command": .optional(.string)
+                    ]
+                ),
+                toolDecisionType: .enum(["allow": [:], "deny": ["reason": .string]]),
+                toolOutcomeType: .struct(["status": .named(toolStatusType), "output": .string]),
+                toolStatusType: .enum(["succeeded": [:], "failed": [:], "denied": [:]])
             ],
             procedures: [
                 "Forge.Native.shell": Procedure(signature: ShellAction.signature, implementation: ShellAction()),
                 "Forge.Native.extract": Procedure(signature: ExtractQuery.signature, implementation: ExtractQuery()),
+                "Forge.Native.events": Procedure(signature: EventsQuery.signature, implementation: EventsQuery()),
                 "Forge.Native.agent": Procedure(signature: AgentAction.signature, implementation: AgentAction()),
                 "Forge.Native.compact": Procedure(
                     signature: CompactAction.signature,
@@ -92,4 +143,18 @@ struct ForgeVocabulary: Sendable {
     }
 
     // MARK: - Private
+    private static func handler(handed parameters: TypeExpression...) -> TypeExpression {
+        .optional(.procedure(ProcedureType(parameters: parameters, returns: .null, failing: .anything)))
+    }
+
+    // The tool calls of a turn come beside one another, so their handlers are isolated.
+    private static func toolHandler(handed parameters: TypeExpression..., returns: TypeExpression) -> TypeExpression {
+        .optional(
+            .procedure(
+                ProcedureType(parameters: parameters, returns: returns, failing: .anything),
+                .unstated,
+                .isolated
+            )
+        )
+    }
 }

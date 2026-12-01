@@ -22,7 +22,7 @@ struct AgentServiceNamedSessionTests {
         // Given
         let directory = try temporary.make("continue")
         let backend = TranscriptBackend()
-        let settings = AgentSessionSettings(session: try SessionName("review/survey"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("review/survey")))
         
         let earlier = Self.agent(backend, directory)
         
@@ -54,13 +54,13 @@ struct AgentServiceNamedSessionTests {
             allowed: [.string("files.read")],
             cwd: "/first",
             permissionMode: "safe",
-            session: try SessionName("kept")
+            session: .named(try SessionName("kept"))
         )
         let second = AgentSessionSettings(
             model: "claude:opus",
             cwd: "/second",
             permissionMode: "bypass",
-            session: try SessionName("kept")
+            session: .named(try SessionName("kept"))
         )
         
         _ = try await sut.withSession(first) { .string(try await sut.send(prompt: "one")) }
@@ -84,7 +84,7 @@ struct AgentServiceNamedSessionTests {
         let backend = TranscriptBackend()
         let store = SessionStore(directory: directory)
         let sut = AgentService(executor: AgentExecutor(backend: backend), sessions: store)
-        let settings = AgentSessionSettings(session: try SessionName("shared"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("shared")))
         let (entered, enteredSignal) = AsyncStream<Void>.makeStream()
         let (leave, leaveSignal) = AsyncStream<Void>.makeStream()
         
@@ -123,8 +123,8 @@ struct AgentServiceNamedSessionTests {
         // Given
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, try temporary.make("join"))
-        let outer = AgentSessionSettings(session: try SessionName("outer"))
-        let other = AgentSessionSettings(session: try SessionName("other"))
+        let outer = AgentSessionSettings(session: .named(try SessionName("outer")))
+        let other = AgentSessionSettings(session: .named(try SessionName("other")))
         
         // When
         let reply = try await sut.withSession(outer) {
@@ -145,8 +145,8 @@ struct AgentServiceNamedSessionTests {
     func caseVariantIsTheHeldName() async throws {
         // Given
         let sut = Self.agent(TranscriptBackend(), try temporary.make("case"))
-        let outer = AgentSessionSettings(session: try SessionName("Review/Survey"))
-        let inner = AgentSessionSettings(session: try SessionName("review/survey"))
+        let outer = AgentSessionSettings(session: .named(try SessionName("Review/Survey")))
+        let inner = AgentSessionSettings(session: .named(try SessionName("review/survey")))
         
         // When
         let reply = try await sut.withSession(outer) {
@@ -159,7 +159,7 @@ struct AgentServiceNamedSessionTests {
         #expect(reply == .string("o1,o2"))
         await #expect(throws: RunRefused.self) {
             _ = try await sut.withSession(outer) {
-                try await AgentSession.asFanOutPiece {
+                try await AgentSession.apart {
                     try await sut.withSession(inner) { .null }
                 }
             }
@@ -172,7 +172,7 @@ struct AgentServiceNamedSessionTests {
         let directory = try temporary.make("lost")
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, directory)
-        let settings = AgentSessionSettings(model: "claude:haiku", session: try SessionName("kept"))
+        let settings = AgentSessionSettings(model: "claude:haiku", session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "before")) }
         
@@ -203,7 +203,7 @@ struct AgentServiceNamedSessionTests {
         
         // When / Then
         await #expect(throws: BackendNonzeroExit.self) {
-            _ = try await sut.withSession(AgentSessionSettings(session: try SessionName("kept"))) {
+            _ = try await sut.withSession(AgentSessionSettings(session: .named(try SessionName("kept")))) {
                 _ = try await sut.send(prompt: "one")
                 
                 backend.forgetAll()
@@ -219,11 +219,11 @@ struct AgentServiceNamedSessionTests {
         // Given
         let store = SessionStore(directory: try temporary.make("fanout"))
         let sut = AgentService(executor: AgentExecutor(backend: TranscriptBackend()), sessions: store)
-        let settings = AgentSessionSettings(session: try SessionName("outer"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("outer")))
         // When / Then
         await #expect(throws: RunRefused.self) {
             _ = try await sut.withSession(settings) {
-                try await AgentSession.asFanOutPiece {
+                try await AgentSession.apart {
                     try await sut.withSession(settings) { .null }
                 }
             }
@@ -238,7 +238,7 @@ struct AgentServiceNamedSessionTests {
         // Given
         let directory = try temporary.make("pinned")
         let backend = TranscriptBackend()
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         let earlier = Self.agent(backend, directory)
         
         _ = try await earlier.withSession(settings) { .string(try await earlier.send(prompt: "one")) }
@@ -281,7 +281,7 @@ struct AgentServiceNamedSessionTests {
         
         // When
         await #expect(throws: BackendSessionNotKept.self) {
-            _ = try await sut.withSession(AgentSessionSettings(session: try SessionName("kept"))) {
+            _ = try await sut.withSession(AgentSessionSettings(session: .named(try SessionName("kept")))) {
                 .string(try await sut.send(prompt: "never"))
             }
         }
@@ -301,7 +301,7 @@ struct AgentServiceNamedSessionTests {
         
         // When
         await #expect(throws: CancellationError.self) {
-            _ = try await sut.withSession(AgentSessionSettings(session: try SessionName("kept"))) {
+            _ = try await sut.withSession(AgentSessionSettings(session: .named(try SessionName("kept")))) {
                 throw CancellationError()
             }
         }

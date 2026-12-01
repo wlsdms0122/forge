@@ -1,4 +1,4 @@
-# Agent seams: invoke turns, in-session continuity, and share_session
+# Agent seams: invoke turns, in-session continuity, and shared-session
 # inheritance.
 uses: [Forge]
 procedures:
@@ -27,7 +27,7 @@ procedures:
                           procedure: invoke
                           arguments:
                             model: claude
-                            share_session: true
+                            session: { case: shared }
                             body: { closure: { returns: String, result: { call: { procedure: agent, arguments: { prompt: ping three } } } } }
                   result:
                     dictionary:

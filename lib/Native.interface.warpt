@@ -1,23 +1,5 @@
 (interface "0.1")
 
-(enum Forge.Compaction
-  (case auto)
-  (case limit (field tokens Int))
-  (case none))
-
-(enum Forge.CompactionMode
-  (case auto)
-  (case builtin)
-  (case provider))
-
-(struct Forge.Origin
-  (field id (optional String))
-  (field kind String))
-
-(struct Forge.Run
-  (field root_id String)
-  (field run_id String))
-
 (procedure Forge.Native.agent
   (isolated)
   (parameter prompt (type String))
@@ -37,6 +19,16 @@
   (returns Any)
   (failing child_run_failed timeout))
 
+(procedure Forge.Native.events
+  (const)
+  (parameter session_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
+  (parameter context_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
+  (parameter turn_start (type (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
+  (parameter turn_end (type (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null)))))
+  (parameter tool_start (type (optional (procedure (isolated) (parameters Forge.ToolUse) (failing (anything)) (returns (optional Forge.ToolDecision))))))
+  (parameter tool_end (type (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns Null)))))
+  (returns Forge.Events))
+
 (procedure Forge.Native.extract
   (const)
   (isolated)
@@ -52,10 +44,8 @@
   (parameter env_extra (type (dictionary String String)))
   (parameter cwd (type (optional String)))
   (parameter permission_mode (type (optional String)))
-  (parameter share_session (type Bool))
-  (parameter session (type (optional String)))
-  (parameter on_session_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
-  (parameter on_context_start (type (optional (procedure (parameters) (failing (anything)) (returns Null)))))
+  (parameter session (type (optional Forge.Session)))
+  (parameter on (type (optional Forge.Events)))
   (parameter compact (type Forge.Compaction))
   (parameter compact_mode (type Forge.CompactionMode))
   (parameter timeout (type (optional Double)))

@@ -47,5 +47,25 @@ struct AgentInvocationResult: Sendable, Equatable {
     }
 
     // MARK: - Public
+    // The result with the calls of these names marked as denied.
+    func denying(_ calls: Set<String>) -> AgentInvocationResult {
+        guard !calls.isEmpty else { return self }
+
+        return AgentInvocationResult(
+            text: text,
+            usage: usage,
+            toolEvents: toolEvents.map { event in
+                var event = event
+
+                if let id = event.id, calls.contains(id) { event.isDenied = true }
+
+                return event
+            },
+            durationMs: durationMs,
+            contextTokens: contextTokens,
+            isCompacted: isCompacted
+        )
+    }
+
     // MARK: - Private
 }

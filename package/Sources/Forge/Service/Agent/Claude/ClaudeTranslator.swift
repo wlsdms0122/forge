@@ -9,6 +9,17 @@ import Foundation
 
 struct ClaudeTranslator: AgentTranslator {
     // MARK: - Property
+    // claude's tools under each tool of `allowed` that is written without a pattern.
+    private static let toolNames: [(kind: ToolKind, names: [String])] = [
+        (.filesRead, ["Read", "Glob", "Grep"]),
+        (.filesWrite, ["Edit", "Write", "NotebookEdit"]),
+        (.web, ["WebFetch", "WebSearch"]),
+        (.delegate, ["Agent", "Task", "Workflow"]),
+        (.schedule, ["CronCreate", "CronList", "CronDelete", "ScheduleWakeup"])
+    ]
+    private static let commandToolName = "Bash"
+    private static let modelContextProtocolPrefix = "mcp__"
+    
     // MARK: - Initializer
     init() {
     }
@@ -32,9 +43,9 @@ struct ClaudeTranslator: AgentTranslator {
             nativeNames(tool) { pattern in
                 let exactCommand = pattern.fixedTokens.map(shellWord).joined(separator: " ")
                 
-                guard pattern.acceptsTrailingArguments else { return ["Bash(\(exactCommand))"] }
+                guard pattern.acceptsTrailingArguments else { return ["\(commandToolName)(\(exactCommand))"] }
                 
-                return ["Bash(\(exactCommand))", "Bash(\(exactCommand) *)"]
+                return ["\(commandToolName)(\(exactCommand))", "\(commandToolName)(\(exactCommand) *)"]
             }
         }
     }
@@ -43,8 +54,39 @@ struct ClaudeTranslator: AgentTranslator {
         var seen = Set<String>()
         
         return tools
-            .flatMap { tool in nativeNames(tool) { _ in ["Bash"] } }
+            .flatMap { tool in nativeNames(tool) { _ in [commandToolName] } }
             .filter { name in seen.insert(name).inserted }
+    }
+    
+    // The tool of `allowed` one of claude's tools goes under.
+    static func kind(ofToolNamed name: String) -> ToolKind? {
+        if name == commandToolName { return .command }
+        if name.hasPrefix(modelContextProtocolPrefix) { return .modelContextProtocol }
+        
+        return toolNames.first { tool in tool.names.contains(name) }?.kind
+    }
+    
+    // One call of one of claude's tools, as the name and the input tell of it.
+    static func toolUse(id: String, name: String, input: JSONValue) -> ToolUse {
+        let kind = kind(ofToolNamed: name)
+        
+        return ToolUse(
+            id: id,
+            kind: kind,
+            name: name,
+            input: input,
+            command: kind == .command ? input["command"]?.stringValue : nil
+        )
+    }
+    
+    static func shellWord(_ value: String) -> String {
+        let safe = CharacterSet(
+            charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-=,:@+"
+        )
+        
+        if value.unicodeScalars.allSatisfy({ scalar in safe.contains(scalar) }) { return value }
+        
+        return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
     
     func translate(_ agent: Agent) throws -> AgentTranslation<ClaudeAgentConfiguration> {
@@ -69,42 +111,20 @@ struct ClaudeTranslator: AgentTranslator {
         commandProjection: (CommandPattern) -> [String]
     ) -> [String] {
         switch tool {
-        case .filesRead:
-            return ["Read", "Glob", "Grep"]
-        
-        case .filesWrite:
-            return ["Edit", "Write", "NotebookEdit"]
-        
-        case .web:
-            return ["WebFetch", "WebSearch"]
-        
-        case .delegate:
-            return ["Agent", "Task", "Workflow"]
-        
-        case .schedule:
-            return ["CronCreate", "CronList", "CronDelete", "ScheduleWakeup"]
-        
         case .modelContextProtocol(let pattern):
             return [modelContextProtocolTool(pattern)]
         
         case .command(let pattern):
             return commandProjection(pattern)
+        
+        case .filesRead, .filesWrite, .web, .delegate, .schedule:
+            return toolNames.first { named in named.kind == tool.kind }?.names ?? []
         }
     }
     
-    private static func shellWord(_ value: String) -> String {
-        let safe = CharacterSet(
-            charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-=,:@+"
-        )
-        
-        if value.unicodeScalars.allSatisfy({ scalar in safe.contains(scalar) }) { return value }
-        
-        return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-    
     private static func modelContextProtocolTool(_ pattern: String) -> String {
-        if pattern == "*" { return "mcp__*" }
+        if pattern == "*" { return modelContextProtocolPrefix + "*" }
         
-        return "mcp__" + pattern.replacingOccurrences(of: ".", with: "__")
+        return modelContextProtocolPrefix + pattern.replacingOccurrences(of: ".", with: "__")
     }
 }

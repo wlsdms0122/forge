@@ -8,7 +8,7 @@
 import Foundation
 
 struct ForgeConfig: Sendable {
-    struct HookToggles: Sendable {
+    struct InterceptorToggles: Sendable {
         // MARK: - Property
         let logging: Bool
         
@@ -27,7 +27,7 @@ struct ForgeConfig: Sendable {
         let maximumActiveRuns: Int
         
         // MARK: - Initializer
-        init(maximumConcurrentSteps: Int = 4, maximumActiveRuns: Int = 256) {
+        init(maximumConcurrentSteps: Int = 10, maximumActiveRuns: Int = 256) {
             self.maximumConcurrentSteps = maximumConcurrentSteps
             self.maximumActiveRuns = maximumActiveRuns
         }
@@ -91,7 +91,7 @@ struct ForgeConfig: Sendable {
     let workingDirectory: URL?
     let policyDirectory: URL?
     let services: [ServiceConfig]
-    let hooks: HookToggles
+    let interceptors: InterceptorToggles
     let pool: PoolConfig
     let session: SessionConfig
     
@@ -105,7 +105,7 @@ struct ForgeConfig: Sendable {
         workingDirectory: URL? = nil,
         policyDirectory: URL? = nil,
         services: [ServiceConfig] = [],
-        hooks: HookToggles = HookToggles(),
+        interceptors: InterceptorToggles = InterceptorToggles(),
         pool: PoolConfig = PoolConfig(),
         session: SessionConfig = SessionConfig()
     ) {
@@ -117,7 +117,7 @@ struct ForgeConfig: Sendable {
         self.workingDirectory = workingDirectory
         self.policyDirectory = policyDirectory
         self.services = services
-        self.hooks = hooks
+        self.interceptors = interceptors
         self.pool = pool
         self.session = session
     }

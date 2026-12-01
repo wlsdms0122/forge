@@ -20,6 +20,7 @@ struct EffectActionTests {
         private(set) var prompts: [String] = []
         private(set) var sessions: [AgentSessionSettings] = []
         private(set) var dispatches: [(path: String, inputs: [String: Warp.Value])] = []
+        private(set) var decisions: [ToolDecision?] = []
     
         // MARK: - Initializer
         // MARK: - Public
@@ -38,6 +39,10 @@ struct EffectActionTests {
     
         func recordDispatch(path: String, inputs: [String: Warp.Value]) {
             dispatches.append((path, inputs))
+        }
+    
+        func recordDecision(_ decision: ToolDecision?) {
+            decisions.append(decision)
         }
     
         // MARK: - Private
@@ -90,6 +95,9 @@ struct EffectActionTests {
     private struct MockAgent: AgentServing {
         // MARK: - Property
         @TaskLocal private static var sessionOpen = false
+        // The handlers of the invoke around the current task, and whether one is running.
+        @TaskLocal private static var lifecycle = AgentSessionLifecycle()
+        @TaskLocal private static var isHandling = false
     
         let recorder: Recorder
         let reply: String
@@ -113,10 +121,12 @@ struct EffectActionTests {
             await recorder.recordSession(settings)
     
             return try await Self.$sessionOpen.withValue(true) {
-                try await lifecycle.onSessionStart?()
-                try await lifecycle.onContextStart?()
+                try await Self.$isHandling.withValue(true) {
+                    try await lifecycle.onSessionStart?()
+                    try await lifecycle.onContextStart?()
+                }
     
-                return try await body()
+                return try await Self.$lifecycle.withValue(lifecycle) { try await body() }
             }
         }
     
@@ -129,16 +139,57 @@ struct EffectActionTests {
                 throw RunRefused("agent step has no active session — run it inside invoke")
             }
     
+            let lifecycle = Self.isHandling ? AgentSessionLifecycle() : Self.lifecycle
+    
+            try await Self.$isHandling.withValue(true) { try await lifecycle.onTurnStart?(prompt) }
             await recorder.recordPrompt(prompt)
+    
+            if lifecycle.hasToolHandler { try await callTool(prompt, lifecycle: lifecycle) }
     
             if let exitCode {
                 throw BackendNonzeroExit("agent backend exited \(exitCode)", exitCode: exitCode)
+            }
+    
+            try await Self.$isHandling.withValue(true) {
+                try await lifecycle.onTurnEnd?(
+                    AgentTurn(
+                        prompt: prompt,
+                        isFailed: false,
+                        text: reply,
+                        tools: [
+                            ToolCall(
+                                use: ToolUse(id: "call-1", kind: .command, name: "Bash", input: ["command": "ls"]),
+                                outcome: ToolOutcome(output: "ran")
+                            )
+                        ]
+                    )
+                )
             }
     
             return reply
         }
     
         // MARK: - Private
+        // The turn's agent runs the prompt as a command, once, with the tool handlers around it.
+        private func callTool(_ command: String, lifecycle: AgentSessionLifecycle) async throws {
+            let use = ToolUse(
+                id: "call-1",
+                kind: .command,
+                name: "Bash",
+                input: ["command": .string(command)],
+                command: command
+            )
+            let decision = try await Self.$isHandling.withValue(true) { try await lifecycle.onToolStart?(use) } ?? nil
+            var outcome = ToolOutcome(output: "ran")
+    
+            if case let .deny(reason) = decision {
+                outcome = ToolOutcome(status: .denied, output: reason)
+            }
+    
+            await recorder.recordDecision(decision)
+    
+            try await Self.$isHandling.withValue(true) { try await lifecycle.onToolEnd?(use, outcome) }
+        }
     }
     
     private struct MockDispatcher: RunDispatching {
@@ -494,7 +545,138 @@ struct EffectActionTests {
         #expect(session.allowed == nil)
         #expect(session.cwd == nil)
         #expect(session.envExtra == [:])
-        #expect(session.shareSession == false)
+        #expect(session.session == nil)
+    }
+
+    @Test("invoke hands the session the handlers events made, each called with what its event hands it")
+    func invokeHandsItsSessionTheHandlersOfItsEvents() async throws {
+        // Given
+        let harness = Harness()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    session_start: { closure: { body: [ { let: greeted, value: { agent: greet } } ] } }
+                    turn_start:
+                      closure:
+                        parameters: [ prompt: String ]
+                        body:
+                          - let: noted
+                            value: { agent: { format: "before ${prompt}", with: { prompt: { ref: prompt } } } }
+                    turn_end:
+                      closure:
+                        parameters: [ turn: Forge.Turn ]
+                        body:
+                          - let: noted
+                            value:
+                              agent:
+                                format: "after ${prompt}: ${text}"
+                                with: { prompt: { ref: turn.prompt }, text: { ref: turn.text } }
+              body: { closure: { returns: String, result: { agent: hello } } }
+        """)
+        let sut = try harness.executor(agentReply: "sure!")
+
+        // When
+        let returned = try await sut.run(spec)
+
+        // Then
+        #expect(returned == .string("sure!"))
+        #expect(await harness.recorder.prompts == ["greet", "before hello", "hello", "after hello: sure!"])
+    }
+
+    @Test("a tool_start handler's deny reaches the session as a denial, and tool_end is handed the call and how it ended")
+    func invokeHandsItsSessionTheToolHandlers() async throws {
+        // Given
+        let harness = Harness()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure:
+                        parameters: [ use: Forge.ToolUse ]
+                        returns: Forge.ToolDecision?
+                        result:
+                          case:
+                            deny:
+                              reason: { format: "no ${name} here", with: { name: { ref: use.name } } }
+                    tool_end:
+                      closure:
+                        parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                        body:
+                          - var: status
+                            type: String
+                            value: other
+                          - value:
+                              switch:
+                                of: { ref: outcome.status }
+                                cases:
+                                  denied: { then: [ { set: status, value: denied } ] }
+                                default: []
+                          - let: noted
+                            value:
+                              call:
+                                procedure: shell
+                                arguments:
+                                  command: [ note, { ref: use.id }, { ref: use.name }, { ref: status }, { ref: outcome.output } ]
+              body: { closure: { returns: String, result: { agent: ls } } }
+        """)
+        let sut = try harness.executor()
+
+        // When
+        _ = try await sut.run(spec)
+
+        // Then
+        #expect(await harness.recorder.decisions == [.deny(reason: "no Bash here")])
+        #expect(await harness.recorder.shellRuns == [["note", "call-1", "Bash", "denied", "no Bash here"]])
+    }
+
+    @Test(
+        "what a tool_start handler returns is the decision on the call",
+        arguments: [("{ case: allow }", ToolDecision?.some(.allow)), ("null", ToolDecision?.none)]
+    )
+    func toolStartReturnIsTheDecision(returned: String, decision: ToolDecision?) async throws {
+        // Given
+        let harness = Harness()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure:
+                        parameters: [ use: Forge.ToolUse ]
+                        returns: Forge.ToolDecision?
+                        result: \(returned)
+              body: { closure: { returns: String, result: { agent: ls } } }
+        """)
+        let sut = try harness.executor()
+
+        // When
+        _ = try await sut.run(spec)
+
+        // Then
+        #expect(await harness.recorder.decisions == [decision])
     }
 
     @Test("a turn the backend ends nonzero fails with nonzero_exit, as agent declares, and a catch around agent takes it")
@@ -566,7 +748,7 @@ struct EffectActionTests {
           call:
             procedure: invoke
             arguments:
-              session: review/survey
+              session: { case: { named: { name: review/survey } } }
               body: { closure: { returns: String, result: { agent: hi } } }
         """)
         let sut = try harness.executor(agentReply: "sure!")
@@ -576,11 +758,11 @@ struct EffectActionTests {
 
         // Then
         #expect(returned == .string("sure!"))
-        #expect(await harness.recorder.sessions.first?.session?.rawValue == "review/survey")
+        #expect(await harness.recorder.sessions.first?.session == .named(try SessionName("review/survey")))
     }
 
-    @Test("invoke with both a session and share_session: true is refused before a session opens")
-    func invokeRefusesSessionWithShareSession() async throws {
+    @Test("invoke asks for the session around it where its session is shared")
+    func invokeSharesTheSessionAroundIt() async throws {
         // Given
         let harness = Harness()
         let spec = try harness.frontend.workflow("""
@@ -590,17 +772,17 @@ struct EffectActionTests {
           call:
             procedure: invoke
             arguments:
-              session: review/survey
-              share_session: true
+              session: { case: shared }
               body: { closure: { returns: String, result: { agent: hi } } }
         """)
-        let sut = try harness.executor()
+        let sut = try harness.executor(agentReply: "sure!")
 
-        // When / Then
-        await #expect(throws: RunRefused.self) {
-            try await sut.run(spec)
-        }
-        #expect(await harness.recorder.sessions.isEmpty)
+        // When
+        let returned = try await sut.run(spec)
+
+        // Then
+        #expect(returned == .string("sure!"))
+        #expect(await harness.recorder.sessions.first?.session == .shared)
     }
 
     @Test("when the daemon responds, dispatch delegates execution")

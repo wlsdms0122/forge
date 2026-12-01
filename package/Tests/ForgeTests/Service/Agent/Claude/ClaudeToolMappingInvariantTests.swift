@@ -47,6 +47,27 @@ struct ClaudeToolMappingInvariantTests {
         #expect(ClaudeTranslator.availableTools([tool]) == ["Bash"])
     }
     
+    @Test("every native tool an allowed tool opens goes back under that tool")
+    func nativeToolsGoBackUnderTheToolThatOpensThem() throws {
+        // Given
+        let tools = nonCommandTools.filter { tool in tool != .modelContextProtocol("*") }
+            + [.command(try CommandPattern(tokens: ["git"]))]
+
+        // Then
+        for tool in tools {
+            for name in ClaudeTranslator.availableTools([tool]) {
+                #expect(ClaudeTranslator.kind(ofToolNamed: name) == tool.kind, "\(name)")
+            }
+        }
+    }
+    
+    @Test("a tool of an MCP server goes under mcp, and a name no allowed tool opens goes under none")
+    func otherToolNamesAreSorted() {
+        // Then
+        #expect(ClaudeTranslator.kind(ofToolNamed: "mcp__github__create_issue") == .modelContextProtocol)
+        #expect(ClaudeTranslator.kind(ofToolNamed: "TodoWrite") == nil)
+    }
+    
     @Test("the available tool list is deduplicated")
     func availableToolsDeduplicates() throws {
         // Given

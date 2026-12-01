@@ -129,9 +129,9 @@ is refused before the text is read, and no catch takes it.
 
 ### `Forge.invoke`
 
-`invoke(model: String?, allowed: Array<Any>?, env_extra: Dictionary<String, String>, cwd: String?, permission_mode: String?, share_session: Bool, session: String?, on_session_start: (() throws -> Null)?, on_context_start: (() throws -> Null)?, compact: Forge.Compaction, compact_mode: Forge.CompactionMode, timeout: Double?, body: () throws -> some Result) -> some Result`,
-failing anything. `env_extra` defaults to an empty dictionary, `share_session` to
-`false`, and `compact` and `compact_mode` to their `auto`.
+`invoke(model: String?, allowed: Array<Any>?, env_extra: Dictionary<String, String>, cwd: String?, permission_mode: String?, session: Forge.Session?, on: Forge.Events?, compact: Forge.Compaction, compact_mode: Forge.CompactionMode, timeout: Double?, body: () throws -> some Result) -> some Result`,
+failing anything. `env_extra` defaults to an empty dictionary, and `compact`
+and `compact_mode` to their `auto`.
 
 Opens an agent session with these settings and calls `body` inside it; what
 the body returns is what `invoke` returns, so the body writes its `returns`.
@@ -145,12 +145,16 @@ setting stands, and `[]` exposes none. A name is `files.read`, `files.write`,
 `<server>.<tool>`. Any other tool fails with `AgentValidationError`.
 `permission_mode` is `bypass`, `safe` or `restrict`, and any other value fails
 with `AgentValidationError`. `cwd` and `permission_mode` left out are
-unset; an empty string is refused. `share_session: true` reuses the session of
-an enclosing `invoke` where there is one. An `invoke` still running after
+unset; an empty string is refused. An `invoke` still running after
 `timeout` seconds fails with `timeout`.
 
-`session` names a session kept past the `invoke`. Left out, the session ends
-with the `invoke` that opened it. A name is path components of
+`session` is the session the body speaks through, a `Forge.Session`. Left
+out, it is one of the `invoke`'s own, which ends with it.
+`{ case: shared }` is the session of an enclosing `invoke` where there is
+one: the `invoke` joins it, and none of its settings are read. Where there
+is none it is one of the `invoke`'s own.
+`{ case: { named: { name: <name> } } }` is the session of that name, kept
+past the `invoke`. A name is path components of
 `[A-Za-z0-9._-]`, none starting with a dot or ending in `.json`, joined by `/`
 (`slack/C123/1700000000.000100`), and whoever knows a name may use it.
 
@@ -159,12 +163,12 @@ with the `invoke` that opened it. A name is path components of
   run or another, before or after a daemon restart, and the workflow does not
   tell the two apart.
 - `model`, `allowed`, `permission_mode`, `compact` and `compact_mode` are the session's: a kept session
-  runs with the ones it was made with, and a later `invoke`'s are not read,
-  as with `share_session`. `cwd` and `env_extra` are each `invoke`'s own.
+  runs with the ones it was made with, and a later `invoke`'s are not read.
+  `cwd` and `env_extra` are each `invoke`'s own.
 - One `invoke` holds a session at a time, for its whole body. Another that
   names it waits in the order it came, holding no step slot, and its
   `timeout` counts the wait. An `invoke` inside a body that already holds the
-  name joins it, and none of its settings are read, as with `share_session`.
+  name joins it, and none of its settings are read, as with `shared`.
   A piece of a fan-out inherits no session, so pieces that name one session
   take it in turn. A piece that names a session an `invoke` around the
   fan-out holds is refused: that `invoke` waits for the piece.
@@ -177,30 +181,10 @@ with the `invoke` that opened it. A name is path components of
   with `BackendSessionNotKept`. The `claude` and `codex` backends keep them
   by the conversation's id, and an OpenAI-compatible one keeps the whole
   conversation in the session's record.
-- `session` with `share_session: true` is refused.
 
-A session's life has two events the body of an `invoke` cannot see, and an
-`invoke` may bring a closure, a hook, for each. The daemon calls a hook
-inside the session, before a turn, once its event has happened and no hook
-has run for it since.
-
-- `on_session_start`: the backend opened the session. The session is new,
-  with a name or without, or the conversation a kept one named was gone and
-  it started over.
-- `on_context_start`: the conversation holds none of the context the hook
-  builds, what the agent must have read or done before the turns of a body
-  mean anything to it. The session started, or the conversation was
-  compacted, by the daemon or by a turn.
-
-Where both are due `on_session_start` runs first. A kept session whose hooks
-ran does not run them again on the next `invoke`, so a workflow writes them
-once and does not ask whether the session is new. The hooks are the
-`invoke`'s, not the session's. An `invoke` without one for an event sends its
-turns as they are and leaves the event due, and the next `invoke` that
-brings one runs it. An `invoke` that joins a session an `invoke` around it
-holds uses that one's hooks where it brings none of its own. A hook that
-fails fails the turn it ran before, and its event stays due. The turns a
-hook sends call for no hook.
+`on` is the handlers the `invoke` brings for the events of its session and
+of the turns its body sends, a `Forge.Events` that `events` makes. Left out,
+the `invoke` brings none.
 
 A conversation grows with every turn, and each turn reads all of it. As an
 `invoke` takes up a kept session, before its first turn, the daemon compacts
@@ -229,7 +213,7 @@ none. Forge's works on any backend: a turn asks the conversation for a
 summary of itself (with the prompt the binary ships, or the one
 `[session] compaction_prompt` names), the session opens a new conversation on its backend, and
 the first turn that goes into it opens with the summary. The session, its
-name and its record stay as they were; `on_session_start` is not due again.
+name and its record stay as they were; `session_start` is not due again.
 `compact_mode` says whose compaction the session takes, a case of the enum
 `Forge.CompactionMode`: `{ case: auto }` (the default) the backend's own
 where it has one and Forge's where it has none, `{ case: provider }` the
@@ -259,6 +243,134 @@ for is not dropped.
         body: { closure: { returns: String, result: { agent: hello } } }
 ```
 
+### `Forge.events`
+
+`events(session_start: (() throws -> Null)?, context_start: (() throws -> Null)?, turn_start: ((String) throws -> Null)?, turn_end: ((Forge.Turn) throws -> Null)?, tool_start: (isolated (Forge.ToolUse) throws -> Forge.ToolDecision?)?, tool_end: (isolated (Forge.ToolUse, Forge.ToolOutcome) throws -> Null)?) -> Forge.Events`,
+const.
+
+A session's life has events, and an `invoke` may bring a closure, a handler,
+for each under `on`. `events` makes the `Forge.Events` that `on` takes from
+the handlers it is handed, each under its event's name and each left out
+where the `invoke` has none for it.
+
+```yaml
+on:
+  call:
+    procedure: events
+    arguments:
+      context_start: { closure: { body: [ { let: booted, value: { agent: boot } } ] } }
+```
+
+The handlers are the `invoke`'s, not the session's. An `invoke` that joins a
+session an `invoke` around it holds uses that one's handler for an event
+where it brings none of its own.
+
+Forge sends a session its turns, so the events of the session and of a turn
+are Forge's own. Their handlers run steps as a body does, and an `agent` in
+one is a turn of the session. The turns a handler sends call for no handler
+of a turn's events.
+
+Two events are the session's, and the body of an `invoke` cannot see them.
+The daemon calls the handler of one inside the session, before a turn, once
+the event has happened and no handler has run for it since.
+
+- `session_start`: the backend opened the session. The session is new, with
+  a name or without, or the conversation a kept one named was gone and it
+  started over.
+- `context_start`: the conversation holds none of the context the handler
+  builds, what the agent must have read or done before the turns of a body
+  mean anything to it. The session started, or the conversation was
+  compacted, by the daemon or by a turn.
+
+Where both are due `session_start` runs first. A kept session whose handlers
+ran does not run them again on the next `invoke`, so a workflow writes them
+once and does not ask whether the session is new. An `invoke` without a
+handler for one of the two sends its turns as they are and leaves the event
+due, and the next `invoke` that brings one runs it. A handler that fails
+fails the turn it ran before, and its event stays due.
+
+Two events are each turn's, and their handlers run for every turn the body
+sends.
+
+- `turn_start`: the turn is about to go, after the compaction and the
+  session's handlers that were due before it. It is handed the turn's prompt.
+  One that fails fails the turn before it goes, and the turn ends as a
+  failed one.
+- `turn_end`: the turn is over. Every turn `turn_start` came for has it,
+  failed or not. It is handed a `Forge.Turn`: `prompt`; `failed`, `true`
+  where the turn failed; `text`, what the turn returned, or the failure's
+  message; and `tools`, the tool calls the turn made, in the order they
+  started, each a `Forge.ToolCall` of `use`, a `Forge.ToolUse`, and
+  `outcome`, a `Forge.ToolOutcome` whose `output` is cut at 300 characters.
+  The list is read from the backend's record of the turn, so every backend
+  gives it, `codex` among them, whether or not the `invoke` brings a tool
+  handler. A failed turn leaves no record, and its `tools` is empty. The
+  `agent` step of a failed turn fails as the
+  turn did, whatever its handler does; a handler that fails there is logged
+  as `session.handler_failed`. One that fails after a turn that returned
+  fails the `agent` step, and the turn stays in the conversation.
+
+The agent of a turn calls tools, and its backend runs them inside its own
+process. Two events are each tool call's. Forge hands their handlers to the
+backend as the backend's own hooks, so it is the backend that calls them, for
+the tools it runs hooks for, a subagent's among them. `claude` calls both.
+An OpenAI-compatible backend has Forge run its tools, and Forge calls both
+around each. `codex` calls neither, and runs its turns without the two. The two cover every process the backend starts for the
+session while the `invoke` holds it: the turns of the body, the turns a
+handler sends, and a compaction.
+
+- `tool_start`: a tool is about to run, and waits for the handler. It is
+  handed the `Forge.ToolUse` and returns a `Forge.ToolDecision`,
+  `{ case: allow }` or `{ case: { deny: { reason: <why> } } }`, or `null`. A
+  denied tool does not run, and the agent reads the reason where it would
+  have read the tool's output. The decision goes to the backend as its hook's
+  own. `allowed` and `permission_mode` judge a call before any handler does,
+  and `tool_start` stands between that and the tool: an allowed call runs
+  without asking for permission, one `allowed` leaves out among them. `null` decides nothing, and
+  the call is held to the session's `allowed` and `permission_mode` as it is
+  without a handler.
+- `tool_end`: the call is over. Every call has it, whether its tool ran or
+  not. It is handed the `Forge.ToolUse` and a `Forge.ToolOutcome`: `status`, a
+  `Forge.ToolStatus`, which is `succeeded` where the tool did what it was
+  called for, `failed` where it did not, and `denied` where `tool_start`
+  denied it; and `output`, what the tool returned, or why it did not. A call the backend's own permission rules refused ends as a
+  failed one, with the refusal as its output. A call still open as the
+  backend's process ends has its `tool_end` then, as a failed one.
+
+A `Forge.ToolUse` is one call of a tool: `id`, the backend's name for the
+call, the same at its start and its end, which tells it from the other calls
+of its turn and may name a call of another turn too; `tool`, the name
+`allowed` spells the tool with (`files.read`, `files.write`, `web`,
+`delegate`, `schedule`, `command` or `mcp`), or `null` for one `allowed` has
+no name for; `name`, the backend's own name for it; `input`, what the agent
+called it with, as the backend holds it; and `command`, the command line of
+a `command`. A backend tells of a call what it knows of it: `tool` is the
+tool the backend ran, so an agent that reads a file with a command made a
+`command` call, the calls a subagent makes are among a turn's only where the
+backend reports them, and `output` is empty where the backend holds none.
+
+A handler of the two that fails fails the turn. The tool of a failed
+`tool_start` does not run, the call ends as a failed one, the backend starts
+no more tools and ends the turn, and the `agent` step fails with the
+handler's failure. Where more than one fails the first is the turn's, and
+the rest are logged as `session.handler_failed`.
+
+A turn may use several tools at once, and their handlers run beside one
+another, so the two are isolated closures. A turn is as long as its handlers
+make it. The turn holds its step slot while a tool of it runs and lets go of
+it while every open call waits for a handler, and a step in a handler takes
+a slot as any step does. A `delegate` that runs is its subagent at work, and
+holds the slot only as the subagent's own calls do. In a run that is
+cancelled the handlers of the calls still open are called, and a step in one
+fails as cancelled.
+
+The two are the backend's hooks, and a handler of one runs apart from the
+session: its turn is still going, and nothing in the handler speaks to it.
+No `invoke` is around the handler's steps, so an `agent` or a `compact` in
+one is refused as one outside every `invoke` is, and an `invoke` in it opens
+a session of its own, whose `agent` steps are that session's turns. The
+session the handler's turn belongs to cannot be entered from it.
+
 ### `Forge.agent`
 
 `agent(prompt: String) -> String`, failing `nonzero_exit`.
@@ -280,7 +392,7 @@ turns of one `invoke`. `true` once the
 conversation was compacted, and `false` where there was none to compact: no
 turn has gone into the session yet. Outside a session it is refused. The
 compaction is logged as `session.compacted` with the reason `requested`, and
-`on_context_start` is due after it as after any compaction.
+`context_start` is due after it as after any compaction.
 
 ### `Forge.dispatch`
 
