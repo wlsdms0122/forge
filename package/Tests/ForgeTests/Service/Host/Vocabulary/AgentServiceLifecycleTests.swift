@@ -40,7 +40,7 @@ struct AgentServiceLifecycleTests {
         let directory = try temporary.make("kept")
         let sut = Self.agent(TranscriptBackend(), directory)
         let name = try SessionName("kept")
-        let settings = AgentSessionSettings(session: name)
+        let settings = AgentSessionSettings(session: .named(name))
         
         _ = try await sut.withSession(settings, lifecycle: Self.boot(sut)) { .string(try await sut.send(prompt: "one")) }
         
@@ -60,7 +60,7 @@ struct AgentServiceLifecycleTests {
         let directory = try temporary.make("later")
         let sut = Self.agent(TranscriptBackend(), directory)
         let name = try SessionName("kept")
-        let settings = AgentSessionSettings(session: name)
+        let settings = AgentSessionSettings(session: .named(name))
         
         _ = try await sut.withSession(settings, lifecycle: AgentSessionLifecycle()) { .string(try await sut.send(prompt: "one")) }
         
@@ -81,7 +81,7 @@ struct AgentServiceLifecycleTests {
         // Given
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, try temporary.make("compacted"), contextLimit: 2500)
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings, lifecycle: Self.boot(sut)) {
             _ = try await sut.send(prompt: "one")
@@ -119,7 +119,7 @@ struct AgentServiceLifecycleTests {
         // Given
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, try temporary.make("renewed"))
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings, lifecycle: Self.boot(sut)) { .string(try await sut.send(prompt: "one")) }
         backend.forgetAll()
@@ -139,7 +139,7 @@ struct AgentServiceLifecycleTests {
         let directory = try temporary.make("failed")
         let sut = Self.agent(TranscriptBackend(), directory)
         let name = try SessionName("kept")
-        let settings = AgentSessionSettings(session: name)
+        let settings = AgentSessionSettings(session: .named(name))
         
         await #expect(throws: CancellationError.self) {
             _ = try await sut.withSession(
@@ -172,7 +172,7 @@ struct AgentServiceLifecycleTests {
         let reply = try await sut.withSession(AgentSessionSettings(), lifecycle: Self.boot(sut)) {
             _ = try await sut.send(prompt: "one")
             
-            return try await sut.withSession(AgentSessionSettings(shareSession: true), lifecycle: AgentSessionLifecycle()) {
+            return try await sut.withSession(AgentSessionSettings(session: .shared), lifecycle: AgentSessionLifecycle()) {
                 .string(try await sut.send(prompt: "two"))
             }
         }
@@ -191,7 +191,7 @@ struct AgentServiceLifecycleTests {
             _ = try await sut.send(prompt: "one")
             
             return try await sut.withSession(
-                AgentSessionSettings(shareSession: true),
+                AgentSessionSettings(session: .shared),
                 lifecycle: AgentSessionLifecycle(onContextStart: { _ = try await sut.send(prompt: "reboot") })
             ) {
                 .string(try await sut.send(prompt: "two"))
@@ -209,7 +209,7 @@ struct AgentServiceLifecycleTests {
         let slots = SingleStepSlot()
         let boot: @Sendable () async throws -> Void = { _ = try await sut.send(prompt: "boot", slots: slots) }
         
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings, lifecycle: AgentSessionLifecycle(onContextStart: boot)) {
             .string(try await sut.send(prompt: "one", slots: slots))
@@ -245,11 +245,11 @@ struct AgentServiceLifecycleTests {
     func invokeNamingASessionHeldAroundAnotherInheritsItsSetup() async throws {
         // Given
         let sut = Self.agent(TranscriptBackend(), try temporary.make("around"))
-        let outer = AgentSessionSettings(session: try SessionName("outer"))
+        let outer = AgentSessionSettings(session: .named(try SessionName("outer")))
         
         // When
         let reply = try await sut.withSession(outer, lifecycle: Self.boot(sut)) {
-            try await sut.withSession(AgentSessionSettings(session: try SessionName("inner")), lifecycle: AgentSessionLifecycle()) {
+            try await sut.withSession(AgentSessionSettings(session: .named(try SessionName("inner"))), lifecycle: AgentSessionLifecycle()) {
                 try await sut.withSession(outer, lifecycle: AgentSessionLifecycle()) {
                     .string(try await sut.send(prompt: "one"))
                 }
@@ -265,7 +265,7 @@ struct AgentServiceLifecycleTests {
         // Given
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, try temporary.make("gone"))
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings, lifecycle: AgentSessionLifecycle()) { .string(try await sut.send(prompt: "zero")) }
         backend.forgetAll()
@@ -291,7 +291,7 @@ struct AgentServiceLifecycleTests {
         
         // When
         await #expect(throws: SingleStepSlot.Taken.self) {
-            _ = try await sut.withSession(AgentSessionSettings(session: name), lifecycle: Self.boot(sut)) {
+            _ = try await sut.withSession(AgentSessionSettings(session: .named(name)), lifecycle: Self.boot(sut)) {
                 // The turn asks for a slot already taken, so it fails after its handler ran.
                 try await slots.withStepSlot {
                     .string(try await sut.send(prompt: "one", slots: slots))
@@ -328,7 +328,7 @@ struct AgentServiceLifecycleTests {
         let directory = try temporary.make("session-kept")
         let sut = Self.agent(TranscriptBackend(), directory, contextLimit: 2500)
         let name = try SessionName("kept")
-        let settings = AgentSessionSettings(session: name)
+        let settings = AgentSessionSettings(session: .named(name))
         
         _ = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
             .string(try await sut.send(prompt: "one"))
@@ -352,7 +352,7 @@ struct AgentServiceLifecycleTests {
         // Given
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, try temporary.make("session-lost"))
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
             .string(try await sut.send(prompt: "one"))
@@ -374,7 +374,7 @@ struct AgentServiceLifecycleTests {
         let directory = try temporary.make("session-unstarted")
         let sut = Self.agent(TranscriptBackend(), directory)
         let name = try SessionName("kept")
-        let settings = AgentSessionSettings(session: name)
+        let settings = AgentSessionSettings(session: .named(name))
         
         _ = try await sut.withSession(settings, lifecycle: Self.boot(sut)) {
             .string(try await sut.send(prompt: "one"))
@@ -398,7 +398,7 @@ struct AgentServiceLifecycleTests {
         let directory = try temporary.make("session-failed")
         let sut = Self.agent(TranscriptBackend(), directory)
         let name = try SessionName("kept")
-        let settings = AgentSessionSettings(session: name)
+        let settings = AgentSessionSettings(session: .named(name))
         
         await #expect(throws: CancellationError.self) {
             _ = try await sut.withSession(
@@ -547,7 +547,7 @@ struct AgentServiceLifecycleTests {
         
         // When
         _ = try await sut.withSession(AgentSessionSettings(), lifecycle: lifecycle) {
-            try await sut.withSession(AgentSessionSettings(shareSession: true), lifecycle: AgentSessionLifecycle()) {
+            try await sut.withSession(AgentSessionSettings(session: .shared), lifecycle: AgentSessionLifecycle()) {
                 .string(try await sut.send(prompt: "inner"))
             }
         }
