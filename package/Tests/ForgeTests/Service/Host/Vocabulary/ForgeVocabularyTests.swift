@@ -21,6 +21,7 @@ struct ForgeVocabularyTests {
         "what ships is what lib holds",
         arguments: [
             ("Forge.yaml", Library.text),
+            ("Forge.interface.warpt", Library.typeInterface),
             ("Native.interface.warpt", Library.nativeInterface)
         ]
     )
@@ -76,7 +77,13 @@ struct ForgeVocabularyTests {
     @Test("the natives declare what their interface declares, the library writes its calls against")
     func theNativesDeclareTheirInterface() throws {
         // Given
-        let interface = try Loader().interface(TextEncoding().value(from: Library.nativeInterface))
+        // The natives are written in the library's types, so the two files are one interface.
+        let header = "(interface \"0.1\")"
+        let interface = try Loader().interface(
+            TextEncoding().value(
+                from: Library.typeInterface + Library.nativeInterface.replacingOccurrences(of: header, with: "")
+            )
+        )
 
         // When
         let sut = try ForgeVocabulary.natives()
