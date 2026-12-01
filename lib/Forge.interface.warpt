@@ -24,6 +24,10 @@
   (field root_id String)
   (field run_id String))
 
+(enum Forge.Session
+  (case named (field name String))
+  (case shared))
+
 (struct Forge.Turn
   (field failed Bool)
   (field prompt String)

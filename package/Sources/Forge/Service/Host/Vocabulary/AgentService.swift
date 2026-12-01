@@ -40,30 +40,30 @@ struct AgentService: AgentServing {
         lifecycle: AgentSessionLifecycle,
         body: @Sendable () async throws -> Warp.Value
     ) async throws -> Warp.Value {
-        // share_session is a conditional join: settings ride along as the
-        // pre-injection for the fallback — with an outer session they are
-        // ignored and the body joins it, without one they open a new session.
-        // Callers cannot know at authoring time which side they will land on.
-        if settings.shareSession, let current = AgentSession.current {
+        // A shared session is a conditional join: with an outer session the
+        // settings are ignored and the body joins it, without one they open a
+        // new session. Callers cannot know at authoring time which side they
+        // will land on.
+        if settings.session == .shared, let current = AgentSession.current {
             return try await bind(current.session, lifecycle: lifecycle.joining(current.lifecycle), body: body)
+        }
+
+        // A session without a name ends with this invoke, and no other invoke can ask for it.
+        guard case let .named(name) = settings.session else {
+            return try await bind(try open(settings), lifecycle: lifecycle, body: body)
         }
 
         // An invoke around this one already holds the name, so waiting for it
         // would wait for this task itself.
-        if let name = settings.session, let held = AgentSession.held[name] {
+        if let held = AgentSession.held[name] {
             return try await bind(held.session, lifecycle: lifecycle.joining(held.lifecycle), body: body)
         }
 
-        if let name = settings.session, AgentSession.heldAroundFanOut.contains(name) {
+        guard !AgentSession.heldAroundFanOut.contains(name) else {
             throw RunRefused(
                 "invoke: session '\(name)' is held by an invoke around this fan-out,"
                     + " which waits for this piece — a piece cannot enter it"
             )
-        }
-
-        // A session without a name ends with this invoke, and no other invoke can ask for it.
-        guard let name = settings.session else {
-            return try await bind(try open(settings), lifecycle: lifecycle, body: body)
         }
 
         try await sessions.acquire(name)

@@ -12,7 +12,7 @@ procedures:
         procedure: invoke
         arguments:
           model: claude
-          session: e2e/summarized
+          session: { case: { named: { name: e2e/summarized } } }
           compact_mode: { case: builtin }
           body:
             closure:

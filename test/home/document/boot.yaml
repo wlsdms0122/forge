@@ -12,7 +12,7 @@ procedures:
         procedure: invoke
         arguments:
           model: claude
-          session: e2e/booted
+          session: { case: { named: { name: e2e/booted } } }
           on:
             call:
               procedure: events

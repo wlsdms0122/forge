@@ -129,9 +129,9 @@ is refused before the text is read, and no catch takes it.
 
 ### `Forge.invoke`
 
-`invoke(model: String?, allowed: Array<Any>?, env_extra: Dictionary<String, String>, cwd: String?, permission_mode: String?, share_session: Bool, session: String?, on: Forge.Events?, compact: Forge.Compaction, compact_mode: Forge.CompactionMode, timeout: Double?, body: () throws -> some Result) -> some Result`,
-failing anything. `env_extra` defaults to an empty dictionary, `share_session` to
-`false`, and `compact` and `compact_mode` to their `auto`.
+`invoke(model: String?, allowed: Array<Any>?, env_extra: Dictionary<String, String>, cwd: String?, permission_mode: String?, session: Forge.Session?, on: Forge.Events?, compact: Forge.Compaction, compact_mode: Forge.CompactionMode, timeout: Double?, body: () throws -> some Result) -> some Result`,
+failing anything. `env_extra` defaults to an empty dictionary, and `compact`
+and `compact_mode` to their `auto`.
 
 Opens an agent session with these settings and calls `body` inside it; what
 the body returns is what `invoke` returns, so the body writes its `returns`.
@@ -145,12 +145,16 @@ setting stands, and `[]` exposes none. A name is `files.read`, `files.write`,
 `<server>.<tool>`. Any other tool fails with `AgentValidationError`.
 `permission_mode` is `bypass`, `safe` or `restrict`, and any other value fails
 with `AgentValidationError`. `cwd` and `permission_mode` left out are
-unset; an empty string is refused. `share_session: true` reuses the session of
-an enclosing `invoke` where there is one. An `invoke` still running after
+unset; an empty string is refused. An `invoke` still running after
 `timeout` seconds fails with `timeout`.
 
-`session` names a session kept past the `invoke`. Left out, the session ends
-with the `invoke` that opened it. A name is path components of
+`session` is the session the body speaks through, a `Forge.Session`. Left
+out, it is one of the `invoke`'s own, which ends with it.
+`{ case: shared }` is the session of an enclosing `invoke` where there is
+one: the `invoke` joins it, and none of its settings are read. Where there
+is none it is one of the `invoke`'s own.
+`{ case: { named: { name: <name> } } }` is the session of that name, kept
+past the `invoke`. A name is path components of
 `[A-Za-z0-9._-]`, none starting with a dot or ending in `.json`, joined by `/`
 (`slack/C123/1700000000.000100`), and whoever knows a name may use it.
 
@@ -159,12 +163,12 @@ with the `invoke` that opened it. A name is path components of
   run or another, before or after a daemon restart, and the workflow does not
   tell the two apart.
 - `model`, `allowed`, `permission_mode`, `compact` and `compact_mode` are the session's: a kept session
-  runs with the ones it was made with, and a later `invoke`'s are not read,
-  as with `share_session`. `cwd` and `env_extra` are each `invoke`'s own.
+  runs with the ones it was made with, and a later `invoke`'s are not read.
+  `cwd` and `env_extra` are each `invoke`'s own.
 - One `invoke` holds a session at a time, for its whole body. Another that
   names it waits in the order it came, holding no step slot, and its
   `timeout` counts the wait. An `invoke` inside a body that already holds the
-  name joins it, and none of its settings are read, as with `share_session`.
+  name joins it, and none of its settings are read, as with `shared`.
   A piece of a fan-out inherits no session, so pieces that name one session
   take it in turn. A piece that names a session an `invoke` around the
   fan-out holds is refused: that `invoke` waits for the piece.
@@ -177,7 +181,6 @@ with the `invoke` that opened it. A name is path components of
   with `BackendSessionNotKept`. The `claude` and `codex` backends keep them
   by the conversation's id, and an OpenAI-compatible one keeps the whole
   conversation in the session's record.
-- `session` with `share_session: true` is refused.
 
 `on` is the handlers the `invoke` brings for the events of its session and
 of the turns its body sends, a `Forge.Events` that `events` makes. Left out,

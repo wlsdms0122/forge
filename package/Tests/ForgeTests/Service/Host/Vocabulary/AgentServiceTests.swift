@@ -43,13 +43,13 @@ struct AgentServiceTests {
         }
     }
 
-    @Test("share_session reuses the outer session")
-    func shareSessionReusesAmbientSession() async throws {
+    @Test("a shared session is the outer session")
+    func sharedSessionIsTheOuterSession() async throws {
         // Given
         let recorder = AgentRecorder()
         let sut = AgentService(executor: AgentExecutor(backend: recorder))
         let outer = AgentSessionSettings(model: "claude:outer")
-        let inner = AgentSessionSettings(shareSession: true)
+        let inner = AgentSessionSettings(session: .shared)
 
         // When
         _ = try await sut.withSession(outer) {
@@ -62,13 +62,13 @@ struct AgentServiceTests {
         #expect(recorder.invocations.elements.first?.agent.model?.displayName == "claude:outer")
     }
 
-    @Test("share_session without an outer session opens a new one from the carried config")
-    func shareSessionOpensNewSessionWithoutAmbient() async throws {
-        // Given — share_session is conditional joining, so it carries a config for the
+    @Test("a shared session without an outer session is a new one from the carried config")
+    func sharedSessionWithoutAnOuterSessionIsNew() async throws {
+        // Given — a shared session is conditional joining, so it carries a config for the
         // case where joining fails. Without an ambient session, that config is used.
         let recorder = AgentRecorder()
         let sut = AgentService(executor: AgentExecutor(backend: recorder))
-        let settings = AgentSessionSettings(model: "claude:fallback", shareSession: true)
+        let settings = AgentSessionSettings(model: "claude:fallback", session: .shared)
 
         // When
         let reply = try await sut.withSession(settings) {

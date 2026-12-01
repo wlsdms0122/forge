@@ -25,7 +25,7 @@ struct AgentServiceCompactionTests {
         let sut = Self.agent(backend, directory, contextLimit: 2500)
         let name = try SessionName("kept")
         
-        _ = try await sut.withSession(AgentSessionSettings(session: name)) {
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             _ = try await sut.send(prompt: "one")
             _ = try await sut.send(prompt: "two")
             
@@ -33,7 +33,7 @@ struct AgentServiceCompactionTests {
         }
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: name)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             _ = try await sut.send(prompt: "four")
             
             return .string(try await sut.send(prompt: "five"))
@@ -57,7 +57,7 @@ struct AgentServiceCompactionTests {
         let name = try SessionName("kept")
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: name)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             _ = try await sut.send(prompt: "one")
             _ = try await sut.send(prompt: "two")
             
@@ -77,12 +77,12 @@ struct AgentServiceCompactionTests {
         let sut = Self.agent(backend, directory)
         let name = try SessionName("kept")
         
-        _ = try await sut.withSession(AgentSessionSettings(session: name, compact: .limit(500))) {
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .limit(500))) {
             .string(try await sut.send(prompt: "one"))
         }
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: name)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             .string(try await sut.send(prompt: "two"))
         }
         
@@ -97,7 +97,7 @@ struct AgentServiceCompactionTests {
         let directory = try temporary.make("cold")
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, directory, coldCompactFloor: 500)
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "one")) }
         try await Self.age(try SessionName("kept"), in: directory, by: 2 * 3600)
@@ -116,7 +116,7 @@ struct AgentServiceCompactionTests {
         let directory = try temporary.make("warm")
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, directory, coldCompactFloor: 500)
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "one")) }
         try await Self.age(try SessionName("kept"), in: directory, by: 600)
@@ -135,7 +135,7 @@ struct AgentServiceCompactionTests {
         let directory = try temporary.make("cacheless")
         let backend = TranscriptBackend(cacheLifetime: nil)
         let sut = Self.agent(backend, directory, coldCompactFloor: 500)
-        let settings = AgentSessionSettings(session: try SessionName("kept"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
         
         _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "one")) }
         try await Self.age(try SessionName("kept"), in: directory, by: 2 * 3600)
@@ -155,12 +155,12 @@ struct AgentServiceCompactionTests {
         let sut = Self.agent(backend, directory, contextLimit: 500)
         let name = try SessionName("kept")
         
-        _ = try await sut.withSession(AgentSessionSettings(session: name, compact: .none)) {
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .none)) {
             .string(try await sut.send(prompt: "one"))
         }
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: name, compact: .automatic)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .automatic)) {
             .string(try await sut.send(prompt: "two"))
         }
         
@@ -194,7 +194,7 @@ struct AgentServiceCompactionTests {
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, directory, contextLimit: 500)
         let name = try SessionName("kept")
-        let settings = AgentSessionSettings(session: name)
+        let settings = AgentSessionSettings(session: .named(name))
         
         _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "one")) }
         backend.forgetAll()
@@ -218,13 +218,13 @@ struct AgentServiceCompactionTests {
         let sut = Self.agent(backend, directory, contextLimit: 500)
         let name = try SessionName("kept")
         
-        _ = try await sut.withSession(AgentSessionSettings(session: name)) {
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             .string(try await sut.send(prompt: "one"))
         }
         
         // When / Then
         await #expect(throws: BackendProtocolViolation.self) {
-            _ = try await sut.withSession(AgentSessionSettings(session: name)) {
+            _ = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
                 .string(try await sut.send(prompt: "two"))
             }
         }
@@ -244,7 +244,7 @@ struct AgentServiceCompactionTests {
         let name = try SessionName("kept")
         
         // When
-        _ = try await sut.withSession(AgentSessionSettings(session: name)) {
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             _ = try await sut.send(prompt: "one")
             
             return .string(try await sut.send(prompt: "two"))
@@ -267,7 +267,7 @@ struct AgentServiceCompactionTests {
         let name = try SessionName("kept")
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: name, compact: .none)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .none)) {
             _ = try await sut.send(prompt: "one")
             
             let isCompacted = try await sut.compact()
@@ -313,7 +313,7 @@ struct AgentServiceCompactionTests {
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, directory)
         let name = try SessionName("kept")
-        let settings = AgentSessionSettings(session: name)
+        let settings = AgentSessionSettings(session: .named(name))
         
         _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "one")) }
         backend.forgetAll()
@@ -338,7 +338,7 @@ struct AgentServiceCompactionTests {
         let name = try SessionName("kept")
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: name, compactMode: .builtin)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name), compactMode: .builtin)) {
             _ = try await sut.send(prompt: "one")
             
             let isCompacted = try await sut.compact()
@@ -370,7 +370,7 @@ struct AgentServiceCompactionTests {
         let sut = Self.agent(PlainTranscriptBackend(), directory, contextLimit: 2500)
         let name = try SessionName("kept")
         
-        _ = try await sut.withSession(AgentSessionSettings(session: name)) {
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             _ = try await sut.send(prompt: "one")
             _ = try await sut.send(prompt: "two")
             
@@ -378,7 +378,7 @@ struct AgentServiceCompactionTests {
         }
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: name)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             .string(try await sut.send(prompt: "four"))
         }
         
@@ -407,7 +407,7 @@ struct AgentServiceCompactionTests {
         let sut = Self.agent(TranscriptBackend(), directory)
         let name = try SessionName("kept")
         
-        let compacted = try await sut.withSession(AgentSessionSettings(session: name, compactMode: .builtin)) {
+        let compacted = try await sut.withSession(AgentSessionSettings(session: .named(name), compactMode: .builtin)) {
             _ = try await sut.send(prompt: "one")
             
             // The second finds a conversation no turn has gone into.
@@ -416,7 +416,7 @@ struct AgentServiceCompactionTests {
         let waiting = try #require(try await SessionStore(directory: directory).record(name))
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: name)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             .string(try await sut.send(prompt: "two"))
         }
         

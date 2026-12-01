@@ -506,7 +506,7 @@ struct EffectActionTests {
         #expect(session.allowed == nil)
         #expect(session.cwd == nil)
         #expect(session.envExtra == [:])
-        #expect(session.shareSession == false)
+        #expect(session.session == nil)
     }
 
     @Test("invoke hands the session the handlers events made, each called with what its event hands it")
@@ -621,7 +621,7 @@ struct EffectActionTests {
           call:
             procedure: invoke
             arguments:
-              session: review/survey
+              session: { case: { named: { name: review/survey } } }
               body: { closure: { returns: String, result: { agent: hi } } }
         """)
         let sut = try harness.executor(agentReply: "sure!")
@@ -631,11 +631,11 @@ struct EffectActionTests {
 
         // Then
         #expect(returned == .string("sure!"))
-        #expect(await harness.recorder.sessions.first?.session?.rawValue == "review/survey")
+        #expect(await harness.recorder.sessions.first?.session == .named(try SessionName("review/survey")))
     }
 
-    @Test("invoke with both a session and share_session: true is refused before a session opens")
-    func invokeRefusesSessionWithShareSession() async throws {
+    @Test("invoke asks for the session around it where its session is shared")
+    func invokeSharesTheSessionAroundIt() async throws {
         // Given
         let harness = Harness()
         let spec = try harness.frontend.workflow("""
@@ -645,17 +645,17 @@ struct EffectActionTests {
           call:
             procedure: invoke
             arguments:
-              session: review/survey
-              share_session: true
+              session: { case: shared }
               body: { closure: { returns: String, result: { agent: hi } } }
         """)
-        let sut = try harness.executor()
+        let sut = try harness.executor(agentReply: "sure!")
 
-        // When / Then
-        await #expect(throws: RunRefused.self) {
-            try await sut.run(spec)
-        }
-        #expect(await harness.recorder.sessions.isEmpty)
+        // When
+        let returned = try await sut.run(spec)
+
+        // Then
+        #expect(returned == .string("sure!"))
+        #expect(await harness.recorder.sessions.first?.session == .shared)
     }
 
     @Test("when the daemon responds, dispatch delegates execution")
