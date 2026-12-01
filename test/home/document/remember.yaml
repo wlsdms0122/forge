@@ -11,5 +11,5 @@ procedures:
         procedure: invoke
         arguments:
           model: claude
-          session: e2e/kept
+          session: { case: { named: { name: e2e/kept } } }
           body: { closure: { returns: String, result: { call: { procedure: agent, arguments: { prompt: remember } } } } }

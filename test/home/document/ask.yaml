@@ -11,7 +11,7 @@ procedures:
         procedure: invoke
         arguments:
           model: claude
-          session: e2e/asked
+          session: { case: { named: { name: e2e/asked } } }
           compact: { case: none }
           body:
             closure:

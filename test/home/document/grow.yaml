@@ -12,6 +12,6 @@ procedures:
         procedure: invoke
         arguments:
           model: claude
-          session: e2e/grown
+          session: { case: { named: { name: e2e/grown } } }
           env_extra: { dictionary: { AGENT_STUB_CONTEXT_TOKENS: "300000" } }
           body: { closure: { returns: String, result: { call: { procedure: agent, arguments: { prompt: grow } } } } }
