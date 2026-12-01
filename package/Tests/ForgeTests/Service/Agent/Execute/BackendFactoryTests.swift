@@ -17,7 +17,7 @@ struct BackendFactoryTests {
     @Test("the claude-cli kind builds a claude backend")
     func claudeCLIKindMakesClaudeBackend() {
         // When
-        let sut = BackendFactory.make(.claudeCLI(executable: "claude"))
+        let sut = BackendFactory.make(.claudeCLI(executable: "claude"), hooks: BackendHookRelay())
 
         // Then
         #expect(sut is ClaudeBackend, "got \(sut)")
@@ -27,7 +27,8 @@ struct BackendFactoryTests {
     func openAICompatibleKindMakesAgentLoopBackend() {
         // When
         let sut = BackendFactory.make(
-            .openAICompatible(endpoint: URL(string: "http://localhost:11434/v1")!, apiKey: nil)
+            .openAICompatible(endpoint: URL(string: "http://localhost:11434/v1")!, apiKey: nil),
+            hooks: BackendHookRelay()
         )
 
         // Then
@@ -37,7 +38,7 @@ struct BackendFactoryTests {
     @Test("the codex-cli kind builds a codex backend")
     func codexCLIKindMakesCodexBackend() {
         // When
-        let sut = BackendFactory.make(.codexCLI(executable: "codex"))
+        let sut = BackendFactory.make(.codexCLI(executable: "codex"), hooks: BackendHookRelay())
 
         // Then
         #expect(sut is CodexBackend, "got \(sut)")
@@ -47,7 +48,8 @@ struct BackendFactoryTests {
     func openAICompatibleBackendWrapsOpenAICompatibleTransport() {
         // When
         let sut = BackendFactory.make(
-            .openAICompatible(endpoint: URL(string: "http://localhost:11434/v1")!, apiKey: nil)
+            .openAICompatible(endpoint: URL(string: "http://localhost:11434/v1")!, apiKey: nil),
+            hooks: BackendHookRelay()
         )
 
         // Then

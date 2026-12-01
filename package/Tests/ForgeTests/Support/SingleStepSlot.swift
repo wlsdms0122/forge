@@ -22,16 +22,17 @@ final class SingleStepSlot: StepSlotProviding, @unchecked Sendable {
 
     // MARK: - Initializer
     // MARK: - Public
-    func withStepSlot<T: Sendable>(_ body: () async throws -> T) async throws -> T {
+    func acquireStepSlot() async throws {
         try lock.withLock {
             guard !isTaken else { throw Taken() }
 
             isTaken = true
             count += 1
         }
-        defer { lock.withLock { isTaken = false } }
+    }
 
-        return try await body()
+    func releaseStepSlot() async {
+        lock.withLock { isTaken = false }
     }
 
     // MARK: - Private

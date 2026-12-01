@@ -15,9 +15,10 @@ final class AgentSession: @unchecked Sendable {
     @TaskLocal static var current: AgentSessionBinding?
     // The sessions the invokes around the current task hold, by name.
     @TaskLocal static var held: [SessionName: AgentSessionBinding] = [:]
-    // The names held by invokes around a fan-out the current task is a piece
-    // of. A piece cannot join them, and waiting for one waits for itself.
-    @TaskLocal static var heldAroundFanOut: Set<SessionName> = []
+    // The names held by invokes that wait for the current task: those around
+    // a fan-out it is a piece of, or around a turn whose tool it handles. It
+    // cannot join them, and waiting for one waits for itself.
+    @TaskLocal static var heldByWaitingInvokes: Set<SessionName> = []
 
     let agent: Agent
     let backend: any Backend
@@ -80,16 +81,17 @@ final class AgentSession: @unchecked Sendable {
     }
 
     // MARK: - Public
-    // Runs work as a piece of a fan-out: it speaks through no session the
-    // task around it opened, and knows which names that task holds.
-    static func asFanOutPiece<T: Sendable>(
+    // Runs work apart from the sessions around it, as a piece of a fan-out
+    // and a tool handler run: no `invoke` is around it, and it knows which
+    // names the task around it holds.
+    static func apart<T: Sendable>(
         _ work: @Sendable () async throws -> T
     ) async throws -> T {
-        let around = heldAroundFanOut.union(held.keys)
+        let around = heldByWaitingInvokes.union(held.keys)
 
         return try await $current.withValue(nil) {
             try await $held.withValue([:]) {
-                try await $heldAroundFanOut.withValue(around) {
+                try await $heldByWaitingInvokes.withValue(around) {
                     try await work()
                 }
             }

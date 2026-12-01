@@ -45,7 +45,7 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
     func isolateConcurrentWork<T: Sendable>(
         _ work: @Sendable () async throws -> T
     ) async throws -> T {
-        try await AgentSession.asFanOutPiece(work)
+        try await AgentSession.apart(work)
     }
 
     // MARK: - Public
@@ -61,24 +61,14 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
     }
 
     // The daemon's step-concurrency ceiling: resource-heavy actions (shell,
-    // agent) acquire a pool slot for their whole run — acquisition also marks
+    // agent) hold a pool slot while they run — acquisition also marks
     // the run as running, which is what run-state observation reads.
-    func withStepSlot<T: Sendable>(
-        _ body: () async throws -> T
-    ) async throws -> T {
+    func acquireStepSlot() async throws {
         try await pool.acquireStepSlot(runID: runID)
+    }
 
-        do {
-            let result = try await body()
-
-            await pool.releaseStepSlot(runID: runID)
-
-            return result
-        } catch {
-            await pool.releaseStepSlot(runID: runID)
-
-            throw error
-        }
+    func releaseStepSlot() async {
+        await pool.releaseStepSlot(runID: runID)
     }
 
     // MARK: - Private

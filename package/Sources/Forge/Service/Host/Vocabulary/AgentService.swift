@@ -59,10 +59,10 @@ struct AgentService: AgentServing {
             return try await bind(held.session, lifecycle: lifecycle.joining(held.lifecycle), body: body)
         }
 
-        guard !AgentSession.heldAroundFanOut.contains(name) else {
+        guard !AgentSession.heldByWaitingInvokes.contains(name) else {
             throw RunRefused(
-                "invoke: session '\(name)' is held by an invoke around this fan-out,"
-                    + " which waits for this piece — a piece cannot enter it"
+                "invoke: session '\(name)' is held by an invoke that waits for this"
+                    + " step — it cannot be entered from here"
             )
         }
 
@@ -96,19 +96,21 @@ struct AgentService: AgentServing {
     }
 
     func compact(slots: any StepSlotProviding) async throws -> Bool {
-        guard let session = AgentSession.current?.session else {
+        guard let binding = AgentSession.current else {
             throw AgentSessionMissing(
                 "compact step has no active agent session — run it inside an `invoke`'s"
                     + " steps (directly, or via dispatch from within one)"
             )
         }
 
+        let session = binding.session
+
         // A conversation no turn has gone into holds nothing to compact.
         guard session.usedAt != nil, session.summary == nil else { return false }
 
         return try await LogContext.childNode {
             do {
-                try await compact(session, for: .requested, slots: slots)
+                try await compact(session, for: .requested, with: binding.lifecycle, slots: slots)
             } catch let lost as BackendSessionLost {
                 // As a turn does: only a kept session's first step can find
                 // the conversation gone, and the new one holds nothing yet.
@@ -262,12 +264,17 @@ struct AgentService: AgentServing {
         )
     }
 
-    private func turn(_ prompt: String, in session: AgentSession) async throws -> AgentInvocationResult {
+    private func turn(
+        _ prompt: String,
+        in session: AgentSession,
+        toolCalls: (any ToolCallObserving)?
+    ) async throws -> AgentInvocationResult {
         let invocation = AgentInvocation(
             id: UUID().uuidString,
             agent: session.agent,
             prompt: session.summary.map { summary in summaryCompaction.opening(prompt, after: summary) } ?? prompt,
-            session: session.handle
+            session: session.handle,
+            toolCalls: toolCalls
         )
         let result = try await logged(in: session) { try await executor.run(invocation) }
 
@@ -369,7 +376,12 @@ struct AgentService: AgentServing {
         }
 
         if let onTurnEnd = lifecycle.onTurnEnd {
-            let turn = AgentTurn(prompt: prompt, isFailed: false, text: result.text)
+            let turn = AgentTurn(
+                prompt: prompt,
+                isFailed: false,
+                text: result.text,
+                tools: result.toolEvents.map { event in ToolCall(event) }
+            )
 
             try await handlingTurn(of: session) { try await onTurnEnd(turn) }
         }
@@ -402,12 +414,12 @@ struct AgentService: AgentServing {
         let session = binding.session
 
         do {
-            return try await turn(prompt, in: session, slots: slots)
+            return try await turn(prompt, in: session, with: binding.lifecycle, slots: slots)
         } catch let lost as BackendSessionLost {
             try await restart(session, after: lost)
             try await prepare(session, with: binding.lifecycle, slots: slots)
 
-            return try await turn(prompt, in: session, slots: slots)
+            return try await turn(prompt, in: session, with: binding.lifecycle, slots: slots)
         }
     }
 
@@ -430,17 +442,21 @@ struct AgentService: AgentServing {
         with lifecycle: AgentSessionLifecycle,
         slots: any StepSlotProviding
     ) async throws {
-        try await compactIfDue(session, slots: slots)
+        try await compactIfDue(session, with: lifecycle, slots: slots)
         try await startIfDue(session, with: lifecycle)
     }
 
-    // One agent process holding a step slot, and the session's record of it.
+    // One agent process holding a step slot, between the lifecycle's tool
+    // handlers, and the session's record of it.
     private func turn(
         _ prompt: String,
         in session: AgentSession,
+        with lifecycle: AgentSessionLifecycle,
         slots: any StepSlotProviding
     ) async throws -> AgentInvocationResult {
-        let result = try await slots.withStepSlot { try await turn(prompt, in: session) }
+        let result = try await ToolEventLoop(lifecycle: lifecycle, slots: slots).run { toolCalls in
+            try await turn(prompt, in: session, toolCalls: toolCalls)
+        }
 
         session.usedAt = Date()
 
@@ -501,7 +517,11 @@ struct AgentService: AgentServing {
     // An invoke that takes up a kept conversation past its sizes compacts it
     // before the first turn. Once the invoke has a turn in it, the body's
     // turns stand on one another and the conversation is left whole.
-    private func compactIfDue(_ session: AgentSession, slots: any StepSlotProviding) async throws {
+    private func compactIfDue(
+        _ session: AgentSession,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) async throws {
         guard
             case .record(_, _, isConfirmed: false) = session.keeping,
             let reason = compactionReason(for: session)
@@ -509,19 +529,27 @@ struct AgentService: AgentServing {
             return
         }
 
-        try await compact(session, for: reason, slots: slots)
+        try await compact(session, for: reason, with: lifecycle, slots: slots)
     }
 
     private func compact(
         _ session: AgentSession,
         for reason: CompactionReason,
+        with lifecycle: AgentSessionLifecycle,
         slots: any StepSlotProviding
     ) async throws {
-        let result = try await slots.withStepSlot {
+        let result = try await ToolEventLoop(lifecycle: lifecycle, slots: slots).run { toolCalls in
             try await logged(in: session) {
-                guard let backend = session.compactingBackend else { return try await summarize(session) }
+                guard let backend = session.compactingBackend else {
+                    return try await summarize(session, toolCalls: toolCalls)
+                }
 
-                return try await executor.compact(session.handle, agent: session.agent, on: backend)
+                return try await executor.compact(
+                    session.handle,
+                    agent: session.agent,
+                    on: backend,
+                    toolCalls: toolCalls
+                )
             }
         }
 
@@ -539,14 +567,18 @@ struct AgentService: AgentServing {
 
     // Forge's own compaction. The size the summarizing turn measured is the
     // old conversation's, so the new one has none until a turn reports it.
-    private func summarize(_ session: AgentSession) async throws -> AgentInvocationResult {
+    private func summarize(
+        _ session: AgentSession,
+        toolCalls: (any ToolCallObserving)?
+    ) async throws -> AgentInvocationResult {
         let result = try await executor.run(
             AgentInvocation(
                 id: UUID().uuidString,
                 agent: session.agent,
                 prompt: summaryCompaction.request,
                 session: session.handle,
-                isSummaryRequest: true
+                isSummaryRequest: true,
+                toolCalls: toolCalls
             )
         )
 

@@ -8,14 +8,14 @@
 import Foundation
 @testable import Forge
 
-// Step slots without a limit: the work runs at once.
+// Step slots without a limit: every request is granted at once.
 struct FreeStepSlot: StepSlotProviding {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Public
-    func withStepSlot<T: Sendable>(_ body: () async throws -> T) async throws -> T {
-        try await body()
-    }
+    func acquireStepSlot() async throws {}
+
+    func releaseStepSlot() async {}
 
     // MARK: - Private
 }

@@ -38,4 +38,29 @@ enum AgentTool: Sendable, Equatable, CustomStringConvertible {
             return "mcp:\(pattern)"
         }
     }
+    
+    var kind: ToolKind {
+        switch self {
+        case .filesRead:
+            return .filesRead
+        
+        case .filesWrite:
+            return .filesWrite
+        
+        case .command:
+            return .command
+        
+        case .web:
+            return .web
+        
+        case .delegate:
+            return .delegate
+        
+        case .schedule:
+            return .schedule
+        
+        case .modelContextProtocol:
+            return .modelContextProtocol
+        }
+    }
 }

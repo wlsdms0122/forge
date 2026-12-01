@@ -116,6 +116,8 @@ struct InvokeAction: ForgeAction {
         var onContextStart: AgentSessionLifecycle.Handler?
         var onTurnStart: AgentSessionLifecycle.TurnStartHandler?
         var onTurnEnd: AgentSessionLifecycle.TurnEndHandler?
+        var onToolStart: AgentSessionLifecycle.ToolStartHandler?
+        var onToolEnd: AgentSessionLifecycle.ToolEndHandler?
 
         if let handler = closure(events["session_start"]) {
             onSessionStart = { _ = try await invocation.call(handler) }
@@ -133,11 +135,25 @@ struct InvokeAction: ForgeAction {
             onTurnEnd = { turn in _ = try await invocation.call(handler, handing: [try turn.value]) }
         }
 
+        if let handler = closure(events["tool_start"]) {
+            onToolStart = { use in
+                try toolDecision(try await invocation.call(handler, handing: [try use.value]))
+            }
+        }
+
+        if let handler = closure(events["tool_end"]) {
+            onToolEnd = { use, outcome in
+                _ = try await invocation.call(handler, handing: [try use.value, try outcome.value])
+            }
+        }
+
         return AgentSessionLifecycle(
             onSessionStart: onSessionStart,
             onContextStart: onContextStart,
             onTurnStart: onTurnStart,
-            onTurnEnd: onTurnEnd
+            onTurnEnd: onTurnEnd,
+            onToolStart: onToolStart,
+            onToolEnd: onToolEnd
         )
     }
 
@@ -145,6 +161,22 @@ struct InvokeAction: ForgeAction {
         guard case let .procedure(closure)? = value else { return nil }
 
         return closure
+    }
+
+    // null is no decision on the call.
+    private static func toolDecision(_ value: Warp.Value) throws -> ToolDecision? {
+        guard case let .struct(decision) = value else { return nil }
+
+        // A value of an enum carries its case's spelling.
+        let allow: Warp.Name = "Forge.ToolDecision.allow"
+
+        if decision.name == allow { return .allow }
+
+        guard case let .string(reason)? = decision.values.first else {
+            throw RunRefused("invoke: tool_start returned no case of \(ForgeVocabulary.toolDecisionType)")
+        }
+
+        return .deny(reason: reason)
     }
 
     // null is a session of the invoke's own.

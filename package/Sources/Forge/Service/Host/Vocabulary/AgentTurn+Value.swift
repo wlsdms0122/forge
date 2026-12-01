@@ -16,7 +16,8 @@ extension AgentTurn {
                 [
                     (name: "prompt", value: .string(prompt)),
                     (name: "failed", value: .bool(isFailed)),
-                    (name: "text", value: .string(text))
+                    (name: "text", value: .string(text)),
+                    (name: "tools", value: .array(try tools.map { call in try call.value }))
                 ],
                 named: ForgeVocabulary.turnType
             )
