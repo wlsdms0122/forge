@@ -63,21 +63,21 @@ package actor Server {
         let jobDirectoryLocal = config.stateDirectory.appendingPathComponent("jobs")
         let jobStoreLocal = JobStore(directory: jobDirectoryLocal)
         
-        var preHooks: [any PreHook] = []
-        var postHooks: [any PostHook] = []
-        var errorHooks: [any ErrorHook] = []
+        var preInterceptors: [any PreInterceptor] = []
+        var postInterceptors: [any PostInterceptor] = []
+        var errorInterceptors: [any ErrorInterceptor] = []
         
-        let logging = LoggingHook()
+        let logging = LoggingInterceptor()
         
-        if config.hooks.logging { preHooks.append(logging) }
-        if config.hooks.logging { postHooks.append(logging) }
-        if config.hooks.logging { errorHooks.append(logging) }
+        if config.interceptors.logging { preInterceptors.append(logging) }
+        if config.interceptors.logging { postInterceptors.append(logging) }
+        if config.interceptors.logging { errorInterceptors.append(logging) }
         
         let executor = AgentExecutor(
             backends: backends,
-            preHooks: preHooks,
-            postHooks: postHooks,
-            errorHooks: errorHooks
+            preInterceptors: preInterceptors,
+            postInterceptors: postInterceptors,
+            errorInterceptors: errorInterceptors
         )
         let scheduleStore = ScheduleStore(
             directory: config.stateDirectory.appendingPathComponent("schedule"),

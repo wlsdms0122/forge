@@ -18,7 +18,7 @@ enum ConfigLoader {
         var logJSONL: String?
         var errorLog: String?
         var logMaximumBytes: Int?
-        var hooks: PartialHooks = PartialHooks()
+        var interceptors: PartialInterceptors = PartialInterceptors()
         var pool: PartialPool = PartialPool()
         var session: PartialSession = PartialSession()
         
@@ -27,7 +27,7 @@ enum ConfigLoader {
         // MARK: - Private
     }
     
-    struct PartialHooks {
+    struct PartialInterceptors {
         // MARK: - Property
         var logging: Bool?
         
@@ -236,9 +236,9 @@ enum ConfigLoader {
         
         entries.append(
             .init(
-                key: "hooks.logging",
-                value: String(config.hooks.logging),
-                source: fromFile.hooks.logging != nil ? .toml : .builtin
+                key: "interceptors.logging",
+                value: String(config.interceptors.logging),
+                source: fromFile.interceptors.logging != nil ? .toml : .builtin
             )
         )
         
@@ -348,7 +348,7 @@ enum ConfigLoader {
         
         var partial = PartialConfig()
         
-        try file.admit(["directory", "log", "hooks", "pool", "session", "provider", "service"])
+        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "service"])
         
         if let directory = try file.table("directory") {
             try directory.admit(["working", "policy"])
@@ -365,10 +365,10 @@ enum ConfigLoader {
             partial.logMaximumBytes = try log.int("maximum_bytes")
         }
         
-        if let hooks = try file.table("hooks") {
-            try hooks.admit(["logging"])
+        if let interceptors = try file.table("interceptors") {
+            try interceptors.admit(["logging"])
             
-            partial.hooks.logging = try hooks.bool("logging")
+            partial.interceptors.logging = try interceptors.bool("logging")
         }
         
         if let pool = try file.table("pool") {
@@ -446,9 +446,9 @@ enum ConfigLoader {
         let workingDirectory = directory("FORGE_WORKING_DIRECTORY", file.workingDirectory, "document")
         let policyDirectory = directory("FORGE_POLICY_DIRECTORY", file.policyDirectory, "policy")
         
-        let defaultHooks = ForgeConfig.HookToggles()
-        let hooks = ForgeConfig.HookToggles(
-            logging: file.hooks.logging ?? defaultHooks.logging
+        let defaultInterceptors = ForgeConfig.InterceptorToggles()
+        let interceptors = ForgeConfig.InterceptorToggles(
+            logging: file.interceptors.logging ?? defaultInterceptors.logging
         )
         
         let defaultPool = ForgeConfig.PoolConfig()
@@ -548,7 +548,7 @@ enum ConfigLoader {
             workingDirectory: workingDirectory,
             policyDirectory: policyDirectory,
             services: services,
-            hooks: hooks,
+            interceptors: interceptors,
             pool: pool,
             session: session
         )

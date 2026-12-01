@@ -1,5 +1,5 @@
 //
-//  LoggingHook.swift
+//  LoggingInterceptor.swift
 //  Forge
 //
 //  Created by JSilver on 8/8/26.
@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct LoggingHook: PreHook, PostHook, ErrorHook {
+struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
     // MARK: - Property
     private static let category = "hook.logging"
     private static let userPreviewLimit = 2000
