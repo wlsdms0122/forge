@@ -74,7 +74,7 @@ struct ServeCommand: AsyncParsableCommand {
                         command (argv) · working_directory · environment · auto_spawn · log_file ·
                         restart_backoff_initial_milliseconds · restart_backoff_maximum_milliseconds · restart_crash_loop_limit.
                         A block without `command` is skipped with a warning.
-                [hooks] logging (default true).
+                [interceptors] logging (default true).
                 A key outside this schema, or a value of another type than its
                 key takes, fails serve (and `service reload`) naming the table.
                 Inspect the resolved values + their source with `forge status`.
