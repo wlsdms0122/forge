@@ -106,11 +106,11 @@ struct LogTests {
     @Test("Even when the backend fails, the agent's model remains in agent.error", .exclusive(.logSink))
     func failedInvocationLogsAgentModel() async throws {
         // Given
-        let logging = LoggingHook()
+        let logging = LoggingInterceptor()
         let executor = AgentExecutor(
             backends: BackendRegistry(["local": OfflineBackend()]),
-            preHooks: [logging],
-            errorHooks: [logging])
+            preInterceptors: [logging],
+            errorInterceptors: [logging])
         let invocation = AgentInvocation(
             id: "translated-failure",
             agent: try Agent(model: "local:qwen3:8b"),
