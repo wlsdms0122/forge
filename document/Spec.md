@@ -129,7 +129,7 @@ is refused before the text is read, and no catch takes it.
 
 ### `Forge.invoke`
 
-`invoke(model: String?, allowed: Array<Any>?, env_extra: Dictionary<String, String>, cwd: String?, permission_mode: String?, share_session: Bool, session: String?, on_session_start: (() throws -> Null)?, on_context_start: (() throws -> Null)?, compact: Forge.Compaction, compact_mode: Forge.CompactionMode, timeout: Double?, body: () throws -> some Result) -> some Result`,
+`invoke(model: String?, allowed: Array<Any>?, env_extra: Dictionary<String, String>, cwd: String?, permission_mode: String?, share_session: Bool, session: String?, on: Forge.Events?, compact: Forge.Compaction, compact_mode: Forge.CompactionMode, timeout: Double?, body: () throws -> some Result) -> some Result`,
 failing anything. `env_extra` defaults to an empty dictionary, `share_session` to
 `false`, and `compact` and `compact_mode` to their `auto`.
 
@@ -179,28 +179,9 @@ with the `invoke` that opened it. A name is path components of
   conversation in the session's record.
 - `session` with `share_session: true` is refused.
 
-A session's life has two events the body of an `invoke` cannot see, and an
-`invoke` may bring a closure, a hook, for each. The daemon calls a hook
-inside the session, before a turn, once its event has happened and no hook
-has run for it since.
-
-- `on_session_start`: the backend opened the session. The session is new,
-  with a name or without, or the conversation a kept one named was gone and
-  it started over.
-- `on_context_start`: the conversation holds none of the context the hook
-  builds, what the agent must have read or done before the turns of a body
-  mean anything to it. The session started, or the conversation was
-  compacted, by the daemon or by a turn.
-
-Where both are due `on_session_start` runs first. A kept session whose hooks
-ran does not run them again on the next `invoke`, so a workflow writes them
-once and does not ask whether the session is new. The hooks are the
-`invoke`'s, not the session's. An `invoke` without one for an event sends its
-turns as they are and leaves the event due, and the next `invoke` that
-brings one runs it. An `invoke` that joins a session an `invoke` around it
-holds uses that one's hooks where it brings none of its own. A hook that
-fails fails the turn it ran before, and its event stays due. The turns a
-hook sends call for no hook.
+`on` is the handlers the `invoke` brings for the events of its session and
+of the turns its body sends, a `Forge.Events` that `events` makes. Left out,
+the `invoke` brings none.
 
 A conversation grows with every turn, and each turn reads all of it. As an
 `invoke` takes up a kept session, before its first turn, the daemon compacts
@@ -229,7 +210,7 @@ none. Forge's works on any backend: a turn asks the conversation for a
 summary of itself (with the prompt the binary ships, or the one
 `[session] compaction_prompt` names), the session opens a new conversation on its backend, and
 the first turn that goes into it opens with the summary. The session, its
-name and its record stay as they were; `on_session_start` is not due again.
+name and its record stay as they were; `session_start` is not due again.
 `compact_mode` says whose compaction the session takes, a case of the enum
 `Forge.CompactionMode`: `{ case: auto }` (the default) the backend's own
 where it has one and Forge's where it has none, `{ case: provider }` the
@@ -259,6 +240,67 @@ for is not dropped.
         body: { closure: { returns: String, result: { agent: hello } } }
 ```
 
+### `Forge.events`
+
+`events(session_start: (() throws -> Null)?, context_start: (() throws -> Null)?, turn_start: ((String) throws -> Null)?, turn_end: ((Forge.Turn) throws -> Null)?) -> Forge.Events`,
+const.
+
+A session's life has events, and an `invoke` may bring a closure, a handler,
+for each under `on`. `events` makes the `Forge.Events` that `on` takes from
+the handlers it is handed, each under its event's name and each left out
+where the `invoke` has none for it.
+
+```yaml
+on:
+  call:
+    procedure: events
+    arguments:
+      context_start: { closure: { body: [ { let: booted, value: { agent: boot } } ] } }
+```
+
+The handlers are the `invoke`'s, not the session's. An `invoke` that joins a
+session an `invoke` around it holds uses that one's handler for an event
+where it brings none of its own.
+
+Forge sends a session its turns, so the events of the session and of a turn
+are Forge's own. Their handlers run steps as a body does, and an `agent` in
+one is a turn of the session. The turns a handler sends call for no handler
+of a turn's events.
+
+Two events are the session's, and the body of an `invoke` cannot see them.
+The daemon calls the handler of one inside the session, before a turn, once
+the event has happened and no handler has run for it since.
+
+- `session_start`: the backend opened the session. The session is new, with
+  a name or without, or the conversation a kept one named was gone and it
+  started over.
+- `context_start`: the conversation holds none of the context the handler
+  builds, what the agent must have read or done before the turns of a body
+  mean anything to it. The session started, or the conversation was
+  compacted, by the daemon or by a turn.
+
+Where both are due `session_start` runs first. A kept session whose handlers
+ran does not run them again on the next `invoke`, so a workflow writes them
+once and does not ask whether the session is new. An `invoke` without a
+handler for one of the two sends its turns as they are and leaves the event
+due, and the next `invoke` that brings one runs it. A handler that fails
+fails the turn it ran before, and its event stays due.
+
+Two events are each turn's, and their handlers run for every turn the body
+sends.
+
+- `turn_start`: the turn is about to go, after the compaction and the
+  session's handlers that were due before it. It is handed the turn's prompt.
+  One that fails fails the turn before it goes, and the turn ends as a
+  failed one.
+- `turn_end`: the turn is over. Every turn `turn_start` came for has it,
+  failed or not. It is handed a `Forge.Turn`: `prompt`; `failed`, `true`
+  where the turn failed; and `text`, what the turn returned, or the
+  failure's message. The `agent` step of a failed turn fails as the
+  turn did, whatever its handler does; a handler that fails there is logged
+  as `session.handler_failed`. One that fails after a turn that returned
+  fails the `agent` step, and the turn stays in the conversation.
+
 ### `Forge.agent`
 
 `agent(prompt: String) -> String`, failing `nonzero_exit`.
@@ -280,7 +322,7 @@ turns of one `invoke`. `true` once the
 conversation was compacted, and `false` where there was none to compact: no
 turn has gone into the session yet. Outside a session it is refused. The
 compaction is logged as `session.compacted` with the reason `requested`, and
-`on_context_start` is due after it as after any compaction.
+`context_start` is due after it as after any compaction.
 
 ### `Forge.dispatch`
 

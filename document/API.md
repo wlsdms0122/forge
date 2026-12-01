@@ -957,9 +957,9 @@ it up (`"auto"`, `"none"` or a size in tokens), `compact_mode` whose compaction
 shrinks it (`"auto"`, `"provider"` or `"builtin"`),
 and `compactions` how many times the conversation was compacted, by the
 daemon or by a turn. `needs_session_start` is whether the
-session started and no `invoke`'s `on_session_start` has run since, and
+session started and no `invoke`'s `session_start` handler has run since, and
 `needs_context_start` whether the conversation holds no context an
-`on_context_start` built: the session started or was compacted since one ran. `summary` is what
+`context_start` handler built: the session started or was compacted since one ran. `summary` is what
 Forge's compaction left of the conversation it replaced, present until a turn
 has opened the new one with it. `held` is whether an `invoke` holds the session now, and
 `waiting` how many wait behind it.
