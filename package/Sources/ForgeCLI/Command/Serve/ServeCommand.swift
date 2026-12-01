@@ -51,7 +51,7 @@ struct ServeCommand: AsyncParsableCommand {
                         not configurable.)
                 [log]   jsonl · error · maximum_bytes (default 50 MiB). Default under
                         `<instanceHome>/log`.
-                [pool]  maximum_concurrent_steps (default 4): leaf-step concurrency cap.
+                [pool]  maximum_concurrent_steps (default 10): leaf-step concurrency cap.
                         maximum_active_runs (default 256): concurrent registered-run cap.
                 [session]  context_limit (default 250000): the conversation size, in
                         tokens, past which a session is compacted before its next turn.

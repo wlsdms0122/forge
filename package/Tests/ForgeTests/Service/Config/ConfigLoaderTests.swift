@@ -53,11 +53,11 @@ struct ConfigLoaderTests {
         let configuration = ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
 
         // Then
-        #expect(configuration.pool.maximumConcurrentSteps == 4, "an invalid toml value (0) must fall through to the builtin default")
+        #expect(configuration.pool.maximumConcurrentSteps == 10, "an invalid toml value (0) must fall through to the builtin default")
         let report = try ConfigLoader.loadWithSources(configPath: url.path, instanceHome: home, environment: [:])
         let entry = try #require(report.entries.first { entry in entry.key == "pool.maximum_concurrent_steps" })
         #expect(entry.source.label == "default", "invalid toml must not be falsely reported as source=toml")
-        #expect(entry.value == "4", "the report value must match the actual build value (4) so daemon.status/workflow.list_active do not diverge")
+        #expect(entry.value == "10", "the report value must match the actual build value (10) so daemon.status/workflow.list_active do not diverge")
     }
     
     @Test("The session sizes are read from the file, and stand at their defaults where it is silent")
