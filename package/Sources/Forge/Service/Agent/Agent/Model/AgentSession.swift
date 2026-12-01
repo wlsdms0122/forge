@@ -32,10 +32,12 @@ final class AgentSession: @unchecked Sendable {
     var contextTokens: Int?
     // When the session's last turn ended; nil before its first.
     var usedAt: Date?
-    // The events that happened and no invoke's hook has run for yet.
+    // The events that happened and no invoke's handler has run for yet.
     var due: Set<AgentSessionEvent>
-    // The event whose hook is running; its own turns go out without a hook.
+    // The event whose handler is running; its own turns go out without one.
     var running: AgentSessionEvent?
+    // A handler of a turn's event is running; its own turns call for none.
+    var isRunningTurnHandler = false
     // What Forge's compaction left of the conversation it replaced; the first
     // turn of the one in its place opens with it.
     var summary: String?

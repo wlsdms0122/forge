@@ -21,8 +21,7 @@ struct InvokeAction: ForgeAction {
         case permissionMode
         case shareSession
         case session
-        case onSessionStart
-        case onContextStart
+        case on
         case compact
         case compactMode
         case timeout
@@ -52,17 +51,8 @@ struct InvokeAction: ForgeAction {
             case .session:
                 Parameter(name: "session", type: .optional(.string))
 
-            case .onSessionStart:
-                Parameter(
-                    name: "on_session_start",
-                    type: .optional(.procedure(ProcedureType(returns: .null, failing: .anything)))
-                )
-
-            case .onContextStart:
-                Parameter(
-                    name: "on_context_start",
-                    type: .optional(.procedure(ProcedureType(returns: .null, failing: .anything)))
-                )
+            case .on:
+                Parameter(name: "on", type: .optional(.named(ForgeVocabulary.eventsType)))
 
             case .compact:
                 Parameter(name: "compact", type: .named(ForgeVocabulary.compactionType))
@@ -118,10 +108,7 @@ struct InvokeAction: ForgeAction {
             throw RunRefused("invoke: session and share_session: true cannot be given together")
         }
 
-        let lifecycle = AgentSessionLifecycle(
-            onSessionStart: Self.hook(.onSessionStart, of: invocation),
-            onContextStart: Self.hook(.onContextStart, of: invocation)
-        )
+        let lifecycle = Self.lifecycle(of: invocation)
 
         return try await Deadline(seconds: ValueBridge.number(invocation[.timeout])).run {
             try await environment.capabilities.agent.withSession(settings, lifecycle: lifecycle) {
@@ -131,13 +118,43 @@ struct InvokeAction: ForgeAction {
     }
 
     // MARK: - Private
-    private static func hook(
-        _ parameter: Parameters,
-        of invocation: Invocation<Self>
-    ) -> AgentSessionLifecycle.Hook? {
-        guard case let .procedure(procedure) = invocation[parameter] else { return nil }
+    // The handlers `on` holds, each under its event's name.
+    private static func lifecycle(of invocation: Invocation<Self>) -> AgentSessionLifecycle {
+        guard case let .struct(events) = invocation[.on] else { return AgentSessionLifecycle() }
 
-        return { _ = try await invocation.call(procedure) }
+        var onSessionStart: AgentSessionLifecycle.Handler?
+        var onContextStart: AgentSessionLifecycle.Handler?
+        var onTurnStart: AgentSessionLifecycle.TurnStartHandler?
+        var onTurnEnd: AgentSessionLifecycle.TurnEndHandler?
+
+        if let handler = closure(events["session_start"]) {
+            onSessionStart = { _ = try await invocation.call(handler) }
+        }
+
+        if let handler = closure(events["context_start"]) {
+            onContextStart = { _ = try await invocation.call(handler) }
+        }
+
+        if let handler = closure(events["turn_start"]) {
+            onTurnStart = { prompt in _ = try await invocation.call(handler, handing: [.string(prompt)]) }
+        }
+
+        if let handler = closure(events["turn_end"]) {
+            onTurnEnd = { turn in _ = try await invocation.call(handler, handing: [try turn.value]) }
+        }
+
+        return AgentSessionLifecycle(
+            onSessionStart: onSessionStart,
+            onContextStart: onContextStart,
+            onTurnStart: onTurnStart,
+            onTurnEnd: onTurnEnd
+        )
+    }
+
+    private static func closure(_ value: Warp.Value?) -> Closure? {
+        guard case let .procedure(closure)? = value else { return nil }
+
+        return closure
     }
 
     private static func compaction(_ value: Warp.Value) throws -> CompactionPolicy {

@@ -45,9 +45,9 @@ struct SessionRecord: Sendable, Equatable, Codable {
     let compactMode: CompactionMode
     // How many times the daemon has compacted the conversation.
     var compactions: Int
-    // Whether the session started and no invoke's `on_session_start` has run since.
+    // Whether the session started and no invoke's `session_start` handler has run since.
     var needsSessionStart: Bool
-    // Whether the conversation holds no context an `on_context_start` built.
+    // Whether the conversation holds no context a `context_start` handler built.
     var needsContextStart: Bool
     // What Forge's compaction left of the conversation it replaced, until a
     // turn of the one in its place has opened with it.
