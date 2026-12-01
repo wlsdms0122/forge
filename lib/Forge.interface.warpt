@@ -1,0 +1,30 @@
+(interface "0.1")
+
+(enum Forge.Compaction
+  (case auto)
+  (case limit (field tokens Int))
+  (case none))
+
+(enum Forge.CompactionMode
+  (case auto)
+  (case builtin)
+  (case provider))
+
+(struct Forge.Events
+  (field context_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
+  (field session_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
+  (field turn_end (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null))))
+  (field turn_start (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
+
+(struct Forge.Origin
+  (field id (optional String))
+  (field kind String))
+
+(struct Forge.Run
+  (field root_id String)
+  (field run_id String))
+
+(struct Forge.Turn
+  (field failed Bool)
+  (field prompt String)
+  (field text String))

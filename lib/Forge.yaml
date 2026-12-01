@@ -49,8 +49,7 @@ procedures:
       - permission_mode: { type: String?, hint: "bypass, safe or restrict, the backend's own where left out" }
       - share_session: { type: Bool, default: false, hint: "reuse the session of an enclosing invoke where there is one" }
       - session: { type: String?, hint: "the name of a session kept past this invoke, made where there is none; left out, the session ends with the invoke" }
-      - on_session_start: { type: "(() throws -> Null)?", hint: "run inside the session before a turn once the backend has opened it: the session is new, or the conversation a kept one named was gone" }
-      - on_context_start: { type: "(() throws -> Null)?", hint: "what builds the session's context; run inside the session before a turn whenever the conversation holds none of it: the session started, or was compacted since this last ran" }
+      - on: { type: Forge.Events?, hint: "the handlers of the session's and its turns' events, made by events; none where left out" }
       - compact: { type: Forge.Compaction, default: { case: auto }, hint: "when the daemon compacts a kept session as an invoke takes it up: auto past the daemon's sizes, none never, limit past its tokens; the session's own where it already exists" }
       - compact_mode: { type: Forge.CompactionMode, default: { case: auto }, hint: "whose compaction shrinks the conversation: auto the provider's own where it has one and Forge's where it has none, provider the provider's own, builtin Forge's, which has the conversation summarize itself and opens a new one with the summary; the session's own where it already exists" }
       - timeout: { type: Double?, hint: "seconds before the invoke fails with timeout, the wait for a held session counted" }
@@ -60,7 +59,22 @@ procedures:
     result:
       call:
         procedure: Forge.Native.invoke
-        arguments: [ { ref: model }, { ref: allowed }, { ref: env_extra }, { ref: cwd }, { ref: permission_mode }, { ref: share_session }, { ref: session }, { ref: on_session_start }, { ref: on_context_start }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
+        arguments: [ { ref: model }, { ref: allowed }, { ref: env_extra }, { ref: cwd }, { ref: permission_mode }, { ref: share_session }, { ref: session }, { ref: on }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
+
+  events:
+    description: The handlers an invoke brings for the events of its session and of the turns it sends, each under its event's name and none for an event left out.
+    access: public
+    const: true
+    parameters:
+      - session_start: { type: "(() throws -> Null)?", hint: "run inside the session before a turn once the backend has opened it: the session is new, or the conversation a kept one named was gone" }
+      - context_start: { type: "(() throws -> Null)?", hint: "what builds the session's context; run inside the session before a turn whenever the conversation holds none of it: the session started, or was compacted since this last ran" }
+      - turn_start: { type: "((String) throws -> Null)?", hint: "run before each turn the body sends, handed its prompt" }
+      - turn_end: { type: "((Forge.Turn) throws -> Null)?", hint: "run after each turn the body sends, returned or failed, handed the turn" }
+    returns: Forge.Events
+    result:
+      call:
+        procedure: Forge.Native.events
+        arguments: [ { ref: session_start }, { ref: context_start }, { ref: turn_start }, { ref: turn_end } ]
 
   agent:
     description: One prompt turn in the session the enclosing invoke opened, holding a step slot, and the reply.

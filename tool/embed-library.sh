@@ -1,7 +1,8 @@
 #!/bin/bash
-# Writes `lib/Forge.yaml`, Forge's library, and `lib/Native.interface.warpt`,
-# the declarations of the native verbs it is written over, into a Swift
-# source, so the grammar a workflow uses arrives with the binary rather than
+# Writes `lib/Forge.yaml`, Forge's library, `lib/Forge.interface.warpt`, the
+# declarations of the types its verbs take and return, and
+# `lib/Native.interface.warpt`, the declarations of the native verbs it is
+# written over, into a Swift source, so the grammar a workflow uses arrives with the binary rather than
 # off a disk the daemon may not have. `lib/Compaction.prompt.md`, the prompt
 # that asks a conversation for its summary, goes into a source of its own.
 #
@@ -12,6 +13,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 library="$root/lib/Forge.yaml"
+types="$root/lib/Forge.interface.warpt"
 interface="$root/lib/Native.interface.warpt"
 written="$root/package/Sources/Forge/Service/Host/Vocabulary/Library.swift"
 
@@ -31,10 +33,12 @@ literal() {
     echo ""
     echo "import Foundation"
     echo ""
-    echo "// The texts of \`lib/Forge.yaml\` and \`lib/Native.interface.warpt\`, as they"
-    echo "// stand in the repository."
+    echo "// The texts of \`lib/Forge.yaml\`, \`lib/Forge.interface.warpt\` and"
+    echo "// \`lib/Native.interface.warpt\`, as they stand in the repository."
     echo "enum Library {"
     literal text "$library"
+    echo ""
+    literal typeInterface "$types"
     echo ""
     literal nativeInterface "$interface"
     echo "}"

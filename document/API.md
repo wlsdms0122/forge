@@ -102,7 +102,7 @@ its kind does not read skips the provider as a missing one does.
 | `[session]` `compaction_prompt` | the one the binary ships | a file holding the prompt Forge's own compaction asks a conversation for its summary with; a relative path resolves against the toml's directory, and a file that does not read or holds nothing stops `serve` as it starts |
 | `[provider.<name>]` `kind` (+ settings) | one `claude` (claude-cli) | backend instances. `kind` = `claude-cli` \| `codex-cli` \| `openai-compat`. CLI kinds accept `executable` (default: the CLI's name on `PATH`); `openai-compat` requires `endpoint`, the base URL, and an Agent reference without a model leaves the choice to the endpoint. A provider without a known `kind` or a required setting, or with a setting its kind does not read, is skipped with a warning on stderr. Declaring any drops the built-in claude default, so list it explicitly alongside others. API keys via `FORGE_PROVIDER_<NAME>_API_KEY` env only. |
 | `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. A block without `command` is skipped with a warning on stderr. See CONFIG SCHEMA in `forge serve --help` |
-| `[hooks]` `logging` | `true` | log each agent invocation (request, response, error) to the forge log |
+| `[interceptors]` `logging` | `true` | log each agent invocation (request, response, error) to the forge log |
 
 The socket is not a config key; it lives at `<instanceHome>/forged.sock`
 (see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's
@@ -957,9 +957,9 @@ it up (`"auto"`, `"none"` or a size in tokens), `compact_mode` whose compaction
 shrinks it (`"auto"`, `"provider"` or `"builtin"`),
 and `compactions` how many times the conversation was compacted, by the
 daemon or by a turn. `needs_session_start` is whether the
-session started and no `invoke`'s `on_session_start` has run since, and
+session started and no `invoke`'s `session_start` handler has run since, and
 `needs_context_start` whether the conversation holds no context an
-`on_context_start` built: the session started or was compacted since one ran. `summary` is what
+`context_start` handler built: the session started or was compacted since one ran. `summary` is what
 Forge's compaction left of the conversation it replaced, present until a turn
 has opened the new one with it. `held` is whether an `invoke` holds the session now, and
 `waiting` how many wait behind it.

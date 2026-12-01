@@ -90,6 +90,9 @@ struct EffectActionTests {
     private struct MockAgent: AgentServing {
         // MARK: - Property
         @TaskLocal private static var sessionOpen = false
+        // The handlers of the invoke around the current task, and whether one is running.
+        @TaskLocal private static var lifecycle = AgentSessionLifecycle()
+        @TaskLocal private static var isHandling = false
     
         let recorder: Recorder
         let reply: String
@@ -113,10 +116,12 @@ struct EffectActionTests {
             await recorder.recordSession(settings)
     
             return try await Self.$sessionOpen.withValue(true) {
-                try await lifecycle.onSessionStart?()
-                try await lifecycle.onContextStart?()
+                try await Self.$isHandling.withValue(true) {
+                    try await lifecycle.onSessionStart?()
+                    try await lifecycle.onContextStart?()
+                }
     
-                return try await body()
+                return try await Self.$lifecycle.withValue(lifecycle) { try await body() }
             }
         }
     
@@ -129,10 +134,17 @@ struct EffectActionTests {
                 throw RunRefused("agent step has no active session — run it inside invoke")
             }
     
+            let lifecycle = Self.isHandling ? AgentSessionLifecycle() : Self.lifecycle
+    
+            try await Self.$isHandling.withValue(true) { try await lifecycle.onTurnStart?(prompt) }
             await recorder.recordPrompt(prompt)
     
             if let exitCode {
                 throw BackendNonzeroExit("agent backend exited \(exitCode)", exitCode: exitCode)
+            }
+    
+            try await Self.$isHandling.withValue(true) {
+                try await lifecycle.onTurnEnd?(AgentTurn(prompt: prompt, isFailed: false, text: reply))
             }
     
             return reply
@@ -495,6 +507,49 @@ struct EffectActionTests {
         #expect(session.cwd == nil)
         #expect(session.envExtra == [:])
         #expect(session.shareSession == false)
+    }
+
+    @Test("invoke hands the session the handlers events made, each called with what its event hands it")
+    func invokeHandsItsSessionTheHandlersOfItsEvents() async throws {
+        // Given
+        let harness = Harness()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    session_start: { closure: { body: [ { let: greeted, value: { agent: greet } } ] } }
+                    turn_start:
+                      closure:
+                        parameters: [ prompt: String ]
+                        body:
+                          - let: noted
+                            value: { agent: { format: "before ${prompt}", with: { prompt: { ref: prompt } } } }
+                    turn_end:
+                      closure:
+                        parameters: [ turn: Forge.Turn ]
+                        body:
+                          - let: noted
+                            value:
+                              agent:
+                                format: "after ${prompt}: ${text}"
+                                with: { prompt: { ref: turn.prompt }, text: { ref: turn.text } }
+              body: { closure: { returns: String, result: { agent: hello } } }
+        """)
+        let sut = try harness.executor(agentReply: "sure!")
+
+        // When
+        let returned = try await sut.run(spec)
+
+        // Then
+        #expect(returned == .string("sure!"))
+        #expect(await harness.recorder.prompts == ["greet", "before hello", "hello", "after hello: sure!"])
     }
 
     @Test("a turn the backend ends nonzero fails with nonzero_exit, as agent declares, and a catch around agent takes it")

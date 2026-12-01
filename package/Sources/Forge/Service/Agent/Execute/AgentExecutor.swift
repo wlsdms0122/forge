@@ -10,21 +10,21 @@ import Foundation
 struct AgentExecutor: Sendable {
     // MARK: - Property
     let backends: BackendRegistry
-    let preHooks: [any PreHook]
-    let postHooks: [any PostHook]
-    let errorHooks: [any ErrorHook]
+    let preInterceptors: [any PreInterceptor]
+    let postInterceptors: [any PostInterceptor]
+    let errorInterceptors: [any ErrorInterceptor]
     
     // MARK: - Initializer
     init(
         backends: BackendRegistry,
-        preHooks: [any PreHook] = [],
-        postHooks: [any PostHook] = [],
-        errorHooks: [any ErrorHook] = []
+        preInterceptors: [any PreInterceptor] = [],
+        postInterceptors: [any PostInterceptor] = [],
+        errorInterceptors: [any ErrorInterceptor] = []
     ) {
         self.backends = backends
-        self.preHooks = preHooks
-        self.postHooks = postHooks
-        self.errorHooks = errorHooks
+        self.preInterceptors = preInterceptors
+        self.postInterceptors = postInterceptors
+        self.errorInterceptors = errorInterceptors
     }
     
     // MARK: - Public
@@ -57,29 +57,29 @@ struct AgentExecutor: Sendable {
         var invocation = original
         
         do {
-            for hook in preHooks {
-                invocation = try await hook.before(invocation)
+            for interceptor in preInterceptors {
+                invocation = try await interceptor.before(invocation)
             }
             
             let backend = try backends.resolve(provider: invocation.agent.provider)
             let response = try await backend.invoke(invocation)
             
-            for hook in postHooks {
-                await hook.after(invocation, response)
+            for interceptor in postInterceptors {
+                await interceptor.after(invocation, response)
             }
             
             return response
         } catch {
-            for hook in errorHooks {
-                let action = await hook.onError(invocation, error)
+            for interceptor in errorInterceptors {
+                let action = await interceptor.onError(invocation, error)
                 
                 switch action {
                 case .propagate:
                     continue
                 
                 case .substitute(let response):
-                    for postHook in postHooks {
-                        await postHook.after(invocation, response)
+                    for postInterceptor in postInterceptors {
+                        await postInterceptor.after(invocation, response)
                     }
                     
                     return response

@@ -10,7 +10,7 @@ import Foundation
 // The shell-invocation log schema and its one writer.
 enum ShellLog {
     // MARK: - Property
-    private static let category = "hook.logging"
+    private static let category = "shell"
     private static let stdoutPreviewLimit = 2000
     private static let stderrPreviewLimit = 500
 

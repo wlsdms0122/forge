@@ -54,7 +54,7 @@ struct AgentServiceLifecycleTests {
         #expect(try await SessionStore(directory: directory).record(name)?.needsContextStart == false)
     }
     
-    @Test("a session an invoke without a context start hook used stays in need of one")
+    @Test("a session an invoke without a context start handler used stays in need of one")
     func sessionUsedWithoutASetupStaysInNeedOfOne() async throws {
         // Given
         let directory = try temporary.make("later")
@@ -133,7 +133,7 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,two"))
     }
     
-    @Test("a context start hook that fails leaves the session in need of one")
+    @Test("a context start handler that fails leaves the session in need of one")
     func failedSetupLeavesTheSessionInNeedOfOne() async throws {
         // Given
         let directory = try temporary.make("failed")
@@ -163,7 +163,7 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("half,boot,one"))
     }
     
-    @Test("an invoke that joins a session runs the hooks of the invoke that holds it")
+    @Test("an invoke that joins a session runs the handlers of the invoke that holds it")
     func joiningInvokeInheritsTheSetup() async throws {
         // Given
         let sut = Self.agent(TranscriptBackend(overflowingPrompt: "one"), try temporary.make("joined"))
@@ -181,7 +181,7 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,one,boot,two"))
     }
     
-    @Test("an invoke that joins a session with a hook of its own runs that one")
+    @Test("an invoke that joins a session with a handler of its own runs that one")
     func joiningInvokeBringsItsOwnSetup() async throws {
         // Given
         let sut = Self.agent(TranscriptBackend(overflowingPrompt: "one"), try temporary.make("own"))
@@ -202,7 +202,7 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,one,reboot,two"))
     }
     
-    @Test("a hook runs holding no step slot, and its turns and a compaction each take one")
+    @Test("a handler runs holding no step slot, and its turns and a compaction each take one")
     func setupRunsHoldingNoStepSlot() async throws {
         // Given
         let sut = Self.agent(TranscriptBackend(), try temporary.make("slot"), contextLimit: 1500)
@@ -225,7 +225,7 @@ struct AgentServiceLifecycleTests {
         #expect(slots.taken == 5)
     }
     
-    @Test("a compaction during a context start hook leaves the session in need of another")
+    @Test("a compaction during a context start handler leaves the session in need of another")
     func compactionDuringASetupLeavesTheSessionInNeedOfAnother() async throws {
         // Given
         let sut = Self.agent(TranscriptBackend(overflowingPrompt: "boot"), try temporary.make("during"))
@@ -241,7 +241,7 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,one,boot,two"))
     }
     
-    @Test("an invoke that names a session held around another session inherits its hooks")
+    @Test("an invoke that names a session held around another session inherits its handlers")
     func invokeNamingASessionHeldAroundAnotherInheritsItsSetup() async throws {
         // Given
         let sut = Self.agent(TranscriptBackend(), try temporary.make("around"))
@@ -260,7 +260,7 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,one"))
     }
     
-    @Test("a context start hook that finds the conversation gone builds its context once, in the new one")
+    @Test("a context start handler that finds the conversation gone builds its context once, in the new one")
     func setupThatFindsTheConversationGoneRunsOnce() async throws {
         // Given
         let backend = TranscriptBackend()
@@ -281,7 +281,7 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,one,two"))
     }
     
-    @Test("a hook that ran stays on record when the turn after it fails")
+    @Test("a handler that ran stays on record when the turn after it fails")
     func finishedSetupStaysOnRecordWhenTheTurnFails() async throws {
         // Given
         let directory = try temporary.make("turnfails")
@@ -292,7 +292,7 @@ struct AgentServiceLifecycleTests {
         // When
         await #expect(throws: SingleStepSlot.Taken.self) {
             _ = try await sut.withSession(AgentSessionSettings(session: name), lifecycle: Self.boot(sut)) {
-                // The turn asks for a slot already taken, so it fails after its hook ran.
+                // The turn asks for a slot already taken, so it fails after its handler ran.
                 try await slots.withStepSlot {
                     .string(try await sut.send(prompt: "one", slots: slots))
                 }
@@ -368,8 +368,8 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("greet,boot,two"))
     }
     
-    @Test("a session an invoke without a session start hook used stays in need of one")
-    func sessionWithoutASessionStartHookStaysInNeedOfOne() async throws {
+    @Test("a session an invoke without a session start handler used stays in need of one")
+    func sessionWithoutASessionStartHandlerStaysInNeedOfOne() async throws {
         // Given
         let directory = try temporary.make("session-unstarted")
         let sut = Self.agent(TranscriptBackend(), directory)
@@ -392,8 +392,8 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,one,greet,two"))
     }
     
-    @Test("a session start hook that fails leaves the session in need of one")
-    func sessionStartHookThatFailsLeavesTheSessionInNeedOfOne() async throws {
+    @Test("a session start handler that fails leaves the session in need of one")
+    func sessionStartHandlerThatFailsLeavesTheSessionInNeedOfOne() async throws {
         // Given
         let directory = try temporary.make("session-failed")
         let sut = Self.agent(TranscriptBackend(), directory)
@@ -420,6 +420,140 @@ struct AgentServiceLifecycleTests {
         #expect(record.needsSessionStart)
         #expect(record.needsContextStart)
         #expect(record.turns == 1)
+    }
+    
+    @Test("the handlers of a turn's events run around every turn of the body, after the session's")
+    func turnHandlersRunAroundEveryTurnOfTheBody() async throws {
+        // Given
+        let sut = Self.agent(TranscriptBackend(), try temporary.make("turn-events"))
+        let events = OrderedCollector<String>()
+        let lifecycle = AgentSessionLifecycle(
+            onContextStart: {
+                events.append("context")
+                _ = try await sut.send(prompt: "boot")
+            },
+            onTurnStart: { prompt in events.append("start \(prompt)") },
+            onTurnEnd: { turn in events.append("end \(turn.prompt) \(turn.isFailed): \(turn.text)") }
+        )
+        
+        // When
+        _ = try await sut.withSession(AgentSessionSettings(), lifecycle: lifecycle) {
+            _ = try await sut.send(prompt: "one")
+            
+            return .string(try await sut.send(prompt: "two"))
+        }
+        
+        // Then
+        #expect(
+            events.elements == [
+                "context",
+                "start one",
+                "end one false: boot,one",
+                "start two",
+                "end two false: boot,one,two"
+            ]
+        )
+    }
+    
+    @Test("the turns a turn's handler sends are turns of the session and call for no handler")
+    func turnsOfATurnHandlerCallForNoHandler() async throws {
+        // Given
+        let sut = Self.agent(TranscriptBackend(), try temporary.make("turn-handler-turns"))
+        let events = OrderedCollector<String>()
+        let lifecycle = AgentSessionLifecycle(
+            onTurnStart: { prompt in
+                events.append("start \(prompt)")
+                _ = try await sut.send(prompt: "before")
+            },
+            onTurnEnd: { turn in
+                events.append("end \(turn.prompt)")
+                _ = try await sut.send(prompt: "after")
+            }
+        )
+        
+        // When
+        let reply = try await sut.withSession(AgentSessionSettings(), lifecycle: lifecycle) {
+            _ = try await sut.send(prompt: "one")
+            
+            return .string(try await sut.send(prompt: "two"))
+        }
+        
+        // Then
+        #expect(reply == .string("before,one,after,before,two"))
+        #expect(events.elements == ["start one", "end one", "start two", "end two"])
+    }
+    
+    @Test("a turn that fails calls its end handler with the failure, and fails as it did")
+    func failedTurnCallsItsEndHandler() async throws {
+        // Given
+        let sut = Self.agent(TranscriptBackend(), try temporary.make("turn-fails"))
+        let slots = SingleStepSlot()
+        let turns = OrderedCollector<AgentTurn>()
+        let lifecycle = AgentSessionLifecycle(
+            onTurnEnd: { turn in
+                turns.append(turn)
+                
+                throw CancellationError()
+            }
+        )
+        
+        // When
+        await #expect(throws: SingleStepSlot.Taken.self) {
+            _ = try await sut.withSession(AgentSessionSettings(), lifecycle: lifecycle) {
+                // The turn asks for a slot already taken.
+                try await slots.withStepSlot {
+                    .string(try await sut.send(prompt: "one", slots: slots))
+                }
+            }
+        }
+        
+        // Then
+        #expect(turns.elements.map(\.prompt) == ["one"])
+        #expect(turns.elements.map(\.isFailed) == [true])
+    }
+    
+    @Test("a turn start handler that fails fails the turn before it goes, and its end is called with the failure")
+    func turnStartHandlerThatFailsFailsTheTurnBeforeItGoes() async throws {
+        // Given
+        let backend = TranscriptBackend()
+        let sut = Self.agent(backend, try temporary.make("turn-start-fails"))
+        let ended = OrderedCollector<AgentTurn>()
+        let lifecycle = AgentSessionLifecycle(
+            onTurnStart: { prompt in
+                guard prompt != "refused" else { throw CancellationError() }
+            },
+            onTurnEnd: { turn in ended.append(turn) }
+        )
+        
+        // When
+        let reply = try await sut.withSession(AgentSessionSettings(), lifecycle: lifecycle) {
+            await #expect(throws: CancellationError.self) { _ = try await sut.send(prompt: "refused") }
+            
+            return .string(try await sut.send(prompt: "one"))
+        }
+        
+        // Then
+        #expect(reply == .string("one"))
+        #expect(ended.elements.map(\.prompt) == ["refused", "one"])
+        #expect(ended.elements.map(\.isFailed) == [true, false])
+    }
+    
+    @Test("an invoke that joins a session calls the turn handlers of the invoke that holds it")
+    func joiningInvokeCallsTheTurnHandlersOfTheInvokeThatHoldsTheSession() async throws {
+        // Given
+        let sut = Self.agent(TranscriptBackend(), try temporary.make("turn-joins"))
+        let started = OrderedCollector<String>()
+        let lifecycle = AgentSessionLifecycle(onTurnStart: { prompt in started.append(prompt) })
+        
+        // When
+        _ = try await sut.withSession(AgentSessionSettings(), lifecycle: lifecycle) {
+            try await sut.withSession(AgentSessionSettings(shareSession: true), lifecycle: AgentSessionLifecycle()) {
+                .string(try await sut.send(prompt: "inner"))
+            }
+        }
+        
+        // Then
+        #expect(started.elements == ["inner"])
     }
     
     // MARK: - Private
