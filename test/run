@@ -356,6 +356,14 @@ def main():
         check('"turns":4' in shown, "a session that started does not start again", shown)
         harness.forge("session", "delete", "e2e/booted")
 
+        # An invoke that joins a held session adds its handler to the one of
+        # the invoke that holds it: both run before the body's turn.
+        harness.forge("workflow", "dispatch", "join.yaml")
+        shown = harness.forge("session", "show", "e2e/joined", "--json").replace(" ", "")
+        check('"turns":3' in shown and '"needs_context_start":false' in shown,
+              "a joining invoke runs its handler and the one of the invoke that holds the session", shown)
+        harness.forge("session", "delete", "e2e/joined")
+
         # Health and quiescence.
         health = harness.forge("workflow", "health")
         check(("slots" in health) or ("runs" in health), "workflow health answers", health)

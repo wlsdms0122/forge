@@ -1,0 +1,44 @@
+# An invoke that joins the session an invoke around it holds, by the same
+# name, with a handler of its own: the context of `e2e/joined` starts with the
+# handler of the invoke that holds it and then the joining one's, before the
+# one turn of the body.
+uses: [Forge]
+procedures:
+  main:
+    access: public
+    returns: String
+    failing: anything
+    result:
+      call:
+        procedure: invoke
+        arguments:
+          model: claude
+          session: { case: { named: { name: e2e/joined } } }
+          on:
+            call:
+              procedure: events
+              arguments:
+                context_start:
+                  closure:
+                    body:
+                      - let: booted
+                        value: { call: { procedure: agent, arguments: { prompt: outer boot } } }
+          body:
+            closure:
+              returns: String
+              result:
+                call:
+                  procedure: invoke
+                  arguments:
+                    model: claude
+                    session: { case: { named: { name: e2e/joined } } }
+                    on:
+                      call:
+                        procedure: events
+                        arguments:
+                          context_start:
+                            closure:
+                              body:
+                                - let: booted
+                                  value: { call: { procedure: agent, arguments: { prompt: inner boot } } }
+                    body: { closure: { returns: String, result: { call: { procedure: agent, arguments: { prompt: work } } } } }
