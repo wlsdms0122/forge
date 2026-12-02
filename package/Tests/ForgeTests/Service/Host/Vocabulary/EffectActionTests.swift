@@ -1095,7 +1095,10 @@ struct EffectActionTests {
         let failed = await collected.events.filter { event in event.kind == .stepFailed }
 
         #expect(fields["recovered"] == .int(2))
+        let started = await collected.events.filter { event in event.kind == .stepStarted }
+
         #expect(failed.map(\.stepID) == ["broken", "broken"])
+        #expect(failed.map(\.nodeID) == started.map(\.nodeID))
         #expect(failed.map(\.errorMessage) == [
             "[1].rounds[0].attempted.broken.Forge.shell.[1]: shell exit 1: refused",
             "[1].rounds[1].attempted.broken.Forge.shell.[1]: shell exit 1: refused"

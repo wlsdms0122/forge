@@ -31,6 +31,8 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     let invocations = OrderedCollector<AgentInvocation>()
     // The ids of the sessions compacted, in order.
     let compactions = OrderedCollector<String>()
+    // The node each turn and each compaction ran on, in order.
+    let nodes = OrderedCollector<String?>()
     let cacheLifetime: Duration?
     // The prompt whose turn the backend compacts its conversation during.
     let overflowingPrompt: String?
@@ -59,6 +61,7 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
         }
         
         invocations.append(invocation)
+        nodes.append(LogContext.nodeID)
         
         let prompts = try lock.withLock {
             // A session this backend did not just open names a conversation it must still have.
@@ -126,6 +129,7 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
         }
         
         compactions.append(session.id)
+        nodes.append(LogContext.nodeID)
         
         return BackendResponse(text: "", durationMs: 1, isCompacted: compacts)
     }
