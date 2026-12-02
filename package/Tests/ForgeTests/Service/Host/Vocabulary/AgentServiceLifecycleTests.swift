@@ -181,8 +181,8 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,one,boot,two"))
     }
     
-    @Test("an invoke that joins a session with a handler of its own runs that one")
-    func joiningInvokeBringsItsOwnSetup() async throws {
+    @Test("an invoke that joins a session with a handler of its own runs it after the one of the invoke that holds it")
+    func joiningInvokeRunsItsOwnSetupAfterTheHoldingOne() async throws {
         // Given
         let sut = Self.agent(TranscriptBackend(overflowingPrompt: "one"), try temporary.make("own"))
         
@@ -199,7 +199,7 @@ struct AgentServiceLifecycleTests {
         }
         
         // Then
-        #expect(reply == .string("boot,one,reboot,two"))
+        #expect(reply == .string("boot,one,boot,reboot,two"))
     }
     
     @Test("a handler runs holding no step slot, and its turns and a compaction each take one")
@@ -554,6 +554,36 @@ struct AgentServiceLifecycleTests {
         
         // Then
         #expect(started.elements == ["inner"])
+    }
+    
+    @Test("an invoke that joins a session with turn handlers of its own calls them after the ones of the invoke that holds it")
+    func joiningInvokeCallsItsOwnTurnHandlersAfterTheHoldingOnes() async throws {
+        // Given
+        let sut = Self.agent(TranscriptBackend(), try temporary.make("turn-joins-own"))
+        let called = OrderedCollector<String>()
+        let outer = AgentSessionLifecycle(
+            onTurnStart: { prompt in called.append("outer start \(prompt)") },
+            onTurnEnd: { turn in called.append("outer end \(turn.prompt)") }
+        )
+        let inner = AgentSessionLifecycle(
+            onTurnStart: { prompt in called.append("inner start \(prompt)") },
+            onTurnEnd: { turn in called.append("inner end \(turn.prompt)") }
+        )
+        
+        // When
+        _ = try await sut.withSession(AgentSessionSettings(), lifecycle: outer) {
+            _ = try await sut.withSession(AgentSessionSettings(session: .shared), lifecycle: inner) {
+                .string(try await sut.send(prompt: "inner"))
+            }
+            
+            return .string(try await sut.send(prompt: "outer"))
+        }
+        
+        // Then
+        #expect(called.elements == [
+            "outer start inner", "inner start inner", "outer end inner", "inner end inner",
+            "outer start outer", "outer end outer"
+        ])
     }
     
     // MARK: - Private
