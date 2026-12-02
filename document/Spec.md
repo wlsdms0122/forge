@@ -262,8 +262,17 @@ on:
 ```
 
 The handlers are the `invoke`'s, not the session's. An `invoke` that joins a
-session an `invoke` around it holds uses that one's handler for an event
-where it brings none of its own.
+session an `invoke` around it holds keeps that one's handlers and adds its
+own: for each event the handler of the `invoke` around it runs first, then
+its own. For `tool_start` a denial of either stands, the one around is asked
+first, and what it denied the joining `invoke` is not asked about; past that
+the joining one's decision is the call's, and the one around's where it
+returns `null`. A handler of a start that fails is the failure of both, and
+the joining one's does not run. A handler of an end runs whatever the one
+before it did, so the joining one's `turn_end` and `tool_end` come for
+every turn and call, one whose own start handler was never reached among
+them. An `invoke` that has ended leaves no handler behind: one
+that takes up a kept session after it runs its own alone.
 
 Forge sends a session its turns, so the events of the session and of a turn
 are Forge's own. Their handlers run steps as a body does, and an `agent` in
