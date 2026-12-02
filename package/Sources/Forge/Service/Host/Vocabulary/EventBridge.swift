@@ -12,7 +12,9 @@ import Warp
 // that reaches outside the program, from its native's start to its return or
 // throw, and each such native announces its own (`ForgeAction`). The step is
 // named by the statement that called the verb, and its action is the verb;
-// a native a workflow calls directly is its own verb. Run-level framing
+// a native a workflow calls directly is its own verb. Each call of a step is
+// a node of its own under the node it runs in, so its events share one node
+// id and what it opens hangs under it. Run-level framing
 // (started/completed/failed) stays with whoever drives the executor.
 struct EventBridge: Sendable {
     // MARK: - Property
@@ -39,6 +41,16 @@ struct EventBridge: Sendable {
     func step<P: NativeProcedure>(
         of invocation: Invocation<P>,
         _ body: () async throws -> Warp.Value
+    ) async throws -> Warp.Value {
+        try await LogContext.childNode {
+            try await announce(invocation, around: body)
+        }
+    }
+
+    // MARK: - Private
+    private func announce<P: NativeProcedure>(
+        _ invocation: Invocation<P>,
+        around body: () async throws -> Warp.Value
     ) async throws -> Warp.Value {
         let call = invocation.trace.call(sentFrom: verbs)
         let step = call.statement.step
@@ -79,7 +91,6 @@ struct EventBridge: Sendable {
         }
     }
 
-    // MARK: - Private
     // The failure's words after the trace of the statement that called the
     // native, whatever the failure, unless it carries a trace of its own: the
     // rounds of a loop and the pieces of a fan-out share one step and differ
