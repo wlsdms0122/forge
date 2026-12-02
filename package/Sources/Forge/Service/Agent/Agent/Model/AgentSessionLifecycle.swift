@@ -15,6 +15,7 @@ struct AgentSessionLifecycle: Sendable {
     typealias TurnEndHandler = @Sendable (AgentTurn) async throws -> Void
     typealias ToolStartHandler = @Sendable (ToolUse) async throws -> ToolDecision?
     typealias ToolEndHandler = @Sendable (ToolUse, ToolOutcome) async throws -> Void
+    typealias DroppedFailureHandler = @Sendable (_ event: String, _ error: any Error) async -> Void
     
     // MARK: - Property
     let onSessionStart: Handler?
@@ -55,15 +56,19 @@ struct AgentSessionLifecycle: Sendable {
     }
     
     // The lifecycle of an invoke that joins a session an invoke around it
-    // holds: that one's handler of each event, then its own.
-    func joining(_ outer: AgentSessionLifecycle) -> AgentSessionLifecycle {
+    // holds: that one's handler of each event, then its own. An end event
+    // throws one failure, and `onDroppedFailure` is handed the other.
+    func joining(
+        _ outer: AgentSessionLifecycle,
+        onDroppedFailure: @escaping DroppedFailureHandler
+    ) -> AgentSessionLifecycle {
         AgentSessionLifecycle(
             onSessionStart: Self.chain(outer.onSessionStart, onSessionStart),
             onContextStart: Self.chain(outer.onContextStart, onContextStart),
             onTurnStart: Self.chain(outer.onTurnStart, onTurnStart),
-            onTurnEnd: Self.chain(outer.onTurnEnd, onTurnEnd),
+            onTurnEnd: Self.chain(outer.onTurnEnd, onTurnEnd, onDroppedFailure: onDroppedFailure),
             onToolStart: Self.chain(outer.onToolStart, onToolStart),
-            onToolEnd: Self.chain(outer.onToolEnd, onToolEnd)
+            onToolEnd: Self.chain(outer.onToolEnd, onToolEnd, onDroppedFailure: onDroppedFailure)
         )
     }
     
@@ -88,11 +93,19 @@ struct AgentSessionLifecycle: Sendable {
         }
     }
     
-    private static func chain(_ first: TurnEndHandler?, _ second: TurnEndHandler?) -> TurnEndHandler? {
+    private static func chain(
+        _ first: TurnEndHandler?,
+        _ second: TurnEndHandler?,
+        onDroppedFailure: @escaping DroppedFailureHandler
+    ) -> TurnEndHandler? {
         guard let first else { return second }
         guard let second else { return first }
         
-        return { turn in try await ending({ try await first(turn) }, then: { try await second(turn) }) }
+        return { turn in
+            try await ending({ try await first(turn) }, then: { try await second(turn) }) { error in
+                await onDroppedFailure("turn_end", error)
+            }
+        }
     }
     
     // A denial stands whoever gave it, and the first is asked first: the
@@ -109,22 +122,37 @@ struct AgentSessionLifecycle: Sendable {
         }
     }
     
-    private static func chain(_ first: ToolEndHandler?, _ second: ToolEndHandler?) -> ToolEndHandler? {
+    private static func chain(
+        _ first: ToolEndHandler?,
+        _ second: ToolEndHandler?,
+        onDroppedFailure: @escaping DroppedFailureHandler
+    ) -> ToolEndHandler? {
         guard let first else { return second }
         guard let second else { return first }
         
         return { use, outcome in
-            try await ending({ try await first(use, outcome) }, then: { try await second(use, outcome) })
+            try await ending({ try await first(use, outcome) }, then: { try await second(use, outcome) }) { error in
+                await onDroppedFailure("tool_end", error)
+            }
         }
     }
     
     // An end handler is owed its call whatever the one before it did, so the
-    // second runs past the first's failure, which is then the failure of both.
-    private static func ending(_ first: Handler, then second: Handler) async throws {
+    // second runs past the first's failure, which is then the failure of
+    // both. A failure of the second there is dropped.
+    private static func ending(
+        _ first: Handler,
+        then second: Handler,
+        onDroppedFailure: @Sendable (any Error) async -> Void
+    ) async throws {
         do {
             try await first()
         } catch {
-            try? await second()
+            do {
+                try await second()
+            } catch let dropped {
+                await onDroppedFailure(dropped)
+            }
             
             throw error
         }

@@ -271,7 +271,8 @@ returns `null`. A handler of a start that fails is the failure of both, and
 the joining one's does not run. A handler of an end runs whatever the one
 before it did, so the joining one's `turn_end` and `tool_end` come for
 every turn and call, one whose own start handler was never reached among
-them. An `invoke` that has ended leaves no handler behind: one
+them. Where both of an end fail, the failure of the one around is the
+event's, and the joining one's is logged as `session.handler_failed`. An `invoke` that has ended leaves no handler behind: one
 that takes up a kept session after it runs its own alone.
 
 Forge sends a session its turns, so the events of the session and of a turn

@@ -12,6 +12,7 @@ import Testing
 @Suite("AgentSessionLifecycle Tests")
 struct AgentSessionLifecycleTests {
     struct HandlerFailed: Error, Equatable {}
+    struct JoiningHandlerFailed: Error, Equatable {}
     
     // MARK: - Property
     // MARK: - Initializer
@@ -41,7 +42,7 @@ struct AgentSessionLifecycleTests {
         }).joining(AgentSessionLifecycle(onToolStart: { _ in
             called.append("outer")
             return outer
-        }))
+        }), onDroppedFailure: { _, _ in })
         
         // When
         let decision = try await sut.onToolStart?(ToolUse(id: "call", kind: .command, name: "Bash", input: .null))
@@ -56,7 +57,7 @@ struct AgentSessionLifecycleTests {
         // Given
         let called = OrderedCollector<String>()
         let sut = AgentSessionLifecycle(onToolEnd: { _, _ in called.append("inner") })
-            .joining(AgentSessionLifecycle(onToolEnd: { _, _ in called.append("outer") }))
+            .joining(AgentSessionLifecycle(onToolEnd: { _, _ in called.append("outer") }), onDroppedFailure: { _, _ in })
         
         // When
         try await sut.onToolEnd?(
@@ -78,7 +79,7 @@ struct AgentSessionLifecycleTests {
         ).joining(AgentSessionLifecycle(
             onTurnEnd: { _ in throw HandlerFailed() },
             onToolEnd: { _, _ in throw HandlerFailed() }
-        ))
+        ), onDroppedFailure: { _, _ in })
         
         // When
         await #expect(throws: HandlerFailed.self) {
@@ -95,6 +96,36 @@ struct AgentSessionLifecycleTests {
         #expect(called.elements == ["inner turn", "inner tool"])
     }
     
+    @Test("where both end handlers fail the holding invoke's failure is thrown, and the joining one's is handed over as dropped")
+    func joinedEndHandlersBothFail() async throws {
+        // Given
+        let dropped = OrderedCollector<String>()
+        let sut = AgentSessionLifecycle(
+            onTurnEnd: { _ in throw JoiningHandlerFailed() },
+            onToolEnd: { _, _ in throw JoiningHandlerFailed() }
+        ).joining(
+            AgentSessionLifecycle(
+                onTurnEnd: { _ in throw HandlerFailed() },
+                onToolEnd: { _, _ in throw HandlerFailed() }
+            ),
+            onDroppedFailure: { event, error in dropped.append("\(event): \(error is JoiningHandlerFailed)") }
+        )
+        
+        // When
+        await #expect(throws: HandlerFailed.self) {
+            try await sut.onTurnEnd?(AgentTurn(prompt: "one", isFailed: false, text: ""))
+        }
+        await #expect(throws: HandlerFailed.self) {
+            try await sut.onToolEnd?(
+                ToolUse(id: "call", kind: .command, name: "Bash", input: .null),
+                ToolOutcome(status: .succeeded, output: "")
+            )
+        }
+        
+        // Then
+        #expect(dropped.elements == ["turn_end: true", "tool_end: true"])
+    }
+    
     @Test("a joined start handler does not run past the failure of the holding invoke's")
     func joinedStartHandlerStopsAtAFailure() async throws {
         // Given
@@ -105,7 +136,7 @@ struct AgentSessionLifecycleTests {
         ).joining(AgentSessionLifecycle(
             onContextStart: { throw HandlerFailed() },
             onTurnStart: { _ in throw HandlerFailed() }
-        ))
+        ), onDroppedFailure: { _, _ in })
         
         // When
         await #expect(throws: HandlerFailed.self) { try await sut.onContextStart?() }
@@ -120,7 +151,7 @@ struct AgentSessionLifecycleTests {
         // Given
         let called = OrderedCollector<String>()
         let sut = AgentSessionLifecycle()
-            .joining(AgentSessionLifecycle(onContextStart: { called.append("outer") }))
+            .joining(AgentSessionLifecycle(onContextStart: { called.append("outer") }), onDroppedFailure: { _, _ in })
         
         // When
         try await sut.onContextStart?()

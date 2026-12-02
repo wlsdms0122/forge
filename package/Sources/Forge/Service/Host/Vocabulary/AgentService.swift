@@ -45,7 +45,7 @@ struct AgentService: AgentServing {
         // new session. Callers cannot know at authoring time which side they
         // will land on.
         if settings.session == .shared, let current = AgentSession.current {
-            return try await bind(current.session, lifecycle: lifecycle.joining(current.lifecycle), body: body)
+            return try await bind(current.session, lifecycle: lifecycle.joining(current.lifecycle, onDroppedFailure: Self.logHandlerFailure), body: body)
         }
 
         // A session without a name ends with this invoke, and no other invoke can ask for it.
@@ -56,7 +56,7 @@ struct AgentService: AgentServing {
         // An invoke around this one already holds the name, so waiting for it
         // would wait for this task itself.
         if let held = AgentSession.held[name] {
-            return try await bind(held.session, lifecycle: lifecycle.joining(held.lifecycle), body: body)
+            return try await bind(held.session, lifecycle: lifecycle.joining(held.lifecycle, onDroppedFailure: Self.logHandlerFailure), body: body)
         }
 
         guard !AgentSession.heldByWaitingInvokes.contains(name) else {
@@ -363,12 +363,7 @@ struct AgentService: AgentServing {
                 do {
                     try await handlingTurn(of: session) { try await onTurnEnd(turn) }
                 } catch let handlerError {
-                    await Log.shared.append(
-                        "session.handler_failed",
-                        LogPayload(["event": "turn_end", "message": Self.message(of: handlerError)]),
-                        level: .error,
-                        category: Self.category
-                    )
+                    await Self.logHandlerFailure(of: "turn_end", handlerError)
                 }
             }
 
@@ -398,6 +393,15 @@ struct AgentService: AgentServing {
         defer { session.isRunningTurnHandler = false }
 
         try await handler()
+    }
+
+    private static func logHandlerFailure(of event: String, _ error: any Error) async {
+        await Log.shared.append(
+            "session.handler_failed",
+            LogPayload(["event": event, "message": message(of: error)]),
+            level: .error,
+            category: category
+        )
     }
 
     private static func message(of error: any Error) -> String {
