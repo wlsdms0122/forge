@@ -75,7 +75,8 @@ enum LogContext {
     }
     
     static func childNode<T>(
-        body: sending () async throws -> T
+        isolation: isolated (any Actor)? = #isolation,
+        body: () async throws -> T
     ) async rethrows -> T {
         let new = newNodeID()
         let parent = nodeID

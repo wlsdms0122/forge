@@ -90,9 +90,7 @@ struct AgentService: AgentServing {
             )
         }
 
-        return try await LogContext.childNode {
-            try await exchange(prompt, through: binding, slots: slots).text
-        }
+        return try await exchange(prompt, through: binding, slots: slots).text
     }
 
     func compact(slots: any StepSlotProviding) async throws -> Bool {
@@ -108,23 +106,21 @@ struct AgentService: AgentServing {
         // A conversation no turn has gone into holds nothing to compact.
         guard session.usedAt != nil, session.summary == nil else { return false }
 
-        return try await LogContext.childNode {
-            do {
-                try await compact(session, for: .requested, with: binding.lifecycle, slots: slots)
-            } catch let lost as BackendSessionLost {
-                // As a turn does: only a kept session's first step can find
-                // the conversation gone, and the new one holds nothing yet.
-                guard case let .record(record, name, isConfirmed: false) = session.keeping else {
-                    throw lost.exit
-                }
-
-                try await renew(session, named: name, from: record)
-
-                return false
+        do {
+            try await compact(session, for: .requested, with: binding.lifecycle, slots: slots)
+        } catch let lost as BackendSessionLost {
+            // As a turn does: only a kept session's first step can find
+            // the conversation gone, and the new one holds nothing yet.
+            guard case let .record(record, name, isConfirmed: false) = session.keeping else {
+                throw lost.exit
             }
 
-            return true
+            try await renew(session, named: name, from: record)
+
+            return false
         }
+
+        return true
     }
 
     // MARK: - Private

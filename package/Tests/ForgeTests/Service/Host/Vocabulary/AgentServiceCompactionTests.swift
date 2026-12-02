@@ -283,6 +283,35 @@ struct AgentServiceCompactionTests {
         #expect(record.turns == 2)
     }
     
+    @Test("an agent step's turn and a compact step's compaction run on the node of the step that called each")
+    func turnAndCompactionRunOnTheNodeOfTheirStep() async throws {
+        // Given
+        let directory = try temporary.make("noded")
+        let backend = TranscriptBackend()
+        let sut = Self.agent(backend, directory)
+        let name = try SessionName("noded")
+        let called = OrderedCollector<String?>()
+        
+        // When
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .none)) {
+            _ = try await LogContext.childNode {
+                called.append(LogContext.nodeID)
+                
+                return try await sut.send(prompt: "one")
+            }
+            
+            return .bool(try await LogContext.childNode {
+                called.append(LogContext.nodeID)
+                
+                return try await sut.compact()
+            })
+        }
+        
+        // Then
+        #expect(called.elements.count == 2)
+        #expect(backend.nodes.elements == called.elements)
+    }
+    
     @Test("a compact step before the session's first turn compacts nothing")
     func compactStepBeforeTheFirstTurnCompactsNothing() async throws {
         // Given

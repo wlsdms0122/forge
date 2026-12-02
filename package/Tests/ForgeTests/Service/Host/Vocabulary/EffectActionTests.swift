@@ -1095,11 +1095,105 @@ struct EffectActionTests {
         let failed = await collected.events.filter { event in event.kind == .stepFailed }
 
         #expect(fields["recovered"] == .int(2))
+        let started = await collected.events.filter { event in event.kind == .stepStarted }
+
         #expect(failed.map(\.stepID) == ["broken", "broken"])
+        #expect(failed.map(\.nodeID) == started.map(\.nodeID))
         #expect(failed.map(\.errorMessage) == [
             "[1].rounds[0].attempted.broken.Forge.shell.[1]: shell exit 1: refused",
             "[1].rounds[1].attempted.broken.Forge.shell.[1]: shell exit 1: refused"
         ])
+    }
+
+    @Test("each call of a step is a node of its own, which its started and completed events share, under the node it runs in")
+    func eachCallOfAStepIsANode() async throws {
+        // Given
+        let harness = Harness()
+        let collected = Collected()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        body:
+          - let: rounds
+            value:
+              each:
+                of: [ a, b ]
+                as: name
+                body:
+                  - let: listed
+                    value: { call: { procedure: shell, arguments: { command: [ ls, { ref: name } ] } } }
+        result: done
+        """)
+        let sut = try harness.executor { event in
+            await collected.append(event)
+        }
+
+        // When
+        _ = try await LogContext.adoptRun(runID: "wf-test", parentRootID: nil, parentNodeID: nil) {
+            try await sut.run(spec)
+        }
+
+        // Then
+        let events = await collected.events
+        let started = events.filter { event in event.kind == .stepStarted }
+        let completed = events.filter { event in event.kind == .stepCompleted }
+
+        #expect(started.map(\.stepID) == ["listed", "listed"])
+        #expect(Set(started.compactMap(\.nodeID)).count == 2)
+        #expect(completed.map(\.nodeID) == started.map(\.nodeID))
+        #expect(started.map(\.parentNodeID) == ["wf-test", "wf-test"])
+    }
+
+    @Test("the steps a step's call runs, through the closures it calls, hang under its node")
+    func stepsRunByAStepHangUnderIt() async throws {
+        // Given
+        let harness = Harness()
+        let collected = Collected()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        body:
+          - let: answered
+            value:
+              call:
+                procedure: invoke
+                arguments:
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        tool_start:
+                          closure:
+                            parameters: [ use: Forge.ToolUse ]
+                            returns: Forge.ToolDecision?
+                            body:
+                              - let: judged
+                                value: { call: { procedure: shell, arguments: { command: [ judge, { ref: use.name } ] } } }
+                            result: null
+                  body:
+                    closure:
+                      returns: String
+                      body:
+                        - let: said
+                          value: { agent: ls }
+                      result: { ref: said }
+        result: { ref: answered }
+        """)
+        let sut = try harness.executor { event in
+            await collected.append(event)
+        }
+
+        // When
+        _ = try await sut.run(spec)
+
+        // Then
+        let started = await collected.events.filter { event in event.kind == .stepStarted }
+        let answered = try #require(started.first { event in event.stepID == "answered" })
+        let said = try #require(started.first { event in event.stepID == "said" })
+        let judged = try #require(started.first { event in event.stepID == "judged" })
+
+        #expect(said.parentNodeID == answered.nodeID)
+        #expect(judged.parentNodeID == said.nodeID)
     }
 
     @Test("a timeout a catch takes fails its step with the trace")
