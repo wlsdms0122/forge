@@ -724,10 +724,14 @@ writes the previews and leaves out `output` and `inputs`. A
 colon, and the failure's sentence, whatever the failure and whether or not
 a catch takes it, and a refusal that carries a trace of its own keeps that
 deeper trace, so the rounds of a loop and the pieces of a fan-out, which
-share one `step`, differ there. Child workflows
-dispatched by the run (a `dispatch` step) inherit the root and stream
-too; `root_id`/`node_id`/`parent_node_id` let the consumer rebuild the
-tree. A policy denial is returned as a plain RPC error line (no stream). If
+share one `step`, differ there. Each call of a step is a node of its
+own: its `step.started` and its `step.completed` or `step.failed` carry
+one `node_id`, and its `parent_node_id` is the node it ran in, the run's
+or that of the step whose call ran it (an `invoke` running its body, an
+`agent` call running a handler). Child workflows dispatched by the run
+(a `dispatch` step) inherit the root and stream too, under the node of
+that step; `root_id`/`node_id`/`parent_node_id` let the consumer rebuild
+the tree. A policy denial is returned as a plain RPC error line (no stream). If
 the run fails to even start after the ack (e.g. run cap), the terminal
 `workflow.result` line carries the real error type in `error.type`, by the same
 mapping the blocking path's RPC error envelope uses. If the client disconnects
