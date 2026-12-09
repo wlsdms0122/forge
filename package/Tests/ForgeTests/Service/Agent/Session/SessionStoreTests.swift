@@ -98,7 +98,7 @@ struct SessionStoreTests {
         let sut = SessionStore(directory: try temporary.make("held"))
         
         try await sut.write(Self.record(turns: 1), for: try SessionName("kept"))
-        try await sut.acquire(try SessionName("kept"))
+        try await sut.acquire(try SessionName("kept"), as: .invoke(runID: nil))
         
         // When / Then
         await #expect(throws: SessionStoreError.self) { try await sut.delete(try SessionName("kept")) }
@@ -123,7 +123,7 @@ struct SessionStoreTests {
         let order = OrderedCollector<Int>()
         
         try await sut.write(Self.record(turns: 1), for: try SessionName("line"))
-        try await sut.acquire(try SessionName("line"))
+        try await sut.acquire(try SessionName("line"), as: .invoke(runID: nil))
         
         // When
         var waiters: [Task<Void, Error>] = []
@@ -131,7 +131,7 @@ struct SessionStoreTests {
         for index in 1...3 {
             waiters.append(
                 Task {
-                    try await sut.acquire(try SessionName("line"))
+                    try await sut.acquire(try SessionName("line"), as: .invoke(runID: nil))
                     order.append(index)
                     await sut.release(try SessionName("line"))
                 }
@@ -147,7 +147,35 @@ struct SessionStoreTests {
         
         // Then
         #expect(order.elements == [1, 2, 3])
-        #expect(try await sut.entry(try SessionName("line")).isHeld == false)
+        #expect(try await sut.entry(try SessionName("line")).holder == nil)
+    }
+    
+    @Test("the holder of a name is whoever the line let in last")
+    func holderIsWhoTheLineLetInLast() async throws {
+        // Given
+        let sut = SessionStore(directory: try temporary.make("holder"))
+        let name = try SessionName("line")
+        
+        try await sut.write(Self.record(turns: 1), for: name)
+        try await sut.acquire(name, as: .invoke(runID: "wf-1"))
+        
+        let waiter = Task { try await sut.acquire(name, as: .hold(pid: 42, command: "claude --resume S-1")) }
+        
+        while try await sut.entry(name).waiting < 1 { await Task.yield() }
+        
+        #expect(try await sut.entry(name).holder == .invoke(runID: "wf-1"))
+        
+        // When
+        await sut.release(name)
+        try await waiter.value
+        
+        // Then
+        #expect(try await sut.entry(name).holder == .hold(pid: 42, command: "claude --resume S-1"))
+        #expect(try await sut.entry(name).waiting == 0)
+        
+        await sut.release(name)
+        
+        #expect(try await sut.entry(name).holder == nil)
     }
     
     @Test("a waiter that is cancelled leaves the line, and the name still passes on")
@@ -156,9 +184,9 @@ struct SessionStoreTests {
         let sut = SessionStore(directory: try temporary.make("cancel"))
         
         try await sut.write(Self.record(turns: 1), for: try SessionName("line"))
-        try await sut.acquire(try SessionName("line"))
+        try await sut.acquire(try SessionName("line"), as: .invoke(runID: nil))
         
-        let abandoned = Task { try await sut.acquire(try SessionName("line")) }
+        let abandoned = Task { try await sut.acquire(try SessionName("line"), as: .invoke(runID: nil)) }
         
         while try await sut.entry(try SessionName("line")).waiting < 1 { await Task.yield() }
         
@@ -170,11 +198,11 @@ struct SessionStoreTests {
         #expect(try await sut.entry(try SessionName("line")).waiting == 0)
         
         await sut.release(try SessionName("line"))
-        try await sut.acquire(try SessionName("line"))
+        try await sut.acquire(try SessionName("line"), as: .invoke(runID: nil))
         await sut.release(try SessionName("line"))
     }
     
-    @Test("expiry drops the sessions last used before the moment, and no session an invoke holds")
+    @Test("expiry drops the sessions last used before the moment, and no held session")
     func expiryDropsSessionsLastUsedBeforeTheMoment() async throws {
         // Given
         let sut = SessionStore(directory: try temporary.make("expire"))
@@ -185,7 +213,7 @@ struct SessionStoreTests {
         try await sut.write(Self.record(turns: 1, usedAt: "2026-11-01T09:00:00Z"), for: old)
         try await sut.write(Self.record(turns: 1, usedAt: "2026-11-01T09:00:00Z"), for: held)
         try await sut.write(Self.record(turns: 1, usedAt: "2026-11-20T09:00:00Z"), for: recent)
-        try await sut.acquire(held)
+        try await sut.acquire(held, as: .invoke(runID: nil))
         
         // When
         let expired = await sut.expire(before: try #require(ISO8601.parse("2026-11-15T00:00:00Z")))
