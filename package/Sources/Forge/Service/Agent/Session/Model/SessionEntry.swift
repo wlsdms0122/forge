@@ -12,7 +12,7 @@ struct SessionEntry: Sendable, Equatable {
     // MARK: - Property
     let name: SessionName
     let record: SessionRecord
-    let isHeld: Bool
+    let holder: SessionHolder?
     let waiting: Int
     
     // MARK: - Initializer
@@ -20,7 +20,7 @@ struct SessionEntry: Sendable, Equatable {
     func json() throws -> JSONValue {
         var object = try JSONValue(encoding: record).objectValue ?? [:]
         object["name"] = .string(name.rawValue)
-        object["held"] = .bool(isHeld)
+        object["holder"] = holder?.jsonValue
         object["waiting"] = .int(waiting)
         
         return .object(object)

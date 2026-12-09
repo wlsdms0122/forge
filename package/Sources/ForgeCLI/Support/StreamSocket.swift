@@ -81,6 +81,9 @@ final class StreamSocket: @unchecked Sendable {
         
         guard fd >= 0 else { return nil }
         
+        // A command this process runs must not keep the connection open after it.
+        _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
+        
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
         

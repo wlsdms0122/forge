@@ -130,7 +130,11 @@ of starting over, and the model remembers what it already produced.
 Given a `session` name, the dialogue outlives the `invoke`: the next one
 with the same name continues it, from this run or another, and across a
 daemon restart. Invokes of one name take turns, so parallel runs can share
-a reviewer or a chat thread without talking over each other.
+a reviewer or a chat thread without talking over each other. A process outside
+the daemon takes its turn the same way with `forge session hold <name>`,
+which holds the session while a command given after `--` runs, or until
+interrupted, so a person can open the backend's conversation by hand between
+the invokes.
 
 A kept dialogue grows, so the daemon compacts it as an `invoke` takes it up
 once it is past a size, or past a smaller one when the backend's cache of it

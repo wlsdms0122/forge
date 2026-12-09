@@ -15,8 +15,8 @@ struct SessionDeleteCommand: ParsableCommand {
         commandName: "delete",
         abstract: "Delete a kept session, so its name starts a new conversation.",
         discussion: """
-            Removes the daemon's record of the session. A session an `invoke`
-            holds is refused. The backend's own copy of the conversation is
+            Removes the daemon's record of the session. A held session is
+            refused. The backend's own copy of the conversation is
             left alone.
             """
     )
