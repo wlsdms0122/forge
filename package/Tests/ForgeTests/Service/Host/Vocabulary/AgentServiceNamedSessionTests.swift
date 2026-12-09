@@ -115,7 +115,7 @@ struct AgentServiceNamedSessionTests {
         // Then
         #expect(try await first.value == .string("a1|a1,a2"))
         #expect(try await second.value == .string("a1,a2,b1"))
-        #expect(try await store.entry(try SessionName("shared")).isHeld == false)
+        #expect(try await store.entry(try SessionName("shared")).holder == nil)
     }
     
     @Test("an invoke inside a session of the same name joins it rather than waiting for itself")
@@ -229,7 +229,7 @@ struct AgentServiceNamedSessionTests {
             }
         }
         
-        try await store.acquire(try SessionName("outer"))
+        try await store.acquire(try SessionName("outer"), as: .invoke(runID: nil))
         await store.release(try SessionName("outer"))
     }
     
@@ -289,7 +289,7 @@ struct AgentServiceNamedSessionTests {
         // Then
         #expect(recorder.invocations.elements.isEmpty)
         
-        try await store.acquire(try SessionName("kept"))
+        try await store.acquire(try SessionName("kept"), as: .invoke(runID: nil))
         await store.release(try SessionName("kept"))
     }
     

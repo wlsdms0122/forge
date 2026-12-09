@@ -387,6 +387,7 @@ when a turn finishes, so a session no turn finished in is not kept.
 | `forge session list [--json]` | `session.list` | every kept session, by name |
 | `forge session show <name> [--json]` | `session.show` | one session in full |
 | `forge session delete <name> [--json]` | `session.delete` | drop the record; the name starts a new conversation next time |
+| `forge session hold <name> [-- <command...>]` | `session.hold` | hold the session while the command runs, or until interrupted; invokes that name it wait behind |
 
 ### `forge resource`
 
@@ -585,7 +586,7 @@ Response on error:
 {"id": "<client-id>", "error": {"type": "<ErrorType>", "message": "<text>"}}
 ```
 
-**Streaming methods** (`service.register`, `workflow.dispatch_stream`)
+**Streaming methods** (`service.register`, `workflow.dispatch_stream`, `session.hold`)
 keep the connection open and emit multiple lines: first an ack envelope, then a
 stream of frames.
 
@@ -624,6 +625,7 @@ under attenuation from the presenter's principal (section 5).
 | `session.list` | token | no | `session list` |
 | `session.show` | token | no | `session show` |
 | `session.delete` | token | no | `session delete` |
+| `session.hold` | token | **yes** | `session hold` |
 | `resource.list` | token | no | `resource list` |
 | `resource.read` | token | no | `resource read` |
 | `policy.list` | token | no | `policy list` |
@@ -965,15 +967,15 @@ ticket and unlinks it from its parent's children.
 ```json
 {"sessions":[{"name","provider","handle","model"?,"allowed"?,"permission_mode"?,
               "created_at","used_at","turns","context_tokens"?,"compact","compact_mode","compactions",
-              "needs_session_start","needs_context_start","summary"?,"held","waiting"}]}
+              "needs_session_start","needs_context_start","summary"?,"holder"?,"waiting"}]}
 ```
 
 Sorted by name; a name is in lowercase, whatever case the `invoke` spelled it in. `handle` is what the backend wrote to find the conversation
 again (`claude`: `{"session_id","turn_index","established"}`). `model`, `allowed` and
 `permission_mode` are the session's settings as its first `invoke` gave them,
 absent where it gave none. `turns` counts the turns finished since the
-conversation started. `context_tokens` is the conversation's size as its last
-turn ended (what that turn's last request carried in, cached or not), absent
+conversation started. `context_tokens` is the conversation's size as the last
+turn the daemon ran ended (what that turn's last request carried in, cached or not), absent
 until a turn reports one and again after a compaction until the next turn
 measures it. `compact` is when the daemon compacts the session as an `invoke` takes
 it up (`"auto"`, `"none"` or a size in tokens), `compact_mode` whose compaction
@@ -984,8 +986,9 @@ session started and no `invoke`'s `session_start` handler has run since, and
 `needs_context_start` whether the conversation holds no context an
 `context_start` handler built: the session started or was compacted since one ran. `summary` is what
 Forge's compaction left of the conversation it replaced, present until a turn
-has opened the new one with it. `held` is whether an `invoke` holds the session now, and
-`waiting` how many wait behind it.
+has opened the new one with it. `holder` is who holds the session now, absent
+while no one does (`{"kind":"invoke","run_id"?}` for an `invoke`, `{"kind":"hold","pid","command"}`
+for a `session.hold`), and `waiting` how many wait behind it.
 
 A record that does not read is left out of the list; `session.show` says why.
 
@@ -998,8 +1001,25 @@ that does not read → `SessionStoreError`.
 ### `session.delete`
 
 **params** `{"token","name"}`. **result** `{"name","deleted":true}`. Removes
-the daemon's record and leaves the backend's conversation alone. A session an
-`invoke` holds, or a name with no record → `SessionStoreError`.
+the daemon's record and leaves the backend's conversation alone. A held
+session, or a name with no record → `SessionStoreError`.
+
+### `session.hold`
+
+**params** `{"token","name","pid","command"}`. Holds the session for a process
+outside the daemon: it waits in the session's line like an `invoke`, then
+answers once it holds the name and keeps the connection open:
+
+```json
+{"id":"<client-id>","result":{"session":{...}}}
+```
+
+`session` is the row of `session.list`, with this hold as its `holder`. `pid` is
+the process that holds the name and `command` what it runs, empty when it runs
+none; they are what `holder` shows. The name is held
+until the connection closes; invokes that name the session meanwhile wait
+behind it. Nothing else is sent. A name with no record, or a record that does
+not read → `SessionStoreError`.
 
 ### `resource.list`
 
@@ -1253,7 +1273,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `ProtocolError` | the request's envelope or payload is malformed, or an id it names is invalid, taken or missing |
 | `JobStoreError` | a job file is missing or unreadable |
 | `AgentValidationError` | an `invoke`'s agent cannot be built: its model, tools or `permission_mode`, or a combination its provider cannot run; fix the workflow |
-| `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot or ending in `.json`), no session is kept under it, its record does not read, or it is held by a running `invoke` (`session.delete`) |
+| `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot or ending in `.json`), no session is kept under it, its record does not read, or it is held (`session.delete`) |
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |
 | `BackendSessionLost` | a backend no longer has the conversation a session names. An `invoke` does not surface it: taking up a kept session, the name starts a new conversation and the daemon logs `session.lost`; later in the body the turn fails with the backend's `BackendNonzeroExit` |
 | `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |

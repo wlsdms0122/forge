@@ -13,7 +13,7 @@ struct SessionListCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "list",
-        abstract: "List the kept sessions, with who is held and how many wait."
+        abstract: "List the kept sessions, with who holds each and how many wait."
     )
     
     @OptionGroup var global: GlobalOptions
@@ -46,7 +46,7 @@ struct SessionListCommand: ParsableCommand {
             let provider = session["provider"]?.stringValue ?? "?"
             let turns = session["turns"]?.intValue ?? 0
             let used = session["used_at"]?.stringValue ?? "?"
-            let held = (session["held"]?.boolValue ?? false) ? " ●held" : ""
+            let held = SessionHolderLabel(session).map { holder in " ●held by \(holder.text)" } ?? ""
             let waiting = (session["waiting"]?.intValue).flatMap { count in
                 count > 0 ? " (\(count) waiting)" : nil
             } ?? ""

@@ -16,6 +16,7 @@ struct SessionNamespace: Sendable {
         let list = SessionListMethod(store: store)
         let show = SessionShowMethod(store: store)
         let delete = SessionDeleteMethod(store: store)
+        let hold = SessionHoldMethod(store: store)
         
         self.methods = [
             RPCMethod("session.list", .unary(.token) { request, _ in
@@ -26,6 +27,9 @@ struct SessionNamespace: Sendable {
             }),
             RPCMethod("session.delete", .unary(.token) { request, _ in
                 try await delete.handle(request)
+            }),
+            RPCMethod("session.hold", .streaming(.token) { request, _, sink in
+                try await hold.handle(request, sink: sink)
             })
         ]
     }

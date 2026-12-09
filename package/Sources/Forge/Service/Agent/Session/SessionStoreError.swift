@@ -27,7 +27,7 @@ enum SessionStoreError: ForgeError {
                 + " `forge session delete \(name)` starts it over"
         
         case let .held(name):
-            "session is held by a running invoke: \(name)"
+            "session is held: \(name)"
         }
     }
 }
