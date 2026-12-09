@@ -8,13 +8,24 @@
 import Foundation
 
 // The named sessions of this daemon: one record file per name under the
-// directory, and one line per name so that a single invoke speaks through a
+// directory, and one line per name so that a single holder speaks through a
 // session at a time. A name is the record's path under the directory.
 actor SessionStore {
     private struct Waiter {
         // MARK: - Property
         let id: UInt64
+        let holder: SessionHolder
         let continuation: CheckedContinuation<Void, Error>
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
+    private struct Line {
+        // MARK: - Property
+        var holder: SessionHolder
+        var waiters: [Waiter]
         
         // MARK: - Initializer
         // MARK: - Public
@@ -24,8 +35,8 @@ actor SessionStore {
     // MARK: - Property
     private let directory: URL
     
-    // A name is a key while an invoke holds it; the value is who waits behind.
-    private var lines: [SessionName: [Waiter]] = [:]
+    // A name is a key while someone holds it.
+    private var lines: [SessionName: Line] = [:]
     private var waiterSequence: UInt64 = 0
     
     // MARK: - Initializer
@@ -35,11 +46,11 @@ actor SessionStore {
     
     // MARK: - Public
     // Returns once the caller holds the name. Callers leave in the order they came.
-    func acquire(_ name: SessionName) async throws {
+    func acquire(_ name: SessionName, as holder: SessionHolder) async throws {
         try Task.checkCancellation()
         
         guard lines[name] != nil else {
-            lines[name] = []
+            lines[name] = Line(holder: holder, waiters: [])
             
             return
         }
@@ -52,7 +63,7 @@ actor SessionStore {
                 if Task.isCancelled {
                     continuation.resume(throwing: CancellationError())
                 } else {
-                    lines[name, default: []].append(Waiter(id: id, continuation: continuation))
+                    lines[name]?.waiters.append(Waiter(id: id, holder: holder, continuation: continuation))
                 }
             }
         } onCancel: {
@@ -61,16 +72,17 @@ actor SessionStore {
     }
     
     func release(_ name: SessionName) {
-        guard var waiters = lines[name] else { return }
+        guard var line = lines[name] else { return }
         
-        guard !waiters.isEmpty else {
+        guard !line.waiters.isEmpty else {
             lines[name] = nil
             
             return
         }
         
-        let next = waiters.removeFirst()
-        lines[name] = waiters
+        let next = line.waiters.removeFirst()
+        line.holder = next.holder
+        lines[name] = line
         next.continuation.resume()
     }
     
@@ -111,7 +123,7 @@ actor SessionStore {
     }
     
     // Drops every session last used before the moment, and returns their
-    // names. A session an invoke holds is in use whatever its record says.
+    // names. A held session is in use whatever its record says.
     func expire(before moment: Date) -> [SessionName] {
         names().filter { name in
             guard
@@ -152,8 +164,8 @@ actor SessionStore {
         SessionEntry(
             name: name,
             record: record,
-            isHeld: lines[name] != nil,
-            waiting: lines[name]?.count ?? 0
+            holder: lines[name]?.holder,
+            waiting: lines[name]?.waiters.count ?? 0
         )
     }
     
@@ -184,14 +196,14 @@ actor SessionStore {
     
     private func abandon(_ name: SessionName, waiter id: UInt64) {
         guard
-            var waiters = lines[name],
-            let index = waiters.firstIndex(where: { waiter in waiter.id == id })
+            var line = lines[name],
+            let index = line.waiters.firstIndex(where: { waiter in waiter.id == id })
         else {
             return
         }
         
-        let waiter = waiters.remove(at: index)
-        lines[name] = waiters
+        let waiter = line.waiters.remove(at: index)
+        lines[name] = line
         waiter.continuation.resume(throwing: CancellationError())
     }
     

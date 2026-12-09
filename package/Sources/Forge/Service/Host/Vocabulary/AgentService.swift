@@ -66,7 +66,7 @@ struct AgentService: AgentServing {
             )
         }
 
-        try await sessions.acquire(name)
+        try await sessions.acquire(name, as: .invoke(runID: WorkflowExecutionState.context?.runID))
 
         do {
             let session = try await enter(name: name, settings: settings)
