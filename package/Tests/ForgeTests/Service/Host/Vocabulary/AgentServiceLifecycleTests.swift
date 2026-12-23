@@ -590,7 +590,7 @@ struct AgentServiceLifecycleTests {
     private static func agent(
         _ backend: any Backend,
         _ directory: URL,
-        contextLimit: Int = 250_000
+        contextLimit: Int? = nil
     ) -> AgentService {
         AgentService(
             executor: AgentExecutor(backend: backend),
