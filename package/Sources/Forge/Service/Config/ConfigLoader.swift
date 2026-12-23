@@ -278,14 +278,13 @@ enum ConfigLoader {
             toml: fromFile.session.contextLimit,
             environmentName: "FORGE_SESSION_CONTEXT_LIMIT",
             environment: environment,
-            valid: { value in value > 0 },
-            builtin: ForgeConfig.SessionConfig().contextLimit
+            valid: { value in value > 0 }
         ).source
         
         entries.append(
             .init(
                 key: "session.context_limit",
-                value: String(config.session.contextLimit),
+                value: config.session.contextLimit.map(String.init) ?? "(unset)",
                 source: contextLimitSource
             )
         )
@@ -294,14 +293,13 @@ enum ConfigLoader {
             toml: fromFile.session.coldCompactFloor,
             environmentName: "FORGE_SESSION_COLD_COMPACT_FLOOR",
             environment: environment,
-            valid: { value in value > 0 },
-            builtin: ForgeConfig.SessionConfig().coldCompactFloor
+            valid: { value in value > 0 }
         ).source
         
         entries.append(
             .init(
                 key: "session.cold_compact_floor",
-                value: String(config.session.coldCompactFloor),
+                value: config.session.coldCompactFloor.map(String.init) ?? "(unset)",
                 source: coldCompactFloorSource
             )
         )
@@ -474,15 +472,13 @@ enum ConfigLoader {
                 toml: file.session.contextLimit,
                 environmentName: "FORGE_SESSION_CONTEXT_LIMIT",
                 environment: environment,
-                valid: { value in value > 0 },
-                builtin: defaultSession.contextLimit
+                valid: { value in value > 0 }
             ).value,
             coldCompactFloor: resolveInt(
                 toml: file.session.coldCompactFloor,
                 environmentName: "FORGE_SESSION_COLD_COMPACT_FLOOR",
                 environment: environment,
-                valid: { value in value > 0 },
-                builtin: defaultSession.coldCompactFloor
+                valid: { value in value > 0 }
             ).value,
             retentionDays: resolveInt(
                 toml: file.session.retentionDays,
@@ -632,13 +628,29 @@ enum ConfigLoader {
         valid: (Int) -> Bool,
         builtin: Int
     ) -> (value: Int, source: ConfigSource) {
+        let resolved = resolveInt(
+            toml: toml,
+            environmentName: environmentName,
+            environment: environment,
+            valid: valid
+        )
+        
+        return (resolved.value ?? builtin, resolved.source)
+    }
+    
+    private static func resolveInt(
+        toml: Int?,
+        environmentName: String,
+        environment: [String: String],
+        valid: (Int) -> Bool
+    ) -> (value: Int?, source: ConfigSource) {
         if let toml, valid(toml) { return (toml, .toml) }
         
         if let raw = environment[environmentName], let value = Int(raw), valid(value) {
             return (value, .environment(environmentName))
         }
         
-        return (builtin, .builtin)
+        return (nil, .builtin)
     }
     
     private static func channelSource(

@@ -110,6 +110,25 @@ struct AgentServiceCompactionTests {
         #expect(backend.compactions.elements.count == 1)
     }
     
+    @Test("a session is left whole, however large or cold, where no size is set")
+    func sessionWithNoSizeSetIsNotCompacted() async throws {
+        // Given
+        let directory = try temporary.make("unset")
+        let backend = TranscriptBackend(tokensPerPrompt: 1_000_000)
+        let sut = Self.agent(backend, directory)
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
+        
+        _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "one")) }
+        try await Self.age(try SessionName("kept"), in: directory, by: 2 * 3600)
+        
+        // When
+        let reply = try await sut.withSession(settings) { .string(try await sut.send(prompt: "two")) }
+        
+        // Then
+        #expect(reply == .string("one,two"))
+        #expect(backend.compactions.elements.isEmpty)
+    }
+    
     @Test("a session whose cache still stands is not compacted under the limit")
     func warmSessionUnderTheLimitIsNotCompacted() async throws {
         // Given
@@ -465,8 +484,8 @@ struct AgentServiceCompactionTests {
     private static func agent(
         _ backend: any Backend,
         _ directory: URL,
-        contextLimit: Int = 250_000,
-        coldCompactFloor: Int = 80_000
+        contextLimit: Int? = nil,
+        coldCompactFloor: Int? = nil
     ) -> AgentService {
         AgentService(
             executor: AgentExecutor(backend: backend),

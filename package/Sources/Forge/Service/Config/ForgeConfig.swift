@@ -39,11 +39,11 @@ struct ForgeConfig: Sendable {
     struct SessionConfig: Sendable {
         // MARK: - Property
         // The conversation size, in tokens, past which a session is compacted
-        // before its next turn.
-        let contextLimit: Int
+        // before its next turn; nil leaves the conversation to the backend.
+        let contextLimit: Int?
         // The size past which a session whose cache has expired is compacted
-        // before its next turn.
-        let coldCompactFloor: Int
+        // before its next turn; nil leaves the conversation to the backend.
+        let coldCompactFloor: Int?
         // The days a session no invoke uses is kept.
         let retentionDays: Int
         // The file that holds the prompt Forge's compaction asks a conversation
@@ -52,8 +52,8 @@ struct ForgeConfig: Sendable {
         
         // MARK: - Initializer
         init(
-            contextLimit: Int = 250_000,
-            coldCompactFloor: Int = 80_000,
+            contextLimit: Int? = nil,
+            coldCompactFloor: Int? = nil,
             retentionDays: Int = 7,
             compactionPrompt: URL? = nil
         ) {

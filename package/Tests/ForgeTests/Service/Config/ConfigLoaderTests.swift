@@ -60,7 +60,7 @@ struct ConfigLoaderTests {
         #expect(entry.value == "10", "the report value must match the actual build value (10) so daemon.status/workflow.list_active do not diverge")
     }
     
-    @Test("The session sizes are read from the file, and stand at their defaults where it is silent")
+    @Test("The session sizes are read from the file, and are none where it is silent")
     func sessionSizesAreReadFromTheFile() throws {
         // Given
         let directory = try temporary.make("session")
@@ -73,7 +73,7 @@ struct ConfigLoaderTests {
         
         // Then
         #expect(configuration.session.contextLimit == 120_000)
-        #expect(configuration.session.coldCompactFloor == 80_000)
+        #expect(configuration.session.coldCompactFloor == nil)
         #expect(configuration.session.retentionDays == 7)
         #expect(configuration.session.compactionPrompt == nil)
     }
