@@ -11,7 +11,7 @@ import Foundation
 // A backend that keeps each conversation's prompts under the session's id, the
 // way a backend with resumable sessions does. A turn replies with the prompts
 // the conversation has seen so far, joined by a comma, and reports a
-// conversation of a thousand tokens a prompt. Its own compaction leaves one
+// conversation of `tokensPerPrompt` a prompt. Its own compaction leaves one
 // entry, "…", in place of a conversation's prompts.
 final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     final class Session: BackendSession, Sendable {
@@ -38,6 +38,7 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     let overflowingPrompt: String?
     // Whether a compaction this backend is asked for cuts the conversation.
     let compacts: Bool
+    let tokensPerPrompt: Int
     
     private let lock = NSLock()
     private var transcripts: [String: [String]] = [:]
@@ -47,11 +48,13 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     init(
         cacheLifetime: Duration? = .seconds(3600),
         overflowingPrompt: String? = nil,
-        compacts: Bool = true
+        compacts: Bool = true,
+        tokensPerPrompt: Int = 1000
     ) {
         self.cacheLifetime = cacheLifetime
         self.overflowingPrompt = overflowingPrompt
         self.compacts = compacts
+        self.tokensPerPrompt = tokensPerPrompt
     }
     
     // MARK: - Public
@@ -80,7 +83,7 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
         return BackendResponse(
             text: prompts.joined(separator: ","),
             durationMs: 1,
-            contextTokens: prompts.count * 1000,
+            contextTokens: prompts.count * tokensPerPrompt,
             isCompacted: invocation.prompt == overflowingPrompt
         )
     }

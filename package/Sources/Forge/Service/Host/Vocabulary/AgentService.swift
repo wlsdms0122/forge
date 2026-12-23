@@ -619,7 +619,7 @@ struct AgentService: AgentServing {
     private func compactionReason(for session: AgentSession) -> CompactionReason? {
         guard let size = session.contextTokens else { return nil }
 
-        let limit: Int
+        let limit: Int?
 
         switch session.compaction {
         case .automatic:
@@ -632,10 +632,11 @@ struct AgentService: AgentServing {
             limit = own
         }
 
-        if size > limit { return .limit }
+        if let limit, size > limit { return .limit }
 
         guard
-            size > limits.coldCompactFloor,
+            let floor = limits.coldCompactFloor,
+            size > floor,
             let lifetime = session.backend.cacheLifetime,
             let usedAt = session.usedAt,
             Date().timeIntervalSince(usedAt) > Double(lifetime.components.seconds)

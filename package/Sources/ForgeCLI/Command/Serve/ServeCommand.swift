@@ -53,10 +53,11 @@ struct ServeCommand: AsyncParsableCommand {
                         `<instanceHome>/log`.
                 [pool]  maximum_concurrent_steps (default 10): leaf-step concurrency cap.
                         maximum_active_runs (default 256): concurrent registered-run cap.
-                [session]  context_limit (default 250000): the conversation size, in
-                        tokens, past which a session is compacted before its next turn.
-                        cold_compact_floor (default 80000): the same once the
-                        backend's cache of the conversation has expired.
+                [session]  context_limit: the conversation size, in tokens, past
+                        which a session is compacted before its next turn.
+                        cold_compact_floor: the same once the backend's cache of
+                        the conversation has expired. Neither has a default: a
+                        size left out leaves the conversation to the backend.
                         retention_days (default 7): how long a session no invoke
                         uses is kept.
                         compaction_prompt: a file holding the prompt Forge's own

@@ -12,6 +12,9 @@ error = "log/error.log"
 [pool]
 maximum_concurrent_steps = 4
 
+[session]
+context_limit = 250000
+
 [provider.claude]
 kind = "claude-cli"
 executable = "__AGENT_STUB__"
