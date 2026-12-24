@@ -9,8 +9,8 @@ import Foundation
 
 struct CodexTranslator: AgentTranslator {
     // MARK: - Property
-    // The tools no argument below turns off, besides the shell. A shell reads
-    // and writes files too, so the two go with it.
+    /// The tools no argument below turns off, besides the shell. A shell reads
+    /// and writes files too, so the two go with it.
     private static let alwaysOn: [AgentTool] = [.filesRead, .filesWrite, .modelContextProtocol("*")]
     
     // MARK: - Initializer
@@ -128,10 +128,10 @@ struct CodexTranslator: AgentTranslator {
     }
     
     // MARK: - Private
-    // Refuses a list codex would run past. Under `bypass` that is one without a
-    // command, since the shell is always on; a pattern there narrows nothing.
-    // Elsewhere it is any that leaves out a tool that is always on, or holds
-    // one to a pattern, and no command pattern stands for every command.
+    /// Refuses a list codex would run past. Under `bypass` that is one without a
+    /// command, since the shell is always on; a pattern there narrows nothing.
+    /// Elsewhere it is any that leaves out a tool that is always on, or holds
+    /// one to a pattern, and no command pattern stands for every command.
     private static func validate(_ allowed: [AgentTool], permissionMode: PermissionMode?) throws {
         let isBypass = permissionMode == .bypass
         let required = [ToolKind.command] + (isBypass ? [] : alwaysOn.map(\.kind))

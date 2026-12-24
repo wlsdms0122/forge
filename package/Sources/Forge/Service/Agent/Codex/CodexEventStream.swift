@@ -132,7 +132,7 @@ enum CodexEventStream {
             }
         }
         
-        // The tool of `allowed` an item goes under.
+        /// The tool of `allowed` an item goes under.
         private static func kind(_ type: String, item: [String: Any]) -> ToolKind? {
             switch type {
             case "command_execution":
@@ -232,7 +232,7 @@ enum CodexEventStream {
             return json(object) ?? "codex turn failed"
         }
         
-        // Codex counts the cache it reads inside `input_tokens`.
+        /// Codex counts the cache it reads inside `input_tokens`.
         private static func usage(_ values: [String: Int]) -> AgentUsage {
             let cacheRead = values["cached_input_tokens"]
             
@@ -320,9 +320,6 @@ enum CodexEventStream {
         }
     }
     
-    // MARK: - Property
-    // MARK: - Initializer
-    // MARK: - Public
     static func parse(_ stream: String) -> CodexEventStreamResult {
         let reader = Reader()
         let date = Date()
@@ -338,6 +335,4 @@ enum CodexEventStream {
         
         return result
     }
-    
-    // MARK: - Private
 }
