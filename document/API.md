@@ -813,7 +813,8 @@ One-shot pool health snapshot with advisory flags.
 `flags` are threshold-derived advisories: `long_wait` (a waiter queued ≥60s),
 `long_run` (a run alive ≥30min), `big_tree` (≥16 runs under one root),
 `high_rate` (≥30 dispatches in 60s), `runs_refused` (any refusal in 60s).
-Each flag carries the fields of the row that tripped it.
+Each flag carries the fields of the row that tripped it. `oldest` and `trees`
+list the first five, and the flags cover every run and tree.
 
 ### `workflow.cancel`
 

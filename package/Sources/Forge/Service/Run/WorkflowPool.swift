@@ -76,7 +76,9 @@ actor WorkflowPool {
         let activeRuns: Int
         let runCap: Int
         let refusedRuns: Int
+        // Every active run, oldest first.
         let oldestRuns: [RunAge]
+        // Every run tree, largest first.
         let trees: [Tree]
         let dispatchesLast60s: Int
         let refusedLast60s: Int
@@ -411,7 +413,6 @@ actor WorkflowPool {
         }
         let ages = runs.values
             .sorted { left, right in left.enqueuedInstant < right.enqueuedInstant }
-            .prefix(5)
             .map { info in
                 HealthSnapshot.RunAge(
                     runID: info.runID,
@@ -432,7 +433,6 @@ actor WorkflowPool {
                 (rootID: rootID, names: names, count: names.values.reduce(0, +))
             }
             .sorted { left, right in left.count > right.count }
-            .prefix(5)
             .map { tree in
                 HealthSnapshot.Tree(rootID: tree.rootID, count: tree.count, names: tree.names)
             }
@@ -451,8 +451,8 @@ actor WorkflowPool {
             activeRuns: runs.count,
             runCap: maximumActiveRuns,
             refusedRuns: refusedRuns,
-            oldestRuns: Array(ages),
-            trees: Array(trees),
+            oldestRuns: ages,
+            trees: trees,
             dispatchesLast60s: rate,
             refusedLast60s: refusedRate
         )
