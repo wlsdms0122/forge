@@ -135,7 +135,12 @@ struct AgentLoopBackend: Backend {
         let tools = native.tools
         let workingDirectory = native.workingDirectory
         let environment = native.environment
-        let session = (invocation.session as? AgentLoopSession) ?? AgentLoopSession()
+        let conversation = (invocation.session as? AgentLoopSession) ?? AgentLoopSession()
+        // A summary stands in a conversation's place, so the turn that asks for
+        // one is no part of it, and one that fails leaves it as it was.
+        let session = invocation.isSummaryRequest
+            ? AgentLoopSession(messages: conversation.messages)
+            : conversation
         session.messages.append(ChatMessage(role: .user, content: invocation.prompt))
         
         var toolEvents: [ToolEvent] = []

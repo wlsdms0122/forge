@@ -217,7 +217,9 @@ Two compactions shrink a conversation. A backend may have one of its own:
 none. Forge's works on any backend: a turn asks the conversation for a
 summary of itself (with the prompt the binary ships, or the one
 `[session] compaction_prompt` names), the session opens a new conversation on its backend, and
-the first turn that goes into it opens with the summary. The session, its
+the first turn that goes into it opens with the summary. A summary that fails leaves the
+session in the conversation it had, and `claude` and `codex`, which hold their
+conversations themselves, keep the request for the summary in it. The session, its
 name and its record stay as they were; `session_start` is not due again.
 `compact_mode` says whose compaction the session takes, a case of the enum
 `Forge.CompactionMode`: `{ case: auto }` (the default) the backend's own
