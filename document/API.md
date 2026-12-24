@@ -587,6 +587,10 @@ Response on error:
 {"id": "<client-id>", "error": {"type": "<ErrorType>", "message": "<text>"}}
 ```
 
+A line that is no request (not a JSON object, or without a string `id` or
+`method`) is answered with a `ProtocolError` under the `id` it carries, or
+`"id": null` where it carries none that reads.
+
 **Streaming methods** (`service.register`, `workflow.dispatch_stream`, `session.hold`)
 keep the connection open and emit multiple lines: first an ack envelope, then a
 stream of frames.
