@@ -949,7 +949,8 @@ Create a work ticket.
 
 **params** `{"token","id"}`. **result** `{"job":{...}}`: the full ticket
 (title, status, brief, refs, plan, comments, events, children, created/updated
-stamps) plus derived `open` (an opening event with no terminal yet) and, when
+stamps) plus derived `open` (an opening event with no terminal yet, other than
+the calling run's own, in `job.list` too) and, when
 the ticket has children, `children_detail` (`[{"id","title","status"?}]`, or
 `{"id","missing":true}` for a dangling link). When called by a live run's
 token, the daemon records the attachment as a touch event. Unknown id →
@@ -1331,7 +1332,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `OutputDeclarationError` | an `extract` step's `outputs` is no extractor declaration (a dictionary that is no extractor, the key `_raw`, a path or a regex that does not parse); fix the spec |
 | `DaemonShuttingDown` | the daemon is draining for shutdown: it starts no new run (`workflow.dispatch`, a schedule's fire) and no service (`service.run`, `service.restart`) |
 | `RunCapExceeded` | the run cap is saturated (backpressure); a later retry can succeed |
-| `RunCancelled` | the run was cancelled (`workflow.cancel`, or the daemon shutting down) |
+| `RunCancelled` | the run was cancelled (`workflow.cancel`, a later fire of a `replace` schedule, or the daemon shutting down) |
 | `InputValidationError` | a run's inputs do not fit what its `main` declares: a name it does not declare, nothing for a parameter that is not Optional, or a value of another type. The run fails before any statement runs; a `dispatch` step whose child refuses its inputs faults, with `ChildRunFaulted`, past any `catch` |
 | `InternalError` | a failure neither Forge nor the language names (an error of the system); the message is its text |
 | `ChildRunFailed` | a `dispatch` step's child run completed as failed; the message carries the child's error type, and a `catch` reads it as `child_run_failed` |
