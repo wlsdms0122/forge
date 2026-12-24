@@ -32,6 +32,8 @@ struct PolicyListCommand: ParsableCommand {
             return
         }
         
+        result.reportLoadFailures()
+
         let policy = (result["policy"]?.objectValue ?? [:]).mapValues { workflows in
             workflows.arrayValue?.compactMap(\.stringValue) ?? []
         }

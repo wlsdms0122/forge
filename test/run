@@ -258,6 +258,15 @@ def main():
             refused = harness.call("policy", "check", "cli:parent.yaml", "kernel.yaml", *flags)
             check(refused.returncode == 1, f"{spelled} exits 1 for a call the policy denies", refused.stdout)
 
+        # A file that does not load is named beside the listing it is left out of.
+        for folder, command in [("policy", "policy"), (os.path.join("state", "schedule"), "schedule")]:
+            broken = os.path.join(harness.home, folder, "broken.yaml")
+            with open(broken, "w") as handle:
+                handle.write("a: [\n")
+            listed = harness.call(command, "list")
+            check("broken.yaml" in listed.stderr, f"{command} list names a file that does not load",
+                  listed.stdout + listed.stderr)
+            os.remove(broken)
         resource = harness.forge("resource", "read", "greeting.txt")
         check("${name}" in resource, "resource read returns the raw template", resource)
         outside_read = harness.forge("resource", "read", os.path.join(outside, "kernel.yaml"),

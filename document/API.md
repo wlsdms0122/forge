@@ -356,6 +356,9 @@ enabled while the ledger holds its id against the workflow it fires.
 | `forge schedule enable <id> [--json]` | `schedule.set_enabled` | `enabled=true` |
 | `forge schedule disable <id> [--json]` | `schedule.set_enabled` | `enabled=false` |
 
+`schedule list` names each schedule file that did not load, and why, on stderr;
+with `--json` they are the result's `failures`.
+
 ### `forge job`
 
 Create and track work tickets (jobs) agents coordinate through. A job is a
@@ -534,6 +537,8 @@ Inspect the ACL policy that gates `workflow dispatch`.
 | `forge policy check <principal> <workflow> [--json]` | `policy.check` |
 
 `policy check` exits 1 (in addition to printing) when the call is denied.
+`policy list` names each policy file that did not load, and why, on stderr; with
+`--json` they are the result's `failures`.
 
 ### `forge token issue`
 
