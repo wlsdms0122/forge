@@ -105,6 +105,22 @@ class Harness:
         self.token = ""
         self.boot()
 
+    # What a daemon started beside the running one exits with, or None where
+    # it stays up.
+    def second_daemon_exit(self):
+        second = subprocess.Popen(
+            [self.executable, "serve", "--instance", "e2e"],
+            env=self.environment(token=""),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            return second.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            second.send_signal(signal.SIGTERM)
+            second.wait(timeout=20)
+            return None
+
     def tear_down(self):
         self.stop()
         shutil.rmtree(self.root, ignore_errors=True)
@@ -404,6 +420,11 @@ def main():
         check(("slots" in health) or ("runs" in health), "workflow health answers", health)
         active = harness.forge("workflow", "active")
         check("running" not in active, "no run left behind", active)
+        # One daemon per instance, and one that outlives its launcher.
+        check(harness.second_daemon_exit() == 1, "a second daemon of the instance refuses to start")
+        os.remove(os.path.join(harness.home, "forged.sock"))
+        check(harness.second_daemon_exit() == 1,
+              "a second daemon refuses to start though the first one's socket is gone")
     finally:
         harness.tear_down()
 

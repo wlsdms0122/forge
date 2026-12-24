@@ -17,6 +17,10 @@ package enum Instance {
         home.appendingPathComponent("forged.sock").path
     }
     
+    static func lock(in home: URL) -> URL {
+        home.appendingPathComponent("forged.lock")
+    }
+
     package static func runtimeInfo(in home: URL) -> URL {
         home.appendingPathComponent("runtime.json")
     }

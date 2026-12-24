@@ -35,6 +35,7 @@ package actor Server {
     private let configSnapshot: ConfigSnapshot
     private let socketServer: UnixSocketServer
     private let acceptLoop: AcceptLoop
+    private var instanceLock: FileLock?
     private var stopped = false
     
     // MARK: - Initializer
@@ -222,11 +223,16 @@ package actor Server {
     func boot() async throws {
         try Instance.checkSocketLength(socketPath)
         
-        if UnixSocketServer.isLive(path: socketPath) {
-            throw SocketError("daemon already listening at \(socketPath) — "
+        // Held from before anything of the instance is read until the daemon
+        // is gone, so of two started together one does nothing at all.
+        try FileManager.default.createDirectory(at: instanceHome, withIntermediateDirectories: true)
+        instanceLock = try FileLock(at: Instance.lock(in: instanceHome))
+
+        guard instanceLock != nil, !UnixSocketServer.isLive(path: socketPath) else {
+            throw SocketError("daemon already running at \(socketPath) — "
                 + "stop it, or use a different --instance")
         }
-        
+
         setenv("FORGE_SOCKET", socketPath, 1)
         setenv("FORGE_STATE", config.stateDirectory.path, 1)
         
@@ -292,6 +298,7 @@ package actor Server {
         await acceptLoop.stop()
         
         deleteRuntimeInfo()
+        instanceLock = nil
     }
     
     nonisolated static func bootstrapSink(fdEnv: String?, isTTY: Bool) -> BootstrapSink {
