@@ -491,7 +491,7 @@ principals (`system:*`, `admin:*`) may register any name.
 
 | Stream | Content |
 |--------|---------|
-| stdout | one JSON line per incoming `service.message` frame |
+| stdout | one JSON line per incoming frame: a `service.message`, or a `service.message_cancelled` for one that came before. A frame of a `kind` the service does not know is to be passed over |
 | stdin | one JSON line per ack: `{"message_id":"...","result":{...}}` or `{"message_id":"...","error":{...}}` |
 | stderr | the registration, each ack line dropped or refused, and what it exits for |
 
@@ -1150,6 +1150,7 @@ client → daemon : {"method":"service.register","params":{...}}
 daemon → client : {"id":<req.id>,"result":{"registered":true,"service":"..."}}   ← ack
 daemon → client : {"kind":"service.message","service","message_id",
                    "envelope":{...},"payload":{...}}                            ← repeats
+daemon → client : {"kind":"service.message_cancelled","service","message_id"}   ← no one waits for it any more
 client → daemon : {"method":"service.ack","params":{...}}                       ← same connection
 ```
 
@@ -1158,6 +1159,13 @@ The `envelope` carries forge's server-side coordinates:
 caller-sent and opaque to forge. Closing the connection unregisters the service,
 and a call that waits for its answer fails with `ServiceUnavailable`. The last to
 register a name has it: the daemon closes the connection that had it.
+
+A `service.message_cancelled` follows a `service.message` whose caller stopped
+waiting before the answer came: its run was cancelled,
+or its connection closed. It comes once, after its message, and says only that
+no one reads the answer: whether to stop the work is the service's to decide.
+An ack that comes after it is taken and dropped. A message sent with `async`
+has no one waiting, so none follows it.
 
 ### `service.ack`
 

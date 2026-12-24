@@ -25,9 +25,12 @@ struct ServiceRegisterCommand: ParsableCommand {
             The bearer token comes from FORGE_ACCESS_TOKEN / --token (a
             supervisor-minted, spawn-scoped token).
 
-            STDOUT  one JSON line per incoming `service.message` frame
-                    (kind / message_id / payload / envelope). Other RPC
-                    envelopes (register ack, ack responses) are not emitted.
+            STDOUT  one JSON line per incoming frame: a `service.message`
+                    (kind / message_id / payload / envelope), or a
+                    `service.message_cancelled` (kind / message_id) for one
+                    whose answer no one waits for any more. Pass over a kind
+                    you do not know. Other RPC envelopes (register ack, ack
+                    responses) are not emitted.
 
             STDIN   one JSON line per ack:
                         { "message_id": "...", "result": { ... } }

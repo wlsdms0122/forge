@@ -167,6 +167,11 @@ def stub_sessions(text):
     return sessions
 
 
+def next_frame(process):
+    readable, _, _ = select.select([process.stdout], [], [], 10)
+    return json.loads(process.stdout.readline()) if readable else {}
+
+
 def main():
     executable = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("FORGE_E2E_EXECUTABLE", "")
     if not executable:
@@ -329,8 +334,7 @@ def main():
                 stderr=subprocess.STDOUT,
                 text=True,
             )
-            readable, _, _ = select.select([echo.stdout], [], [], 10)
-            frame = json.loads(echo.stdout.readline()) if readable else {}
+            frame = next_frame(echo)
             if frame:
                 react(frame)
             try:
@@ -365,6 +369,22 @@ def main():
             with open(echo_log) as handle:
                 told = handle.read()
             check("ack refused" in told, "the service is told its ack was refused", told)
+
+            # A caller that goes away before the answer has its message cancelled.
+            gone = subprocess.Popen(
+                [harness.executable, "service", "send", "e2e-echo", "--payload", '{"text":"bye"}'],
+                env=harness.environment(),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            asked = next_frame(echo)
+            gone.terminate()
+            gone.wait(timeout=10)
+            cancelled = next_frame(echo)
+            check(cancelled == {"kind": "service.message_cancelled", "service": "e2e-echo",
+                                "message_id": asked.get("message_id")},
+                  "a caller that goes away has its message cancelled", json.dumps([asked, cancelled]))
+
             # The service exits as its stdin ends.
             _, output, code = send_to_echo(lambda frame: echo.stdin.close())
             check(code == 5 and "'e2e-echo'" in output,
