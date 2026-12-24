@@ -207,7 +207,7 @@ size is past `[session] context_limit`, or it is past
 `[session] cold_compact_floor` and the backend's cache of it has expired, so
 the turn would read all of it at full price. Neither has a default, and one
 left out compacts nothing: with both left out, it is up to the backend. The
-size is what the last turn's final request carried in; a backend that reports none is not compacted. The turns of one `invoke` stand on one another, so the daemon
+size is what the next turn reads: what the last turn's final request read in, cached or not, and what it answered; a backend that reports none is not compacted. The turns of one `invoke` stand on one another, so the daemon
 leaves the conversation whole between them: a session without a name, which
 ends with its `invoke`, is never compacted by the daemon, and a body that
 grows a conversation calls the `compact` step where it can lose the turns

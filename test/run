@@ -413,7 +413,7 @@ def main():
         # next run takes it up, and stays the same conversation.
         grown = stub_sessions(harness.forge("workflow", "dispatch", "grow.yaml"))
         shown = harness.forge("session", "show", "e2e/grown", "--json").replace(" ", "")
-        check('"context_tokens":300000' in shown and '"compactions":0' in shown,
+        check('"context_tokens":300001' in shown and '"compactions":0' in shown,
               "a session records its context size", shown)
         regrown = harness.forge("workflow", "dispatch", "grow.yaml")
         shown = harness.forge("session", "show", "e2e/grown", "--json").replace(" ", "")

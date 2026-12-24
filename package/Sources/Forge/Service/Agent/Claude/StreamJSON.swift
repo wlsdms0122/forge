@@ -84,6 +84,16 @@ enum StreamJSON {
                             rawUsage["cache_creation_input_tokens"] as? Int,
                         cacheReadInputTokens: rawUsage["cache_read_input_tokens"] as? Int
                     )
+                    
+                    // A message is written before its answer is counted, and
+                    // the result counts the last request whole.
+                    let requests = rawUsage["iterations"] as? [[String: Any]] ?? []
+                    
+                    if contextTokens != nil,
+                        let last = requests.last(where: { request in request["type"] as? String == "message" }),
+                        let size = Self.size(after: last) {
+                        contextTokens = size
+                    }
                 }
                 
                 // `usage` leaves out what a subagent's requests and a compaction
@@ -115,15 +125,11 @@ enum StreamJSON {
                 let content = message["content"] as? [[String: Any]] ?? []
                 var turnText = ""
                 
-                // Each request reads the whole conversation in, cached or not.
                 // A subagent's request reads its own conversation, and a message
                 // claude wrote without a request read nothing.
-                if object["parent_tool_use_id"] as? String == nil, let usage = message["usage"] as? [String: Any] {
-                    let size = (usage["input_tokens"] as? Int ?? 0)
-                        + (usage["cache_creation_input_tokens"] as? Int ?? 0)
-                        + (usage["cache_read_input_tokens"] as? Int ?? 0)
-                    
-                    if size > 0 { contextTokens = size }
+                if object["parent_tool_use_id"] as? String == nil, let usage = message["usage"] as? [String: Any],
+                    let size = Self.size(after: usage) {
+                    contextTokens = size
                 }
                 
                 for block in content {
@@ -232,6 +238,15 @@ enum StreamJSON {
         }
         
         // MARK: - Private
+        // A request reads the whole conversation in, cached or not, and the
+        // next one reads its answer too. One that read nothing has no size.
+        private static func size(after usage: [String: Any]) -> Int? {
+            let read = (usage["input_tokens"] as? Int ?? 0)
+                + (usage["cache_creation_input_tokens"] as? Int ?? 0)
+                + (usage["cache_read_input_tokens"] as? Int ?? 0)
+            
+            return read > 0 ? read + (usage["output_tokens"] as? Int ?? 0) : nil
+        }
     }
     
     // MARK: - Property

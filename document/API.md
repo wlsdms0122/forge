@@ -1018,7 +1018,8 @@ waits for its turn is left out. `model`, `allowed` and
 `permission_mode` are the session's settings as its first `invoke` gave them,
 absent where it gave none. `turns` counts the turns finished since the
 conversation started. `context_tokens` is the conversation's size as the last
-turn the daemon ran ended (what that turn's last request carried in, cached or not), absent
+turn the daemon ran ended, which is what the next turn reads (what that turn's last
+request read in, cached or not, and what it answered), absent
 until a turn reports one and again after a compaction until the next turn
 measures it. `compact` is when the daemon compacts the session as an `invoke` takes
 it up (`"auto"`, `"none"` or a size in tokens), `compact_mode` whose compaction

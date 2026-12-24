@@ -62,8 +62,8 @@ struct StreamJSONReaderTests {
         #expect(events.map(\.command) == [nil, "ls", nil])
     }
 
-    @Test("the conversation's size is what the turn's last request carried in, cached or not")
-    func contextIsTheLastRequestsInput() {
+    @Test("the conversation's size is what the turn's last request read in, cached or not, and answered")
+    func contextIsTheLastRequestAndItsAnswer() {
         // Given
         let sut = StreamJSON.Reader()
 
@@ -78,8 +78,43 @@ struct StreamJSONReaderTests {
         )
 
         // Then
-        #expect(sut.snapshot().contextTokens == 56566)
+        #expect(sut.snapshot().contextTokens == 56572)
         #expect(sut.snapshot().sawCompaction == false)
+    }
+
+    @Test("the answer's size is the result's count of the last request, which a message is written before")
+    func answerIsCountedByTheResult() {
+        // Given
+        let sut = StreamJSON.Reader()
+
+        // When
+        sut.feed(
+            line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"done"}],"usage":{"input_tokens":2,"cache_creation_input_tokens":4184,"cache_read_input_tokens":5904,"output_tokens":4}}}"#,
+            at: .fixture
+        )
+        sut.feed(
+            line: #"{"type":"result","result":"done","usage":{"input_tokens":4,"cache_creation_input_tokens":7573,"cache_read_input_tokens":8419,"output_tokens":797,"iterations":[{"type":"message","input_tokens":2,"output_tokens":720,"cache_read_input_tokens":5904,"cache_creation_input_tokens":4184}]}}"#,
+            at: .fixture
+        )
+
+        // Then
+        #expect(sut.snapshot().contextTokens == 10_810)
+    }
+
+    @Test("a result after a compact boundary does not measure the conversation the cut replaced")
+    func resultAfterACompactBoundaryIsNotTheSize() {
+        // Given
+        let sut = StreamJSON.Reader()
+
+        // When
+        sut.feed(line: #"{"type":"system","subtype":"compact_boundary"}"#, at: .fixture)
+        sut.feed(
+            line: #"{"type":"result","result":"","usage":{"input_tokens":0,"iterations":[{"type":"message","input_tokens":56000,"output_tokens":3300}]}}"#,
+            at: .fixture
+        )
+
+        // Then
+        #expect(sut.snapshot().contextTokens == nil)
     }
 
     @Test("a compact boundary in the stream marks the turn as compacted")
