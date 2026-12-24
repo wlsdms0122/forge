@@ -1325,7 +1325,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `ProtocolError` | the request's envelope or payload is malformed, or an id it names is invalid, taken or missing |
 | `JobStoreError` | a job's file is there and does not read |
 | `AgentValidationError` | an `invoke`'s agent cannot be built: its model, tools or `permission_mode`, or a combination its provider cannot run; fix the workflow |
-| `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot or ending in `.json`), no session is kept under it, its record does not read, or it is held (`session.delete`) |
+| `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot, ending in `.json` or longer than 250 characters), no session is kept under it, its record does not read, or it is held (`session.delete`) |
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |
 | `BackendSessionLost` | a backend no longer has the conversation a session names. An `invoke` does not surface it: taking up a kept session, the name starts a new conversation and the daemon logs `session.lost`; later in the body the turn fails with the backend's `BackendNonzeroExit` |
 | `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |

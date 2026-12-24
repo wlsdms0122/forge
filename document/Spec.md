@@ -159,7 +159,8 @@ one: the `invoke` joins it, and none of its settings are read. Where there
 is none it is one of the `invoke`'s own.
 `{ case: { named: { name: <name> } } }` is the session of that name, kept
 past the `invoke`. A name is path components of
-`[A-Za-z0-9._-]`, none starting with a dot or ending in `.json`, joined by `/`
+`[A-Za-z0-9._-]`, none starting with a dot, ending in `.json` or longer than
+250 characters, joined by `/`
 (`slack/C123/1700000000.000100`), and whoever knows a name may use it.
 
 - Where no session of that name is kept, the `invoke` makes one from its own
