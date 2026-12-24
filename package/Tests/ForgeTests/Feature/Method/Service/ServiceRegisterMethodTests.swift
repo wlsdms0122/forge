@@ -11,11 +11,63 @@ import Testing
 
 @Suite("ServiceRegisterMethod Tests")
 struct ServiceRegisterMethodTests {
+    // Sends to the service, if its name is up, while the acknowledgement is
+    // still being written.
+    private actor EagerSenderSink: EventSink {
+        // MARK: - Property
+        private(set) var frames: [JSONValue] = []
+
+        private let bus: ServiceBus
+
+        // MARK: - Initializer
+        init(bus: ServiceBus) {
+            self.bus = bus
+        }
+
+        // MARK: - Public
+        func emit(_ frame: JSONValue) async {
+            if frame["result"] != nil, let handle = await bus.handle(service: "svc") {
+                _ = try? await handle.send(
+                    envelope: MessageEnvelope(runID: "w", origin: .manual, rootID: nil, nodeID: nil, correlator: nil),
+                    payload: [:],
+                    isAsync: true
+                )
+            }
+
+            frames.append(frame)
+        }
+
+        // MARK: - Private
+    }
+
     // MARK: - Property
     private let temporary = TemporaryDirectory("register")
 
     // MARK: - Initializer
     // MARK: - Test
+    @Test("The acknowledgement is the first line, whatever is sent to the name meanwhile")
+    func acknowledgementComesFirst() async throws {
+        // Given
+        let bus = ServiceBus()
+        let sut = ServiceRegisterMethod(serviceBus: bus)
+        let sink = EagerSenderSink(bus: bus)
+
+        // When
+        let registration = Task {
+            try await sut.handle(
+                RPCRequest(id: "r", method: "service.register", params: ["service": "svc"]),
+                claims: TokenClaims(principal: "service:svc"),
+                sink: sink
+            )
+        }
+        while await bus.handle(service: "svc") == nil { try await Task.sleep(for: .milliseconds(5)) }
+        while await sink.frames.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        registration.cancel()
+
+        // Then
+        #expect(await sink.frames.first?["id"]?.stringValue == "r")
+    }
+
     @Test("A registration that takes a name ends the connection that held it")
     func takingANameEndsTheConnectionThatHeldIt() async throws {
         // Given

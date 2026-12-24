@@ -33,13 +33,17 @@ struct ServiceRegisterMethod: Sendable {
         )
 
         let schema = request.params["schema"]?.objectValue.map(JSONValue.object)
-        let handle = await serviceBus.register(service: service, schema: schema, sink: sink)
 
+        // A message may be sent to the name as soon as it is up, and the
+        // acknowledgement is the connection's first line.
         await sink.emit([
             "id":     .string(request.id),
             "result": ["registered": true, "service": .string(service)]
         ])
 
+        let handle = await serviceBus.register(service: service, schema: schema, sink: sink)
+
+        // The connection closing cancels this task.
         do {
             try await Task.sleep(for: .seconds(1_000_000_000))
         } catch {
