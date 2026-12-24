@@ -118,6 +118,62 @@ struct AgentServiceTests {
         #expect(refusal?.message == (try #require(reason)).message)
     }
 
+    @Test("a list the backend cannot keep is refused as the invoke opens, before its body")
+    func listTheBackendCannotKeepIsRefusedAtOpen() async throws {
+        // Given
+        let registry = BackendRegistry(["codex": CodexBackend(executable: "/nonexistent/codex")])
+        let sut = AgentService(executor: AgentExecutor(backends: registry))
+        let settings = AgentSessionSettings(
+            model: "codex",
+            allowed: [.string("files.read")],
+            session: .named(try SessionName("refused"))
+        )
+        let entered = OrderedCollector<String>()
+
+        // When
+        await #expect(throws: AgentValidationError.self) {
+            _ = try await sut.withSession(settings) {
+                entered.append("body")
+
+                return .null
+            }
+        }
+
+        // Then
+        #expect(entered.elements.isEmpty)
+        #expect(try await sut.sessions.record(try SessionName("refused")) == nil)
+    }
+
+    @Test("a kept session with a list its backend cannot keep is refused as an invoke takes it up")
+    func keptListTheBackendCannotKeepIsRefused() async throws {
+        // Given
+        let registry = BackendRegistry(["codex": CodexBackend(executable: "/nonexistent/codex")])
+        let sut = AgentService(executor: AgentExecutor(backends: registry))
+        let name = try SessionName("kept")
+        let now = ISO8601.string(.fixture)
+
+        try await sut.sessions.write(
+            SessionRecord(
+                provider: "codex",
+                handle: try CodexBackend().record(of: CodexSession()),
+                model: "codex",
+                allowed: [.string("files.read")],
+                permissionMode: nil,
+                createdAt: now,
+                usedAt: now,
+                turns: 1,
+                compact: .automatic,
+                compactMode: .automatic
+            ),
+            for: name
+        )
+
+        // When / Then
+        await #expect(throws: AgentValidationError.self) {
+            _ = try await sut.withSession(AgentSessionSettings(model: "codex", session: .named(name))) { .null }
+        }
+    }
+
     @Test("an invalid permission_mode throws")
     func unknownPermissionModeThrows() async throws {
         // Given

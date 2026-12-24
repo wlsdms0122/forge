@@ -199,6 +199,8 @@ struct AgentService: AgentServing {
             )
         }
 
+        try backend.validate(agent)
+
         return AgentSession(
             agent: agent,
             backend: backend,
@@ -245,6 +247,9 @@ struct AgentService: AgentServing {
             permissionMode: record.permissionMode,
             settings: settings
         )
+
+        try backend.validate(agent)
+
         // A summary on record waits for a turn to finish in the conversation it
         // opens. The one the handle names may have taken a turn that failed,
         // and a backend opens a conversation under an id once.

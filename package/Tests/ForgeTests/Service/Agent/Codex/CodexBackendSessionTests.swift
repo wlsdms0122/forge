@@ -75,9 +75,7 @@ struct CodexBackendSessionTests {
         await Log.shared.setSink(logURL)
         await Log.shared.setMaxBytes(0)
         let backend = CodexBackend(executable: executable.path)
-        let agent = try Agent(
-            model: "codex",
-            allowed: [.command(try commandPattern(["echo", "*"]))])
+        let agent = try Agent(model: "codex")
         let response = try await backend.invoke(
             AgentInvocation(id: "observed-invocation", agent: agent, prompt: "echo twice"))
 
