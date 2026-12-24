@@ -172,6 +172,46 @@ struct WorkflowReaderTests {
         #expect(reread.contract.returns == "Int")
     }
 
+    @Test("A workflow behind a link is built again when its file changes, and when the link leads elsewhere")
+    func aLinkedFileIsBuiltAgainWhenItsFileChanges() async throws {
+        // Given
+        let directory = try temporary.make("wf-linked")
+        let targets = try temporary.make("wf-linked-target")
+        let link = directory.appendingPathComponent("linked.yaml")
+        let mtime = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        try writeWorkflow("returns: Int\nresult: 1\n", named: "first", in: targets)
+        try writeWorkflow("returns: Int\nresult: 3\n", named: "second", in: targets)
+        try FileManager.default.createSymbolicLink(
+            at: link,
+            withDestinationURL: targets.appendingPathComponent("first.yaml")
+        )
+        let sut = try WorkflowReader(directory: directory)
+        let written = try await run(sut, at: "linked.yaml")
+
+        // When
+        try writeWorkflow("returns: Int\nresult: 2\n", named: "first", in: targets)
+
+        for name in ["first.yaml", "second.yaml"] {
+            try FileManager.default.setAttributes(
+                [.modificationDate: mtime],
+                ofItemAtPath: targets.appendingPathComponent(name).path
+            )
+        }
+
+        let edited = try await run(sut, at: "linked.yaml")
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createSymbolicLink(
+            at: link,
+            withDestinationURL: targets.appendingPathComponent("second.yaml")
+        )
+        let relinked = try await run(sut, at: "linked.yaml")
+
+        // Then
+        #expect(written == .int(1))
+        #expect(edited == .int(2))
+        #expect(relinked == .int(3))
+    }
+
     @Test("Files of one basename in different folders each declare main and each read at its own path")
     func filesOfOneBasenameInDifferentFoldersEachResolve() async throws {
         // Given
