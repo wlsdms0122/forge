@@ -69,6 +69,28 @@ struct ScheduleListTests {
         #expect(flags?.first?["schedule_id"] == "hourly")
     }
 
+    @Test("A schedule enabled again is next due an interval after it was enabled")
+    func nextFireCountsFromEnabling() async throws {
+        // Given
+        let directory = try temporary.make("schedule")
+        let file = directory.appendingPathComponent("hourly.yaml")
+        try "workflow: a.yaml\nevery: 1h\n".write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-5_400)], ofItemAtPath: file.path)
+        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("enabled.json"))
+        let sut = ScheduleListMethod(store: store, ledger: FireLedger(path: try temporary.file("ledger.json")))
+        let before = Date()
+
+        // When
+        try await store.setEnabled(id: "hourly", enabled: true, authorizedWorkflow: "a.yaml")
+        let row = try await self.row(of: "hourly", in: sut)
+
+        // Then
+        let next = try #require(row["next_fire_at"]?.stringValue.flatMap(ISO8601.parse))
+        #expect(next.timeIntervalSince(before) > 3_598)
+        #expect(next.timeIntervalSince(before) < 3_660)
+    }
+
     // MARK: - Public
     // MARK: - Private
     private var request: RPCRequest { RPCRequest(id: "l", method: "schedule.list", params: [:]) }

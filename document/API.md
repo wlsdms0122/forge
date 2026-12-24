@@ -337,7 +337,10 @@ the fire time.
 Repeating triggers (`--every`/`--at`) fire until the schedule is deleted.
 Their first slot counts from the schedule's creation, the modification time
 of its file, and each later one from the slot before it. Slots that pass
-while the daemon is down fire once, together, when it is back.
+while the daemon is down fire once, together, when it is back. Slots that
+pass while the schedule is disabled do not fire: enabled again, it counts from
+that moment, and a one-shot whose time has passed stays listed and never
+fires.
 One-shot triggers (`--once`/`--after`) fire exactly once, and the daemon removes a spent one
 once it has fired, unless that fire was denied or its outcome is unknown: such a
 one-shot stays listed until it is deleted. Fire-state lives in a daemon-owned ledger
@@ -354,7 +357,8 @@ Schedules are daemon state: one file each under `state_directory/schedule/`,
 written by `create` and removed by `delete`, and a schedule's id is where its
 file sits there, without the extension. `set_enabled` records in the
 daemon-owned ledger (`state_directory/schedule-enabled.json`); a schedule is
-enabled while the ledger holds its id against the workflow it fires.
+enabled while the ledger holds its id against the workflow it fires, with the
+moment it was enabled where that was not its creation.
 
 | Command | RPC | Notes |
 |---------|-----|-------|
@@ -839,7 +843,8 @@ cancel its runs either.
 `{"at":"09:20","days":["mon",…]?,"timezone":"Asia/Seoul"}`, or
 `{"once":"2026-06-20 09:00:00","timezone":"Asia/Seoul"}`. All schedules appear
 (repeating and one-shot). `next_fire_at` is a UTC ISO8601 display estimate
-(absent for a spent one-shot). `last_attempt_at` is the last consumed fire
+(absent for a one-shot that is spent, or whose time passed while it was
+disabled). `last_attempt_at` is the last consumed fire
 slot, from the ledger. It is an attempt, recorded before dispatch for
 at-most-once, so it advances even when the fire could not launch.
 `last_outcome` is that slot's disposition: `launched` (the scheduler committed

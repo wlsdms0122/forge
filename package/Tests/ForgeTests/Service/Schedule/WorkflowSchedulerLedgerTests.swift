@@ -272,6 +272,62 @@ struct WorkflowSchedulerLedgerTests {
         #expect(fixture.read(marker) == "x")
     }
 
+    @Test(
+        "A slot that passed while the schedule was disabled does not fire once it is enabled, nor after a restart",
+        arguments: ["every: 1h", "once: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul"]
+    )
+    func slotsPassedWhileDisabledDoNotFire(trigger: String) async throws {
+        // Given
+        let marker = try fixture.marker("enabled")
+        let workflow = fixture.markerWorkflow(path: "wfenabled.yaml", marker: marker, tag: "x", sleep: 0)
+        let sut = try await fixture.scheduler(
+            workflows: [workflow],
+            scheduleYAML: ["e": "workflow: wfenabled.yaml\n\(trigger)\n"]
+        )
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-5_400)],
+            ofItemAtPath: fixture.temporary.url.appendingPathComponent("schedule/e.yaml").path
+        )
+
+        // When
+        try await sut.store.setEnabled(id: "e", enabled: false, authorizedWorkflow: "wfenabled.yaml")
+        try await sut.store.setEnabled(id: "e", enabled: true, authorizedWorkflow: "wfenabled.yaml")
+        await sut.tickOnce()
+        await restarted(sut).tickOnce()
+        try await Task.sleep(for: .milliseconds(400))
+
+        // Then
+        #expect(fixture.read(marker) == "")
+        #expect(await sut.store.lookup("e")?.enabled == true)
+    }
+
+    @Test("A schedule enabled again between two ticks counts from then, and a slot that passes while the daemon is down fires once")
+    func anEnabledScheduleCountsFromItsEnabling() async throws {
+        // Given
+        let marker = try fixture.marker("again")
+        let workflow = fixture.markerWorkflow(path: "wfagain.yaml", marker: marker, tag: "x", sleep: 0)
+        let sut = try await fixture.scheduler(
+            workflows: [workflow],
+            scheduleYAML: ["e": "workflow: wfagain.yaml\nevery: 2s\n"]
+        )
+        await sut.tickOnce()
+        try await Task.sleep(for: .milliseconds(2_100))
+
+        // When
+        try await sut.store.setEnabled(id: "e", enabled: false, authorizedWorkflow: "wfagain.yaml")
+        try await sut.store.setEnabled(id: "e", enabled: true, authorizedWorkflow: "wfagain.yaml")
+        await sut.tickOnce()
+        try await Task.sleep(for: .milliseconds(400))
+        let enabled = fixture.read(marker)
+        try await Task.sleep(for: .milliseconds(1_800))
+        await restarted(sut).tickOnce()
+        try await Task.sleep(for: .milliseconds(400))
+
+        // Then
+        #expect(enabled == "")
+        #expect(fixture.read(marker) == "x")
+    }
+
     @Test("A fast-forwarded anchor survives restart")
     func fastForwardAnchorIsDurable() async throws {
         // Given
@@ -298,4 +354,16 @@ struct WorkflowSchedulerLedgerTests {
     }
 
     // MARK: - Private
+    // The scheduler of a daemon started again over the same state.
+    private func restarted(_ scheduler: WorkflowScheduler) async -> WorkflowScheduler {
+        let store = await scheduler.store
+
+        return WorkflowScheduler(
+            workflows: await scheduler.workflows,
+            store: ScheduleStore(directory: await store.directory, enabledFile: await store.enabledFile),
+            ledger: await scheduler.ledger,
+            runner: await scheduler.runner,
+            tickIntervalSeconds: 1
+        )
+    }
 }

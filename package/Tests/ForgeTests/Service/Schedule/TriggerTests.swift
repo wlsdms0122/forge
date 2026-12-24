@@ -68,12 +68,31 @@ struct TriggerTests {
         let last = Date(timeIntervalSince1970: 990_000)
 
         // Then
-        #expect(every.nextFire(after: last, created: created) == last.addingTimeInterval(3600))
-        #expect(every.nextFire(after: nil, created: created) == created.addingTimeInterval(3600))
+        #expect(every.nextFire(after: last, created: created, enabledAt: nil) == last.addingTimeInterval(3600))
+        #expect(every.nextFire(after: nil, created: created, enabledAt: nil) == created.addingTimeInterval(3600))
         let fireAt = Date(timeIntervalSince1970: 500_000)
         let once = Trigger.once(fireAt: fireAt, timezone: seoul)
-        #expect(once.nextFire(after: fireAt, created: created) == nil)
-        #expect(once.nextFire(after: nil, created: created) == fireAt)
+        #expect(once.nextFire(after: fireAt, created: created, enabledAt: nil) == nil)
+        #expect(once.nextFire(after: nil, created: created, enabledAt: nil) == fireAt)
+    }
+
+    @Test("Next fire is after the enabling, and after the last fire since")
+    func nextFireAnchorsOnEnabling() {
+        // Given
+        let every = Trigger.every(Interval(seconds: 3600))
+        let created = Date(timeIntervalSince1970: 980_000)
+        let enabledAt = Date(timeIntervalSince1970: 995_000)
+        let before = Date(timeIntervalSince1970: 990_000)
+        let since = Date(timeIntervalSince1970: 998_600)
+
+        // Then
+        #expect(every.nextFire(after: nil, created: created, enabledAt: enabledAt) == since)
+        #expect(every.nextFire(after: before, created: created, enabledAt: enabledAt) == since)
+        #expect(every.nextFire(after: since, created: created, enabledAt: enabledAt) == since.addingTimeInterval(3600))
+        let passed = Trigger.once(fireAt: before, timezone: seoul)
+        #expect(passed.nextFire(after: nil, created: created, enabledAt: enabledAt) == nil)
+        let ahead = Trigger.once(fireAt: since, timezone: seoul)
+        #expect(ahead.nextFire(after: nil, created: created, enabledAt: enabledAt) == since)
     }
     
     // MARK: - every

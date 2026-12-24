@@ -18,6 +18,17 @@ actor WorkflowScheduler {
         // MARK: - Private
     }
     
+    // What a schedule's slots are counted by: another one counts them anew.
+    private struct SlotBasis: Equatable {
+        // MARK: - Property
+        let trigger: Trigger
+        let enabledAt: Date?
+
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+
     // MARK: - Property
     static let pendingCloseGraceSeconds: TimeInterval = 60
     
@@ -28,7 +39,7 @@ actor WorkflowScheduler {
     let tickIntervalSeconds: Int
     
     private var nextFire: [String: Date] = [:]
-    private var seenTrigger: [String: Trigger] = [:]
+    private var seenBasis: [String: SlotBasis] = [:]
     private var running: [String: RunHandle] = [:]
     private var runCounter: UInt64 = 0
     private var tickerTask: Task<Void, Never>?
@@ -107,16 +118,19 @@ actor WorkflowScheduler {
             
             if !schedule.enabled {
                 nextFire.removeValue(forKey: schedule.id)
-                seenTrigger.removeValue(forKey: schedule.id)
+                seenBasis.removeValue(forKey: schedule.id)
                 
                 continue
             }
             
-            if seenTrigger[schedule.id] != schedule.trigger {
-                seenTrigger[schedule.id] = schedule.trigger
+            let basis = SlotBasis(trigger: schedule.trigger, enabledAt: entry.enabledAt)
+
+            if seenBasis[schedule.id] != basis {
+                seenBasis[schedule.id] = basis
                 nextFire[schedule.id] = schedule.trigger.nextFire(
                     after: ledgerMap[schedule.id]?.attemptedSlot,
-                    created: entry.mtime
+                    created: entry.mtime,
+                    enabledAt: entry.enabledAt
                 )
             }
             
@@ -199,7 +213,7 @@ actor WorkflowScheduler {
         
         let declared = snapshot.declaredIDs
         nextFire = nextFire.filter { element in declared.contains(element.key) }
-        seenTrigger = seenTrigger.filter { element in declared.contains(element.key) }
+        seenBasis = seenBasis.filter { element in declared.contains(element.key) }
         
         do {
             try await ledger.prune(liveIDs: declared)

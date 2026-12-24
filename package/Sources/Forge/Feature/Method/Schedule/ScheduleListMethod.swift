@@ -28,7 +28,11 @@ struct ScheduleListMethod: Sendable {
         let summary: [JSONValue] = try snapshot.entries.map { entry in
             let schedule = entry.schedule
             let record = ledgerMap[schedule.id]
-            let next = schedule.trigger.nextFire(after: record?.attemptedSlot, created: entry.mtime)
+            let next = schedule.trigger.nextFire(
+                after: record?.attemptedSlot,
+                created: entry.mtime,
+                enabledAt: entry.enabledAt
+            )
             var row: [String: JSONValue] = [
                 "id":          .string(schedule.id),
                 "workflow":    .string(schedule.workflow),
