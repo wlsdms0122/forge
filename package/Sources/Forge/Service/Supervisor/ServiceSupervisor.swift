@@ -146,7 +146,10 @@ actor ServiceSupervisor {
         
         for name in removed {
             await stop(name)
-            instances.removeValue(forKey: name)
+
+            // A reload that came while this one waited may have declared the
+            // name again, and started it.
+            if specs[name] == nil { instances.removeValue(forKey: name) }
         }
         
         for name in added where newMap[name]!.autoSpawn {

@@ -253,6 +253,35 @@ final class ServiceSupervisorTests {
     }
     
     // MARK: - reload
+    @Test("A service a later reload declares again runs under control, though the reload that dropped it is not over")
+    func overlappingReloadKeepsTheServiceDeclaredAgain() async throws {
+        // Given
+        let ready = temporaryDirectory.appendingPathComponent("ready")
+        let service = ServiceConfig(
+            name: "svc",
+            command: [
+                "/bin/sh", "-c",
+                "trap 'sleep 0.5; exit 0' TERM; echo ready > '\(ready.path)'; i=0; "
+                    + "while [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done"
+            ]
+        )
+        let supervisor = makeSupervisor([service])
+        await supervisor.boot()
+        _ = try await waitForLine(in: ready)
+
+        // When
+        async let dropped = supervisor.reload([])
+        try await Task.sleep(for: .milliseconds(100))
+        _ = await supervisor.reload([service])
+        _ = await dropped
+
+        // Then
+        try await waitForState(supervisor, "svc", "running")
+        let pid = try #require(await supervisor.statuses().first?.pid)
+        _ = try await supervisor.shutdown("svc")
+        #expect(kill(pid, 0) != 0, "the service that came back must stop when told to")
+    }
+
     @Test("Reload stops removed services and starts added ones")
     func reloadStopsRemovedAndStartsAdded() async throws {
         // Given
