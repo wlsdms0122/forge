@@ -186,9 +186,9 @@ struct CodexBackend: Backend {
         do {
             result = try await Subprocess.run(
                 executable: executable,
-                args: arguments,
+                arguments: arguments,
                 cwd: native.workingDirectory,
-                envExtra: native.environment,
+                environment: native.environment,
                 stdin: invocation.prompt,
                 terminator: terminator,
                 onStdoutLine: { frame, at in reader.feed(frame: frame, at: at) }

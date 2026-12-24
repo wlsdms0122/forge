@@ -117,9 +117,9 @@ struct CodexHookInquiry {
         let terminator = SubprocessTerminator()
         let result = try await Subprocess.run(
             executable: executable,
-            args: agentArguments + arguments + ["app-server"],
+            arguments: agentArguments + arguments + ["app-server"],
             cwd: configuration.workingDirectory,
-            envExtra: configuration.environment,
+            environment: configuration.environment,
             stdin: try questions.map { question in try question.text() + "\n" }.joined(),
             keepsStdinOpen: true,
             terminator: terminator,

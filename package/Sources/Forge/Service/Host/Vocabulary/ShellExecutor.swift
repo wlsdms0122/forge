@@ -42,9 +42,9 @@ struct ShellExecutor: ShellExecuting {
         do {
             result = try await Subprocess.run(
                 executable: executable,
-                args: arguments,
+                arguments: arguments,
                 cwd: cwd,
-                envExtra: merged,
+                environment: merged,
                 stdin: stdin
             )
         } catch {

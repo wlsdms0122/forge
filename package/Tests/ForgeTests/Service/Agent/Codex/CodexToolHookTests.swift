@@ -108,9 +108,9 @@ struct CodexToolHookTests {
         let end = await sut.answer(thread.end("c1"))
         let process = try await Subprocess.run(
             executable: "/bin/sleep",
-            args: ["60"],
+            arguments: ["60"],
             cwd: nil,
-            envExtra: nil,
+            environment: nil,
             terminator: terminator
         )
         

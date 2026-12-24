@@ -62,9 +62,9 @@ struct AgentLoopBackend: Backend {
                 )
                 let result = try await Subprocess.run(
                     executable: argv[0],
-                    args: Array(argv.dropFirst()),
+                    arguments: Array(argv.dropFirst()),
                     cwd: workingDirectory,
-                    envExtra: toolEnvironment
+                    environment: toolEnvironment
                 )
                 
                 if result.exitCode != 0 {

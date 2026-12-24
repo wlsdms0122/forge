@@ -23,9 +23,9 @@ struct SubprocessTerminatorTests {
         // When
         let result = try await Subprocess.run(
             executable: "/bin/sh",
-            args: ["-c", script],
+            arguments: ["-c", script],
             cwd: nil,
-            envExtra: nil,
+            environment: nil,
             terminator: sut,
             onStdoutLine: { _, _ in sut.terminate() }
         )
@@ -45,9 +45,9 @@ struct SubprocessTerminatorTests {
         // When
         let result = try await Subprocess.run(
             executable: "/bin/sleep",
-            args: ["60"],
+            arguments: ["60"],
             cwd: nil,
-            envExtra: nil,
+            environment: nil,
             terminator: sut
         )
         
@@ -63,9 +63,9 @@ struct SubprocessTerminatorTests {
         // When
         let result = try await Subprocess.run(
             executable: "/bin/sh",
-            args: ["-c", "read -r line; echo \"$line\"; cat; echo closed"],
+            arguments: ["-c", "read -r line; echo \"$line\"; cat; echo closed"],
             cwd: nil,
-            envExtra: nil,
+            environment: nil,
             stdin: "asked\n",
             keepsStdinOpen: true,
             terminator: sut,

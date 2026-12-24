@@ -255,9 +255,9 @@ struct ClaudeBackend: CompactingBackend {
         }
         let result = try await Subprocess.run(
             executable: executable,
-            args: arguments,
+            arguments: arguments,
             cwd: configuration.workingDirectory,
-            envExtra: configuration.environment,
+            environment: configuration.environment,
             stdin: "",
             onStdoutLine: lineHandler
         )

@@ -44,6 +44,6 @@ final class SubprocessTerminator: @unchecked Sendable {
     private func signal(_ process: Process) {
         guard process.isRunning else { return }
         
-        Subprocess.signalTree(pid: process.processIdentifier, sig: SIGTERM)
+        Subprocess.signalTree(pid: process.processIdentifier, signal: SIGTERM)
     }
 }

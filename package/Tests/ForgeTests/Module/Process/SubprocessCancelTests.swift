@@ -5,9 +5,9 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("SubprocessCancel Tests")
 struct SubprocessCancelTests {
@@ -18,14 +18,16 @@ struct SubprocessCancelTests {
     func cancelBeforeSpawnDoesNotLeakChild() async {
         // Given
         let task = Task<SubprocessResult, Error> {
-            try await Subprocess.run(executable: "/bin/sleep", args: ["300"],
-                cwd: nil, envExtra: nil)
+            try await Subprocess.run(executable: "/bin/sleep", arguments: ["300"],
+                cwd: nil, environment: nil)
         }
+        
+        // When
         task.cancel()
         let started = ContinuousClock.now
         _ = try? await task.value
         let elapsed = (ContinuousClock.now - started).milliseconds
-
+        
         // Then
         #expect(elapsed < 120_000, "spawn-window cancellation was lost and the child slept the full 300s")
     }
@@ -34,8 +36,8 @@ struct SubprocessCancelTests {
     func spawnGuardTerminatesExactlyOnce() {
         // Given
         let firstGuard = SpawnGuard()
-
-        // Then
+        
+        // When, Then
         #expect(!firstGuard.markStarted(), "start before cancel does not terminate")
         #expect(firstGuard.markCancelled(), "if already started, cancel terminates")
         let secondGuard = SpawnGuard()
@@ -48,13 +50,16 @@ struct SubprocessCancelTests {
     @Test("without cancellation, it runs to completion normally")
     func noCancelRunsNormally() async throws {
         // Given
-        let result = try await Subprocess.run(executable: "/bin/echo", args: ["hi"],
-            cwd: nil, envExtra: nil)
-
+        
+        // When
+        let result = try await Subprocess.run(executable: "/bin/echo", arguments: ["hi"],
+            cwd: nil, environment: nil)
+        
         // Then
         #expect(result.exitCode == 0)
         #expect(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "hi")
     }
     
+    // MARK: - Public
     // MARK: - Private
 }
