@@ -491,7 +491,7 @@ principals (`system:*`, `admin:*`) may register any name.
 
 | Stream | Content |
 |--------|---------|
-| stdout | one JSON line per incoming `service.message` frame |
+| stdout | one JSON line per incoming frame: a `service.message`, or a `service.message_cancelled` for one that came before. A frame of a `kind` the service does not know is to be passed over |
 | stdin | one JSON line per ack: `{"message_id":"...","result":{...}}` or `{"message_id":"...","error":{...}}` |
 | stderr | the registration, each ack line dropped or refused, and what it exits for |
 
@@ -1150,6 +1150,7 @@ client → daemon : {"method":"service.register","params":{...}}
 daemon → client : {"id":<req.id>,"result":{"registered":true,"service":"..."}}   ← ack
 daemon → client : {"kind":"service.message","service","message_id",
                    "envelope":{...},"payload":{...}}                            ← repeats
+daemon → client : {"kind":"service.message_cancelled","service","message_id"}   ← no one waits for it any more
 client → daemon : {"method":"service.ack","params":{...}}                       ← same connection
 ```
 
@@ -1158,6 +1159,13 @@ The `envelope` carries forge's server-side coordinates:
 caller-sent and opaque to forge. Closing the connection unregisters the service,
 and a call that waits for its answer fails with `ServiceUnavailable`. The last to
 register a name has it: the daemon closes the connection that had it.
+
+A `service.message_cancelled` follows a `service.message` whose caller stopped
+waiting before the answer came: its run was cancelled, its `timeout` was over,
+or its connection closed. It comes once, after its message, and says only that
+no one reads the answer: whether to stop the work is the service's to decide.
+An ack that comes after it is taken and dropped. A message sent with `async`
+has no one waiting, so none follows it.
 
 ### `service.ack`
 
@@ -1311,7 +1319,7 @@ Inspect with `forge policy list` / `forge policy check`.
 
 ## 7. Error types
 
-The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fields a type carries beside them. A failed run's `error`, in a `workflow.dispatch` result and in a stream's `workflow.result`, is the same object, and a `workflow.event` names a failure by the same type. A run or a step that fails with a failure of the language (such as `aborted`, `cast_refused`, `concurrent_failed`) is typed by the name the language gives it, the name a workflow's `catch` reads. A `shell`, `invoke` or `dispatch` that runs past its `timeout` fails with Forge's deadline failure, typed `timeout` and read by a `catch` under that name; its envelope holds the type and the message only. A Forge failure that a workflow's `catch` may take keeps its Forge type on the wire; its row names the type the `catch` reads. Any other failure that is none of the types below is `InternalError` with its text. A failure that a run can meet as well keeps its type when a request meets it: `resource.read` answers `ResourceError` as a `resource` step does, and `workflow.dispatch` answers `WorkflowNotFound` as a `dispatch` step does. A request whose payload is malformed, or whose id is invalid, taken or missing in a store only requests reach, is refused with `ProtocolError`.
+The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fields a type carries beside them. A failed run's `error`, in a `workflow.dispatch` result and in a stream's `workflow.result`, is the same object, and a `workflow.event` names a failure by the same type. A run or a step that fails with a failure of the language (such as `aborted`, `cast_refused`, `concurrent_failed`) is typed by the name the language gives it, the name a workflow's `catch` reads. A `shell`, `invoke`, `dispatch` or `send` that runs past its `timeout` fails with Forge's deadline failure, typed `timeout` and read by a `catch` under that name; its envelope holds the type and the message only. A Forge failure that a workflow's `catch` may take keeps its Forge type on the wire; its row names the type the `catch` reads. Any other failure that is none of the types below is `InternalError` with its text. A failure that a run can meet as well keeps its type when a request meets it: `resource.read` answers `ResourceError` as a `resource` step does, and `workflow.dispatch` answers `WorkflowNotFound` as a `dispatch` step does. A request whose payload is malformed, or whose id is invalid, taken or missing in a store only requests reach, is refused with `ProtocolError`.
 
 | Type | Meaning |
 |------|---------|
@@ -1333,8 +1341,8 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |
 | `AgentSessionMissing` | an `agent` step ran outside an `invoke`, where no agent session is open; fix the workflow |
 | `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file |
-| `ServiceFailed` | the service handling a `service.send` answered with an error, whose message this is, or with what is not an object |
-| `ServiceUnavailable` | no service of the name a `service.send` gives is registered, or the one that held the message is gone before it answered |
+| `ServiceFailed` | the service handling a `service.send` or a `send` step answered with an error, whose message this is, or with what is not an object; a `catch` reads it as `service_failed` |
+| `ServiceUnavailable` | no service of the name a `service.send` or a `send` step gives is registered, or the one that held the message is gone before it answered; a `catch` reads it as `service_unavailable` |
 | `TokenRejected` | token failed verification; re-issue it and retry once |
 | `UnknownMethod` | the daemon does not know the method name |
 | `PolicyDenied` | the principal may not dispatch/control that workflow (policy/*.yaml); a retry meets the same refusal |

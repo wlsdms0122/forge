@@ -212,7 +212,8 @@ struct DispatchStreamTests {
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
                 agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
-                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
+                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
+                services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
         let dispatchMethod = WorkflowDispatchMethod(runner: runner, workflows: reader,
             workRegistry: registry)
@@ -284,7 +285,8 @@ struct DispatchStreamTests {
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
                 agent: AgentService(executor: AgentExecutor(backend: StubBackend("stub"))),
-                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
+                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
+                services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
         let dispatchMethod = WorkflowDispatchMethod(runner: runner, workflows: reader,
             workRegistry: registry)
@@ -328,7 +330,8 @@ struct DispatchStreamTests {
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
                 agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
-                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
+                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
+                services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
         let dispatchMethod = WorkflowDispatchMethod(runner: runner, workflows: reader,
             workRegistry: registry)

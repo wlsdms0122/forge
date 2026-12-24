@@ -14,11 +14,12 @@ final class StubService: EventSink {
     struct FrameMissing: Error {}
 
     // MARK: - Property
-    // How long a message is on its way before it arrives.
+    // How long a message is on its way before it arrives, unless `arrive` ends it.
     let messageDelay: Duration
 
     private let arrived = OrderedCollector<JSONValue>()
     private let departed = OrderedCollector<JSONValue>()
+    private let hurried = OrderedCollector<Bool>()
 
     var frames: [JSONValue] { arrived.elements }
 
@@ -33,8 +34,12 @@ final class StubService: EventSink {
     func emit(_ frame: JSONValue) async {
         departed.append(frame)
 
-        if frame["kind"] == "service.message", messageDelay > .zero {
-            try? await Task.sleep(for: messageDelay)
+        if frame["kind"] == "service.message" {
+            let arrival = ContinuousClock.now + messageDelay
+
+            while ContinuousClock.now < arrival, hurried.elements.isEmpty {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
         }
 
         arrived.append(frame)
@@ -49,6 +54,11 @@ final class StubService: EventSink {
     // Returns once the first frame is on its way.
     func departure() async throws {
         _ = try await Self.element(0, of: departed)
+    }
+
+    // Ends the way of the messages, whatever is left of it.
+    func arrive() {
+        hurried.append(true)
     }
 
     // The id of the message at a position, once it arrives.

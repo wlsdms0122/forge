@@ -1099,7 +1099,8 @@ struct WorkflowRunnerTests {
                 shell: ShellExecutor(),
                 agent: sessions.map { sessions in AgentService(executor: executor, sessions: sessions) }
                     ?? AgentService(executor: executor),
-                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
+                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
+                services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             )
         )
 

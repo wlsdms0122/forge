@@ -1,0 +1,9 @@
+# A step the registered service `e2e-echo` answers.
+uses: [Forge]
+procedures:
+  main:
+    access: public
+    parameters: [ text: String ]
+    returns: Any
+    failing: [service_failed, service_unavailable, timeout]
+    result: { call: { procedure: send, arguments: { service: e2e-echo, payload: { dictionary: { text: { ref: text } } }, timeout: 10 } } }

@@ -210,7 +210,8 @@ struct ServiceScopedGateTests {
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
                 agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
-                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
+                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
+                services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
         let dispatchMethod = WorkflowDispatchMethod(runner: runner, workflows: reader,
             workRegistry: WorkRegistry())

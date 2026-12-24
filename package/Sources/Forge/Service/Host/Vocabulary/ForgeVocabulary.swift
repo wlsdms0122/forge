@@ -131,6 +131,7 @@ struct ForgeVocabulary: Sendable {
                     signature: DispatchAction.signature,
                     implementation: DispatchAction()
                 ),
+                "Forge.Native.send": Procedure(signature: SendAction.signature, implementation: SendAction()),
                 "Forge.Native.resource": Procedure(
                     signature: ResourceAction.signature,
                     implementation: ResourceAction()
