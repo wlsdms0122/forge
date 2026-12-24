@@ -245,14 +245,18 @@ struct AgentService: AgentServing {
             permissionMode: record.permissionMode,
             settings: settings
         )
+        // A summary on record waits for a turn to finish in the conversation it
+        // opens. The one the handle names may have taken a turn that failed,
+        // and a backend opens a conversation under an id once.
+        let opensAnew = record.summary != nil
 
         return AgentSession(
             agent: agent,
             backend: backend,
             compaction: record.compact,
             compactionMode: record.compactMode,
-            handle: try backend.session(from: record.handle),
-            keeping: .record(record, name: name, isConfirmed: false),
+            handle: opensAnew ? backend.openSession() : try backend.session(from: record.handle),
+            keeping: .record(record, name: name, isConfirmed: opensAnew),
             contextTokens: record.contextTokens,
             usedAt: ISO8601.parse(record.usedAt),
             due: record.due,

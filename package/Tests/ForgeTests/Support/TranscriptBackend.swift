@@ -14,13 +14,16 @@ import Foundation
 // conversation of `tokensPerPrompt` a prompt. Its own compaction leaves one
 // entry, "…", in place of a conversation's prompts.
 final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
-    final class Session: BackendSession, Sendable {
+    final class Session: BackendSession, @unchecked Sendable {
         // MARK: - Property
         let id: String
+        // Whether a turn has gone into the conversation, so the next resumes it.
+        var isEstablished: Bool
         
         // MARK: - Initializer
-        init(id: String) {
+        init(id: String, isEstablished: Bool = false) {
             self.id = id
+            self.isEstablished = isEstablished
         }
         
         // MARK: - Public
@@ -36,23 +39,26 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     let cacheLifetime: Duration?
     // The prompt whose turn the backend compacts its conversation during.
     let overflowingPrompt: String?
+    // The prompt whose turn exits nonzero once the conversation has taken it.
+    let failingPrompt: String?
     // Whether a compaction this backend is asked for cuts the conversation.
     let compacts: Bool
     let tokensPerPrompt: Int
     
     private let lock = NSLock()
     private var transcripts: [String: [String]] = [:]
-    private var opened: Set<String> = []
     
     // MARK: - Initializer
     init(
         cacheLifetime: Duration? = .seconds(3600),
         overflowingPrompt: String? = nil,
+        failingPrompt: String? = nil,
         compacts: Bool = true,
         tokensPerPrompt: Int = 1000
     ) {
         self.cacheLifetime = cacheLifetime
         self.overflowingPrompt = overflowingPrompt
+        self.failingPrompt = failingPrompt
         self.compacts = compacts
         self.tokensPerPrompt = tokensPerPrompt
     }
@@ -67,17 +73,27 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
         nodes.append(LogContext.nodeID)
         
         let prompts = try lock.withLock {
-            // A session this backend did not just open names a conversation it must still have.
-            guard opened.contains(session.id) || transcripts[session.id] != nil else {
+            // An established session names a conversation the backend must still have.
+            guard !session.isEstablished || transcripts[session.id] != nil else {
                 throw BackendSessionLost(
                     "no conversation for \(session.id)",
                     exit: BackendNonzeroExit("transcript exit 1", exitCode: 1)
                 )
             }
             
+            // A conversation opens under an id once.
+            guard session.isEstablished || transcripts[session.id] == nil else {
+                throw BackendNonzeroExit("session \(session.id) is already in use", exitCode: 1)
+            }
+            
+            session.isEstablished = true
             transcripts[session.id, default: []].append(invocation.prompt)
             
             return transcripts[session.id] ?? []
+        }
+        
+        if invocation.prompt == failingPrompt {
+            throw BackendNonzeroExit("transcript exit 1", exitCode: 1)
         }
         
         return BackendResponse(
@@ -89,11 +105,7 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     }
     
     func openSession() -> any BackendSession {
-        let session = Session(id: UUID().uuidString)
-        
-        lock.withLock { _ = opened.insert(session.id) }
-        
-        return session
+        Session(id: UUID().uuidString)
     }
     
     func record(of session: any BackendSession) throws -> JSONValue {
@@ -101,15 +113,15 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
             throw BackendSessionNotKept("the session is not a transcript session")
         }
         
-        return ["id": .string(session.id)]
+        return ["id": .string(session.id), "established": .bool(session.isEstablished)]
     }
     
     func session(from record: JSONValue) throws -> any BackendSession {
-        guard let id = record["id"]?.stringValue else {
+        guard let id = record["id"]?.stringValue, let isEstablished = record["established"]?.boolValue else {
             throw BackendSessionNotKept("the record does not name a transcript session")
         }
         
-        return Session(id: id)
+        return Session(id: id, isEstablished: isEstablished)
     }
     
     func compact(
@@ -139,10 +151,7 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     
     // Drops every conversation, as a backend whose own storage was cleared.
     func forgetAll() {
-        lock.withLock {
-            transcripts = [:]
-            opened = []
-        }
+        lock.withLock { transcripts = [:] }
     }
     
     // MARK: - Private
