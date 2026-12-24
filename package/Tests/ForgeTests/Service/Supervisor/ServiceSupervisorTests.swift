@@ -123,6 +123,26 @@ final class ServiceSupervisorTests {
     }
 
     // MARK: - crash loop
+    @Test("The first wait after a crash is no longer than the longest one")
+    func firstWaitStaysWithinTheMaximum() async throws {
+        // Given
+        let supervisor = makeSupervisor([
+            ServiceConfig(
+                name: "crasher",
+                command: ["/bin/sh", "-c", "exit 7"],
+                autoSpawn: false,
+                restart: .init(backoffInitial: .seconds(60), backoffMax: .milliseconds(10), crashLoopLimit: 3)
+            )
+        ])
+
+        // When
+        _ = try await supervisor.run("crasher")
+
+        // Then
+        try await waitForState(supervisor, "crasher", "failed")
+        await supervisor.stopAll()
+    }
+
     @Test("Repeated crashes transition to failed and stop restarting")
     func crashLoopTransitionsToFailed() async throws {
         // Given
