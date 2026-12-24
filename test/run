@@ -121,6 +121,34 @@ class Harness:
             second.wait(timeout=20)
             return None
 
+    # Whether a daemon answers though nobody reads the token it writes.
+    def boots_without_its_launcher(self):
+        self.stop()
+        reader, writer = os.pipe()
+        os.close(reader)
+        environment = self.environment(token="")
+        environment["FORGE_BOOTSTRAP_FD"] = str(writer)
+        daemon = subprocess.Popen(
+            [self.executable, "serve", "--instance", "e2e"],
+            env=environment,
+            pass_fds=[writer],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        os.close(writer)
+        answers = False
+        for _ in range(50):
+            answers = daemon.poll() is None and self.call("status").returncode == 0
+            if answers or daemon.poll() is not None:
+                break
+            time.sleep(0.1)
+        if daemon.poll() is None:
+            daemon.send_signal(signal.SIGTERM)
+            daemon.wait(timeout=20)
+        os.remove(os.path.join(self.home, "admin.token"))
+        self.boot()
+        return answers
+
     def tear_down(self):
         self.stop()
         shutil.rmtree(self.root, ignore_errors=True)
@@ -425,6 +453,7 @@ def main():
         os.remove(os.path.join(harness.home, "forged.sock"))
         check(harness.second_daemon_exit() == 1,
               "a second daemon refuses to start though the first one's socket is gone")
+        check(harness.boots_without_its_launcher(), "a daemon boots though its launcher left the token unread")
     finally:
         harness.tear_down()
 

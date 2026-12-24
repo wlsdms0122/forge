@@ -325,9 +325,10 @@ package actor Server {
             summaryCompaction: try configuration.session.summaryCompaction()
         )
         
-        try await server.boot()
-        
+        // A signal that comes during the boot stops the daemon once it is up.
         let stopSignal = AsyncSignalWaiter()
+
+        try await server.boot()
         await stopSignal.wait()
         await server.stop()
     }
