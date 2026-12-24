@@ -80,7 +80,9 @@ struct CodexTranslator: AgentTranslator {
         }
         
         if let allowedTools, !allowedTools.contains(.delegate) {
-            configurationArguments += ["--disable", "multi_agent"]
+            // A feature turned on for its second version goes before `agents.enabled`.
+            configurationArguments += ["-c", "agents.enabled=false"]
+            configurationArguments += ["-c", "features.multi_agent_v2=false"]
         }
         
         let environmentNames = Set(

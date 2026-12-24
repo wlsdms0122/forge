@@ -159,7 +159,8 @@ where the list has a `command`, and none where it has not. `codex` always has
 its shell and can turn off `web` and `delegate` alone, so it takes a list under
 `bypass` only, and only one that has a `command`. `files.read`, `files.write`
 and the mcp tools such a list leaves out stay available to `codex`, and the
-log says so.
+log says so. A `codex` session whose first turn went without `delegate` stays
+without it.
 
 `session` is the session the body speaks through, a `Forge.Session`. Left
 out, it is one of the `invoke`'s own, which ends with it.

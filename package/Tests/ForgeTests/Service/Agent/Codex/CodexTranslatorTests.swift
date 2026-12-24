@@ -44,7 +44,7 @@ struct CodexTranslatorTests {
         #expect(native.configurationArguments.contains(
         "shell_environment_policy.ignore_default_excludes=true"))
         #expect(!native.configurationArguments.contains("web_search=\"disabled\""))
-        #expect(!native.configurationArguments.contains("--disable"))
+        #expect(!native.configurationArguments.contains("agents.enabled=false"))
     }
 
     @Test("a list that leaves out a tool codex cannot hide is refused outside bypass", arguments: [
@@ -116,7 +116,8 @@ struct CodexTranslatorTests {
         // Then
         #expect(translated.value.permissionArguments == ["--dangerously-bypass-approvals-and-sandbox"])
         #expect(translated.value.configurationArguments.contains("web_search=\"disabled\""))
-        #expect(adjacent(translated.value.configurationArguments, "--disable", "multi_agent"))
+        #expect(translated.value.configurationArguments.contains("agents.enabled=false"))
+        #expect(translated.value.configurationArguments.contains("features.multi_agent_v2=false"))
         #expect(translated.diagnostics.isEmpty)
     }
 
@@ -158,7 +159,7 @@ struct CodexTranslatorTests {
 
         // Then
         #expect(!native.configurationArguments.contains("web_search=\"disabled\""))
-        #expect(!native.configurationArguments.contains("--disable"))
+        #expect(!native.configurationArguments.contains("agents.enabled=false"))
     }
 
     @Test("a listed tool codex does not have is told of")
@@ -256,7 +257,8 @@ struct CodexTranslatorTests {
         // Then
         #expect(translated.value.permissionArguments.contains("sandbox_mode=\"read-only\""))
         #expect(translated.value.configurationArguments.contains("web_search=\"disabled\""))
-        #expect(adjacent(translated.value.configurationArguments, "--disable", "multi_agent"))
+        #expect(translated.value.configurationArguments.contains("agents.enabled=false"))
+        #expect(translated.value.configurationArguments.contains("features.multi_agent_v2=false"))
         #expect(translated.diagnostics.map(\.field) == ["permission"])
         #expect(translated.diagnostics.allSatisfy { diagnostic in
                 diagnostic.message.contains("read-only sandbox") && !diagnostic.message.contains("tool-less")
