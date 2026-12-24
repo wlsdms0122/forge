@@ -101,7 +101,8 @@ struct WorkflowHealthTests {
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
                 agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
-                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
+                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
+                services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
         try await pool.register(runID: "occupier", workflowName: "other", rootID: "occupier",
             origin: .manual, principal: "t")
@@ -177,6 +178,36 @@ struct WorkflowHealthTests {
         #expect(byClass["anomaly"] == ["long_run", "big_tree", "high_rate"])
     }
     
+    @Test("Every run and tree past its threshold is flagged with its row, past the five the lists show")
+    func flagsCoverEveryRow() async throws {
+        // Given
+        let pool = WorkflowPool(maximumConcurrentSteps: 1)
+
+        for root in 0..<6 {
+            for run in 0..<WorkflowHealthMethod.Advisory.bigTreeRuns {
+                try await pool.register(
+                    runID: "r\(root)-\(run)", workflowName: "loop", rootID: "root-\(root)",
+                    origin: .manual, principal: "t")
+            }
+        }
+
+        // When
+        let health = await pool.health(now: ContinuousClock.now.advanced(by: .seconds(1_801)))
+        let flags = WorkflowHealthMethod.computeFlags(health)
+        let result = try await WorkflowHealthMethod(pool: pool).handle(
+            RPCRequest(id: "h", method: "workflow.health", params: [:]))
+
+        // Then
+        let longRuns = flags.filter { flag in flag["kind"] == "long_run" }
+        let bigTrees = flags.filter { flag in flag["kind"] == "big_tree" }
+        #expect(longRuns.count == 96)
+        #expect(longRuns.allSatisfy { flag in flag["state"] == "queued" })
+        #expect(bigTrees.count == 6)
+        #expect(bigTrees.allSatisfy { flag in flag["names"] == ["loop": 16] })
+        #expect(result["runs"]?["oldest"]?.arrayValue?.count == 5)
+        #expect(result["runs"]?["trees"]?.arrayValue?.count == 5)
+    }
+
     @Test("The refusal window clears itself without a restart — the cumulative stat remains")
     func runsRefusedWindowSelfClears() async throws {
         // Given

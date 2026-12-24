@@ -31,7 +31,7 @@ struct WorkflowSchedulerOnceTests {
         // When
         let records = try await LogSinkCapture.capture("sched-once-denied") { capture in
             await sut.tickOnce()
-            try await Task.sleep(for: .milliseconds(200))
+            try await fixture.wait { await ledger.snapshot()["bad"]?.state != .pending }
             await sut.tickOnce()
 
             return capture.records(kind: "schedule.denied")
@@ -48,6 +48,49 @@ struct WorkflowSchedulerOnceTests {
         #expect(fixture.read(marker) == "", "must not re-fire (the slot is exhausted)")
     }
 
+    @Test(
+        "A once whose run is refused as it is admitted stays, denied with the reason",
+        arguments: [("run_cap_exceeded", false), ("daemon_shutting_down", true)]
+    )
+    func onceRefusedAtAdmissionIsRetained(reason: String, shutsDown: Bool) async throws {
+        // Given
+        let marker = try fixture.marker("refused-\(reason)")
+        let workflows = try fixture.temporary.make("refused-wf")
+        let schedules = try fixture.temporary.make("refused-sched")
+        let file = schedules.appendingPathComponent("o.yaml")
+        try fixture.write(
+            fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "1", sleep: 0), to: workflows)
+        try "workflow: wf.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n".write(
+            to: file, atomically: true, encoding: .utf8)
+        let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
+
+        if shutsDown {
+            await pool.beginShutdown()
+        } else {
+            try await pool.register(
+                runID: "occupier", workflowName: "other", rootID: "occupier", origin: .manual, principal: "t")
+        }
+
+        let reader = try fixture.reader(directory: workflows)
+        let ledger = FireLedger(path: try fixture.temporary.file("refused.json"))
+        let sut = WorkflowScheduler(
+            workflows: reader,
+            store: try fixture.scheduleStore(directory: schedules, ids: ["o": "wf.yaml"]),
+            ledger: ledger,
+            runner: fixture.runner(workflows: reader, pool: pool),
+            tickIntervalSeconds: 1)
+
+        // When
+        await sut.tickOnce()
+        try await fixture.wait { await ledger.snapshot()["o"]?.state != .pending }
+        await sut.tickOnce()
+
+        // Then
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(await ledger.snapshot()["o"]?.state == .closed(.denied(reason: reason)))
+        #expect(fixture.read(marker) == "")
+    }
+
     @Test("A spent once written as a file is collected after firing")
     func writtenOnceFiresThenIsCollected() async throws {
         // Given
@@ -60,7 +103,7 @@ struct WorkflowSchedulerOnceTests {
 
         // When
         await sut.tickOnce()
-        try await Task.sleep(for: .milliseconds(400))
+        try await fixture.wait { fixture.read(marker) == "1" }
         let fileAfterFire = FileManager.default.fileExists(atPath: onceFile.path)
         let fired = await ledger.lastAttempt(id: "one")
         await sut.tickOnce()
@@ -89,7 +132,7 @@ struct WorkflowSchedulerOnceTests {
 
         // When
         await sut.tickOnce()
-        try await Task.sleep(for: .milliseconds(400))
+        try await fixture.wait { fixture.read(marker) == "1" }
         let fired = await ledger.lastAttempt(id: "made")
         await sut.tickOnce()
         try await Task.sleep(for: .milliseconds(300))
@@ -102,6 +145,40 @@ struct WorkflowSchedulerOnceTests {
         #expect(fixture.read(marker) == "1", "the once must fire exactly once")
         let cleared = await ledger.lastAttempt(id: "made")
         #expect(cleared == nil, "the ledger entry must be cleaned up with the collection")
+    }
+
+    @Test("A schedule's JSON integer is the Double its workflow's input declares")
+    func scheduledIntegerFitsADoubleInput() async throws {
+        // Given
+        let marker = try fixture.marker("double")
+        let sut = try await fixture.scheduler(
+            workflows: [
+                SchedulerFixture.WorkflowFixture(
+                    path: "limited.yaml",
+                    yaml: """
+                    parameters: [ limit: "Double?" ]
+                    failing: [nonzero_exit, timeout]
+                    body:
+                      - value: { call: { procedure: shell, arguments: { command: ["/bin/sh", "-c", "printf ran >> '\(marker.path)'"], timeout: { ref: limit } } } }
+                    """
+                )
+            ],
+            scheduleYAML: [
+                "limited": """
+                workflow: limited.yaml
+                once: "2020-01-01 00:00:00"
+                timezone: Asia/Seoul
+                inputs: { limit: 30 }
+                """
+            ]
+        )
+
+        // When
+        await sut.tickOnce()
+        try await fixture.wait { fixture.read(marker) == "ran" }
+
+        // Then
+        #expect(fixture.read(marker) == "ran")
     }
 
     @Test("A recurring schedule's resolution failure is observed as a denied event")

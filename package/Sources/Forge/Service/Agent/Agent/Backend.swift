@@ -8,6 +8,9 @@
 import Foundation
 
 protocol Backend: Sendable {
+    // Refuses an agent this backend cannot run as it is described.
+    func validate(_ agent: Agent) throws
+
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse
     func openSession() -> any BackendSession
 
@@ -22,6 +25,8 @@ protocol Backend: Sendable {
 }
 
 extension Backend {
+    func validate(_ agent: Agent) throws {}
+
     func openSession() -> any BackendSession { NoSession() }
 
     func record(of session: any BackendSession) throws -> JSONValue {

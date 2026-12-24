@@ -449,6 +449,17 @@ struct OutputExtractorTests {
         #expect(error is OutputResolutionError, "explicit null without a default should fail — this field has no default")
     }
     
+    @Test("A text that is not JSON fails a path, whatever its default", arguments: ["", "not json"])
+    func textThatIsNotJSONFailsDespiteTheDefault(stdout: String) throws {
+        // Given
+        let declarations = ["a": OutputSpec(extractor: .path(try JSONPath("$.a")), type: .int, default: .int(0))]
+
+        // Then
+        #expect(throws: OutputResolutionError.self) {
+            try OutputExtractor.extract(stdout: stdout, declarations: declarations)
+        }
+    }
+
     @Test("An explicit null takes the default")
     func explicitNullTakesDefault() throws {
         // Given

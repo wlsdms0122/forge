@@ -69,6 +69,8 @@ struct CodexBackend: Backend {
         return String(Diagnostics.lastLine(stdout).prefix(300))
     }
     
+    func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
+    
     func openSession() -> any BackendSession { CodexSession() }
     
     func record(of session: any BackendSession) throws -> JSONValue {
@@ -252,7 +254,7 @@ struct CodexBackend: Backend {
                 sequence: sequence,
                 name: event.name,
                 input: event.input,
-                resultPreview: event.resultPreview,
+                result: event.result,
                 isError: event.isError,
                 durationMilliseconds: event.durationMs,
                 startedAt: event.startedAt,

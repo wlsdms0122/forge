@@ -29,13 +29,10 @@ struct CodexTranslatorTests {
         #expect(!native.permissionArguments.contains("--dangerously-bypass-approvals-and-sandbox"))
     }
     
-    @Test("safe permission and tools map to the codex vocabulary")
-    func safePermissionAndToolsMapToCodexTerms() throws {
+    @Test("safe permission maps to the codex vocabulary")
+    func safePermissionMapsToCodexTerms() throws {
         // Given
-        let agent = try Agent(
-            model: "codex:gpt-x",
-            allowed: [.filesRead, .command(try commandPattern(["forge", "*"]))],
-            permissionMode: .safe)
+        let agent = try Agent(model: "codex:gpt-x", permissionMode: .safe)
 
         // When
         let native = try translator.translate(agent).value
@@ -44,10 +41,161 @@ struct CodexTranslatorTests {
         #expect(native.model == "gpt-x")
         #expect(native.permissionArguments.contains("sandbox_mode=\"workspace-write\""))
         #expect(native.permissionArguments.contains("approval_policy=\"never\""))
-        #expect(native.configurationArguments.contains("web_search=\"disabled\""))
         #expect(native.configurationArguments.contains(
         "shell_environment_policy.ignore_default_excludes=true"))
-        #expect(adjacent(native.configurationArguments, "--disable", "multi_agent"))
+        #expect(!native.configurationArguments.contains("web_search=\"disabled\""))
+        #expect(!native.configurationArguments.contains("--disable"))
+    }
+
+    @Test("a list that leaves out a tool codex cannot hide is refused outside bypass", arguments: [
+        ([], "it cannot hide command, files.read, files.write, mcp."),
+        ([.web, .delegate], "it cannot hide command, files.read, files.write, mcp."),
+        ([.filesRead, .filesWrite, .modelContextProtocol("*")], "it cannot hide command.")
+    ] as [(allowed: [AgentTool], said: String)], [nil, .safe, .restrict] as [PermissionMode?])
+    func listWithoutAToolCodexCannotHideIsRefused(
+        refused: (allowed: [AgentTool], said: String),
+        permissionMode: PermissionMode?
+    ) throws {
+        // Given
+        let agent = try Agent(model: "codex", allowed: refused.allowed, permissionMode: permissionMode)
+
+        // When
+        let error = try #require(throws: AgentValidationError.self) { try translator.translate(agent) }
+
+        // Then
+        #expect(error.message.contains(refused.said), "\(error.message)")
+        #expect(error.message.contains("permission_mode"), "\(error.message)")
+    }
+
+    @Test("a list without a command is refused under bypass, for the command alone", arguments: [
+        [],
+        [.web, .delegate],
+        [.filesRead, .filesWrite, .modelContextProtocol("*")]
+    ] as [[AgentTool]])
+    func listWithoutACommandIsRefusedUnderBypass(allowed: [AgentTool]) throws {
+        // Given
+        let agent = try Agent(model: "codex", allowed: allowed, permissionMode: .bypass)
+
+        // When
+        let error = try #require(throws: AgentValidationError.self) { try translator.translate(agent) }
+
+        // Then
+        #expect(error.message.contains("it cannot hide command."), "\(error.message)")
+    }
+
+    @Test("a command pattern is refused where codex would run every command", arguments: [
+        nil, .safe, .restrict
+    ] as [PermissionMode?])
+    func commandPatternIsRefusedOutsideBypass(permissionMode: PermissionMode?) throws {
+        // Given
+        let agent = try Agent(
+            model: "codex",
+            allowed: try everything(command: ["git", "*"]),
+            permissionMode: permissionMode
+        )
+
+        // When
+        let error = try #require(throws: AgentValidationError.self) { try translator.translate(agent) }
+
+        // Then
+        #expect(error.message.contains("it cannot narrow command:git *."), "\(error.message)")
+    }
+
+    @Test("under bypass a command pattern narrows nothing, and the list hides web and delegate alone")
+    func bypassTakesAListOfAllCodexCannotHide() throws {
+        // Given
+        let agent = try Agent(
+            model: "codex",
+            allowed: try everything(command: ["git", "*"]),
+            permissionMode: .bypass
+        )
+
+        // When
+        let translated = try translator.translate(agent)
+
+        // Then
+        #expect(translated.value.permissionArguments == ["--dangerously-bypass-approvals-and-sandbox"])
+        #expect(translated.value.configurationArguments.contains("web_search=\"disabled\""))
+        #expect(adjacent(translated.value.configurationArguments, "--disable", "multi_agent"))
+        #expect(translated.diagnostics.isEmpty)
+    }
+
+    @Test("under bypass a list with a command runs, and what codex keeps beyond it is told of", arguments: [
+        ([], ["files.read", "files.write", "mcp:*"]),
+        ([.filesRead, .web], ["files.write", "mcp:*"]),
+        ([.filesRead, .filesWrite, .modelContextProtocol("github.*")], ["mcp:*"])
+    ] as [(listed: [AgentTool], left: [String])])
+    func bypassTellsOfToolsLeftOutOfAList(list: (listed: [AgentTool], left: [String])) throws {
+        // Given
+        let agent = try Agent(
+            model: "codex",
+            allowed: [.command(try commandPattern(["git", "*"]))] + list.listed,
+            permissionMode: .bypass
+        )
+
+        // When
+        let translated = try translator.translate(agent)
+
+        // Then
+        #expect(translated.value.permissionArguments == ["--dangerously-bypass-approvals-and-sandbox"])
+        #expect(translated.diagnostics.allSatisfy { diagnostic in diagnostic.field == "tools.allowed" })
+        #expect(translated.diagnostics.map(\.message) == list.left.map { tool in
+                "\(tool) is not in the list, and codex exec cannot hide it; it was left available"
+        })
+    }
+
+    @Test("a list with web and delegate leaves both on")
+    func listedWebAndDelegateStayOn() throws {
+        // Given
+        let agent = try Agent(
+            model: "codex",
+            allowed: try everything(command: ["git", "*"]) + [.web, .delegate],
+            permissionMode: .bypass
+        )
+
+        // When
+        let native = try translator.translate(agent).value
+
+        // Then
+        #expect(!native.configurationArguments.contains("web_search=\"disabled\""))
+        #expect(!native.configurationArguments.contains("--disable"))
+    }
+
+    @Test("a listed tool codex does not have is told of")
+    func listedScheduleIsToldOf() throws {
+        // Given
+        let agent = try Agent(
+            model: "codex",
+            allowed: try everything(command: ["git", "*"]) + [.schedule],
+            permissionMode: .bypass
+        )
+
+        // When
+        let diagnostics = try translator.translate(agent).diagnostics
+
+        // Then
+        #expect(diagnostics.map(\.field) == ["tools.allowed"])
+        #expect(diagnostics.allSatisfy { diagnostic in diagnostic.message.contains("schedule") })
+    }
+
+    @Test("an mcp pattern is refused outside bypass")
+    func mcpPatternIsRefusedOutsideBypass() throws {
+        // Given
+        let agent = try Agent(
+            model: "codex",
+            allowed: [
+                .filesRead,
+                .filesWrite,
+                .command(try commandPattern(["git", "*"])),
+                .modelContextProtocol("github.*")
+            ]
+        )
+
+        // When
+        let error = try #require(throws: AgentValidationError.self) { try translator.translate(agent) }
+
+        // Then
+        #expect(error.message.contains("it cannot narrow command:git *, mcp:github.*."), "\(error.message)")
     }
     
     @Test("bypass goes through the codex native flag")
@@ -65,7 +213,8 @@ struct CodexTranslatorTests {
         // Given
         let agent = try Agent(
             model: "codex",
-            allowed: [.filesRead, .command(try commandPattern(["forge", "*"]))])
+            allowed: try everything(command: ["forge", "*"]),
+            permissionMode: .bypass)
         let arguments = translator.agentArguments(
             configuration: try translator.translate(agent).value)
 
@@ -96,13 +245,10 @@ struct CodexTranslatorTests {
         #expect(Array(resumed.suffix(2)) == ["thread-1", "-"])
     }
     
-    @Test("restrict without an approval channel closes the tool surface")
-    func restrictWithoutApprovalChannelClosesTheToolSurface() throws {
+    @Test("restrict without an approval channel runs the shell in a read-only sandbox, and says so")
+    func restrictWithoutApprovalChannelRunsReadOnly() throws {
         // Given
-        let agent = try Agent(
-            model: "codex",
-            allowed: [.command(try commandPattern(["forge", "*"])), .web, .delegate],
-            permissionMode: .restrict)
+        let agent = try Agent(model: "codex", permissionMode: .restrict)
 
         // When
         let translated = try translator.translate(agent)
@@ -111,12 +257,18 @@ struct CodexTranslatorTests {
         #expect(translated.value.permissionArguments.contains("sandbox_mode=\"read-only\""))
         #expect(translated.value.configurationArguments.contains("web_search=\"disabled\""))
         #expect(adjacent(translated.value.configurationArguments, "--disable", "multi_agent"))
-        #expect(translated.diagnostics.contains { diagnostic in
-                diagnostic.field == "permission" && diagnostic.message.contains("tool-less")
+        #expect(translated.diagnostics.map(\.field) == ["permission"])
+        #expect(translated.diagnostics.allSatisfy { diagnostic in
+                diagnostic.message.contains("read-only sandbox") && !diagnostic.message.contains("tool-less")
         })
     }
-    
+
     // MARK: - Private
+    // All codex cannot hide, with commands held to one pattern.
+    private func everything(command tokens: [String]) throws -> [AgentTool] {
+        [.filesRead, .filesWrite, .command(try commandPattern(tokens)), .modelContextProtocol("*")]
+    }
+
     private func adjacent(_ arguments: [String], _ flag: String, _ value: String) -> Bool {
         guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return false }
         

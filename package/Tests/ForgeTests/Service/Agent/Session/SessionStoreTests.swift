@@ -74,6 +74,22 @@ struct SessionStoreTests {
         }
     }
     
+    @Test("a component as long as a record's file name can be is kept, and a longer one is refused")
+    func longestComponentIsKept() async throws {
+        // Given
+        let sut = SessionStore(directory: try temporary.make("long"))
+        let component = String(repeating: "a", count: 250)
+        let name = try SessionName("\(component)/\(component)")
+        
+        // When
+        try await sut.write(Self.record(turns: 1), for: name)
+        
+        // Then
+        #expect(await sut.all().map(\.name) == [name])
+        #expect(throws: SessionStoreError.self) { _ = try SessionName("\(component)a") }
+        #expect(throws: SessionStoreError.self) { _ = try SessionName("\(component)a/b") }
+    }
+    
     @Test("delete removes the record and the directories its name alone used")
     func deleteRemovesRecordAndEmptyDirectories() async throws {
         // Given

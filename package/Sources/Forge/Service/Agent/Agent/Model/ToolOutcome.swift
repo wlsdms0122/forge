@@ -24,7 +24,7 @@ struct ToolOutcome: Sendable, Equatable {
     init(_ event: ToolEvent) {
         let status: ToolStatus = event.isDenied ? .denied : event.isError ? .failed : .succeeded
 
-        self.init(status: status, output: event.resultPreview)
+        self.init(status: status, output: event.result)
     }
 
     // MARK: - Public

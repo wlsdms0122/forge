@@ -8,14 +8,31 @@
 import Foundation
 
 actor ServiceHandle {
+    // A message whose sender waits for the answer, and the task that hands it
+    // to the service.
+    private struct Pending {
+        // MARK: - Property
+        let continuation: CheckedContinuation<JSONValue, any Error>
+        let delivery: Task<Void, Never>
+
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+
     // MARK: - Property
     let service: String
     let schema: JSONValue?
     
     private let sink: any EventSink
     
-    private var pending: [String: CheckedContinuation<JSONValue, any Error>] = [:]
-    
+    private var pending: [String: Pending] = [:]
+    private var isClosed = false
+
+    private var left: ServiceUnavailable {
+        ServiceUnavailable("service '\(service)' left without answering")
+    }
+
     // MARK: - Initializer
     init(service: String, schema: JSONValue?, sink: any EventSink) {
         self.service = service
@@ -29,6 +46,8 @@ actor ServiceHandle {
         payload: JSONValue,
         isAsync: Bool = false
     ) async throws -> JSONValue {
+        guard !isClosed else { throw left }
+
         let messageID = "m-\(UUID().uuidString.prefix(12))"
         
         var envelopeObject: [String: JSONValue] = [
@@ -67,9 +86,10 @@ actor ServiceHandle {
                     return
                 }
                 
-                pending[messageID] = continuation
-                
-                Task { await sink.emit(frame) }
+                pending[messageID] = Pending(
+                    continuation: continuation,
+                    delivery: Task { await sink.emit(frame) }
+                )
             }
         } onCancel: {
             Task { [self] in await self.cancelPending(messageID: messageID) }
@@ -77,29 +97,47 @@ actor ServiceHandle {
     }
     
     func deliverResult(messageID: String, result: JSONValue) {
-        guard let continuation = pending.removeValue(forKey: messageID) else { return }
-        
-        continuation.resume(returning: result)
+        guard let message = pending.removeValue(forKey: messageID) else { return }
+
+        message.continuation.resume(returning: result)
     }
     
     func deliverError(messageID: String, message: String) {
-        guard let continuation = pending.removeValue(forKey: messageID) else { return }
-        
-        continuation.resume(throwing: ServiceFailed(message))
+        guard let sent = pending.removeValue(forKey: messageID) else { return }
+
+        sent.continuation.resume(throwing: ServiceFailed(message))
     }
     
-    func cancelAll() {
-        for (_, continuation) in pending {
-            continuation.resume(throwing: CancellationError())
+    // Ends the registration: nothing it still owes an answer waits on, nothing
+    // is sent to it again, and the service behind it is told.
+    func close() async {
+        isClosed = true
+
+        for (_, message) in pending {
+            message.continuation.resume(throwing: left)
         }
-        
+
         pending.removeAll()
+
+        await sink.close()
     }
     
     // MARK: - Private
-    private func cancelPending(messageID: String) {
-        guard let continuation = pending.removeValue(forKey: messageID) else { return }
-        
-        continuation.resume(throwing: CancellationError())
+    // The sender stopped waiting. The service is told once its message is out,
+    // so the cancellation comes after what it cancels.
+    private func cancelPending(messageID: String) async {
+        guard let message = pending.removeValue(forKey: messageID) else { return }
+
+        message.continuation.resume(throwing: CancellationError())
+
+        await message.delivery.value
+
+        guard !isClosed else { return }
+
+        await sink.emit([
+            "kind": "service.message_cancelled",
+            "service": .string(service),
+            "message_id": .string(messageID)
+        ])
     }
 }

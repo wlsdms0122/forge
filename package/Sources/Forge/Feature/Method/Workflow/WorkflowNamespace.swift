@@ -26,7 +26,7 @@ struct WorkflowNamespace: Sendable {
         let describe = WorkflowDescribeMethod(workflows: workflows)
         let listActive = WorkflowListActiveMethod(pool: pool)
         let health = WorkflowHealthMethod(pool: pool)
-        let cancel = WorkflowCancelMethod(pool: pool, policyStore: policyStore)
+        let cancel = WorkflowCancelMethod(pool: pool, policyStore: policyStore, workRegistry: workRegistry)
 
         self.methods = [
             RPCMethod("workflow.dispatch", .unary(.token) { request, claims in

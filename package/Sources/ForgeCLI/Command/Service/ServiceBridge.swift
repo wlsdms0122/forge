@@ -10,6 +10,9 @@ import Forge
 
 final class ServiceBridge: @unchecked Sendable {
     // MARK: - Property
+    // The kinds of frame that go out to the service, a line each.
+    private static let forwarded: Set<String> = ["service.message", "service.message_cancelled"]
+
     private let service: String
     private let socketPath: String
     private let schema: JSONValue?
@@ -50,8 +53,11 @@ final class ServiceBridge: @unchecked Sendable {
             if frame.isEmpty { continue }
             
             if let object = try? JSONDecoder().decode(JSONValue.self, from: frame),
-                object["kind"]?.stringValue == "service.message" {
+                let kind = object["kind"]?.stringValue,
+                Self.forwarded.contains(kind) {
                 FileHandle.standardOutput.write(line: String(decoding: frame, as: UTF8.self))
+            } else if case .err(let type, let message) = RPC.parseFrame(frame) {
+                FileHandle.standardError.write(line: "forge service: ack refused: \(type): \(message)")
             }
         }
         

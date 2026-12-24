@@ -27,6 +27,7 @@ package actor Server {
     let workRegistry: WorkRegistry
     let serviceSupervisor: ServiceSupervisor
     let tokenAuthority: TokenAuthority
+    let router: RPCRouter
     let instanceHome: URL
     let socketPath: String
     let instance: String
@@ -34,6 +35,7 @@ package actor Server {
     private let configSnapshot: ConfigSnapshot
     private let socketServer: UnixSocketServer
     private let acceptLoop: AcceptLoop
+    private var instanceLock: FileLock?
     private var stopped = false
     
     // MARK: - Initializer
@@ -99,6 +101,7 @@ package actor Server {
         let bus = WorkflowEventBus()
         let serviceBus = ServiceBus()
         let workRegistryLocal = WorkRegistry()
+        let messenger = ServiceMessenger(serviceBus: serviceBus, workRegistry: workRegistryLocal)
         let tokenAuthorityLocal = TokenAuthority()
         self.tokenAuthority = tokenAuthorityLocal
         
@@ -123,7 +126,8 @@ package actor Server {
                     limits: config.session,
                     summaryCompaction: summaryCompaction
                 ),
-                resources: ResourceReader(workingDirectory: workingDirectory)
+                resources: ResourceReader(workingDirectory: workingDirectory),
+                services: messenger
             )
         )
         let scheduler = WorkflowScheduler(
@@ -181,7 +185,8 @@ package actor Server {
             store: scheduleStore,
             ledger: fireLedger,
             workflows: workflowsLocal,
-            policyStore: policyStoreLocal
+            policyStore: policyStoreLocal,
+            workRegistry: workRegistryLocal
         )
         let job = JobNamespace(store: jobStoreLocal, workRegistry: workRegistryLocal)
         let session = SessionNamespace(store: sessionStore)
@@ -193,7 +198,7 @@ package actor Server {
         let service = ServiceNamespace(
             supervisor: supervisorLocal,
             serviceBus: serviceBus,
-            workRegistry: workRegistryLocal,
+            messenger: messenger,
             configPath: configPath,
             instanceHome: instanceHome,
             configSnapshot: configSnapshot
@@ -212,6 +217,7 @@ package actor Server {
             authority: tokenAuthorityLocal
         )
         
+        self.router = router
         self.socketServer = UnixSocketServer(path: socketPath)
         self.acceptLoop = AcceptLoop(server: socketServer, router: router)
     }
@@ -220,11 +226,16 @@ package actor Server {
     func boot() async throws {
         try Instance.checkSocketLength(socketPath)
         
-        if UnixSocketServer.isLive(path: socketPath) {
-            throw SocketError("daemon already listening at \(socketPath) — "
+        // Held from before anything of the instance is read until the daemon
+        // is gone, so of two started together one does nothing at all.
+        try FileManager.default.createDirectory(at: instanceHome, withIntermediateDirectories: true)
+        instanceLock = try FileLock(at: Instance.lock(in: instanceHome))
+
+        guard instanceLock != nil, !UnixSocketServer.isLive(path: socketPath) else {
+            throw SocketError("daemon already running at \(socketPath) — "
                 + "stop it, or use a different --instance")
         }
-        
+
         setenv("FORGE_SOCKET", socketPath, 1)
         setenv("FORGE_STATE", config.stateDirectory.path, 1)
         
@@ -275,7 +286,7 @@ package actor Server {
             category: "runtime"
         )
         await workflowPool.beginShutdown()
-        await serviceSupervisor.stopAll()
+        await serviceSupervisor.beginShutdown()
         await workflowScheduler.stop()
         await sessionSweeper.stop()
         
@@ -286,10 +297,14 @@ package actor Server {
                 "forge: shutdown drain grace expired with \(leftover.count) run(s) still live: \(leftover.map(\.runID).joined(separator: ", "))\n".utf8))
         }
         
+        // A run may wait on a service, and one the shutdown meets ends
+        // cancelled, so the services go once the runs are over.
+        await serviceSupervisor.stopAll()
         await workflowLogger.stop()
         await acceptLoop.stop()
-        
+
         deleteRuntimeInfo()
+        instanceLock = nil
     }
     
     nonisolated static func bootstrapSink(fdEnv: String?, isTTY: Bool) -> BootstrapSink {
@@ -316,9 +331,10 @@ package actor Server {
             summaryCompaction: try configuration.session.summaryCompaction()
         )
         
-        try await server.boot()
-        
+        // A signal that comes during the boot stops the daemon once it is up.
         let stopSignal = AsyncSignalWaiter()
+
+        try await server.boot()
         await stopSignal.wait()
         await server.stop()
     }

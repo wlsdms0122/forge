@@ -120,8 +120,11 @@ struct StoreScan {
         var observed: [ObservedFile] = []
         
         for file in files {
+            // `attributesOfItem` reads a link's own attributes.
+            let target = file.url.resolvingSymlinksInPath()
+
             guard
-                let attributes = try? FileManager.default.attributesOfItem(atPath: file.url.path),
+                let attributes = try? FileManager.default.attributesOfItem(atPath: target.path),
                 let mtime = attributes[.modificationDate] as? Date
             else {
                 obstructions.append(
@@ -135,7 +138,7 @@ struct StoreScan {
                 continue
             }
             
-            observed.append(ObservedFile(file: file, mtime: mtime))
+            observed.append(ObservedFile(file: file, target: target, mtime: mtime))
         }
         
         return observed

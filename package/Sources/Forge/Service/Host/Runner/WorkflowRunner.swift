@@ -50,7 +50,9 @@ actor WorkflowRunner {
     static func newRunID() -> String { "wf-\(UUID().uuidString.prefix(8))" }
 
     // The one dispatch door: policy, pool registration and log adoption happen
-    // here for every caller (RPC, scheduler and child steps alike).
+    // here for every caller (RPC, scheduler and child steps alike). It throws
+    // where the run is refused, and `onAdmission` is called where it is not,
+    // before the run starts.
     func dispatch(
         _ workflow: Workflow,
         inputs: [String: Warp.Value],
@@ -62,7 +64,8 @@ actor WorkflowRunner {
         parameters: [String: JSONValue]? = nil,
         correlator: String? = nil,
         runID: String? = nil,
-        mode: DispatchMode
+        mode: DispatchMode,
+        onAdmission: @Sendable () async -> Void = {}
     ) async throws -> WorkflowRunResult {
         let path = workflow.path
 
@@ -82,6 +85,7 @@ actor WorkflowRunner {
             origin: origin,
             principal: principal
         )
+        await onAdmission()
 
         let result = await LogContext.adoptRun(
             runID: runID,
@@ -186,6 +190,7 @@ actor WorkflowRunner {
         let path = workflow.path
         let started = ContinuousClock.now
 
+        await pool.markStarted(runID: runID)
         await eventBus.publish(WorkflowEvent(
             kind: .workflowStarted,
             runID: runID,
@@ -244,9 +249,9 @@ actor WorkflowRunner {
                 durationMs: duration
             )
         } catch {
-            // A run's task cancelled (a schedule dropped, the daemon stopping,
-            // a client gone) is a cancelled run, whichever child of the
-            // cancel signal's group throws first. An argument refused with no
+            // A run's task cancelled (a later fire replacing it, the daemon
+            // stopping, a client gone) is a cancelled run, whichever child of
+            // the cancel signal's group throws first. An argument refused with no
             // trace was refused at the entry, before any statement ran: the
             // inputs the caller handed do not fit `main`.
             let error: any Error = switch error {
@@ -348,9 +353,10 @@ extension WorkflowRunner: RunDispatching {
         let workflow = try await workflows.workflow(at: path)
 
         let parentName = WorkflowExecutionState.context?.workflowName ?? "unknown"
+        var correlator: String?
 
         if let parentRunID = WorkflowExecutionState.context?.runID {
-            await pool.markStarted(runID: parentRunID)
+            correlator = await workRegistry.lookup(runID: parentRunID)?.correlator
         }
 
         let result = try await dispatch(
@@ -362,6 +368,7 @@ extension WorkflowRunner: RunDispatching {
             parentNodeID: LogContext.nodeID,
             parentRunID: WorkflowExecutionState.context?.runID,
             parameters: LogContext.parameters,
+            correlator: correlator,
             mode: .awaited
         )
 

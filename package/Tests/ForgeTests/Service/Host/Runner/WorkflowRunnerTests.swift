@@ -250,6 +250,54 @@ struct WorkflowRunnerTests {
         #expect(result.output == "child got hello")
     }
 
+    @Test("a child a dispatch step runs is under its parent's root and correlator")
+    func dispatchedChildSharesTheRootAndCorrelator() async throws {
+        // Given
+        let harness = try makeRunner(workflows: [
+            "parent.yaml": """
+            failing: [child_run_failed, timeout]
+            body:
+              - value: { call: { procedure: dispatch, arguments: { path: child.yaml } } }
+            """,
+            "child.yaml": """
+            failing: [nonzero_exit, timeout]
+            body:
+              - value: { call: { procedure: shell, arguments: { command: ["/bin/sleep", "1"] } } }
+            """
+        ])
+        let workflow = try await harness.reader.workflow(at: "parent.yaml")
+        let runner = harness.runner
+        let run = Task {
+            try await runner.dispatch(
+                workflow,
+                inputs: [:],
+                principal: "cli:parent.yaml",
+                origin: .manual,
+                correlator: "C",
+                runID: "wf-parent",
+                mode: .awaited
+            )
+        }
+
+        // When
+        var child: WorkRecord?
+
+        for _ in 0..<40 where child == nil {
+            try await Task.sleep(for: .milliseconds(50))
+
+            if let info = await harness.pool.snapshot().first(where: { info in info.workflowName == "child.yaml" }) {
+                child = await runner.workRegistry.lookup(runID: info.runID)
+            }
+        }
+
+        _ = try await run.value
+
+        // Then
+        let sut = try #require(child)
+        #expect(sut.rootID == "wf-parent")
+        #expect(sut.correlator == "C")
+    }
+
     @Test("a dictionary a child returns reaches the parent with its keys as they are, which a cast reads")
     func dispatchHandsAChildDictionaryToACast() async throws {
         // Given
@@ -712,6 +760,83 @@ struct WorkflowRunnerTests {
         #expect(ContinuousClock.now - started < .seconds(8))
     }
 
+    @Test("an invoke still running past its timeout fails with timeout")
+    func invokePastItsTimeoutFails() async throws {
+        // Given
+        let harness = try makeRunner(
+            workflows: [
+                "late.yaml": """
+                failing: anything
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments: { model: claude, timeout: 0.05, body: { closure: { returns: String, result: { agent: hi } } } }
+                """
+            ],
+            backend: SleepingBackend()
+        )
+        let workflow = try await harness.reader.workflow(at: "late.yaml")
+        let started = ContinuousClock.now
+
+        // When
+        let result = try await harness.dispatch(workflow)
+
+        // Then
+        #expect(result.failure?.object.type == "timeout")
+        #expect(ContinuousClock.now - started < .seconds(8))
+    }
+
+    @Test("an invoke's timeout counts its wait for a held session, and it leaves the line")
+    func invokeTimeoutCountsTheWaitForAHeldSession() async throws {
+        // Given
+        let sessions = SessionStore(directory: try temporary.make("sessions"))
+        let name = try SessionName("kept")
+        let recorder = AgentRecorder()
+        let harness = try makeRunner(
+            workflows: [
+                "waits.yaml": """
+                failing: anything
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments: { model: claude, session: { case: { named: { name: kept } } }, timeout: 0.05, body: { closure: { returns: String, result: { agent: hi } } } }
+                """
+            ],
+            backend: recorder,
+            sessions: sessions
+        )
+        let workflow = try await harness.reader.workflow(at: "waits.yaml")
+
+        try await sessions.write(
+            SessionRecord(
+                provider: "claude",
+                handle: .null,
+                model: nil,
+                allowed: nil,
+                permissionMode: nil,
+                createdAt: "2026-12-24T09:00:00Z",
+                usedAt: "2026-12-24T09:00:00Z",
+                turns: 1,
+                compact: .automatic,
+                compactMode: .automatic
+            ),
+            for: name
+        )
+        try await sessions.acquire(name, as: .hold(pid: 42, command: "claude"))
+
+        // When
+        let result = try await harness.dispatch(workflow)
+
+        // Then
+        #expect(result.failure?.object.type == "timeout")
+        #expect(try await sessions.entry(name).waiting == 0)
+        #expect(recorder.invocations.elements.isEmpty)
+
+        await sessions.release(name)
+    }
+
     @Test("a run that meets Swift's CancellationError reports RunCancelled")
     func cancellationErrorReportsRunCancelled() async throws {
         // Given
@@ -814,6 +939,43 @@ struct WorkflowRunnerTests {
         #expect(nothing.failure?.object.message.contains("above 0 tokens") == true)
     }
 
+    @Test("a run whose body has started is running, though it waits for its first slot")
+    func aStartedRunIsRunningWithoutASlot() async throws {
+        // Given
+        let pool = WorkflowPool(maximumConcurrentSteps: 1)
+        try await pool.register(
+            runID: "holder", workflowName: "wf", rootID: "holder", origin: .manual, principal: "t")
+        try await pool.acquireStepSlot(runID: "holder")
+        let sut = try makeRunner(
+            workflows: [
+                "waits.yaml": """
+                failing: [nonzero_exit, timeout]
+                body:
+                  - let: s
+                    value: { call: { procedure: shell, arguments: { command: [echo, hi] } } }
+                """
+            ],
+            pool: pool
+        )
+        let workflow = try await sut.reader.workflow(at: "waits.yaml")
+
+        // When
+        let run = Task { try await sut.dispatch(workflow, runID: "waiter") }
+
+        for _ in 0..<500 where await pool.queuedWaiters == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        let info = await pool.snapshot().first { info in info.runID == "waiter" }
+        await pool.releaseStepSlot(runID: "holder")
+        _ = try await run.value
+
+        // Then
+        #expect(info?.state == .running)
+        #expect(info?.startedAt != nil)
+        #expect(info?.heldSlots == 0)
+    }
+
     @Test("the step slot cap serializes concurrent shell execution")
     func stepSlotsSerializeShells() async throws {
         // Given
@@ -907,9 +1069,11 @@ struct WorkflowRunnerTests {
         workflows sources: [String: String],
         policy: [String: [String]] = ["*": ["*"]],
         backend: (any Backend)? = nil,
+        sessions: SessionStore? = nil,
         pool: WorkflowPool? = nil
     ) throws -> Harness {
         let directory = try temporary.make("workflows")
+        let executor = AgentExecutor(backend: backend ?? EchoBackend())
 
         for (path, yaml) in sources {
             // A source writing its own procedures is a whole file.
@@ -933,8 +1097,10 @@ struct WorkflowRunnerTests {
             tokenAuthority: TokenAuthority(),
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: backend ?? EchoBackend())),
-                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
+                agent: sessions.map { sessions in AgentService(executor: executor, sessions: sessions) }
+                    ?? AgentService(executor: executor),
+                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
+                services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             )
         )
 

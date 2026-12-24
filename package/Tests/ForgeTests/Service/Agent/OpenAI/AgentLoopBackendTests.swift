@@ -147,7 +147,7 @@ struct AgentLoopBackendTests {
         #expect(result.toolEvents.count == 1)
         #expect(result.toolEvents.first?.name == "run_command")
         #expect(!(result.toolEvents.first?.isError ?? true))
-        #expect(result.toolEvents.first?.resultPreview.contains("loop-marker-xyz") ?? false, "tool stdout must be carried in the event")
+        #expect(result.toolEvents.first?.result.contains("loop-marker-xyz") ?? false, "tool stdout must be carried in the event")
         let toolMsg = lastMessages.first { lastMessage in lastMessage.role == .tool }
         #expect(toolMsg != nil)
         #expect(toolMsg?.content.contains("loop-marker-xyz") ?? false)
@@ -191,7 +191,7 @@ struct AgentLoopBackendTests {
         #expect(result.text == "done")
         #expect(result.toolEvents.count == 1)
         #expect(!(result.toolEvents.first?.isError ?? true))
-        #expect(result.toolEvents.first?.resultPreview.contains("bypass-marker-abc") ?? false)
+        #expect(result.toolEvents.first?.result.contains("bypass-marker-abc") ?? false)
     }
     
     @Test("a provider-only model reaches the transport with no model")
@@ -229,7 +229,7 @@ struct AgentLoopBackendTests {
         #expect(result.text == "ok")
         #expect(result.toolEvents.count == 1)
         #expect(result.toolEvents.first?.isError ?? false)
-        #expect(result.toolEvents.first?.resultPreview.contains("denied") ?? false)
+        #expect(result.toolEvents.first?.result.contains("denied") ?? false)
     }
     
     @Test("unknown tool calls are also fed back as errors")
@@ -277,7 +277,7 @@ struct AgentLoopBackendTests {
             print("── agent loop final text: \(result.text)")
             for event in result.toolEvents {
                 print("── tool: name=\(event.name ?? "?") isError=\(event.isError) "
-                    + "input=\(event.input ?? "") result=\(event.resultPreview.prefix(120))")
+                    + "input=\(event.input ?? "") result=\(event.result.prefix(120))")
             }
         } catch {
             print("── agent loop threw (cap or transport error): \(error)")
@@ -329,6 +329,40 @@ struct AgentLoopBackendTests {
         #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "seen\n")])
     }
     
+    @Test("calls an endpoint names the same are told apart, and each is answered under the id it was made with")
+    func callsOfOneNameAreToldApart() async throws {
+        // Given
+        let transport = StubChatTransport([
+            commandCall("echo one", id: "call_0"),
+            commandCall("echo two", id: "call_0"),
+            commandCall("echo three", id: "call_0"),
+            ChatCompletion(text: "done")
+        ])
+        let observer = StubToolCallObserver()
+        let sut = AgentLoopBackend(transport: transport)
+
+        // When
+        let result = try await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: profile([.command(try commandPattern(["echo", "*"]))]),
+                prompt: "go",
+                toolCalls: observer
+            )
+        )
+
+        // Then
+        let messages = await transport.lastMessages
+        let started = observer.started.map(\.id)
+
+        #expect(Set(started).count == 3)
+        #expect(started.first == "call_0")
+        #expect(observer.ended.map(\.use.id) == started)
+        #expect(result.toolEvents.map(\.id) == started)
+        #expect(messages.flatMap(\.toolCalls).map(\.id) == started)
+        #expect(messages.compactMap(\.toolCallID) == started)
+    }
+
     @Test("a call the observer denies does not run, and the model reads the reason")
     func deniedCallDoesNotRun() async throws {
         // Given

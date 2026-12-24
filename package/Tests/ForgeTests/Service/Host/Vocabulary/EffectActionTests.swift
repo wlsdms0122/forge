@@ -262,7 +262,8 @@ struct EffectActionTests {
                     capabilities: CapabilitySet(
                         shell: shell ?? MockShell(recorder: recorder),
                         agent: MockAgent(recorder: recorder, reply: agentReply, exitCode: agentExit),
-                        resources: MockResources(files: files)
+                        resources: MockResources(files: files),
+                        services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
                     ),
                     dispatcher: MockDispatcher(recorder: recorder, result: dispatchResult),
                     pool: WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max),
@@ -759,6 +760,36 @@ struct EffectActionTests {
         // Then
         #expect(returned == .string("sure!"))
         #expect(await harness.recorder.sessions.first?.session == .named(try SessionName("review/survey")))
+    }
+
+    @Test(
+        "invoke hands the session the case compact names",
+        arguments: [
+            ("{ case: auto }", CompactionPolicy.automatic),
+            ("{ case: none }", .none),
+            ("{ case: { limit: { tokens: 300000 } } }", .limit(300_000))
+        ]
+    )
+    func invokeHandsTheCompactionItNames(written: String, compact: CompactionPolicy) async throws {
+        // Given
+        let harness = Harness()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              compact: \(written)
+              body: { closure: { returns: String, result: { agent: hi } } }
+        """)
+        let sut = try harness.executor()
+
+        // When
+        _ = try await sut.run(spec)
+
+        // Then
+        #expect(await harness.recorder.sessions.map(\.compact) == [compact])
     }
 
     @Test("invoke asks for the session around it where its session is shared")

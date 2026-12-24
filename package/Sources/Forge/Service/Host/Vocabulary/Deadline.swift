@@ -13,6 +13,10 @@ import Warp
 // body runs unbounded.
 struct Deadline {
     // MARK: - Property
+    // The longest wait a deadline asks of the clock, some 31 years. `Duration`
+    // traps on seconds it cannot hold, which ends the process.
+    private static let longestWait: Double = 1_000_000_000
+
     let seconds: Double?
     
     // MARK: - Initializer
@@ -25,7 +29,7 @@ struct Deadline {
                 try await body()
             }
             group.addTask {
-                try await Task.sleep(for: .seconds(seconds))
+                try await Task.sleep(for: .seconds(min(max(seconds, 0), Self.longestWait)))
                 
                 throw DeadlineExceeded(seconds: seconds)
             }

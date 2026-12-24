@@ -72,6 +72,14 @@
   (isolated)
   (returns Forge.Run))
 
+(procedure Forge.Native.send
+  (isolated)
+  (parameter service (type String))
+  (parameter payload (type (dictionary String Any)))
+  (parameter timeout (type (optional Double)))
+  (returns Any)
+  (failing service_failed service_unavailable timeout))
+
 (procedure Forge.Native.shell
   (isolated)
   (parameter command (type (array String)))

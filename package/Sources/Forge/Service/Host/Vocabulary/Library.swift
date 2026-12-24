@@ -127,6 +127,21 @@ enum Library {
                 procedure: Forge.Native.dispatch
                 arguments: [ { ref: path }, { ref: inputs }, { ref: timeout } ]
         
+          send:
+            description: Hands a payload to the registered service of a name, holding no step slot while it waits, and returns what the service answers.
+            access: public
+            isolated: true
+            parameters:
+              - service: { type: String, hint: "the name the service is registered under" }
+              - payload: { type: "Dictionary<String, Any>", default: {}, hint: "what the service reads, which is the service's to say" }
+              - timeout: { type: Double?, hint: "seconds before the wait for the answer fails with timeout" }
+            returns: Any
+            failing: [service_failed, service_unavailable, timeout]
+            result:
+              call:
+                procedure: Forge.Native.send
+                arguments: [ { ref: service }, { ref: payload }, { ref: timeout } ]
+        
           resource:
             description: Reads a resource file and renders it as a template over inputs.
             access: public
@@ -305,6 +320,14 @@ enum Library {
         (procedure Forge.Native.run
           (isolated)
           (returns Forge.Run))
+        
+        (procedure Forge.Native.send
+          (isolated)
+          (parameter service (type String))
+          (parameter payload (type (dictionary String Any)))
+          (parameter timeout (type (optional Double)))
+          (returns Any)
+          (failing service_failed service_unavailable timeout))
         
         (procedure Forge.Native.shell
           (isolated)

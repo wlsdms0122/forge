@@ -104,7 +104,7 @@ struct WorkflowDispatchMethod: Sendable {
     ) async throws -> WorkflowRunResult {
         try await runner.dispatch(
             prepared.workflow,
-            inputs: try prepared.inputs.mapValues(ValueBridge.value),
+            inputs: try prepared.workflow.inputs(prepared.inputs),
             principal: prepared.principal,
             origin: prepared.origin,
             rootID: prepared.rootID,
@@ -136,10 +136,22 @@ struct WorkflowDispatchMethod: Sendable {
             let path = prepared.workflow.path
             let selfLocal = self
 
+            // The answer names a run, so the run is in the pool by then: a
+            // cancel of the id finds it, and the cap refuses it here. The
+            // dispatch below registers it again to no effect.
+            try await runner.pool.register(
+                runID: runID,
+                workflowName: path,
+                rootID: prepared.effectiveRootID,
+                origin: prepared.origin,
+                principal: principal
+            )
+
             Task.detached {
                 do {
                     _ = try await selfLocal.runDispatch(prepared, mode: .unawaited)
                 } catch {
+                    await selfLocal.runner.pool.unregister(runID: runID)
                     await Log.shared.append(
                         "dispatch.failed",
                         LogPayload([

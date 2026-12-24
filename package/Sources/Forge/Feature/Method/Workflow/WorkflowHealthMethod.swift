@@ -22,6 +22,9 @@ struct WorkflowHealthMethod: Sendable {
     }
 
     // MARK: - Property
+    // How many runs and trees the answer lists. The flags read every one.
+    private static let listed = 5
+
     let pool: WorkflowPool
 
     // MARK: - Initializer
@@ -48,6 +51,7 @@ struct WorkflowHealthMethod: Sendable {
                 "class": "anomaly",
                 "run_id": .string(run.runID),
                 "workflow_name": .string(run.workflowName),
+                "state": .string(run.state),
                 "age_ms": .int(run.ageMs)
             ])
         }
@@ -57,7 +61,8 @@ struct WorkflowHealthMethod: Sendable {
                 "kind": "big_tree",
                 "class": "anomaly",
                 "root_id": .string(tree.rootID),
-                "runs": .int(tree.count)
+                "runs": .int(tree.count),
+                "names": .object(tree.names.mapValues(JSONValue.int))
             ])
         }
 
@@ -86,7 +91,7 @@ struct WorkflowHealthMethod: Sendable {
         let waiters: [JSONValue] = health.waiters.map { waiter in
             ["run_id": .string(waiter.runID), "waited_ms": .int(waiter.waitedMs)]
         }
-        let oldest: [JSONValue] = health.oldestRuns.map { run in
+        let oldest: [JSONValue] = health.oldestRuns.prefix(Self.listed).map { run in
             [
                 "run_id": .string(run.runID),
                 "workflow_name": .string(run.workflowName),
@@ -94,7 +99,7 @@ struct WorkflowHealthMethod: Sendable {
                 "age_ms": .int(run.ageMs)
             ]
         }
-        let trees: [JSONValue] = health.trees.map { tree in
+        let trees: [JSONValue] = health.trees.prefix(Self.listed).map { tree in
             [
                 "root_id": .string(tree.rootID),
                 "runs": .int(tree.count),

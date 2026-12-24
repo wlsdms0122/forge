@@ -13,7 +13,7 @@ struct SessionShowCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "show",
-        abstract: "Show a kept session in full (settings, backend handle, line)."
+        abstract: "Show a kept session (settings, backend handle, line)."
     )
     
     @OptionGroup var global: GlobalOptions

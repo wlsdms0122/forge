@@ -15,6 +15,8 @@ enum Subprocess {
     
     // MARK: - Initializer
     // MARK: - Public
+    // A command that cannot be started is a command that exited 127, whichever
+    // way it would have been started.
     static func run(
         executable: String,
         args: [String],
@@ -23,6 +25,13 @@ enum Subprocess {
         stdin: String? = nil,
         onStdoutLine: StdoutLineHandler? = nil
     ) async throws -> SubprocessResult {
+        // A name without a slash is looked up on PATH as the command starts.
+        let file = executable.contains("/") ? Self.fileURL(of: executable, cwd: cwd) : nil
+
+        if let file, !Self.isExecutable(file) {
+            return Self.unstarted(executable, reason: "no executable file is there")
+        }
+
         let process = Process()
         let outSplitter: LineSplitter? = onStdoutLine.map { handler in
             LineSplitter(handler: handler)
@@ -38,7 +47,6 @@ enum Subprocess {
         if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
         
         var environment = ProcessInfo.processInfo.environment
-        environment.removeValue(forKey: "PYTHONPATH")
         
         if let envExtra {
             for (key, value) in envExtra { environment[key] = value }
@@ -65,15 +73,8 @@ enum Subprocess {
                 .joined(separator: "; ")
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
             process.arguments = ["-c", script]
-        } else if executable.contains("/") {
-            if !executable.hasPrefix("/"), let cwd {
-                process.executableURL = URL(fileURLWithPath: cwd, isDirectory: true)
-                    .appendingPathComponent(executable)
-                    .standardizedFileURL
-            } else {
-                process.executableURL = URL(fileURLWithPath: executable)
-            }
-            
+        } else if let file {
+            process.executableURL = file
             process.arguments = args
         } else {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -118,11 +119,14 @@ enum Subprocess {
                 } catch {
                     outReader.finish()
                     errReader.finish()
-                    state.complete(.failure(error), to: continuation)
-                    
+                    state.complete(
+                        .success(Self.unstarted(executable, reason: error.localizedDescription)),
+                        to: continuation
+                    )
+
                     return
                 }
-                
+
                 // The parent's copy can only close after the child inherited it — closing is what brings EOF.
                 outReader.closeWriteEnd()
                 errReader.closeWriteEnd()
@@ -155,32 +159,60 @@ enum Subprocess {
     }
     
     // MARK: - Private
+    private static func fileURL(of executable: String, cwd: String?) -> URL {
+        guard !executable.hasPrefix("/"), let cwd else { return URL(fileURLWithPath: executable) }
+
+        return URL(fileURLWithPath: cwd, isDirectory: true)
+            .appendingPathComponent(executable)
+            .standardizedFileURL
+    }
+
+    private static func isExecutable(_ file: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+
+        return FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory)
+            && !isDirectory.boolValue
+            && FileManager.default.isExecutableFile(atPath: file.path)
+    }
+
+    private static func unstarted(_ executable: String, reason: String) -> SubprocessResult {
+        SubprocessResult(
+            exitCode: 127,
+            stdoutData: Data(),
+            stderr: "forge: cannot start '\(executable)': \(reason)\n"
+        )
+    }
 }
 
 extension Subprocess {
     static func escalateTerminate(_ process: Process) {
-        guard process.isRunning else { return }
-        
-        let pid = process.processIdentifier
-        Self.signalTree(pid: pid, sig: SIGTERM)
-        
+        guard process.isRunning, let target = Self.signalTarget(pid: process.processIdentifier) else { return }
+
+        kill(target, SIGTERM)
+
         Task {
             try? await Task.sleep(for: .seconds(terminationGraceSeconds))
-            
-            if process.isRunning { Self.signalTree(pid: pid, sig: SIGKILL) }
+
+            // The group outlives the process that led it, and is not found
+            // by that process's pid any more.
+            if target < 0 || process.isRunning { kill(target, SIGKILL) }
         }
     }
-    
+
     static func signalTree(pid: pid_t, sig: Int32) {
-        guard pid > 1 else { return }
-        
-        let childPgid = getpgid(pid)
-        
-        if childPgid > 1 && childPgid != getpgid(0) {
-            kill(-childPgid, sig)
-        } else {
-            kill(pid, sig)
-        }
+        guard let target = signalTarget(pid: pid) else { return }
+
+        kill(target, sig)
+    }
+
+    // What `kill` takes to reach a process and its descendants: its group,
+    // negated, or the process alone where it shares the daemon's group.
+    private static func signalTarget(pid: pid_t) -> pid_t? {
+        guard pid > 1 else { return nil }
+
+        let group = getpgid(pid)
+
+        return group > 1 && group != getpgid(0) ? -group : pid
     }
     
     static func shellEscapeForExec(

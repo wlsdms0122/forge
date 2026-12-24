@@ -17,12 +17,26 @@ struct ScheduleNamespace: Sendable {
         store: ScheduleStore,
         ledger: FireLedger,
         workflows: WorkflowReader,
-        policyStore: PolicyStore
+        policyStore: PolicyStore,
+        workRegistry: WorkRegistry
     ) {
         let list = ScheduleListMethod(store: store, ledger: ledger)
-        let setEnabled = ScheduleSetEnabledMethod(store: store, policyStore: policyStore)
-        let create = ScheduleCreateMethod(store: store, workflows: workflows, policyStore: policyStore)
-        let delete = ScheduleDeleteMethod(store: store, policyStore: policyStore)
+        let setEnabled = ScheduleSetEnabledMethod(
+            store: store,
+            policyStore: policyStore,
+            workRegistry: workRegistry
+        )
+        let create = ScheduleCreateMethod(
+            store: store,
+            workflows: workflows,
+            policyStore: policyStore,
+            workRegistry: workRegistry
+        )
+        let delete = ScheduleDeleteMethod(
+            store: store,
+            policyStore: policyStore,
+            workRegistry: workRegistry
+        )
 
         self.methods = [
             RPCMethod("schedule.list", .unary(.token) { request, _ in

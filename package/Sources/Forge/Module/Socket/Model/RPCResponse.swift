@@ -14,7 +14,8 @@ struct RPCResponse: Sendable {
     }
 
     // MARK: - Property
-    let id: String
+    // Nil answers a line whose id could not be read.
+    let id: String?
     let payload: Payload
 
     // MARK: - Initializer
@@ -23,14 +24,14 @@ struct RPCResponse: Sendable {
         self.payload = .result(result)
     }
 
-    init(id: String, error: any Error) {
+    init(id: String?, error: any Error) {
         self.id = id
         self.payload = .error(ErrorObject(error))
     }
 
     // MARK: - Public
     func encode() throws -> Data {
-        var object: [String: Any] = ["id": id]
+        var object: [String: Any] = ["id": id ?? NSNull()]
 
         switch payload {
         case let .result(result):

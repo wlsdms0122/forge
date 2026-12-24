@@ -99,7 +99,50 @@ final class ServiceSupervisorTests {
         }
     }
     
+    @Test("The PATH a service declares stays, behind the folder of the forge binary")
+    func declaredPathStaysBehindTheBinary() async throws {
+        // Given
+        let written = temporaryDirectory.appendingPathComponent("path")
+        let supervisor = makeSupervisor([
+            ServiceConfig(
+                name: "svc",
+                command: ["/bin/sh", "-c", "printf '%s\\n' \"$PATH\" > '\(written.path)'; sleep 60"],
+                environment: ["PATH": "/declared:/usr/bin:/bin"],
+                autoSpawn: false
+            )
+        ])
+
+        // When
+        _ = try await supervisor.run("svc")
+        let path = try await waitForLine(in: written)
+        _ = try await supervisor.shutdown("svc")
+
+        // Then
+        let binary = (SubprocessEnv.executablePath() as NSString).deletingLastPathComponent
+        #expect(path == "\(binary):/declared:/usr/bin:/bin")
+    }
+
     // MARK: - crash loop
+    @Test("The first wait after a crash is no longer than the longest one")
+    func firstWaitStaysWithinTheMaximum() async throws {
+        // Given
+        let supervisor = makeSupervisor([
+            ServiceConfig(
+                name: "crasher",
+                command: ["/bin/sh", "-c", "exit 7"],
+                autoSpawn: false,
+                restart: .init(backoffInitial: .seconds(60), backoffMax: .milliseconds(10), crashLoopLimit: 3)
+            )
+        ])
+
+        // When
+        _ = try await supervisor.run("crasher")
+
+        // Then
+        try await waitForState(supervisor, "crasher", "failed")
+        await supervisor.stopAll()
+    }
+
     @Test("Repeated crashes transition to failed and stop restarting")
     func crashLoopTransitionsToFailed() async throws {
         // Given
@@ -183,27 +226,24 @@ final class ServiceSupervisorTests {
     @Test("The boot scan reaps leftover orphan processes")
     func bootReapsStaleOrphan() async throws {
         // Given
-        let orphan = Process()
-        orphan.executableURL = URL(fileURLWithPath: "/bin/sh")
-        orphan.arguments = ["-c", "sleep 60"]
-        try orphan.run()
-        let pidFile = temporaryDirectory.appendingPathComponent("ghost.pid")
-        let info = ["svc": "ghost", "pid": Int(orphan.processIdentifier)] as [String: Any]
-        try JSONSerialization.data(withJSONObject: info).write(to: pidFile)
-        let supervisor = makeSupervisor([])
+        // The record a daemon leaves as it dies, met by the one after it.
+        let left = makeSupervisor([longRunning("ghost", autoSpawn: false)])
+        let orphan = try #require(try await left.run("ghost").pid)
+        let directory = temporaryDirectory.appendingPathComponent("next")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let pidFile = directory.appendingPathComponent("ghost.pid")
+        try FileManager.default.copyItem(at: temporaryDirectory.appendingPathComponent("ghost.pid"), to: pidFile)
+        let supervisor = ServiceSupervisor(services: [], directory: directory, tokenAuthority: TokenAuthority())
 
         // When
         await supervisor.boot()
 
         // Then
         #expect(!FileManager.default.fileExists(atPath: pidFile.path), "stale pid file must be removed")
-        let deadline = Date().addingTimeInterval(2)
-        while orphan.isRunning, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        #expect(!orphan.isRunning, "orphan must be reaped on boot")
+        #expect(kill(orphan, 0) != 0, "orphan must be reaped on boot")
+        await left.stopAll()
     }
-    
+
     @Test("If the pid was reused, someone else's process is not touched")
     func bootSkipsPidReusedByAnotherProcess() async throws {
         // Given
@@ -214,9 +254,9 @@ final class ServiceSupervisorTests {
         defer { bystander.terminate() }
         let pidFile = temporaryDirectory.appendingPathComponent("ghost.pid")
         let info: [String: Any] = [
-            "svc": "ghost",
+            "service": "ghost",
             "pid": Int(bystander.processIdentifier),
-            "command": ["/nonexistent/other-binary", "--flag-not-in-argv"],
+            "started_at": "2026-01-01T00:00:00Z",
         ]
         try JSONSerialization.data(withJSONObject: info).write(to: pidFile)
         let supervisor = makeSupervisor([])
@@ -225,11 +265,40 @@ final class ServiceSupervisorTests {
         await supervisor.boot()
 
         // Then
-        #expect(bystander.isRunning, "mismatched process must NOT be killed")
+        #expect(bystander.isRunning, "a process started later than the service must NOT be killed")
         #expect(!FileManager.default.fileExists(atPath: pidFile.path), "stale record must still be removed")
     }
-    
+
     // MARK: - reload
+    @Test("A service a later reload declares again runs under control, though the reload that dropped it is not over")
+    func overlappingReloadKeepsTheServiceDeclaredAgain() async throws {
+        // Given
+        let ready = temporaryDirectory.appendingPathComponent("ready")
+        let service = ServiceConfig(
+            name: "svc",
+            command: [
+                "/bin/sh", "-c",
+                "trap 'sleep 0.5; exit 0' TERM; echo ready > '\(ready.path)'; i=0; "
+                    + "while [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done"
+            ]
+        )
+        let supervisor = makeSupervisor([service])
+        await supervisor.boot()
+        _ = try await waitForLine(in: ready)
+
+        // When
+        async let dropped = supervisor.reload([])
+        try await Task.sleep(for: .milliseconds(100))
+        _ = await supervisor.reload([service])
+        _ = await dropped
+
+        // Then
+        try await waitForState(supervisor, "svc", "running")
+        let pid = try #require(await supervisor.statuses().first?.pid)
+        _ = try await supervisor.shutdown("svc")
+        #expect(kill(pid, 0) != 0, "the service that came back must stop when told to")
+    }
+
     @Test("Reload stops removed services and starts added ones")
     func reloadStopsRemovedAndStartsAdded() async throws {
         // Given
@@ -293,6 +362,23 @@ final class ServiceSupervisorTests {
             autoSpawn: autoSpawn)
     }
     
+    // The first line a service writes to the file, once it is whole.
+    private func waitForLine(in file: URL) async throws -> String {
+        let deadline = ContinuousClock.now + .seconds(5)
+
+        while ContinuousClock.now < deadline {
+            if let text = try? String(contentsOf: file, encoding: .utf8), let end = text.firstIndex(of: "\n") {
+                return String(text[..<end])
+            }
+
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        Issue.record("no line in \(file.lastPathComponent)")
+
+        return ""
+    }
+
     private func waitForState(_ supervisor: ServiceSupervisor, _ name: String,
         _ state: String, timeout: TimeInterval = 5) async throws {
         let deadline = Date().addingTimeInterval(timeout)

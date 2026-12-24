@@ -22,7 +22,7 @@ actor ConfigSnapshot {
     func updateServices(from new: ConfigReport) {
         let kept = report.entries.filter { entry in !entry.key.hasPrefix("service.") }
         let fresh = new.entries.filter { entry in entry.key.hasPrefix("service.") }
-        report = ConfigReport(tomlPath: report.tomlPath, entries: kept + fresh)
+        report = ConfigReport(tomlPath: new.tomlPath ?? report.tomlPath, entries: kept + fresh)
     }
     
     // MARK: - Private

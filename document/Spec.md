@@ -38,7 +38,9 @@ for `<inline>` grants inline specs only.
 
 - **Inputs** are the procedure's parameters. A caller hands them by name. An
   input of an optional type (`String?`) may be left out, and the daemon hands
-  it null; any other input must be handed.
+  it null; any other input must be handed. JSON tells no integer from a
+  whole `Double`, so a caller's `30` or `30.0` is a `Double` where the input
+  declares one.
 - **The result** is what the procedure returns, and the run answers that value
   as it is. A workflow that answers with named parts returns a struct or a
   dictionary. A run that fails returns nothing and answers its failure. The
@@ -110,7 +112,9 @@ Runs `command[0]` with the rest as its arguments, holding one of the daemon's
 step slots for the whole run, and returns its standard output. `cwd` left out
 is the daemon's own, and `env` is set over the daemon's environment. A nonzero
 exit fails with `nonzero_exit`, whose details are `exit_code`, `stderr` and
-`stdout`. A command still running after `timeout` seconds fails with
+`stdout`. A command that cannot be started, as where no executable file is at
+its path or no directory at `cwd`, fails the same way with an `exit_code` of
+127. A command still running after `timeout` seconds fails with
 `timeout`, whose details are `seconds`.
 
 ### `Forge.extract`
@@ -148,6 +152,15 @@ with `AgentValidationError`. `cwd` and `permission_mode` left out are
 unset; an empty string is refused. An `invoke` still running after
 `timeout` seconds fails with `timeout`.
 
+A list the backend cannot narrow its tools to is refused with
+`AgentValidationError` as the `invoke` opens. Under `bypass` no call asks for
+permission, so a `command` pattern there narrows nothing: every command runs
+where the list has a `command`, and none where it has not. `codex` always has
+its shell and can turn off `web` and `delegate` alone, so it takes a list under
+`bypass` only, and only one that has a `command`. `files.read`, `files.write`
+and the mcp tools such a list leaves out stay available to `codex`, and the
+log says so.
+
 `session` is the session the body speaks through, a `Forge.Session`. Left
 out, it is one of the `invoke`'s own, which ends with it.
 `{ case: shared }` is the session of an enclosing `invoke` where there is
@@ -155,7 +168,8 @@ one: the `invoke` joins it, and none of its settings are read. Where there
 is none it is one of the `invoke`'s own.
 `{ case: { named: { name: <name> } } }` is the session of that name, kept
 past the `invoke`. A name is path components of
-`[A-Za-z0-9._-]`, none starting with a dot or ending in `.json`, joined by `/`
+`[A-Za-z0-9._-]`, none starting with a dot, ending in `.json` or longer than
+250 characters, joined by `/`
 (`slack/C123/1700000000.000100`), and whoever knows a name may use it.
 
 - Where no session of that name is kept, the `invoke` makes one from its own
@@ -193,7 +207,7 @@ size is past `[session] context_limit`, or it is past
 `[session] cold_compact_floor` and the backend's cache of it has expired, so
 the turn would read all of it at full price. Neither has a default, and one
 left out compacts nothing: with both left out, it is up to the backend. The
-size is what the last turn's final request carried in; a backend that reports none is not compacted. The turns of one `invoke` stand on one another, so the daemon
+size is what the next turn reads: what the last turn's final request read in, cached or not, and what it answered; a backend that reports none is not compacted. The turns of one `invoke` stand on one another, so the daemon
 leaves the conversation whole between them: a session without a name, which
 ends with its `invoke`, is never compacted by the daemon, and a body that
 grows a conversation calls the `compact` step where it can lose the turns
@@ -212,7 +226,9 @@ Two compactions shrink a conversation. A backend may have one of its own:
 none. Forge's works on any backend: a turn asks the conversation for a
 summary of itself (with the prompt the binary ships, or the one
 `[session] compaction_prompt` names), the session opens a new conversation on its backend, and
-the first turn that goes into it opens with the summary. The session, its
+the first turn that goes into it opens with the summary. A summary that fails leaves the
+session in the conversation it had, and `claude` and `codex`, which hold their
+conversations themselves, keep the request for the summary in it. The session, its
 name and its record stay as they were; `session_start` is not due again.
 `compact_mode` says whose compaction the session takes, a case of the enum
 `Forge.CompactionMode`: `{ case: auto }` (the default) the backend's own
@@ -292,7 +308,10 @@ the event has happened and no handler has run for it since.
   mean anything to it. The session started, or the conversation was
   compacted, by the daemon or by a turn.
 
-Where both are due `session_start` runs first. A kept session whose handlers
+Where both are due `session_start` runs first. Where it is a turn that finds the
+conversation gone, they run as that turn goes again: `session_start` alone for
+a turn of a `context_start` handler, and both, after its `turn_start`, for a
+turn of the body. A kept session whose handlers
 ran does not run them again on the next `invoke`, so a workflow writes them
 once and does not ask whether the session is new. An `invoke` without a
 handler for one of the two sends its turns as they are and leaves the event
@@ -386,7 +405,8 @@ session the handler's turn belongs to cannot be entered from it.
 `agent(prompt: String) -> String`, failing `nonzero_exit`.
 
 One prompt turn in the session the enclosing `invoke` opened, holding a step
-slot. Outside a session it is refused. A piece of a fan-out speaks to no
+slot. The value is the turn's last answer: a `claude` turn that answers while
+work it left in the background runs answers again once that is over. Outside a session it is refused. A piece of a fan-out speaks to no
 session it did not open. A turn its backend refuses (a nonzero exit of the
 agent's CLI, an HTTP error below 500) fails with `nonzero_exit`, whose details
 are `exit_code`, `stderr` and `stdout`.
@@ -412,10 +432,40 @@ failing `child_run_failed`, `timeout`. `inputs` defaults to an empty dictionary.
 Runs the workflow at `path` as a run of its own, with its own policy
 check, slot and ledger, and returns the value the child returns, as it is.
 The child is checked against the policy as `cli:<this workflow's path>`, and
-shares this run's root and `parameters`.
+shares this run's root, `parameters` and correlator.
 The value reads as `Any`, so a parent reads a part of it through a cast. A child that fails at its work fails with `child_run_failed`, which a
 catch may take. A child the policy refuses, or one that faults or is
 cancelled, fails the parent past any catch.
+
+### `Forge.send`
+
+`send(service: String, payload: Dictionary<String, Any>, timeout: Double?) -> Any`,
+failing `service_failed`, `service_unavailable`, `timeout`. `payload` defaults
+to an empty dictionary.
+
+Hands `payload` to the registered service of that name and returns the object
+the service answers, as it is. Forge carries the two and reads neither: what a
+service takes and gives is its own. The work is the service's, so the step
+holds no step slot while it waits, as `dispatch` holds none for its child.
+The envelope the service reads names this run, as it does for a
+`service.send` (see [API.md](API.md)).
+
+- A service that answers with an error fails the step with `service_failed`,
+  whose message is the service's. So does one that answers with what is not an
+  object, and the message says so.
+- Where no service of that name is registered, or the one that held the
+  payload is gone before it answers, the step fails with
+  `service_unavailable`. Forge does not send the payload again.
+- No answer within `timeout` seconds fails the step with `timeout`, whose
+  details are `seconds`. Left out, the step waits as long as the run does.
+
+A step that ends without the service's answer, its run cancelled or its
+`timeout` over, has the daemon tell the service that no one waits for it.
+
+```yaml
+- let: posted
+  value: { call: { procedure: send, arguments: { service: slack, payload: { dictionary: { text: { ref: reply } } } } } }
+```
 
 ### `Forge.resource`
 
@@ -500,7 +550,7 @@ Modifiers:
 | Field | Notes |
 |-------|-------|
 | `type` | `string` (default) / `int` / `float` / `bool` / `json`, coerced to it |
-| `default` | fallback value when missing. A declared `default` (even `null`) means a missing path does not fail the call; leaving `default` out makes the path mandatory, and a missing one fails the call with `extract_refused` |
+| `default` | fallback value when missing. A declared `default` (even `null`) means a missing path does not fail the call; leaving `default` out makes the path mandatory, and a missing one fails the call with `extract_refused`. A null at the path counts as missing. A `path` reads JSON, and a text that is not JSON fails the call whatever the `default` |
 
 ## A complete workflow
 

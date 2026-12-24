@@ -43,6 +43,14 @@ struct ConfigTable {
         try value(key, as: .string) { value in value.string }
     }
     
+    func path(_ key: String) throws -> String? {
+        guard let path = try string(key) else { return nil }
+
+        guard !path.isEmpty else { throw ConfigError("config \(place): '\(key)' is an empty path") }
+
+        return path
+    }
+
     func int(_ key: String) throws -> Int? {
         try value(key, as: .int) { value in value.int }
     }

@@ -22,7 +22,8 @@ struct ServiceConfig: Sendable, Equatable {
             crashLoopLimit: Int = 5,
             stableUptime: Duration = .seconds(60)
         ) {
-            self.backoffInitial = backoffInitial
+            // No wait is longer than the longest one, the first included.
+            self.backoffInitial = min(backoffInitial, backoffMax)
             self.backoffMax = backoffMax
             self.crashLoopLimit = crashLoopLimit
             self.stableUptime = stableUptime

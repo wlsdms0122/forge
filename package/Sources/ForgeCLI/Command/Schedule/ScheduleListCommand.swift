@@ -33,6 +33,8 @@ struct ScheduleListCommand: ParsableCommand {
             return
         }
         
+        result.reportLoadFailures()
+
         let schedules = result["schedules"]?.arrayValue ?? []
         
         if schedules.isEmpty {

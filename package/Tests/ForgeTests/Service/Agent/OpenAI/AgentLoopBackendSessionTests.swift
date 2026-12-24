@@ -44,6 +44,36 @@ struct AgentLoopBackendSessionTests {
         #expect(response.contextTokens == nil)
     }
 
+    @Test(
+        "a turn that asks for a summary leaves the conversation as it was, answered or not",
+        arguments: [ChatFinishReason.stop, .length]
+    )
+    func summaryRequestLeavesTheConversationAsItWas(finishReason: ChatFinishReason) async throws {
+        // Given
+        let messages = [
+            ChatMessage(role: .user, content: "one"),
+            ChatMessage(role: .assistant, content: "answer")
+        ]
+        let transport = StubChatTransport([ChatCompletion(text: "summary", finishReason: finishReason)])
+        let session = AgentLoopSession(messages: messages)
+        let sut = AgentLoopBackend(transport: transport)
+
+        // When
+        _ = try? await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: try Agent(model: "local:m", allowed: []),
+                prompt: "summarize",
+                session: session,
+                isSummaryRequest: true
+            )
+        )
+
+        // Then
+        #expect(await transport.lastMessages.map(\.content) == ["one", "answer", "summarize"])
+        #expect(session.messages == messages)
+    }
+
     @Test("a record brings the conversation back, tool calls included")
     func recordRestoresMessages() throws {
         // Given

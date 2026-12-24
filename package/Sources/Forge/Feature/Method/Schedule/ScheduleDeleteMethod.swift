@@ -11,11 +11,13 @@ struct ScheduleDeleteMethod: Sendable {
     // MARK: - Property
     let store: ScheduleStore
     let policyStore: PolicyStore
+    let workRegistry: WorkRegistry
 
     // MARK: - Initializer
-    init(store: ScheduleStore, policyStore: PolicyStore) {
+    init(store: ScheduleStore, policyStore: PolicyStore, workRegistry: WorkRegistry) {
         self.store = store
         self.policyStore = policyStore
+        self.workRegistry = workRegistry
     }
 
     // MARK: - Public
@@ -28,6 +30,7 @@ struct ScheduleDeleteMethod: Sendable {
             of: id,
             claims: claims,
             policyStore: policyStore,
+            workRegistry: workRegistry,
             context: "schedule.delete"
         )
 

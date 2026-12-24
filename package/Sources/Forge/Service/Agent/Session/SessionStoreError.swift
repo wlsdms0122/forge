@@ -16,8 +16,9 @@ enum SessionStoreError: ForgeError {
     var message: String {
         switch self {
         case let .invalidName(name):
-            "session name must be path components of [A-Za-z0-9._-] with no leading dot"
-                + " and no trailing '.json', joined by '/': '\(name)'"
+            "session name must be path components of [A-Za-z0-9._-] with no leading dot,"
+                + " no trailing '.json' and at most \(SessionName.maximumComponentLength)"
+                + " characters, joined by '/': '\(name)'"
         
         case let .notFound(name):
             "session not found: \(name)"

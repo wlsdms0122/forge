@@ -92,7 +92,7 @@ struct ServiceConfigParseTests {
         """.write(to: toml, atomically: true, encoding: .utf8)
 
         // When
-        let config = try ConfigLoader.load(configPath: toml.path, instanceHome: temporaryDirectory)
+        let config = try ConfigLoader.loadResolved(configPath: toml.path, instanceHome: temporaryDirectory).config
 
         // Then
         #expect(config.services.isEmpty)

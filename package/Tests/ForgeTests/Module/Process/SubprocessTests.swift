@@ -19,14 +19,14 @@ struct SubprocessTests {
         // Given
         let startedAt = Date()
         let result = try await Subprocess.run(
-            executable: "/bin/sh", args: ["-c", "sleep 8 & echo done"],
+            executable: "/bin/sh", args: ["-c", "sleep 30 & echo done"],
             cwd: nil, envExtra: nil)
         let elapsed = Date().timeIntervalSince(startedAt)
 
         // Then
         #expect(result.exitCode == 0, "stderr: \(result.stderr)")
         #expect(result.stdout.contains("done"), "stdout: \(result.stdout)")
-        #expect(elapsed < 4.0, "must complete at child exit — blocked \(elapsed)s by the grandchild's inherited pipe write-end")
+        #expect(elapsed < 15, "must complete at child exit — blocked \(elapsed)s by the grandchild's inherited pipe write-end")
     }
     
     @Test("when the child waits, the grandchild's output is captured too")
@@ -46,14 +46,14 @@ struct SubprocessTests {
         // Given
         let startedAt = Date()
         let result = try await Subprocess.run(
-            executable: "/bin/sh", args: ["-c", "{ sleep 2; echo late; } & echo early"],
+            executable: "/bin/sh", args: ["-c", "{ sleep 30; echo late; } & echo early"],
             cwd: nil, envExtra: nil)
         let elapsed = Date().timeIntervalSince(startedAt)
 
         // Then
         #expect(result.stdout.contains("early"), "stdout: \(result.stdout)")
         #expect(!result.stdout.contains("late"), "post-child grandchild output was captured — a sign the completion anchor regressed to pipe-EOF")
-        #expect(elapsed < 1.5)
+        #expect(elapsed < 15)
     }
     
     @Test("a relative executable path resolves against cwd")
@@ -134,6 +134,23 @@ struct SubprocessTests {
         #expect(result.stdout.contains("abs-ok"), Comment(rawValue: result.stdout))
     }
     
+    @Test("a subprocess has every variable of the daemon's environment")
+    func daemonEnvironmentIsInheritedWhole() async throws {
+        // Given
+        let previous = ProcessInfo.processInfo.environment["PYTHONPATH"]
+        setenv("PYTHONPATH", "/forge-probe", 1)
+        defer {
+            if let previous { setenv("PYTHONPATH", previous, 1) } else { unsetenv("PYTHONPATH") }
+        }
+
+        // When
+        let result = try await Subprocess.run(
+            executable: "/bin/sh", args: ["-c", "printf %s \"$PYTHONPATH\""], cwd: nil, envExtra: nil)
+
+        // Then
+        #expect(result.stdout == "/forge-probe")
+    }
+
     @Test("the line callback fires immediately per line, with arrival time")
     func onStdoutLineEmitsPerLineWithArrivalTime() async throws {
         // Given

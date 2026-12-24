@@ -21,3 +21,7 @@ executable = "__AGENT_STUB__"
 
 [service.heartbeat]
 command = ["/bin/sh", "-c", "sleep 300"]
+
+# Registers and answers nothing.
+[service.mute]
+command = ["/bin/sh", "-c", "sleep 300 | \"$FORGE_BIN\" service register mute"]

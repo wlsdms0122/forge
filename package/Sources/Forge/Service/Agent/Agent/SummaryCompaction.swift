@@ -39,7 +39,7 @@ struct SummaryCompaction: Sendable {
 
         guard !summary.isEmpty else {
             throw BackendProtocolViolation(
-                "the turn that summarizes the conversation answered nothing, so the conversation stays as it was"
+                "the turn that summarizes the conversation answered nothing, so nothing takes its place"
             )
         }
 

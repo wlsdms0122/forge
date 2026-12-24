@@ -74,25 +74,38 @@ struct SchedulerFixture {
         (try? String(contentsOf: marker, encoding: .utf8)) ?? ""
     }
 
+    // Returns once the condition holds, or after 20 seconds where it never does.
+    func wait(until condition: () async -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(20)
+
+        while ContinuousClock.now < deadline {
+            if await condition() { return }
+
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     func reader(directory: URL?) throws -> WorkflowReader {
         try WorkflowReader(directory: directory)
     }
 
     func runner(
         workflows: WorkflowReader,
-        policy: [String: [String]] = ["*": ["*"]]
+        policy: [String: [String]] = ["*": ["*"]],
+        pool: WorkflowPool = WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max)
     ) -> WorkflowRunner {
         WorkflowRunner(
             workflows: workflows,
             eventBus: WorkflowEventBus(),
             policyStore: PolicyStore(seed: policy),
-            pool: WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max),
+            pool: pool,
             workRegistry: WorkRegistry(),
             tokenAuthority: TokenAuthority(),
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
                 agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
-                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
+                resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
+                services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             )
         )
     }

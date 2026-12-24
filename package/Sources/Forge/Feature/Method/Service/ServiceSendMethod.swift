@@ -9,16 +9,11 @@ import Foundation
 
 struct ServiceSendMethod: Sendable {
     // MARK: - Property
-    let serviceBus: ServiceBus
-    let workRegistry: WorkRegistry
+    let messenger: ServiceMessenger
 
     // MARK: - Initializer
-    init(
-        serviceBus: ServiceBus,
-        workRegistry: WorkRegistry
-    ) {
-        self.serviceBus = serviceBus
-        self.workRegistry = workRegistry
+    init(messenger: ServiceMessenger) {
+        self.messenger = messenger
     }
 
     // MARK: - Public
@@ -29,28 +24,8 @@ struct ServiceSendMethod: Sendable {
 
         let payload = request.params["payload"]?.objectValue ?? [:]
         let isAsync = request.params["async"]?.boolValue ?? false
-        let record = try await workRegistry.requireLiveRecord(
-            runID: claims.runID,
-            context: "service.send"
-        )
 
-        guard let handle = await serviceBus.handle(service: service) else {
-            throw ProtocolError("service.send: no service '\(service)' is registered")
-        }
-
-        let envelope = MessageEnvelope(
-            runID: record?.runID ?? "",
-            origin:    record?.origin ?? .rpc,
-            rootID:    record?.rootID,
-            nodeID:     record?.nodeID,
-            correlator: record?.correlator
-        )
-
-        return try await handle.send(
-            envelope: envelope,
-            payload: .object(payload),
-            isAsync: isAsync
-        )
+        return try await messenger.send(payload, to: service, runID: claims.runID, isAsync: isAsync)
     }
 
     // MARK: - Private

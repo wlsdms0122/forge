@@ -36,8 +36,8 @@ struct JobNamespace: Sendable {
             RPCMethod("job.update", .unary(.token) { request, claims in
                 try await update.handle(request, claims: claims)
             }),
-            RPCMethod("job.delete", .unary(.token) { request, _ in
-                try await delete.handle(request)
+            RPCMethod("job.delete", .unary(.token) { request, claims in
+                try await delete.handle(request, claims: claims)
             })
         ]
     }

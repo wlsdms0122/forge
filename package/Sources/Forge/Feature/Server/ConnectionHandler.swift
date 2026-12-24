@@ -72,7 +72,11 @@ actor ConnectionHandler {
                 level: .error,
                 category: "runtime.rpc"
             )
-            
+
+            let response = RPCResponse(id: RPCRequest.id(in: frame), error: error)
+
+            if let data = try? response.encode() { await connection.send(data) }
+
             return
         }
         

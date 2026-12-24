@@ -35,8 +35,10 @@ final class AgentSession: @unchecked Sendable {
     var usedAt: Date?
     // The events that happened and no invoke's handler has run for yet.
     var due: Set<AgentSessionEvent>
-    // The event whose handler is running; its own turns go out without one.
-    var running: AgentSessionEvent?
+    // The events whose handlers are running; their own turns go out without
+    // one. The session's runs inside the context's where a turn of the latter
+    // found the conversation gone.
+    var running: Set<AgentSessionEvent> = []
     // A handler of a turn's event is running; its own turns call for none.
     var isRunningTurnHandler = false
     // What Forge's compaction left of the conversation it replaced; the first

@@ -478,6 +478,32 @@ struct AgentServiceCompactionTests {
         #expect(record.compactions == 1)
     }
     
+    @Test("a summary whose first turn failed opens another conversation with the next invoke's first turn")
+    func summaryWhoseTurnFailedOpensAnotherConversation() async throws {
+        // Given
+        let backend = TranscriptBackend(
+            failingPrompt: Self.summaryCompaction.opening("two", after: "one,summarize")
+        )
+        let sut = Self.agent(backend, try temporary.make("summary-turn-failed"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")), compactMode: .builtin)
+        
+        _ = try await sut.withSession(settings) {
+            _ = try await sut.send(prompt: "one")
+            
+            return .bool(try await sut.compact())
+        }
+        
+        await #expect(throws: BackendNonzeroExit.self) {
+            _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "two")) }
+        }
+        
+        // When
+        let reply = try await sut.withSession(settings) { .string(try await sut.send(prompt: "three")) }
+        
+        // Then
+        #expect(reply == .string(Self.summaryCompaction.opening("three", after: "one,summarize")))
+    }
+    
     // MARK: - Private
     private static let summaryCompaction = SummaryCompaction(request: "summarize")
     

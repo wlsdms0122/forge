@@ -74,13 +74,16 @@ class Harness:
             time.sleep(0.1)
         raise RuntimeError("daemon never published its bootstrap token")
 
-    def forge(self, *arguments, token=None, expect_success=True):
-        completed = subprocess.run(
+    def call(self, *arguments, token=None):
+        return subprocess.run(
             [self.executable, *arguments],
             env=self.environment(token=token),
             capture_output=True,
             text=True,
         )
+
+    def forge(self, *arguments, token=None, expect_success=True):
+        completed = self.call(*arguments, token=token)
         output = completed.stdout + completed.stderr
         if expect_success and completed.returncode != 0:
             raise RuntimeError(f"forge {' '.join(arguments)} → exit {completed.returncode}: {output}")
@@ -102,6 +105,54 @@ class Harness:
         self.token = ""
         self.boot()
 
+    # What a daemon started beside the running one exits with, or None where
+    # it stays up.
+    def second_daemon_exit(self):
+        second = subprocess.Popen(
+            [self.executable, "serve", "--instance", "e2e"],
+            env=self.environment(token=""),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            return second.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            second.send_signal(signal.SIGTERM)
+            second.wait(timeout=20)
+            return None
+
+    # Whether a daemon answers though nobody reads the token it writes.
+    def boots_without_its_launcher(self):
+        self.stop()
+        reader, writer = os.pipe()
+        os.close(reader)
+        environment = self.environment(token="")
+        environment["FORGE_BOOTSTRAP_FD"] = str(writer)
+        daemon = subprocess.Popen(
+            [self.executable, "serve", "--instance", "e2e"],
+            env=environment,
+            pass_fds=[writer],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        os.close(writer)
+        answers = False
+        for _ in range(50):
+            answers = daemon.poll() is None and self.call("status").returncode == 0
+            if answers or daemon.poll() is not None:
+                break
+            time.sleep(0.1)
+        if daemon.poll() is None:
+            daemon.send_signal(signal.SIGTERM)
+            daemon.wait(timeout=20)
+        os.remove(os.path.join(self.home, "admin.token"))
+        self.boot()
+        return answers
+
+    def log_records(self):
+        with open(os.path.join(self.home, "log", "forge.log.jsonl")) as handle:
+            return [json.loads(line) for line in handle if line.strip()]
+
     def tear_down(self):
         self.stop()
         shutil.rmtree(self.root, ignore_errors=True)
@@ -114,6 +165,11 @@ def stub_sessions(text):
         if ":" in head:
             sessions.append(head.split(":", 1)[1])
     return sessions
+
+
+def next_frame(process):
+    readable, _, _ = select.select([process.stdout], [], [], 10)
+    return json.loads(process.stdout.readline()) if readable else {}
 
 
 def main():
@@ -200,6 +256,22 @@ def main():
         # Policy and resource surfaces.
         policy = harness.forge("policy", "list")
         check("cli:parent" in policy, "policy list shows principals", policy)
+        for flags in [[], ["--json"]]:
+            spelled = " ".join(["policy check", *flags])
+            granted = harness.call("policy", "check", "cli:parent.yaml", "child.yaml", *flags)
+            check(granted.returncode == 0, f"{spelled} exits 0 for a call the policy allows", granted.stdout)
+            refused = harness.call("policy", "check", "cli:parent.yaml", "kernel.yaml", *flags)
+            check(refused.returncode == 1, f"{spelled} exits 1 for a call the policy denies", refused.stdout)
+
+        # A file that does not load is named beside the listing it is left out of.
+        for folder, command in [("policy", "policy"), (os.path.join("state", "schedule"), "schedule")]:
+            broken = os.path.join(harness.home, folder, "broken.yaml")
+            with open(broken, "w") as handle:
+                handle.write("a: [\n")
+            listed = harness.call(command, "list")
+            check("broken.yaml" in listed.stderr, f"{command} list names a file that does not load",
+                  listed.stdout + listed.stderr)
+            os.remove(broken)
         resource = harness.forge("resource", "read", "greeting.txt")
         check("${name}" in resource, "resource read returns the raw template", resource)
         outside_read = harness.forge("resource", "read", os.path.join(outside, "kernel.yaml"),
@@ -242,13 +314,42 @@ def main():
               "the supervisor runs the heartbeat service")
 
         # External service: a registered co-process answers what is sent to it.
+        echo_log = os.path.join(harness.home, "log", "echo.log")
         echo = subprocess.Popen(
             [harness.executable, "service", "register", "e2e-echo"],
             env=harness.environment(),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
+            stderr=open(echo_log, "w"),
             text=True,
         )
+
+        # Sends to the service and hands the frame it receives to `react`;
+        # answers the frame, what `service send` wrote and its exit code.
+        def send_to_echo(react):
+            sent = subprocess.Popen(
+                [harness.executable, "service", "send", "e2e-echo", "--payload", '{"text":"hi"}'],
+                env=harness.environment(),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            frame = next_frame(echo)
+            if frame:
+                react(frame)
+            try:
+                output = sent.communicate(timeout=10)[0]
+            except subprocess.TimeoutExpired:
+                sent.terminate()
+                output = sent.communicate()[0] + "(no answer in 10 seconds)"
+            return frame, output, sent.returncode
+
+        def answer(**fields):
+            def react(frame):
+                echo.stdin.write(json.dumps({"message_id": frame["message_id"], **fields}) + "\n")
+                echo.stdin.flush()
+            return react
+
         try:
             services = ""
             for _ in range(50):
@@ -257,26 +358,51 @@ def main():
                     break
                 time.sleep(0.1)
             check("e2e-echo" in services, "service list carries a registered service", services)
-            sent = subprocess.Popen(
-                [harness.executable, "service", "send", "e2e-echo", "--payload", '{"text":"hi"}'],
+            frame, output, _ = send_to_echo(answer(result={"echo": "hi"}))
+            check(frame.get("kind") == "service.message" and frame["payload"] == {"text": "hi"},
+                  "a registered service receives a message", json.dumps(frame))
+            check("echo" in output and "hi" in output, "service send answers the service's ack", output)
+            _, output, code = send_to_echo(answer(error={"message": "boom"}))
+            check(code == 5 and "boom" in output, "service send fails with the service's error", output)
+            _, output, code = send_to_echo(answer(error="boom"))
+            check(code == 5, "an error that is not an object fails the send too", output)
+            with open(echo_log) as handle:
+                told = handle.read()
+            check("ack refused" in told, "the service is told its ack was refused", told)
+
+            # A caller that goes away before the answer has its message cancelled.
+            gone = subprocess.Popen(
+                [harness.executable, "service", "send", "e2e-echo", "--payload", '{"text":"bye"}'],
+                env=harness.environment(),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            asked = next_frame(echo)
+            gone.terminate()
+            gone.wait(timeout=10)
+            cancelled = next_frame(echo)
+            check(cancelled == {"kind": "service.message_cancelled", "service": "e2e-echo",
+                                "message_id": asked.get("message_id")},
+                  "a caller that goes away has its message cancelled", json.dumps([asked, cancelled]))
+
+            # A send step hands its payload to the service and returns its answer.
+            stepped = subprocess.Popen(
+                [harness.executable, "workflow", "dispatch", "send.yaml", "--inputs", '{"text":"step"}'],
                 env=harness.environment(),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
             )
-            readable, _, _ = select.select([echo.stdout], [], [], 10)
-            frame = json.loads(echo.stdout.readline()) if readable else {}
+            frame = next_frame(echo)
             if frame:
-                echo.stdin.write(json.dumps({
-                    "message_id": frame["message_id"],
-                    "result": {"echo": frame["payload"]["text"]},
-                }) + "\n")
-                echo.stdin.flush()
-            answer = sent.communicate(timeout=10)[0]
-            check(frame.get("kind") == "service.message", "a registered service receives a message",
-                  json.dumps(frame))
-            check("echo" in answer and "hi" in answer, "service send answers the service's ack",
-                  answer)
+                answer(result={"echo": "answered " + frame["payload"]["text"]})(frame)
+            output = stepped.communicate(timeout=20)[0]
+            check("answered step" in output, "a send step returns the service's answer", output)
+
+            # The service exits as its stdin ends.
+            _, output, code = send_to_echo(lambda frame: echo.stdin.close())
+            check(code == 5 and "'e2e-echo'" in output,
+                  "a send whose service leaves without answering says so", output)
         finally:
             echo.stdin.close()
             echo.wait(timeout=10)
@@ -321,7 +447,7 @@ def main():
         # next run takes it up, and stays the same conversation.
         grown = stub_sessions(harness.forge("workflow", "dispatch", "grow.yaml"))
         shown = harness.forge("session", "show", "e2e/grown", "--json").replace(" ", "")
-        check('"context_tokens":300000' in shown and '"compactions":0' in shown,
+        check('"context_tokens":300001' in shown and '"compactions":0' in shown,
               "a session records its context size", shown)
         regrown = harness.forge("workflow", "dispatch", "grow.yaml")
         shown = harness.forge("session", "show", "e2e/grown", "--json").replace(" ", "")
@@ -339,9 +465,12 @@ def main():
         # Forge's own compaction, on a backend that has one of its own.
         summarized = harness.forge("workflow", "dispatch", "summarize.yaml")
         shown = harness.forge("session", "show", "e2e/summarized", "--json").replace(" ", "")
+        with open(os.path.join(harness.home, "state", "sessions", "e2e", "summarized.json")) as file:
+            summary = json.load(file).get("summary")
         check("true" in summarized and '"compact_mode":"builtin"' in shown and '"compactions":1' in shown
-              and '"summary":"' in shown,
+              and summary,
               "a session made with compact mode builtin is compacted into a summary", summarized + shown)
+        check('"summary"' not in shown, "session show leaves the summary out", shown)
         harness.forge("session", "delete", "e2e/summarized")
 
         # Lifecycle: a session and its context start before its first turn,
@@ -369,6 +498,33 @@ def main():
         check(("slots" in health) or ("runs" in health), "workflow health answers", health)
         active = harness.forge("workflow", "active")
         check("running" not in active, "no run left behind", active)
+
+        # Shutdown: a run waiting on a managed service is cancelled, not
+        # failed by the service stopping under it.
+        harness.forge("workflow", "dispatch", "wait.yaml", "--async")
+        waiting = False
+        for _ in range(50):
+            waiting = any(record["kind"] == "step.started" and "wait.yaml" in json.dumps(record)
+                          for record in harness.log_records())
+            if waiting:
+                break
+            time.sleep(0.1)
+        check(waiting, "a run waits on a managed service")
+        check({record["subsystem"] for record in harness.log_records()} == {"forge"},
+              "the log's records carry the subsystem forge")
+        time.sleep(1)
+        harness.restart()
+        ended = [json.dumps(record) for record in harness.log_records()
+                 if record["kind"] == "workflow.failed" and "wait.yaml" in json.dumps(record)]
+        check(len(ended) == 1 and "RunCancelled" in ended[0],
+              "a run the shutdown meets ends cancelled", "\n".join(ended))
+
+        # One daemon per instance, and one that outlives its launcher.
+        check(harness.second_daemon_exit() == 1, "a second daemon of the instance refuses to start")
+        os.remove(os.path.join(harness.home, "forged.sock"))
+        check(harness.second_daemon_exit() == 1,
+              "a second daemon refuses to start though the first one's socket is gone")
+        check(harness.boots_without_its_launcher(), "a daemon boots though its launcher left the token unread")
     finally:
         harness.tear_down()
 

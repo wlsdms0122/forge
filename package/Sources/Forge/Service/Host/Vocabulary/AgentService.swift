@@ -199,6 +199,8 @@ struct AgentService: AgentServing {
             )
         }
 
+        try backend.validate(agent)
+
         return AgentSession(
             agent: agent,
             backend: backend,
@@ -246,13 +248,20 @@ struct AgentService: AgentServing {
             settings: settings
         )
 
+        try backend.validate(agent)
+
+        // A summary on record waits for a turn to finish in the conversation it
+        // opens. The one the handle names may have taken a turn that failed,
+        // and a backend opens a conversation under an id once.
+        let opensAnew = record.summary != nil
+
         return AgentSession(
             agent: agent,
             backend: backend,
             compaction: record.compact,
             compactionMode: record.compactMode,
-            handle: try backend.session(from: record.handle),
-            keeping: .record(record, name: name, isConfirmed: false),
+            handle: opensAnew ? backend.openSession() : try backend.session(from: record.handle),
+            keeping: .record(record, name: name, isConfirmed: opensAnew),
             contextTokens: record.contextTokens,
             usedAt: ISO8601.parse(record.usedAt),
             due: record.due,
@@ -306,7 +315,7 @@ struct AgentService: AgentServing {
         session.usedAt = nil
         // Both events happened again. A handler this happens during runs its
         // turns in the new conversation, so its event is not due once more.
-        session.due = Set(AgentSessionEvent.allCases).subtracting([session.running].compactMap { event in event })
+        session.due = Set(AgentSessionEvent.allCases).subtracting(session.running)
         session.keeping = .record(
             record.restarted(
                 handle: try session.backend.record(of: session.handle),
@@ -331,7 +340,7 @@ struct AgentService: AgentServing {
         slots: any StepSlotProviding
     ) async throws -> AgentInvocationResult {
         let session = binding.session
-        let isHandlerTurn = session.running != nil || session.isRunningTurnHandler
+        let isHandlerTurn = !session.running.isEmpty || session.isRunningTurnHandler
         let lifecycle = isHandlerTurn ? AgentSessionLifecycle() : binding.lifecycle
 
         do {
@@ -463,14 +472,14 @@ struct AgentService: AgentServing {
         guard result.isCompacted else {
             session.contextTokens = result.contextTokens ?? session.contextTokens
 
-            try await keep(session) { record in record.turns += 1 }
+            try await keep(session, isConfirmed: true) { record in record.turns += 1 }
 
             return result
         }
 
         await compacted(session, by: result, reason: .turn)
 
-        try await keep(session) { record in
+        try await keep(session, isConfirmed: true) { record in
             record.turns += 1
             record.compactions += 1
         }
@@ -478,40 +487,37 @@ struct AgentService: AgentServing {
         return result
     }
 
-    // Runs the handler of each event that is due. A handler's own turns pass
-    // through here while it runs, and an invoke that brings none for an event
-    // leaves it due.
+    // Runs the handler of each event that is due, and an invoke that brings
+    // none for an event leaves it due. A handler's own turns pass through here
+    // while it runs, and wait for the events before its own alone: one is due
+    // where such a turn found the conversation gone.
     private func startIfDue(_ session: AgentSession, with lifecycle: AgentSessionLifecycle) async throws {
-        guard session.running == nil else { return }
-
-        var ran = false
-
         for event in AgentSessionEvent.allCases {
+            guard !session.running.contains(event) else { return }
             guard session.due.contains(event), let handler = lifecycle.handler(for: event) else { continue }
 
             // Taken off before the handler runs, so the event happening again
             // during it leaves it due once more.
             session.due.remove(event)
-            session.running = event
+            session.running.insert(event)
 
             do {
                 try await handler()
             } catch {
-                session.running = nil
+                session.running.remove(event)
                 session.due.insert(event)
 
                 throw error
             }
 
-            session.running = nil
-            ran = true
+            session.running.remove(event)
+
+            // A handler that ran is on record before what comes after it can
+            // fail; until a turn has finished there is no conversation to keep.
+            guard case let .record(record, _, isConfirmed) = session.keeping, record.turns > 0 else { continue }
+
+            try await keep(session, isConfirmed: isConfirmed) { _ in }
         }
-
-        // Handlers whose turns finished are on record before the turn they ran
-        // for; ones that sent none have no conversation to keep yet.
-        guard ran, case let .record(record, _, _) = session.keeping, record.turns > 0 else { return }
-
-        try await keep(session) { _ in }
     }
 
     // An invoke that takes up a kept conversation past its sizes compacts it
@@ -562,7 +568,7 @@ struct AgentService: AgentServing {
 
         await compacted(session, by: result, reason: reason)
 
-        try await keep(session) { record in record.compactions += 1 }
+        try await keep(session, isConfirmed: true) { record in record.compactions += 1 }
     }
 
     // Forge's own compaction. The size the summarizing turn measured is the
@@ -648,18 +654,23 @@ struct AgentService: AgentServing {
     }
 
     // The record follows the session, so a daemon that stops mid-invoke leaves
-    // the session where its last finished turn left it.
-    private func keep(_ session: AgentSession, change: (inout SessionRecord) -> Void) async throws {
+    // the session where its last finished turn left it. `isConfirmed` is
+    // whether what is kept went through the session's handle.
+    private func keep(
+        _ session: AgentSession,
+        isConfirmed: Bool,
+        change: (inout SessionRecord) -> Void
+    ) async throws {
         guard case .record(var record, let name, _) = session.keeping else { return }
 
         record.handle = try session.backend.record(of: session.handle)
         record.usedAt = session.usedAt.map(ISO8601.string) ?? record.usedAt
         record.contextTokens = session.contextTokens
         // A handler still running has not finished what its event calls for.
-        record.due = session.due.union([session.running].compactMap { event in event })
+        record.due = session.due.union(session.running)
         record.summary = session.summary
         change(&record)
-        session.keeping = .record(record, name: name, isConfirmed: true)
+        session.keeping = .record(record, name: name, isConfirmed: isConfirmed)
 
         try await sessions.write(record, for: name)
     }

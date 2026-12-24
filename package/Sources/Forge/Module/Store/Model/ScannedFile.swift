@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct ScannedFile {
+struct ScannedFile: Equatable {
     // MARK: - Property
     let url: URL
     let source: String

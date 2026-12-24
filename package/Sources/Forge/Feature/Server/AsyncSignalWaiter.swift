@@ -16,22 +16,33 @@ final class AsyncSignalWaiter: @unchecked Sendable {
     private var sources: [DispatchSourceSignal] = []
     
     // MARK: - Initializer
+    // The signals are taken from here on, waited for or not.
+    init(_ signals: [Int32] = [SIGINT, SIGTERM]) {
+        installHandlers(signals)
+    }
+
     // MARK: - Public
     func wait() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             lock.lock()
+
+            guard !fired else {
+                lock.unlock()
+                continuation.resume()
+
+                return
+            }
+
             self.continuation = continuation
             lock.unlock()
-            
-            installHandlers()
         }
     }
-    
+
     // MARK: - Private
-    private func installHandlers() {
+    private func installHandlers(_ signals: [Int32]) {
         signal(SIGPIPE, SIG_IGN)
-        
-        for signalNumber in [SIGINT, SIGTERM] {
+
+        for signalNumber in signals {
             signal(signalNumber, SIG_IGN)
             
             let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .global())

@@ -156,6 +156,30 @@ struct ScheduleStoreEnabledTests {
         #expect(lost == false, "with no ledger, treat as not enabled (the safe direction)")
     }
 
+    @Test("An entry that is the workflow alone is enabled, and stays so when the ledger is rewritten")
+    func workflowAloneReadsAsEnabled() async throws {
+        // Given
+        let directory = try temporary.make("alone"); defer { try? FileManager.default.removeItem(at: directory) }
+        let state = try temporary.file("schedule-enabled.json")
+
+        for id in ["old", "new"] {
+            try "workflow: wf\nevery: 1h\n".write(
+                to: directory.appendingPathComponent("\(id).yaml"), atomically: true, encoding: .utf8)
+        }
+
+        try #"{"old": "wf"}"#.write(to: state, atomically: true, encoding: .utf8)
+        let store = ScheduleStore(directory: directory, enabledFile: state)
+
+        // When
+        try await store.setEnabled(id: "new", enabled: true, authorizedWorkflow: "wf")
+        let entries = await ScheduleStore(directory: directory, enabledFile: state).reload().entries
+
+        // Then
+        #expect(entries.map(\.schedule.enabled) == [true, true])
+        #expect(entries.first { entry in entry.schedule.id == "old" }?.enabledAt == nil)
+        #expect(entries.first { entry in entry.schedule.id == "new" }?.enabledAt != nil)
+    }
+
     @Test("Reusing an id under a different workflow does not inherit the enabled state")
     func enabledDoesNotSurviveIdReuseWithDifferentWorkflow() async throws {
         // Given
@@ -207,7 +231,7 @@ struct ScheduleStoreEnabledTests {
         try await store.setEnabled(id: "cs", enabled: true, authorizedWorkflow: "wf")
         let recovered = await store.lookup("cs")?.enabled
         #expect(recovered == true)
-        #expect(readEnabled(state) == ["cs": "wf"], "the rewritten ledger must be a valid {id: workflow} object")
+        #expect(readEnabled(state) == ["cs": "wf"], "the rewritten ledger must be a valid {id: {workflow}} object")
         let cleared = await store.reload().failures
         #expect(!cleared.contains { failure in failure.reason.contains("enabled-ledger") }, "after a valid rewrite, the corruption marker must be cleared")
     }
@@ -273,14 +297,15 @@ struct ScheduleStoreEnabledTests {
         #expect(schedule.enabled == true, "original unchanged (value semantics)")
     }
     // MARK: - Private
+    // The workflow each entry of the ledger was enabled against.
     private func readEnabled(_ url: URL) -> [String: String] {
         guard
             let data = try? Data(contentsOf: url),
-            let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: String]
+            let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: [String: String]]
         else {
             return [:]
         }
 
-        return raw
+        return raw.compactMapValues { entry in entry["workflow"] }
     }
 }

@@ -43,6 +43,43 @@ enum ValueBridge {
         }
     }
 
+    // The same, where the value goes to a place declared as `type`. JSON
+    // writes one kind of number and the language has two, so an integer at a
+    // Double is the Double it spells.
+    static func value(
+        _ json: JSONValue,
+        as type: TypeExpression,
+        in types: [Name: TypeDeclaration]
+    ) throws -> Warp.Value {
+        switch (type, json) {
+        case let (.double, .int(int)):
+            return .double(Double(int))
+
+        case let (.optional(payload), _):
+            return try value(json, as: payload, in: types)
+
+        case let (.array(element), .array(array)):
+            return .array(try array.map { item in try value(item, as: element, in: types) })
+
+        case let (.dictionary(_, entry), .object(object)):
+            return .dictionary(
+                try Value.Dictionary(
+                    try object.map { key, field in
+                        (key: Value.string(key), value: try value(field, as: entry, in: types))
+                    }
+                )
+            )
+
+        case let (.named(name, _), _):
+            guard case let .alias(aliased)? = types[name] else { return try value(json) }
+
+            return try value(json, as: aliased, in: types)
+
+        default:
+            return try value(json)
+        }
+    }
+
     static func json(_ value: Warp.Value) throws -> JSONValue {
         switch value {
         case .null:
