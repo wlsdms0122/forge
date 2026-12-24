@@ -134,6 +134,23 @@ struct SubprocessTests {
         #expect(result.stdout.contains("abs-ok"), Comment(rawValue: result.stdout))
     }
     
+    @Test("a subprocess has every variable of the daemon's environment")
+    func daemonEnvironmentIsInheritedWhole() async throws {
+        // Given
+        let previous = ProcessInfo.processInfo.environment["PYTHONPATH"]
+        setenv("PYTHONPATH", "/forge-probe", 1)
+        defer {
+            if let previous { setenv("PYTHONPATH", previous, 1) } else { unsetenv("PYTHONPATH") }
+        }
+
+        // When
+        let result = try await Subprocess.run(
+            executable: "/bin/sh", args: ["-c", "printf %s \"$PYTHONPATH\""], cwd: nil, envExtra: nil)
+
+        // Then
+        #expect(result.stdout == "/forge-probe")
+    }
+
     @Test("the line callback fires immediately per line, with arrival time")
     func onStdoutLineEmitsPerLineWithArrivalTime() async throws {
         // Given

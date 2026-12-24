@@ -38,7 +38,6 @@ enum Subprocess {
         if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
         
         var environment = ProcessInfo.processInfo.environment
-        environment.removeValue(forKey: "PYTHONPATH")
         
         if let envExtra {
             for (key, value) in envExtra { environment[key] = value }
