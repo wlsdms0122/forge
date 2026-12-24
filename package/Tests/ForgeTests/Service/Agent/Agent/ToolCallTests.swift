@@ -45,6 +45,15 @@ struct ToolCallTests {
         #expect(sut.outcome == ToolOutcome(status: .denied, output: "refused"))
     }
 
+    @Test("an output past 300 characters is cut there")
+    func longOutputIsCut() {
+        // When
+        let sut = ToolCall(ToolEvent(id: "c1", name: "tool", resultPreview: String(repeating: "a", count: 301)))
+
+        // Then
+        #expect(sut.outcome.output == String(repeating: "a", count: 300))
+    }
+
     @Test("an input that is not JSON is kept as its text")
     func inputThatIsNotJSONIsKeptAsText() {
         // When

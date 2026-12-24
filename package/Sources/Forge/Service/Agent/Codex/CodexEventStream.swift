@@ -285,7 +285,7 @@ enum CodexEventStream {
             
             if event == "item.completed" {
                 toolEvents[index].completedAt = date
-                toolEvents[index].resultPreview = String(Self.result(item).prefix(300))
+                toolEvents[index].resultPreview = Self.result(item)
                 
                 let status = item["status"] as? String
                 let exitCode = Self.integer(item["exit_code"] as Any)

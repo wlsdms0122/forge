@@ -196,7 +196,7 @@ enum StreamJSON {
                         text = ""
                     }
                     
-                    toolEvents[index].resultPreview = String(text.prefix(300))
+                    toolEvents[index].resultPreview = text
                     toolEvents[index].isError = (block["is_error"] as? Bool) ?? false
                     toolEvents[index].completedAt = now
                     

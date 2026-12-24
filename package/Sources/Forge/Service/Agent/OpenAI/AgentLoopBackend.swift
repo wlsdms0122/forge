@@ -258,7 +258,7 @@ struct AgentLoopBackend: Backend {
                     id: call.id,
                     name: call.name,
                     input: call.arguments,
-                    resultPreview: String(outcome.output.prefix(300)),
+                    resultPreview: outcome.output,
                     isError: outcome.status != .succeeded,
                     kind: use.kind,
                     command: use.command
