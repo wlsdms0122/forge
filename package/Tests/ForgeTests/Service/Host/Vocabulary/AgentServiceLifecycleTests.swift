@@ -331,6 +331,33 @@ struct AgentServiceLifecycleTests {
         #expect(record.needsContextStart == false)
     }
     
+    @Test("a session start handler that ran does not run again when the context start handler after it fails")
+    func finishedSessionStartStaysOnRecordWhenTheContextStartFails() async throws {
+        // Given
+        let sut = Self.agent(TranscriptBackend(), try temporary.make("context-fails"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await sut.withSession(
+                settings,
+                lifecycle: AgentSessionLifecycle(
+                    onSessionStart: { _ = try await sut.send(prompt: "greet") },
+                    onContextStart: { throw CancellationError() }
+                )
+            ) {
+                .string(try await sut.send(prompt: "never"))
+            }
+        }
+
+        // When
+        let reply = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
+            .string(try await sut.send(prompt: "one"))
+        }
+
+        // Then
+        #expect(reply == .string("greet,boot,one"))
+    }
+
     @Test("a new session starts once, before its context does")
     func newSessionStartsOnceBeforeItsContext() async throws {
         // Given

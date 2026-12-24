@@ -488,8 +488,6 @@ struct AgentService: AgentServing {
     private func startIfDue(_ session: AgentSession, with lifecycle: AgentSessionLifecycle) async throws {
         guard session.running == nil else { return }
 
-        var ran = false
-
         for event in AgentSessionEvent.allCases {
             guard session.due.contains(event), let handler = lifecycle.handler(for: event) else { continue }
 
@@ -508,14 +506,13 @@ struct AgentService: AgentServing {
             }
 
             session.running = nil
-            ran = true
+
+            // A handler that ran is on record before what comes after it can
+            // fail; until a turn has finished there is no conversation to keep.
+            guard case let .record(record, _, isConfirmed) = session.keeping, record.turns > 0 else { continue }
+
+            try await keep(session, isConfirmed: isConfirmed) { _ in }
         }
-
-        // Handlers whose turns finished are on record before the turn they ran
-        // for; ones that sent none have no conversation to keep yet.
-        guard ran, case let .record(record, _, isConfirmed) = session.keeping, record.turns > 0 else { return }
-
-        try await keep(session, isConfirmed: isConfirmed) { _ in }
     }
 
     // An invoke that takes up a kept conversation past its sizes compacts it
