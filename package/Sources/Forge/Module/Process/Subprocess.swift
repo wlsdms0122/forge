@@ -15,6 +15,8 @@ enum Subprocess {
     
     // MARK: - Initializer
     // MARK: - Public
+    // A command that cannot be started is a command that exited 127, whichever
+    // way it would have been started.
     static func run(
         executable: String,
         args: [String],
@@ -23,6 +25,13 @@ enum Subprocess {
         stdin: String? = nil,
         onStdoutLine: StdoutLineHandler? = nil
     ) async throws -> SubprocessResult {
+        // A name without a slash is looked up on PATH as the command starts.
+        let file = executable.contains("/") ? Self.fileURL(of: executable, cwd: cwd) : nil
+
+        if let file, !Self.isExecutable(file) {
+            return Self.unstarted(executable, reason: "no executable file is there")
+        }
+
         let process = Process()
         let outSplitter: LineSplitter? = onStdoutLine.map { handler in
             LineSplitter(handler: handler)
@@ -64,15 +73,8 @@ enum Subprocess {
                 .joined(separator: "; ")
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
             process.arguments = ["-c", script]
-        } else if executable.contains("/") {
-            if !executable.hasPrefix("/"), let cwd {
-                process.executableURL = URL(fileURLWithPath: cwd, isDirectory: true)
-                    .appendingPathComponent(executable)
-                    .standardizedFileURL
-            } else {
-                process.executableURL = URL(fileURLWithPath: executable)
-            }
-            
+        } else if let file {
+            process.executableURL = file
             process.arguments = args
         } else {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -117,11 +119,14 @@ enum Subprocess {
                 } catch {
                     outReader.finish()
                     errReader.finish()
-                    state.complete(.failure(error), to: continuation)
-                    
+                    state.complete(
+                        .success(Self.unstarted(executable, reason: error.localizedDescription)),
+                        to: continuation
+                    )
+
                     return
                 }
-                
+
                 // The parent's copy can only close after the child inherited it — closing is what brings EOF.
                 outReader.closeWriteEnd()
                 errReader.closeWriteEnd()
@@ -154,6 +159,29 @@ enum Subprocess {
     }
     
     // MARK: - Private
+    private static func fileURL(of executable: String, cwd: String?) -> URL {
+        guard !executable.hasPrefix("/"), let cwd else { return URL(fileURLWithPath: executable) }
+
+        return URL(fileURLWithPath: cwd, isDirectory: true)
+            .appendingPathComponent(executable)
+            .standardizedFileURL
+    }
+
+    private static func isExecutable(_ file: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+
+        return FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory)
+            && !isDirectory.boolValue
+            && FileManager.default.isExecutableFile(atPath: file.path)
+    }
+
+    private static func unstarted(_ executable: String, reason: String) -> SubprocessResult {
+        SubprocessResult(
+            exitCode: 127,
+            stdoutData: Data(),
+            stderr: "forge: cannot start '\(executable)': \(reason)\n"
+        )
+    }
 }
 
 extension Subprocess {

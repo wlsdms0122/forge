@@ -67,6 +67,44 @@ struct ShellExecutorTests {
         #expect(output.stderr.contains("oops"))
     }
 
+    @Test(
+        "a command that cannot be started exits 127, however it is spelled",
+        arguments: ["/x/nope", "x/nope", "forge-no-such-command", "/etc/hosts", "/usr"], ["a", "\u{AC00}"]
+    )
+    func unstartableCommandExits127(executable: String, argument: String) async throws {
+        // When
+        let output = try await sut.run(
+            executable: executable,
+            args: [argument],
+            cwd: nil,
+            env: [:],
+            stdin: nil,
+            stepID: nil
+        )
+
+        // Then
+        #expect(output.exitCode == 127)
+        #expect(output.stdout.isEmpty)
+        #expect(output.stderr.contains(executable))
+    }
+
+    @Test("a command whose working directory is not there exits 127", arguments: ["echo", "/bin/echo"], ["a", "\u{AC00}"])
+    func missingWorkingDirectoryExits127(executable: String, argument: String) async throws {
+        // When
+        let output = try await sut.run(
+            executable: executable,
+            args: [argument],
+            cwd: "/x/nope",
+            env: [:],
+            stdin: nil,
+            stepID: nil
+        )
+
+        // Then
+        #expect(output.exitCode == 127)
+        #expect(output.stderr.contains("nope"))
+    }
+
     @Test("task cancellation kills the process — the seam's cancellation contract")
     func cancellationKillsProcess() async throws {
         // Given

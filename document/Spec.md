@@ -112,7 +112,9 @@ Runs `command[0]` with the rest as its arguments, holding one of the daemon's
 step slots for the whole run, and returns its standard output. `cwd` left out
 is the daemon's own, and `env` is set over the daemon's environment. A nonzero
 exit fails with `nonzero_exit`, whose details are `exit_code`, `stderr` and
-`stdout`. A command still running after `timeout` seconds fails with
+`stdout`. A command that cannot be started, as where no executable file is at
+its path or no directory at `cwd`, fails the same way with an `exit_code` of
+127. A command still running after `timeout` seconds fails with
 `timeout`, whose details are `seconds`.
 
 ### `Forge.extract`
