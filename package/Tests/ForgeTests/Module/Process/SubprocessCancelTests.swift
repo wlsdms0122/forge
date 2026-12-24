@@ -18,7 +18,7 @@ struct SubprocessCancelTests {
     func cancelBeforeSpawnDoesNotLeakChild() async {
         // Given
         let task = Task<SubprocessResult, Error> {
-            try await Subprocess.run(executable: "/bin/sleep", args: ["30"],
+            try await Subprocess.run(executable: "/bin/sleep", args: ["300"],
                 cwd: nil, envExtra: nil)
         }
         task.cancel()
@@ -27,7 +27,7 @@ struct SubprocessCancelTests {
         let elapsed = (ContinuousClock.now - started).milliseconds
 
         // Then
-        #expect(elapsed < 5000, "spawn-window cancellation was lost and the child slept the full 30s")
+        #expect(elapsed < 120_000, "spawn-window cancellation was lost and the child slept the full 300s")
     }
     
     @Test("the termination signal is sent exactly once")

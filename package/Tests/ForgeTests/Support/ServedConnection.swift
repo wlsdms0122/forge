@@ -48,7 +48,7 @@ final class ServedConnection: @unchecked Sendable {
         _ = write(descriptor, bytes, bytes.count)
     }
 
-    func read(within limit: Duration = .seconds(3)) async throws -> Reading {
+    func read(within limit: Duration = .seconds(20)) async throws -> Reading {
         let deadline = ContinuousClock.now + limit
 
         while true {

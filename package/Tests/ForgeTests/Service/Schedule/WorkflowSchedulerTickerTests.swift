@@ -32,15 +32,17 @@ struct WorkflowSchedulerTickerTests {
             store: try fixture.scheduleStore(directory: schedules, ids: ["short": "wf.yaml"]),
             ledger: FireLedger(path: try fixture.temporary.file("ledger.json")),
             runner: fixture.runner(workflows: reader),
-            tickIntervalSeconds: 3)
+            tickIntervalSeconds: 5)
 
         // When
+        let startedAt = ContinuousClock.now
         await sut.start()
-        try await Task.sleep(for: .milliseconds(6_800))
+        try await fixture.wait { fixture.read(marker).count >= 3 }
+        let elapsed = ContinuousClock.now - startedAt
         await sut.stop()
 
         // Then
-        #expect(fixture.read(marker).count >= 3)
+        #expect(elapsed < .seconds(15), "three ticks passed before the third fire")
     }
 
     // MARK: - Public
