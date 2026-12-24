@@ -17,12 +17,12 @@ struct JobDeleteMethod: Sendable {
     }
 
     // MARK: - Public
-    func handle(_ request: RPCRequest) async throws -> JSONValue {
+    func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
         guard let id = request.params["id"]?.stringValue, !id.isEmpty else {
             throw ProtocolError("job.delete: 'id' (string) required")
         }
 
-        try await store.delete(id: id)
+        try await store.delete(id: id, by: claims.id)
 
         return ["id": .string(id), "deleted": true]
     }

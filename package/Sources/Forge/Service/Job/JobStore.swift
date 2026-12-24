@@ -145,7 +145,7 @@ actor JobStore {
         cacheEntry(job, at: url, source: "ephemeral")
     }
     
-    func delete(id: String) async throws {
+    func delete(id: String, by: String? = nil) async throws {
         await reload()
         
         guard let entry = cache[id] else {
@@ -158,7 +158,7 @@ actor JobStore {
         if let parentID = entry.job.parentJob {
             await bestEffort(
                 id: parentID,
-                by: nil,
+                by: by,
                 consequence: "deleted child '\(id)' left back-linked"
             ) { job in
                 job.children.removeAll { child in child == id }
@@ -168,7 +168,7 @@ actor JobStore {
         for childID in entry.job.children {
             await bestEffort(
                 id: childID,
-                by: nil,
+                by: by,
                 consequence: "deleted parent '\(id)' left referenced by parent_job"
             ) { job in
                 if job.parentJob == id { job.parentJob = nil }

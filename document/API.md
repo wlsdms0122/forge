@@ -987,7 +987,8 @@ records the attachment as a touch event.
 ### `job.delete`
 
 **params** `{"token","id"}`. **result** `{"id","deleted":true}`. Removes the
-ticket and unlinks it from its parent's children.
+ticket, unlinks it from its parent's children and clears its own children's
+`parent_job`. The tickets it edits so are stamped with the caller.
 
 ### `session.list`
 

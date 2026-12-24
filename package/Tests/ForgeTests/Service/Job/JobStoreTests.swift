@@ -299,6 +299,36 @@ struct JobStoreTests {
         #expect(secondChild?.parentJob == nil, "the deleted parent's parent_job must be cleared")
     }
     
+    @Test("A delete stamps the parent and the children it edits with its caller")
+    func deleteStampsTheJobsItEdits() async throws {
+        // Given
+        let store = JobStore(directory: try temporary.make("del-stamp"))
+        let now = ISO8601.string(Date())
+        try await store.create(makeJob("top"))
+        try await store.create(Job(id: "middle", title: "m", parentJob: "top", createdAt: now, updatedAt: now))
+        try await store.create(Job(id: "leaf", title: "l", parentJob: "middle", createdAt: now, updatedAt: now))
+        await store.addChild(parentID: "top", childID: "middle", by: "tok-old", note: nil)
+        await store.addChild(parentID: "middle", childID: "leaf", by: "tok-old", note: nil)
+        let methods = JobNamespace(store: store, workRegistry: WorkRegistry()).methods
+        let sut = try #require(methods.first { method in method.name == "job.delete" })
+
+        guard case let .unary(_, handle) = sut.handler else {
+            Issue.record("job.delete answers once")
+
+            return
+        }
+
+        // When
+        _ = try await handle(
+            RPCRequest(id: "d", method: "job.delete", params: ["id": "middle"]),
+            TokenClaims(principal: "cli:worker", id: "tok-new")
+        )
+
+        // Then
+        #expect(await store.lookup("top")?.updatedBy == "tok-new")
+        #expect(await store.lookup("leaf")?.updatedBy == "tok-new")
+    }
+
     @Test("Concurrently appended comments do not overwrite each other")
     func concurrentCommentAppendsAllSurvive() async throws {
         let directory = try temporary.make("concurrent")
