@@ -642,11 +642,17 @@ enum ConfigLoader {
     // writes under a shipped name stands in place of the shipped one.
     private static func resolvePermissions(
         _ fromToml: [String: [BackendKind: [String]]]
-    ) throws -> [PermissionConfig] {
-        try PermissionConfig.shipped
+    ) throws -> [Permission] {
+        try Permission.shipped
             .merging(fromToml) { shipped, written in shipped.merging(written) { _, word in word } }
             .sorted { left, right in left.key < right.key }
-            .map { name, words in try PermissionConfig(name: name, words: words) }
+            .map { name, words in
+                do throws(PermissionDeclarationError) {
+                    return try Permission(name: name, words: words)
+                } catch {
+                    throw ConfigError("config [permission.\(name)]: \(error.message)")
+                }
+            }
     }
 
     // The array as the file would write it.

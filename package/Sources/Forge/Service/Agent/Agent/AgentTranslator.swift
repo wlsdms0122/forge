@@ -10,5 +10,5 @@ import Foundation
 protocol AgentTranslator: Sendable {
     associatedtype NativeAgent: Sendable
 
-    func translate(_ agent: Agent) throws -> AgentTranslation<NativeAgent>
+    func translate(_ agent: Agent) throws -> NativeAgent
 }

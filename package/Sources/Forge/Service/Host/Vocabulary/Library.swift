@@ -56,10 +56,9 @@ enum Library {
             isolated: true
             parameters:
               - model: { type: String?, hint: "<provider>[:<model>], the backend's own where left out" }
-              - allowed: { type: "Array<Any>?", hint: "the tools the session may use, each a name or a dictionary of command or mcp to a pattern; the backend's own setting where left out, and no tool for []" }
+              - permission: { type: String?, hint: "what the agent is let do, a name the daemon's config says the meaning of on each backend: read, write, full or one of its own; the backend's own settings where left out" }
               - env_extra: { type: "Dictionary<String, String>", default: {}, hint: "variables set over the agent's environment" }
               - cwd: { type: String?, hint: "the directory the session works in, the backend's own where left out" }
-              - permission_mode: { type: String?, hint: "bypass, safe or restrict, the backend's own where left out" }
               - session: { type: Forge.Session?, hint: "the session the body speaks through: shared the session of an enclosing invoke where there is one, named the session of that name kept past this invoke, made where there is none; left out, one of the invoke's own, which ends with it" }
               - on: { type: Forge.Events?, hint: "the handlers of the events of the session, its turns and their tool calls, made by events; none where left out" }
               - compact: { type: Forge.Compaction, default: { case: auto }, hint: "when the daemon compacts a kept session as an invoke takes it up: auto past the daemon's sizes, none never, limit past its tokens; the session's own where it already exists" }
@@ -71,7 +70,7 @@ enum Library {
             result:
               call:
                 procedure: Forge.Native.invoke
-                arguments: [ { ref: model }, { ref: allowed }, { ref: env_extra }, { ref: cwd }, { ref: permission_mode }, { ref: session }, { ref: on }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
+                arguments: [ { ref: model }, { ref: permission }, { ref: env_extra }, { ref: cwd }, { ref: session }, { ref: on }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
         
           events:
             description: The handlers an invoke brings for the events of its session, of the turns it sends and of the tool calls of the session's turns, each under its event's name and none for an event left out.
@@ -288,10 +287,9 @@ enum Library {
         (procedure Forge.Native.invoke
           (isolated)
           (parameter model (type (optional String)))
-          (parameter allowed (type (optional (array Any))))
+          (parameter permission (type (optional String)))
           (parameter env_extra (type (dictionary String String)))
           (parameter cwd (type (optional String)))
-          (parameter permission_mode (type (optional String)))
           (parameter session (type (optional Forge.Session)))
           (parameter on (type (optional Forge.Events)))
           (parameter compact (type Forge.Compaction))

@@ -124,37 +124,13 @@ struct AgentService: AgentServing {
     }
 
     // MARK: - Private
-    private static func agent(from settings: AgentSessionSettings) throws -> Agent {
-        try agent(
-            model: settings.model,
-            allowed: try settings.allowed?.map(ValueBridge.json),
-            permissionMode: settings.permissionMode,
-            settings: settings
-        )
-    }
-
-    // The model, the tools and the permission mode are the session's; the
-    // working directory and the environment are each invoke's own.
+    /// The model and the permission are the session's; the working directory
+    /// and the environment are each invoke's own.
     private static func agent(
         model: String?,
-        allowed: [JSONValue]?,
-        permissionMode: String?,
+        permission: String?,
         settings: AgentSessionSettings
     ) throws -> Agent {
-        let mode: PermissionMode?
-
-        if let raw = permissionMode {
-            guard let known = PermissionMode(rawValue: raw) else {
-                throw AgentValidationError(
-                    "invoke: permission_mode must be one of bypass/safe/restrict, got \(raw)"
-                )
-            }
-
-            mode = known
-        } else {
-            mode = nil
-        }
-
         let environment = SubprocessEnv.merge(
             baseline: SubprocessEnv.baseline(accessToken: WorkflowExecutionState.accessToken),
             specOverride: settings.envExtra
@@ -162,10 +138,9 @@ struct AgentService: AgentServing {
 
         return try Agent(
             model: model,
-            allowed: try allowed?.map(AgentToolReference.decode),
+            permission: permission,
             workingDirectory: settings.cwd,
-            environment: environment,
-            permissionMode: mode
+            environment: environment
         )
     }
 
@@ -189,7 +164,7 @@ struct AgentService: AgentServing {
 
     // A session that ends with its invoke, on the backend the settings name.
     private func open(_ settings: AgentSessionSettings) throws -> AgentSession {
-        let agent = try Self.agent(from: settings)
+        let agent = try Self.agent(model: settings.model, permission: settings.permission, settings: settings)
         let backend = try executor.backends.resolve(provider: agent.provider)
 
         guard settings.compactMode != .provider || backend is any CompactingBackend else {
@@ -223,8 +198,7 @@ struct AgentService: AgentServing {
                     provider: try executor.backends.name(provider: session.agent.provider),
                     handle: try session.backend.record(of: session.handle),
                     model: settings.model,
-                    allowed: try settings.allowed?.map(ValueBridge.json),
-                    permissionMode: settings.permissionMode,
+                    permission: settings.permission,
                     createdAt: now,
                     usedAt: now,
                     turns: 0,
@@ -243,8 +217,7 @@ struct AgentService: AgentServing {
         let backend = try executor.backends.resolve(provider: record.provider)
         let agent = try Self.agent(
             model: record.model ?? record.provider,
-            allowed: record.allowed,
-            permissionMode: record.permissionMode,
+            permission: record.permission,
             settings: settings
         )
 

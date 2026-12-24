@@ -5,173 +5,123 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("ClaudeBackendArgs Tests")
 struct ClaudeBackendArgsTests {
     // MARK: - Property
+    private static let words = ["--tools", "Read,Bash", "--allowedTools", "Bash(git *)", "--anything", "a b"]
+    
     // MARK: - Initializer
     // MARK: - Test
     @Test("the first turn opens the session with session-id")
-    func turn0UsesSessionId() {
+    func firstTurnUsesSessionID() throws {
         // Given
-        let args = ClaudeBackend.buildArgs(
-            configuration: configuration(), user: "boot up",
-            outputFormat: "json",
-            session: ["--session-id", "UUID-1"], extra: [])
-
+        let configuration = try configuration()
+        
+        // When
+        let sut = arguments(configuration, session: ["--session-id", "UUID-1"])
+        
         // Then
-        #expect(adjacent(args, "--session-id", "UUID-1"))
-        #expect(!args.contains("--resume"))
+        #expect(adjacent(sut, "--session-id", "UUID-1"))
+        #expect(!sut.contains("--resume"))
     }
     
     @Test("subsequent turns attach with resume")
-    func resumeTurnUsesResume() {
+    func resumeTurnUsesResume() throws {
         // Given
-        let args = ClaudeBackend.buildArgs(
-            configuration: configuration(), user: "do work",
-            outputFormat: "json",
-            session: ["--resume", "UUID-1"], extra: [])
-
+        let configuration = try configuration()
+        
+        // When
+        let sut = arguments(configuration, session: ["--resume", "UUID-1"])
+        
         // Then
-        #expect(adjacent(args, "--resume", "UUID-1"))
-        #expect(!args.contains("--session-id"))
+        #expect(adjacent(sut, "--resume", "UUID-1"))
+        #expect(!sut.contains("--session-id"))
     }
     
-    @Test("resume turns still pass all remaining flags through")
-    func resumeTurnStillPassesAllFlags() {
+    @Test("a turn hands claude the permission's words as they are, a resumed one too", arguments: [
+        ["--session-id", "UUID-1"],
+        ["--resume", "UUID-1"]
+    ])
+    func permissionIsHandedOverAsItIs(session: [String]) throws {
         // Given
-        let args = ClaudeBackend.buildArgs(
-            configuration: configuration(permissionMode: .safe), user: "do work",
-            outputFormat: "json",
-            session: ["--resume", "UUID-1"], extra: ["--verbose"])
-
+        let configuration = try configuration(permission: "review")
+        
+        // When
+        let sut = arguments(configuration, session: session, extra: ["--verbose"])
+        
         // Then
-        #expect(adjacent(args, "--model", "sonnet"), "model must be re-passed")
-        #expect(adjacent(args, "--permission-mode", "dontAsk"), "permission-mode must be re-passed")
-        #expect(adjacent(args, "--allowedTools", "Bash(forge) Bash(forge *)"), "tools must be re-passed")
-        #expect(adjacent(args, "--tools", "Bash"), "available tools must be re-passed")
-        #expect(args.contains("--verbose"))
+        #expect(adjacent(sut, "--model", "sonnet"))
+        #expect(Array(sut.suffix(7)) == Self.words + ["--verbose"])
     }
     
-    @Test("with no permission mode specified, the flag is omitted entirely")
-    func unspecifiedPermissionModeOmitsFlag() {
+    @Test("without a permission claude is handed only what Forge writes itself, which no permission may hold")
+    func forgeWritesOnlyItsOwnOptions() throws {
         // Given
-        let args = ClaudeBackend.buildArgs(
-            configuration: configuration(), user: "do work",
-            outputFormat: "json",
-            session: ["--resume", "UUID-1"], extra: [])
-
+        let configuration = try configuration()
+        
+        // When
+        let first = arguments(configuration, session: ["--session-id", "S"], extra: ["--verbose", "--settings", "{}"])
+        let later = arguments(configuration, session: ["--resume", "S"])
+        
         // Then
-        #expect(!args.contains("--permission-mode"), "unspecified permission mode must omit the flag entirely")
+        let sut = Set((first + later).filter { argument in argument.hasPrefix("-") })
+        
+        #expect(sut == ClaudeBackend.ownOptions.union(["--verbose"]))
     }
     
-    @Test("output format flags are always attached — parsing depends on them")
-    func outputFormatAlwaysPresent() {
+    @Test("output format flags are always attached, since parsing depends on them")
+    func outputFormatAlwaysPresent() throws {
         // Given
-        let args = ClaudeBackend.buildArgs(
-            configuration: configuration(), user: "hi",
-            outputFormat: "json",
-            session: [], extra: [])
-
+        let configuration = try configuration()
+        
+        // When
+        let sut = arguments(configuration, session: [])
+        
         // Then
-        #expect(adjacent(args, "--output-format", "json"))
-    }
-    
-    @Test("permission mode maps to the claude CLI vocabulary")
-    func permissionModeMapsToClaudeCLIValues() {
-        #expect(ClaudeTranslator.permissionMode(.bypass) == "bypassPermissions")
-        #expect(ClaudeTranslator.permissionMode(.safe) == "dontAsk")
-        #expect(ClaudeTranslator.permissionMode(.restrict) == "default")
-    }
-    
-    @Test("an empty tool declaration turns native tools off")
-    func explicitEmptyCapabilitiesDisableNativeTools() throws {
-        // Given
-        let agent = try Agent(
-            model: "claude",
-            allowed: [])
-        let native = try ClaudeTranslator().translate(agent).value
-        let args = ClaudeBackend.buildArgs(
-            configuration: native, user: "hi", outputFormat: "json", session: [], extra: [])
-
-        // Then
-        #expect(adjacent(args, "--tools", ""))
-        #expect(adjacent(args, "--allowedTools", ""))
-    }
-    
-    @Test("with tools unspecified, no tool flags are attached")
-    func unspecifiedToolsOmitToolFlags() throws {
-        // Given
-        let agent = try Agent(model: "claude")
-        let native = try ClaudeTranslator().translate(agent).value
-        let args = ClaudeBackend.buildArgs(
-            configuration: native, user: "hi", outputFormat: "json", session: [], extra: [])
-
-        // Then
-        #expect(!args.contains("--tools"))
-        #expect(!args.contains("--allowedTools"))
-    }
-    
-    @Test("forge adds no extra tool gate on top of the backend")
-    func forgeInstallsNoToolGateOverTheBackend() throws {
-        // Given
-        for allowed in [[], [AgentTool.filesRead]] {
-            let agent = try Agent(model: "claude", allowed: allowed)
-            let native = try ClaudeTranslator().translate(agent).value
-            let args = ClaudeBackend.buildArgs(
-                configuration: native, user: "hi", outputFormat: "json", session: [], extra: [])
-
-        // Then
-            #expect(!args.contains("--settings"), "forge must not inject a tool gate")
-            #expect(!args.contains("--disallowedTools"), "deny axis no longer exists")
-        }
+        #expect(adjacent(sut, "--output-format", "json"))
     }
     
     @Test("no session means no session flags")
-    func noSessionWhenEmpty() {
+    func noSessionWhenEmpty() throws {
         // Given
-        let args = ClaudeBackend.buildArgs(
-            configuration: configuration(), user: "hi",
-            outputFormat: "json", session: [], extra: [])
-
+        let configuration = try configuration()
+        
+        // When
+        let sut = arguments(configuration, session: [])
+        
         // Then
-        #expect(!args.contains("--session-id"))
-        #expect(!args.contains("--resume"))
+        #expect(!sut.contains("--session-id"))
+        #expect(!sut.contains("--resume"))
     }
     
-    @Test("the same session keeps the same UUID across turns")
-    func sameSessionUUIDAcrossTurns() {
-        // Given
-        let uuid = "SESSION-XYZ"
-        let firstTurn = ClaudeBackend.buildArgs(
-            configuration: configuration(), user: "a",
-            outputFormat: "json", session: ["--session-id", uuid], extra: [])
-        let secondTurn = ClaudeBackend.buildArgs(
-            configuration: configuration(), user: "b",
-            outputFormat: "json", session: ["--resume", uuid], extra: [])
-
-        // Then
-        #expect(adjacent(firstTurn, "--session-id", uuid))
-        #expect(adjacent(secondTurn, "--resume", uuid))
-    }
-    
+    // MARK: - Public
     // MARK: - Private
-    private func configuration(permissionMode: PermissionMode? = nil) -> ClaudeAgentConfiguration {
-        let agent = try! Agent(
-            model: "claude:sonnet",
-            allowed: [.command(try commandPattern(["forge", "*"]))],
-            permissionMode: permissionMode
-        )
-        
-        return try! ClaudeTranslator().translate(agent).value
+    private func configuration(permission: String? = nil) throws -> ClaudeAgentConfiguration {
+        try ClaudeTranslator(permissions: PermissionTable(["review": Self.words], for: .claudeCLI))
+            .translate(Agent(model: "claude:sonnet", permission: permission))
     }
     
-    private func adjacent(_ args: [String], _ flag: String, _ value: String) -> Bool {
-        guard let index = args.firstIndex(of: flag), index + 1 < args.count else { return false }
+    private func arguments(
+        _ configuration: ClaudeAgentConfiguration,
+        session: [String],
+        extra: [String] = []
+    ) -> [String] {
+        ClaudeBackend.buildArgs(
+            configuration: configuration,
+            user: "do work",
+            outputFormat: "json",
+            session: session,
+            extra: extra
+        )
+    }
+    
+    private func adjacent(_ arguments: [String], _ flag: String, _ value: String) -> Bool {
+        guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return false }
         
-        return args[index + 1] == value
+        return arguments[index + 1] == value
     }
 }

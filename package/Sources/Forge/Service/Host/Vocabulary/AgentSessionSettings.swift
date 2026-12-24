@@ -6,14 +6,12 @@
 //
 
 import Foundation
-import Warp
 
 struct AgentSessionSettings: Sendable {
     // MARK: - Property
     let model: String?
-    let allowed: [Warp.Value]?
+    let permission: String?
     let cwd: String?
-    let permissionMode: String?
     let envExtra: [String: String]
     // nil for a session of the invoke's own, which ends with it.
     let session: SessionSelection?
@@ -23,18 +21,16 @@ struct AgentSessionSettings: Sendable {
     // MARK: - Initializer
     init(
         model: String? = nil,
-        allowed: [Warp.Value]? = nil,
+        permission: String? = nil,
         cwd: String? = nil,
-        permissionMode: String? = nil,
         envExtra: [String: String] = [:],
         session: SessionSelection? = nil,
         compact: CompactionPolicy = .automatic,
         compactMode: CompactionMode = .automatic
     ) {
         self.model = model
-        self.allowed = allowed
+        self.permission = permission
         self.cwd = cwd
-        self.permissionMode = permissionMode
         self.envExtra = envExtra
         self.session = session
         self.compact = compact

@@ -528,7 +528,7 @@ struct EffectActionTests {
                 closure:
                   returns: String
                   result: { agent: hi }
-              permission_mode: safe
+              permission: review
               model: claude:opus
         """)
         let sut = try harness.executor(agentReply: "sure!")
@@ -541,8 +541,7 @@ struct EffectActionTests {
 
         #expect(returned == .string("sure!"))
         #expect(session.model == "claude:opus")
-        #expect(session.permissionMode == "safe")
-        #expect(session.allowed == nil)
+        #expect(session.permission == "review")
         #expect(session.cwd == nil)
         #expect(session.envExtra == [:])
         #expect(session.session == nil)

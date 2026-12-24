@@ -62,7 +62,7 @@ struct AgentLoopBackendSessionTests {
         _ = try? await sut.invoke(
             AgentInvocation(
                 id: "t",
-                agent: try Agent(model: "local:m", allowed: []),
+                agent: try Agent(model: "local:m"),
                 prompt: "summarize",
                 session: session,
                 isSummaryRequest: true
@@ -112,7 +112,7 @@ struct AgentLoopBackendSessionTests {
     private func invocation(_ prompt: String, in session: any BackendSession) -> AgentInvocation {
         AgentInvocation(
             id: UUID().uuidString,
-            agent: try! Agent(model: "local:m", allowed: []),
+            agent: try! Agent(model: "local:m"),
             prompt: prompt,
             session: session
         )

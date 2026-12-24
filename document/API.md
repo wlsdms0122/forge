@@ -112,8 +112,9 @@ or `instance` for what the instance alone decides (the socket and the state dir)
 
 ### Permissions
 
-A `[permission.<name>]` table says what the name is on each kind of backend. A
-key is a provider's `kind`, and its value is in that backend's own words: for a
+An `invoke` names what its agent is let do under `permission` (see
+[Spec.md](./Spec.md), `Forge.invoke`). A `[permission.<name>]` table says what
+the name is on each kind of backend. A key is a provider's `kind`, and its value is in that backend's own words: for a
 CLI kind the arguments added to its command, and for `openai-compat`, whose
 commands Forge runs, the patterns of the commands that may run.
 
@@ -1046,8 +1047,7 @@ ticket, unlinks it from its parent's children and clears its own children's
 **params** `{"token"}`. **result**
 
 ```json
-{"sessions":[{"name","provider","handle","model"?,"allowed"?,"permission_mode"?,
-              "created_at","used_at","turns","context_tokens"?,"compact","compact_mode","compactions",
+{"sessions":[{"name","provider","handle","model"?,"permission","created_at","used_at","turns","context_tokens"?,"compact","compact_mode","compactions",
               "needs_session_start","needs_context_start","holder"?,"waiting"}]}
 ```
 
@@ -1055,9 +1055,9 @@ Sorted by name; a name is in lowercase, whatever case the `invoke` spelled it in
 again (`claude`: `{"session_id","turn_index","established"}`). What was said in a
 session is not in its row: an OpenAI-compatible backend's `handle` comes
 without the messages the record holds, and a summary of Forge's compaction that
-waits for its turn is left out. `model`, `allowed` and
-`permission_mode` are the session's settings as its first `invoke` gave them,
-absent where it gave none. `turns` counts the turns finished since the
+waits for its turn is left out. `model` and `permission` are the session's
+settings as its first `invoke` gave them; where it gave none, `model` is absent
+and `permission` is null. `turns` counts the turns finished since the
 conversation started. `context_tokens` is the conversation's size as the last
 turn the daemon ran ended, which is what the next turn reads (what that turn's last
 request read in, cached or not, and what it answered), absent
@@ -1375,7 +1375,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `WorkflowNotFound` | no file at that path (`workflow.dispatch`, `workflow.describe`, `schedule.create`, a `dispatch` step) |
 | `ProtocolError` | the request's envelope or payload is malformed, or an id it names is invalid, taken or missing |
 | `JobStoreError` | a job's file is there and does not read |
-| `AgentValidationError` | an `invoke`'s agent cannot be built: its model, tools or `permission_mode`, or a combination its provider cannot run; fix the workflow |
+| `AgentValidationError` | an `invoke`'s agent cannot be built: its model does not read, its `permission` says nothing for its backend, or its `compact_mode` asks for a compaction the backend does not have; fix the workflow, or say the permission in `config.toml` |
 | `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot, ending in `.json` or longer than 250 characters), no session is kept under it, its record does not read, or it is held (`session.delete`) |
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |
 | `BackendSessionLost` | a backend no longer has the conversation a session names. An `invoke` does not surface it: taking up a kept session, the name starts a new conversation and the daemon logs `session.lost`; later in the body the turn fails with the backend's `BackendNonzeroExit` |

@@ -9,16 +9,15 @@ import Foundation
 import Warp
 
 // The agent session envelope. It resolves the session
-// settings (model, permissions, cwd, ...) at its boundary, opens the ambient
+// settings (model, permission, cwd, ...) at its boundary, opens the ambient
 // session through the environment, and runs its steps inside; `agent` steps only make
 // sense in here.
 struct InvokeAction: ForgeAction {
     enum Parameters: Int, ParameterSet {
         case model
-        case allowed
+        case permission
         case envExtra
         case cwd
-        case permissionMode
         case session
         case on
         case compact
@@ -32,17 +31,14 @@ struct InvokeAction: ForgeAction {
             case .model:
                 Parameter(name: "model", type: .optional(.string))
 
-            case .allowed:
-                Parameter(name: "allowed", type: .optional(.array(.any)))
+            case .permission:
+                Parameter(name: "permission", type: .optional(.string))
 
             case .envExtra:
                 Parameter(name: "env_extra", type: .dictionary(key: .string, value: .string))
 
             case .cwd:
                 Parameter(name: "cwd", type: .optional(.string))
-
-            case .permissionMode:
-                Parameter(name: "permission_mode", type: .optional(.string))
 
             case .session:
                 Parameter(name: "session", type: .optional(.named(ForgeVocabulary.sessionType)))
@@ -89,9 +85,8 @@ struct InvokeAction: ForgeAction {
 
         let settings = AgentSessionSettings(
             model: invocation.string(.model),
-            allowed: Self.items(invocation[.allowed]),
+            permission: try Self.nonEmpty(invocation.string(.permission), field: "permission"),
             cwd: try Self.nonEmpty(invocation.string(.cwd), field: "cwd"),
-            permissionMode: try Self.nonEmpty(invocation.string(.permissionMode), field: "permission_mode"),
             envExtra: try ValueBridge.strings(invocation[.envExtra]),
             session: try Self.session(invocation[.session]),
             compact: try Self.compaction(invocation[.compact]),
@@ -225,13 +220,6 @@ struct InvokeAction: ForgeAction {
         }
 
         return mode
-    }
-
-    // null means "unset" and stays nil, and the signature holds the rest to a list.
-    private static func items(_ value: Warp.Value) -> [Warp.Value]? {
-        guard case let .array(items) = value else { return nil }
-
-        return items
     }
 
     // null means "unset" and stays nil; an empty string is an author mistake, not

@@ -172,7 +172,7 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
             return .denied(reason: reason)
         
         case .notDelegated:
-            return .denied(reason: "no command tool declaration matched")
+            return .denied(reason: "the agent's permission does not let it run")
         }
     }
     
@@ -186,7 +186,7 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
             if index < arguments.count, arguments[index] == "--" { index += 1 }
             
             if index < arguments.count, arguments[index].hasPrefix("-") {
-                return .invalid("env options are outside a command tool declaration")
+                return .invalid("env options are outside a command pattern")
             }
             
             if index < arguments.count, isEnvironmentAssignment(arguments[index]) {
@@ -200,7 +200,7 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
             
             if index < arguments.count, arguments[index].hasPrefix("-") {
                 return .invalid(
-                    "command launcher options are outside a command tool declaration"
+                    "command launcher options are outside a command pattern"
                 )
             }
         

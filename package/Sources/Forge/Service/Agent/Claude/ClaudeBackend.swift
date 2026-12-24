@@ -82,35 +82,18 @@ struct ClaudeBackend: CompactingBackend {
         
         arguments += session
         
-        if let mode = configuration.permissionMode {
-            arguments += ["--permission-mode", mode]
-        }
-        
         arguments += ["--output-format", outputFormat]
         
-        if let tools = configuration.availableTools {
-            arguments += ["--tools", tools.joined(separator: ",")]
-        }
-        
-        if let allowed = configuration.allowedTools {
-            arguments += ["--allowedTools", allowed.joined(separator: " ")]
-        }
-        
+        arguments += configuration.permissionArguments
         arguments += extra
         
         return arguments
     }
     
+    func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
+    
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-        let translated = try translator.translate(invocation.agent)
-        let native = translated.value
-        
-        await AgentEventLog.translation(
-            invocationID: invocation.id,
-            backend: "claude",
-            diagnostics: translated.diagnostics
-        )
-        
+        let native = try translator.translate(invocation.agent)
         let claudeSession = invocation.session as? ClaudeSession
         let index = claudeSession?.turnIndex ?? 0
         let started = ContinuousClock.now

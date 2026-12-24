@@ -122,15 +122,7 @@ struct CodexBackend: Backend {
     }
     
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-        let translated = try translator.translate(invocation.agent)
-        let native = translated.value
-        
-        await AgentEventLog.translation(
-            invocationID: invocation.id,
-            backend: "codex",
-            diagnostics: translated.diagnostics
-        )
-        
+        let native = try translator.translate(invocation.agent)
         let session = invocation.session as? CodexSession
         let baseIndex = session?.turnIndex ?? 0
         // The turn that writes a summary is the wait a compaction costs.

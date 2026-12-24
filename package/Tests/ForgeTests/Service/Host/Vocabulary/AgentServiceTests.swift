@@ -118,14 +118,13 @@ struct AgentServiceTests {
         #expect(refusal?.message == (try #require(reason)).message)
     }
 
-    @Test("a list the backend cannot keep is refused as the invoke opens, before its body")
-    func listTheBackendCannotKeepIsRefusedAtOpen() async throws {
+    @Test("a permission that says nothing for the backend is refused as the invoke opens, before its body")
+    func permissionTheBackendHasNoWordsForIsRefusedAtOpen() async throws {
         // Given
-        let registry = BackendRegistry(["codex": CodexBackend(executable: "/nonexistent/codex")])
-        let sut = AgentService(executor: AgentExecutor(backends: registry))
+        let sut = AgentService(executor: AgentExecutor(backends: Self.codex(permissions: ["read": []])))
         let settings = AgentSessionSettings(
             model: "codex",
-            allowed: [.string("files.read")],
+            permission: "review",
             session: .named(try SessionName("refused"))
         )
         let entered = OrderedCollector<String>()
@@ -144,11 +143,10 @@ struct AgentServiceTests {
         #expect(try await sut.sessions.record(try SessionName("refused")) == nil)
     }
 
-    @Test("a kept session with a list its backend cannot keep is refused as an invoke takes it up")
-    func keptListTheBackendCannotKeepIsRefused() async throws {
+    @Test("a kept session whose permission says nothing any more is refused as an invoke takes it up")
+    func keptPermissionWithoutWordsIsRefused() async throws {
         // Given
-        let registry = BackendRegistry(["codex": CodexBackend(executable: "/nonexistent/codex")])
-        let sut = AgentService(executor: AgentExecutor(backends: registry))
+        let sut = AgentService(executor: AgentExecutor(backends: Self.codex(permissions: ["read": []])))
         let name = try SessionName("kept")
         let now = ISO8601.string(.fixture)
 
@@ -157,8 +155,7 @@ struct AgentServiceTests {
                 provider: "codex",
                 handle: try CodexBackend().record(of: CodexSession()),
                 model: "codex",
-                allowed: [.string("files.read")],
-                permissionMode: nil,
+                permission: "review",
                 createdAt: now,
                 usedAt: now,
                 turns: 1,
@@ -168,21 +165,59 @@ struct AgentServiceTests {
             for: name
         )
 
-        // When / Then
-        await #expect(throws: AgentValidationError.self) {
-            _ = try await sut.withSession(AgentSessionSettings(model: "codex", session: .named(name))) { .null }
-        }
-    }
+        // When
+        let settings = AgentSessionSettings(model: "codex", permission: "read", session: .named(name))
 
-    @Test("an invalid permission_mode throws")
-    func unknownPermissionModeThrows() async throws {
-        // Given
-        let sut = AgentService(executor: AgentExecutor(backend: StubBackend()))
-        let settings = AgentSessionSettings(model: "claude", permissionMode: "yolo")
-
-        // When / Then
+        // Then
         await #expect(throws: AgentValidationError.self) {
             _ = try await sut.withSession(settings) { .null }
         }
+    }
+
+    @Test("a kept session keeps the name of its permission, and each invoke takes the meaning its daemon has")
+    func keptPermissionMeansWhatTheDaemonReadLast() async throws {
+        // Given
+        let codex = try FakeCodex()
+
+        defer { codex.remove() }
+
+        let directory = codex.directory.appendingPathComponent("sessions")
+        let settings = AgentSessionSettings(permission: "review", session: .named(try SessionName("kept")))
+
+        // When
+        for word in ["--before", "--after"] {
+            let sut = AgentService(
+                executor: AgentExecutor(
+                    backends: Self.codex(executable: codex.executable.path, permissions: ["review": [word]])
+                ),
+                sessions: SessionStore(directory: directory)
+            )
+
+            _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "go")) }
+        }
+
+        // Then
+        let calls = try codex.calls().map(\.arguments)
+
+        #expect(calls.count == 2)
+        #expect(calls.first?.contains("--before") == true)
+        #expect(calls.last?.contains("--after") == true && calls.last?.contains("--before") == false)
+        #expect(calls.last?.contains("thread-1") == true)
+    }
+
+    // MARK: - Public
+    // MARK: - Private
+    private static func codex(
+        executable: String = "/nonexistent/codex",
+        permissions: [String: [String]]
+    ) -> BackendRegistry {
+        BackendRegistry(
+            [
+                "codex": CodexBackend(
+                    executable: executable,
+                    translator: CodexTranslator(permissions: PermissionTable(permissions, for: .codexCLI))
+                )
+            ]
+        )
     }
 }

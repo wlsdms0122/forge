@@ -7,7 +7,7 @@
 
 import Foundation
 
-// An agent whose settings cannot be built: its model, tools or permission mode, or a combination its provider cannot run.
+// An agent whose settings cannot be built: its model, a permission that says nothing for its backend, or a compaction the backend does not have.
 struct AgentValidationError: ForgeError {
     // MARK: - Property
     let message: String

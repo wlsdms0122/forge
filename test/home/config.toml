@@ -19,6 +19,12 @@ context_limit = 250000
 kind = "claude-cli"
 executable = "__AGENT_STUB__"
 
+[permission.review]
+claude-cli = ["--tools", "Read,Bash", "--allowedTools", "Bash(git *)"]
+
+[permission.elsewhere]
+codex-cli = ["-c", 'sandbox_mode="read-only"']
+
 [service.heartbeat]
 command = ["/bin/sh", "-c", "sleep 300"]
 

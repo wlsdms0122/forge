@@ -25,7 +25,7 @@ struct BackendCancellationTests {
         try "#!/bin/sh\nsleep 5\n".write(to: exe, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
         let backend = ClaudeBackend(executable: exe.path)
-        let agent = try Agent(model: "anthropic:m", allowed: [])
+        let agent = try Agent(model: "anthropic:m")
         let task = Task<BackendResponse, Error> {
             try await backend.invoke(AgentInvocation(id: "t", agent: agent, prompt: "go"))
         }

@@ -814,8 +814,7 @@ struct WorkflowRunnerTests {
                 provider: "claude",
                 handle: .null,
                 model: nil,
-                allowed: nil,
-                permissionMode: nil,
+                permission: nil,
                 createdAt: "2026-12-24T09:00:00Z",
                 usedAt: "2026-12-24T09:00:00Z",
                 turns: 1,
@@ -866,8 +865,8 @@ struct WorkflowRunnerTests {
         #expect(result.failure?.object.type == "RunCancelled")
     }
 
-    @Test("for invoke, cwd null means unset, and an empty permission_mode is an author error")
-    func invokeNullCwdUnsetAndEmptyPermissionModeRejects() async throws {
+    @Test("for invoke, cwd null means unset, and an empty permission is an author error")
+    func invokeNullCwdUnsetAndEmptyPermissionRejects() async throws {
         // Given
         let recorder = AgentRecorder()
         let harness = try makeRunner(
@@ -881,13 +880,13 @@ struct WorkflowRunnerTests {
                         procedure: invoke
                         arguments: { model: claude, cwd: { ref: dir }, body: { closure: { returns: String, result: { agent: hi } } } }
                 """,
-                "emptymode.yaml": """
+                "emptypermission.yaml": """
                 failing: anything
                 body:
                   - value:
                       call:
                         procedure: invoke
-                        arguments: { model: claude, permission_mode: "", body: { closure: { returns: String, result: { agent: hi } } } }
+                        arguments: { model: claude, permission: "", body: { closure: { returns: String, result: { agent: hi } } } }
                 """
             ],
             backend: recorder
@@ -896,8 +895,8 @@ struct WorkflowRunnerTests {
         // When
         let nullcwd = try await harness.reader.workflow(at: "nullcwd.yaml")
         let nullResult = try await harness.dispatch(nullcwd)
-        let emptymode = try await harness.reader.workflow(at: "emptymode.yaml")
-        let emptyResult = try await harness.dispatch(emptymode)
+        let emptypermission = try await harness.reader.workflow(at: "emptypermission.yaml")
+        let emptyResult = try await harness.dispatch(emptypermission)
 
         // Then — null stays "unset" as-is, while an empty string is an explicit rejection
         #expect(nullResult.failure == nil)

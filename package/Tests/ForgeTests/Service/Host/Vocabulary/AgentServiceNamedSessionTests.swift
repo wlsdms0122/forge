@@ -44,22 +44,21 @@ struct AgentServiceNamedSessionTests {
         #expect(record.contextTokens == 2000)
     }
     
-    @Test("the model, the tools and the permission mode are the session's, and the working directory is each invoke's")
+    @Test("the model and the permission are the session's, and the working directory is each invoke's")
     func sessionSettingsStandOverALaterInvoke() async throws {
         // Given
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, try temporary.make("settings"))
         let first = AgentSessionSettings(
             model: "claude:haiku",
-            allowed: [.string("files.read")],
+            permission: "read",
             cwd: "/first",
-            permissionMode: "safe",
             session: .named(try SessionName("kept"))
         )
         let second = AgentSessionSettings(
             model: "claude:opus",
+            permission: "full",
             cwd: "/second",
-            permissionMode: "bypass",
             session: .named(try SessionName("kept"))
         )
         
@@ -72,8 +71,7 @@ struct AgentServiceNamedSessionTests {
         let agent = try #require(backend.invocations.elements.last?.agent)
         
         #expect(agent.model?.displayName == "claude:haiku")
-        #expect(agent.allowed == [.filesRead])
-        #expect(agent.permissionMode == .safe)
+        #expect(agent.permission == "read")
         #expect(agent.workingDirectory == "/second")
     }
     

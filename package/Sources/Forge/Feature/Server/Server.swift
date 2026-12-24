@@ -59,7 +59,11 @@ package actor Server {
         var byProvider: [String: any Backend] = [:]
         
         for provider in config.providers {
-            byProvider[provider.name] = BackendFactory.make(provider.backend, hooks: hookRelay)
+            byProvider[provider.name] = BackendFactory.make(
+                provider.backend,
+                permissions: config.permissions,
+                hooks: hookRelay
+            )
         }
         
         let backends = BackendRegistry(byProvider)

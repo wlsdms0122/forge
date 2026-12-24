@@ -14,22 +14,20 @@ struct ClaudeBackendToolCaptureTests {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
-    @Test("tool event observation continues even when allowed is empty")
-    func toolEventsCapturedEvenWithEmptyAllowedTools() async throws {
+    @Test("a turn's calls are read off its stream with no observer")
+    func toolEventsAreReadWithNoObserver() async throws {
         // Given
         let exe = try makeFakeClaude()
         defer { try? FileManager.default.removeItem(at: exe.deletingLastPathComponent()) }
         let backend = ClaudeBackend(executable: exe.path)
-        let agent = try Agent(
-            model: "claude:sonnet",
-            allowed: [])
+        let agent = try Agent(model: "claude:sonnet")
 
         // When
         let result = try await backend.invoke(AgentInvocation(id: "t", agent: agent, prompt: "go"))
 
         // Then
         #expect(result.text == "done")
-        #expect(result.toolEvents.count == 1, "actual tool_use must be captured even with empty allowedTools")
+        #expect(result.toolEvents.count == 1)
         #expect(result.toolEvents.first?.name == "bash")
         #expect(result.usage?["input_tokens"] == 5)
     }
@@ -44,7 +42,7 @@ struct ClaudeBackendToolCaptureTests {
 
         // When
         _ = try await sut.invoke(
-            AgentInvocation(id: "t", agent: try Agent(model: "claude:sonnet", allowed: []), prompt: "go", toolCalls: observer)
+            AgentInvocation(id: "t", agent: try Agent(model: "claude:sonnet"), prompt: "go", toolCalls: observer)
         )
 
         // Then
@@ -68,7 +66,7 @@ struct ClaudeBackendToolCaptureTests {
 
         // When
         _ = try await sut.invoke(
-            AgentInvocation(id: "t", agent: try Agent(model: "claude:sonnet", allowed: []), prompt: "go", toolCalls: observer)
+            AgentInvocation(id: "t", agent: try Agent(model: "claude:sonnet"), prompt: "go", toolCalls: observer)
         )
 
         // Then

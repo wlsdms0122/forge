@@ -270,6 +270,22 @@ def main():
         check(agent.count("stub[resume:") == 2,
               "later turns resume instead of reopening", agent)
 
+        # Permissions: the agent's command carries the words of the name, a
+        # shipped one or the config's own, and none where none is named.
+        def permitted(**inputs):
+            return harness.forge("workflow", "dispatch", "permit.yaml", "--inputs", json.dumps(inputs))
+
+        check("--permission-mode dontAsk" in permitted(permission="read"),
+              "a shipped permission reaches the agent's command")
+        check("--tools Read,Bash --allowedTools Bash(git *)" in permitted(permission="review"),
+              "a permission of the config reaches the agent's command")
+        bare = permitted()
+        check("--tools" not in bare and "--permission-mode" not in bare,
+              "an invoke without a permission hands the agent none", bare)
+        refused = permitted(permission="elsewhere")
+        check("AgentValidationError" in refused and "claude-cli" in refused,
+              "a permission that says nothing for the backend is refused", refused)
+
         # Cross-run dispatch through the policy gate.
         parent = harness.forge("workflow", "dispatch", "parent.yaml")
         check("child:from-dispatch" in parent, "dispatch chain reaches the child", parent)

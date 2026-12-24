@@ -184,9 +184,9 @@ struct PermissionConfigTests {
     }
     
     @Test("a command pattern that does not parse is refused, with every command among others such a one", arguments: [
-        ("[\"*\", \"git *\"]", "command tool pattern must start with an executable"),
-        ("[\"git * push\"]", "command tool '*' is only supported as the final token"),
-        ("[\"git 'x\"]", "command tool pattern has an unbalanced quote or escape")
+        ("[\"*\", \"git *\"]", "command pattern must start with an executable"),
+        ("[\"git * push\"]", "command pattern takes '*' only as its last word"),
+        ("[\"git 'x\"]", "command pattern has an unbalanced quote or escape")
     ])
     func brokenPatternIsRefused(patterns: String, reason: String) throws {
         // Given
@@ -247,7 +247,7 @@ struct PermissionConfigTests {
     
     // MARK: - Public
     // MARK: - Private
-    private func permissions(_ toml: String) throws -> [PermissionConfig] {
+    private func permissions(_ toml: String) throws -> [Permission] {
         let url = try temporary.write(toml, to: "config-\(UUID().uuidString).toml")
         
         return try ConfigLoader.loadResolved(
@@ -257,7 +257,7 @@ struct PermissionConfigTests {
         ).config.permissions
     }
     
-    private func permission(_ name: String, in toml: String) throws -> PermissionConfig {
+    private func permission(_ name: String, in toml: String) throws -> Permission {
         try #require(try permissions(toml).first { permission in permission.name == name })
     }
 }

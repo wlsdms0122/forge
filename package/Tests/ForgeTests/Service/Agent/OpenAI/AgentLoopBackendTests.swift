@@ -52,10 +52,10 @@ struct AgentLoopBackendTests {
     func singleShotWhenNoTools() async throws {
         // Given
         let transport = StubChatTransport([ChatCompletion(text: "hello")])
-        let backend = AgentLoopBackend(transport: transport)
+        let backend = Self.backend(transport)
 
         // When
-        let result = try await backend.invoke(invocation(profile([])))
+        let result = try await backend.invoke(invocation(agent()))
         let callCount = await transport.callCount
 
         // Then
@@ -71,8 +71,8 @@ struct AgentLoopBackendTests {
                 ChatCompletion(text: "boot-ack"),
                 ChatCompletion(text: "ok"),
         ])
-        let backend = AgentLoopBackend(transport: transport)
-        let agent = profile([])
+        let backend = Self.backend(transport)
+        let agent = agent()
         let session = backend.openSession()
 
         // When
@@ -88,8 +88,8 @@ struct AgentLoopBackendTests {
     func failedTurnStillWritesUserMessageBackToSession() async throws {
         // Given
         let transport = FailOnceChatTransport()
-        let backend = AgentLoopBackend(transport: transport)
-        let agent = profile([])
+        let backend = Self.backend(transport)
+        let agent = agent()
         let session = backend.openSession()
         do {
             _ = try await backend.invoke(
@@ -110,8 +110,8 @@ struct AgentLoopBackendTests {
         // Given
         let transport = FailAfterToolRoundTransport(
             first: commandCall("echo kept-evidence"))
-        let backend = AgentLoopBackend(transport: transport)
-        let agent = profile([.command(try commandPattern(["echo", "*"]))])
+        let backend = Self.backend(transport)
+        let agent = agent("echo")
         let session = backend.openSession()
         do {
             _ = try await backend.invoke(
@@ -134,10 +134,10 @@ struct AgentLoopBackendTests {
                 commandCall("echo loop-marker-xyz"),
                 ChatCompletion(text: "done"),
         ])
-        let backend = AgentLoopBackend(transport: transport)
+        let backend = Self.backend(transport)
 
         // When
-        let result = try await backend.invoke(invocation(profile([.command(try commandPattern(["echo", "*"]))])))
+        let result = try await backend.invoke(invocation(agent("echo")))
         let callCount = await transport.callCount
         let lastMessages = await transport.lastMessages
 
@@ -153,36 +153,15 @@ struct AgentLoopBackendTests {
         #expect(toolMsg?.content.contains("loop-marker-xyz") ?? false)
     }
     
-    @Test("restrict mode picks the conservative fallback")
-    func restrictPermissionModeUsesConservativeFallback() async throws {
-        // Given
-        let transport = StubChatTransport([ChatCompletion(text: "ok")])
-        let backend = AgentLoopBackend(transport: transport)
-        let agent = try Agent(
-            model: "local:m",
-            allowed: [],
-            permissionMode: .restrict)
-
-        // When
-        let response = try await backend.invoke(invocation(agent))
-
-        // Then
-        #expect(response.text == "ok")
-        let callCount = await transport.callCount
-        #expect(callCount == 1)
-    }
-    
-    @Test("bypass mode skips the allowlist judgment")
-    func bypassPermissionModeSkipsAllowList() async throws {
+    @Test("a permission of every command runs whatever the model asks")
+    func permissionOfEveryCommandRunsAny() async throws {
         // Given
         let transport = StubChatTransport([
                 commandCall("echo bypass-marker-abc"),
                 ChatCompletion(text: "done"),
         ])
-        let backend = AgentLoopBackend(transport: transport)
-        let agent = try Agent(
-            model: "local:m",
-            permissionMode: .bypass)
+        let backend = Self.backend(transport)
+        let agent = agent("every")
 
         // When
         let result = try await backend.invoke(invocation(agent))
@@ -198,8 +177,8 @@ struct AgentLoopBackendTests {
     func providerOnlyModelReachesTransportWithNoModel() async throws {
         // Given
         let transport = StubChatTransport([ChatCompletion(text: "ok")])
-        let sut = AgentLoopBackend(transport: transport)
-        let agent = try Agent(model: "local", allowed: [])
+        let sut = Self.backend(transport)
+        let agent = try Agent(model: "local")
 
         // When
         let response = try await sut.invoke(invocation(agent))
@@ -220,10 +199,10 @@ struct AgentLoopBackendTests {
                 commandCall("rm -rf /tmp/should-not-run"),
                 ChatCompletion(text: "ok"),
         ])
-        let backend = AgentLoopBackend(transport: transport)
+        let backend = Self.backend(transport)
 
         // When
-        let result = try await backend.invoke(invocation(profile([.command(try commandPattern(["echo", "*"]))])))
+        let result = try await backend.invoke(invocation(agent("echo")))
 
         // Then
         #expect(result.text == "ok")
@@ -243,10 +222,10 @@ struct AgentLoopBackendTests {
                     finishReason: .toolCalls),
                 ChatCompletion(text: "ok"),
         ])
-        let backend = AgentLoopBackend(transport: transport)
+        let backend = Self.backend(transport)
 
         // When
-        let result = try await backend.invoke(invocation(profile([.command(try commandPattern(["echo", "*"]))])))
+        let result = try await backend.invoke(invocation(agent("echo")))
 
         // Then
         #expect(result.text == "ok")
@@ -263,10 +242,10 @@ struct AgentLoopBackendTests {
     func liveOllamaAgentLoop() async throws {
         let transport = OpenAICompatibleTransport(
             baseURL: URL(string: "http://localhost:11434/v1")!)
-        let backend = AgentLoopBackend(transport: transport)
+        let backend = Self.backend(transport)
         let agent = try Agent(
             model: "local:llama3.1:8b",
-            allowed: [.command(try commandPattern(["echo", "*"]))])
+            permission: "echo")
         let invocation = AgentInvocation(
             id: "live", agent: agent,
             prompt: "You run executables via the run_command tool. "
@@ -293,10 +272,10 @@ struct AgentLoopBackendTests {
                 commandCall("echo z", id: "c3"),
                 ChatCompletion(text: "final"),
         ])
-        let backend = AgentLoopBackend(transport: transport)
+        let backend = Self.backend(transport)
 
         // When
-        let result = try await backend.invoke(invocation(profile([.command(try commandPattern(["echo", "*"]))])))
+        let result = try await backend.invoke(invocation(agent("echo")))
         let callCount = await transport.callCount
 
         // Then
@@ -310,13 +289,13 @@ struct AgentLoopBackendTests {
         // Given
         let transport = StubChatTransport([commandCall("echo seen"), ChatCompletion(text: "done")])
         let observer = StubToolCallObserver(decision: .allow)
-        let sut = AgentLoopBackend(transport: transport)
+        let sut = Self.backend(transport)
 
         // When
         _ = try await sut.invoke(
             AgentInvocation(
                 id: "t",
-                agent: profile([.command(try commandPattern(["echo", "*"]))]),
+                agent: agent("echo"),
                 prompt: "go",
                 toolCalls: observer
             )
@@ -338,13 +317,13 @@ struct AgentLoopBackendTests {
             ChatCompletion(text: "done")
         ])
         let observer = StubToolCallObserver()
-        let sut = AgentLoopBackend(transport: transport)
+        let sut = Self.backend(transport)
 
         // When
         let result = try await sut.invoke(
             AgentInvocation(
                 id: "t",
-                agent: profile([.command(try commandPattern(["echo", "*"]))]),
+                agent: agent("echo"),
                 prompt: "go",
                 toolCalls: observer
             )
@@ -367,13 +346,13 @@ struct AgentLoopBackendTests {
         // Given
         let transport = StubChatTransport([commandCall("echo unseen"), ChatCompletion(text: "done")])
         let observer = StubToolCallObserver(decision: .deny(reason: "not here"))
-        let sut = AgentLoopBackend(transport: transport)
+        let sut = Self.backend(transport)
 
         // When
         let result = try await sut.invoke(
             AgentInvocation(
                 id: "t",
-                agent: profile([.command(try commandPattern(["echo", "*"]))]),
+                agent: agent("echo"),
                 prompt: "go",
                 toolCalls: observer
             )
@@ -387,18 +366,18 @@ struct AgentLoopBackendTests {
         #expect(observer.ended.isEmpty)
     }
     
-    @Test("a call the observer allows runs though the session's patterns leave it out")
+    @Test("a call the observer allows runs though the session's permission leaves it out")
     func allowedCallRunsOutsideThePatterns() async throws {
         // Given
         let transport = StubChatTransport([commandCall("echo seen"), ChatCompletion(text: "done")])
         let observer = StubToolCallObserver(decision: .allow)
-        let sut = AgentLoopBackend(transport: transport)
+        let sut = Self.backend(transport)
 
         // When
         _ = try await sut.invoke(
             AgentInvocation(
                 id: "t",
-                agent: profile([.command(try commandPattern(["ls", "*"]))]),
+                agent: agent("ls"),
                 prompt: "go",
                 toolCalls: observer
             )
@@ -408,18 +387,18 @@ struct AgentLoopBackendTests {
         #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "seen\n")])
     }
     
-    @Test("a call the observer decides nothing of is held to the session's patterns")
+    @Test("a call the observer decides nothing of is held to the session's permission")
     func undecidedCallIsHeldToThePatterns() async throws {
         // Given
         let transport = StubChatTransport([commandCall("echo unseen"), ChatCompletion(text: "done")])
         let observer = StubToolCallObserver()
-        let sut = AgentLoopBackend(transport: transport)
+        let sut = Self.backend(transport)
 
         // When
         _ = try await sut.invoke(
             AgentInvocation(
                 id: "t",
-                agent: profile([.command(try commandPattern(["ls", "*"]))]),
+                agent: agent("ls"),
                 prompt: "go",
                 toolCalls: observer
             )
@@ -438,8 +417,8 @@ struct AgentLoopBackendTests {
             ChatCompletion(text: "", toolCalls: first.toolCalls + second.toolCalls, finishReason: .toolCalls),
             ChatCompletion(text: "recovered")
         ])
-        let sut = AgentLoopBackend(transport: transport)
-        let agent = profile([.command(try commandPattern(["echo", "*"]))])
+        let sut = Self.backend(transport)
+        let agent = agent("echo")
         let session = sut.openSession()
 
         // When
@@ -464,8 +443,25 @@ struct AgentLoopBackendTests {
     }
     
     // MARK: - Private
-    private func profile(_ allowed: [AgentTool]) -> Agent {
-        try! Agent(model: "local:m", allowed: allowed)
+    // A backend whose permissions `echo`, `ls` and `every` run what they are named after.
+    private static func backend(_ transport: any ChatTransport) -> AgentLoopBackend {
+        AgentLoopBackend(
+            transport: transport,
+            translator: OpenAICompatibleTranslator(
+                permissions: PermissionTable(
+                    [
+                        "echo": try! CommandAuthorizationPolicy(patterns: ["echo *"]),
+                        "ls": try! CommandAuthorizationPolicy(patterns: ["ls *"]),
+                        "every": try! CommandAuthorizationPolicy(patterns: ["*"])
+                    ],
+                    for: .openAICompatible
+                )
+            )
+        )
+    }
+
+    private func agent(_ permission: String? = nil) -> Agent {
+        try! Agent(model: "local:m", permission: permission)
     }
     
     private func invocation(_ p: Agent) -> AgentInvocation {

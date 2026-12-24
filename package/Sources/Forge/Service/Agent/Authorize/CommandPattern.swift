@@ -29,15 +29,15 @@ struct CommandPattern: Sendable, Equatable, CustomStringConvertible {
     // MARK: - Initializer
     init(tokens: [String]) throws {
         guard let executable = tokens.first, executable != "*" else {
-            throw ValidationError(message: "command tool pattern must start with an executable")
+            throw ValidationError(message: "command pattern must start with an executable")
         }
         
         guard !tokens.contains("") else {
-            throw ValidationError(message: "command tool pattern must not contain empty tokens")
+            throw ValidationError(message: "command pattern must not contain empty tokens")
         }
         
         guard !tokens.dropLast().contains("*") else {
-            throw ValidationError(message: "command tool '*' is only supported as the final token")
+            throw ValidationError(message: "command pattern takes '*' only as its last word")
         }
         
         self.tokens = tokens
@@ -49,12 +49,12 @@ struct CommandPattern: Sendable, Equatable, CustomStringConvertible {
         do {
             detailed = try CommandAuthorizationPolicy.tokenizeDetailed(pattern)
         } catch {
-            throw ValidationError(message: "command tool pattern has an unbalanced quote or escape")
+            throw ValidationError(message: "command pattern has an unbalanced quote or escape")
         }
         
         guard !detailed.contains(where: { token in token.text == "*" && token.quoted }) else {
             throw ValidationError(
-                message: "command tool pattern cannot declare a quoted '*'"
+                message: "command pattern cannot declare a quoted '*'"
                     + " — a literal-asterisk argument is indistinguishable from the trailing"
                     + " wildcard in this pattern grammar"
             )

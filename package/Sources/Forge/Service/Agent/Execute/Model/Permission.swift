@@ -1,5 +1,5 @@
 //
-//  PermissionConfig.swift
+//  Permission.swift
 //  Forge
 //
 //  Created by JSilver on 12/24/26.
@@ -8,7 +8,7 @@
 import Foundation
 
 /// What a permission of one name is on each kind of backend, in that backend's own words.
-struct PermissionConfig: Sendable, Equatable {
+struct Permission: Sendable, Equatable {
     // MARK: - Property
     /// The words of the names the binary ships.
     static let shipped: [String: [BackendKind: [String]]] = [
@@ -53,13 +53,11 @@ struct PermissionConfig: Sendable, Equatable {
     let commandAuthorization: CommandAuthorizationPolicy?
     
     // MARK: - Initializer
-    init(name: String, words: [BackendKind: [String]]) throws(ConfigError) {
+    init(name: String, words: [BackendKind: [String]]) throws(PermissionDeclarationError) {
         for kind in BackendKind.allCases {
             guard let option = Self.ownOption(of: kind, in: words[kind] ?? []) else { continue }
             
-            throw ConfigError(
-                "config [permission.\(name)]: '\(kind.rawValue)' holds \(option), which Forge writes itself"
-            )
+            throw PermissionDeclarationError("'\(kind.rawValue)' holds \(option), which Forge writes itself")
         }
         
         do {
@@ -67,7 +65,7 @@ struct PermissionConfig: Sendable, Equatable {
         } catch {
             let reason = (error as? any ForgeError)?.message ?? String(describing: error)
             
-            throw ConfigError("config [permission.\(name)]: '\(BackendKind.openAICompatible.rawValue)': \(reason)")
+            throw PermissionDeclarationError("'\(BackendKind.openAICompatible.rawValue)': \(reason)")
         }
         
         self.name = name

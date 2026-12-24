@@ -14,8 +14,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         case provider
         case handle
         case model
-        case allowed
-        case permissionMode = "permission_mode"
+        case permission
         case createdAt = "created_at"
         case usedAt = "used_at"
         case turns
@@ -32,8 +31,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
     let provider: String
     var handle: JSONValue
     let model: String?
-    let allowed: [JSONValue]?
-    let permissionMode: String?
+    let permission: String?
     let createdAt: String
     var usedAt: String
     var turns: Int
@@ -74,8 +72,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         provider: String,
         handle: JSONValue,
         model: String?,
-        allowed: [JSONValue]?,
-        permissionMode: String?,
+        permission: String?,
         createdAt: String,
         usedAt: String,
         turns: Int,
@@ -90,8 +87,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         self.provider = provider
         self.handle = handle
         self.model = model
-        self.allowed = allowed
-        self.permissionMode = permissionMode
+        self.permission = permission
         self.createdAt = createdAt
         self.usedAt = usedAt
         self.turns = turns
@@ -110,8 +106,9 @@ struct SessionRecord: Sendable, Equatable, Codable {
         provider = try container.decode(String.self, forKey: .provider)
         handle = try container.decode(JSONValue.self, forKey: .handle)
         model = try container.decodeIfPresent(String.self, forKey: .model)
-        allowed = try container.decodeIfPresent([JSONValue].self, forKey: .allowed)
-        permissionMode = try container.decodeIfPresent(String.self, forKey: .permissionMode)
+        // Null is a session made without one. A record that does not hold the
+        // key does not say what its session is let do.
+        permission = try container.decode(String?.self, forKey: .permission)
         createdAt = try container.decode(String.self, forKey: .createdAt)
         usedAt = try container.decode(String.self, forKey: .usedAt)
         turns = try container.decode(Int.self, forKey: .turns)
@@ -126,14 +123,32 @@ struct SessionRecord: Sendable, Equatable, Codable {
     }
     
     // MARK: - Public
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+
+        try container.encode(provider, forKey: .provider)
+        try container.encode(handle, forKey: .handle)
+        try container.encodeIfPresent(model, forKey: .model)
+        try container.encode(permission, forKey: .permission)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(usedAt, forKey: .usedAt)
+        try container.encode(turns, forKey: .turns)
+        try container.encodeIfPresent(contextTokens, forKey: .contextTokens)
+        try container.encode(compact, forKey: .compact)
+        try container.encode(compactMode, forKey: .compactMode)
+        try container.encode(compactions, forKey: .compactions)
+        try container.encode(needsSessionStart, forKey: .needsSessionStart)
+        try container.encode(needsContextStart, forKey: .needsContextStart)
+        try container.encodeIfPresent(summary, forKey: .summary)
+    }
+
     // The record of the same session starting a new conversation.
     func restarted(handle: JSONValue, at time: String) -> SessionRecord {
         SessionRecord(
             provider: provider,
             handle: handle,
             model: model,
-            allowed: allowed,
-            permissionMode: permissionMode,
+            permission: permission,
             createdAt: time,
             usedAt: time,
             turns: 0,

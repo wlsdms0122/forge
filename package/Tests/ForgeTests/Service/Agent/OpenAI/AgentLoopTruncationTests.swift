@@ -24,7 +24,7 @@ struct AgentLoopTruncationTests {
         do {
 
         // When
-            let response = try await backend.invoke(invocation())
+            let response = try await backend.invoke(try invocation())
 
         // Then
             Issue.record("a truncated turn was promoted to the final answer: '\(response.text)'")
@@ -44,7 +44,7 @@ struct AgentLoopTruncationTests {
         do {
 
         // When
-            _ = try await backend.invoke(invocation())
+            _ = try await backend.invoke(try invocation())
 
         // Then
             Issue.record("a turn cut off by content_filter succeeded")
@@ -69,7 +69,7 @@ struct AgentLoopTruncationTests {
         do {
 
         // When
-            _ = try await backend.invoke(invocation())
+            _ = try await backend.invoke(try invocation())
 
         // Then
             Issue.record("a truncated tool_calls turn was executed")
@@ -86,7 +86,7 @@ struct AgentLoopTruncationTests {
         let transport = StubChatTransport([ChatCompletion(text: "fragment", finishReason: .other("abort"))])
         let backend = AgentLoopBackend(transport: transport)
         do {
-            _ = try await backend.invoke(invocation())
+            _ = try await backend.invoke(try invocation())
             Issue.record("an unknown finish_reason was promoted to success")
         } catch is IncompleteCompletion {
         } catch {
@@ -99,7 +99,7 @@ struct AgentLoopTruncationTests {
         for reason in [ChatFinishReason.stop, .unspecified] {
             let transport = StubChatTransport([ChatCompletion(text: "ok", finishReason: reason)])
             let backend = AgentLoopBackend(transport: transport)
-            let response = try await backend.invoke(invocation())
+            let response = try await backend.invoke(try invocation())
             #expect(response.text == "ok", "\(reason)")
         }
     }
@@ -134,11 +134,7 @@ struct AgentLoopTruncationTests {
     }
     
     // MARK: - Private
-    private func agent(_ allowed: [AgentTool] = []) -> Agent {
-        try! Agent(model: "local:m", allowed: allowed)
-    }
-    
-    private func invocation() -> AgentInvocation {
-        AgentInvocation(id: "t", agent: agent(), prompt: "go")
+    private func invocation() throws -> AgentInvocation {
+        AgentInvocation(id: "t", agent: try Agent(model: "local:m"), prompt: "go")
     }
 }

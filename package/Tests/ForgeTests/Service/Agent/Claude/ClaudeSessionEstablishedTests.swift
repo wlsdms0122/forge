@@ -25,9 +25,7 @@ struct ClaudeSessionEstablishedTests {
         let exe = try makeFailingFakeClaude(logPath: logPath)
         defer { try? FileManager.default.removeItem(at: exe.deletingLastPathComponent()) }
         let backend = ClaudeBackend(executable: exe.path)
-        let agent = try Agent(
-            model: "claude:sonnet",
-            permissionMode: .bypass)
+        let agent = try Agent(model: "claude:sonnet")
         let session = ClaudeSession(sessionID: "UUID-EST-1")
         do {
 

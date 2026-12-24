@@ -110,6 +110,27 @@ struct ForgeVocabularyTests {
         )
     }
 
+    @Test("an argument invoke does not declare refuses the workflow that writes it", arguments: [
+        ("allowed", "[files.read]"),
+        ("permission_mode", "safe")
+    ])
+    func anUndeclaredArgumentOfInvokeIsRefused(name: String, value: String) async throws {
+        // Given
+        let written = workflowFile("""
+        returns: String
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { \(name): \(value), body: { closure: { returns: String, result: { agent: hi } } } } } }
+        """)
+
+        // When
+        let sut = await #expect(throws: WorkflowValidationError.self) {
+            _ = try await WorkflowBuilder.shipped.get().workflow(at: "written.yaml", text: written)
+        }
+
+        // Then
+        #expect(sut?.message.contains(name) == true, "\(sut?.message ?? "")")
+    }
+
     @Test("the library builds with the natives and the standard vocabulary")
     func theLibraryBuilds() async throws {
         // Given

@@ -97,6 +97,8 @@ struct AgentLoopBackend: Backend {
         return argv
     }
     
+    func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
+    
     func openSession() -> any BackendSession {
         AgentLoopSession()
     }
@@ -119,15 +121,7 @@ struct AgentLoopBackend: Backend {
     }
     
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-        let translated = try translator.translate(invocation.agent)
-        let native = translated.value
-        
-        await AgentEventLog.translation(
-            invocationID: invocation.id,
-            backend: "openai-compatible",
-            diagnostics: translated.diagnostics
-        )
-        
+        let native = try translator.translate(invocation.agent)
         let model = native.model
         let modelLabel = invocation.agent.model?.displayName
         let commandAuthorization = native.commandAuthorization
@@ -288,7 +282,7 @@ struct AgentLoopBackend: Backend {
     // One call between the turn's observer's two ends, where there is one:
     // how the call ended, and what failed the turn at it. A call the observer
     // denies or fails at does not run, and one it allows runs whether the
-    // session's patterns match it or not.
+    // session's permission lets it or not.
     private static func run(
         _ call: ChatToolCall,
         as use: ToolUse,

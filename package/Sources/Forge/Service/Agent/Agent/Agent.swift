@@ -10,26 +10,24 @@ import Foundation
 struct Agent: Sendable, Equatable {
     // MARK: - Property
     let model: ModelReference?
-    let allowed: [AgentTool]?
+    /// The name of what the agent is let do, which each backend has its own words for.
+    let permission: String?
     let workingDirectory: String?
     let environment: [String: String]
-    let permissionMode: PermissionMode?
 
     var provider: String? { model?.provider }
 
     // MARK: - Initializer
     init(
         model: String?,
-        allowed: [AgentTool]? = nil,
+        permission: String? = nil,
         workingDirectory: String? = nil,
-        environment: [String: String] = [:],
-        permissionMode: PermissionMode? = nil
+        environment: [String: String] = [:]
     ) throws {
         self.model = try model.map(ModelReference.init)
-        self.allowed = allowed
+        self.permission = permission
         self.workingDirectory = workingDirectory
         self.environment = environment
-        self.permissionMode = permissionMode
     }
 
     // MARK: - Public

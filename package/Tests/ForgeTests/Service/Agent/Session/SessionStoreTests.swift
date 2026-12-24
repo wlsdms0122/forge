@@ -245,7 +245,7 @@ struct SessionStoreTests {
     func recordWithoutCompactModeIsAutomatic() throws {
         // Given
         let written = """
-        {"provider":"claude","handle":{"session_id":"S-1","turn_index":1},"created_at":"2026-11-20T09:00:00Z",
+        {"provider":"claude","handle":{"session_id":"S-1","turn_index":1},"permission":null,"created_at":"2026-11-20T09:00:00Z",
          "used_at":"2026-11-20T09:00:00Z","turns":1,"compact":"auto","compactions":0,
          "needs_session_start":false,"needs_context_start":false}
         """
@@ -258,14 +258,63 @@ struct SessionStoreTests {
         #expect(sut.summary == nil)
     }
     
+    @Test("a record writes the permission it was made without as null, and reads it back as none")
+    func permissionLeftOutIsWrittenAsNull() async throws {
+        // Given
+        let directory = try temporary.make("null-permission")
+        let sut = SessionStore(directory: directory)
+        let name = try SessionName("kept")
+        let record = Self.record(turns: 1, permission: nil)
+
+        // When
+        try await sut.write(record, for: name)
+
+        // Then
+        let written = try JSONDecoder().decode(
+            [String: JSONValue].self,
+            from: Data(contentsOf: directory.appendingPathComponent("kept.json"))
+        )
+
+        #expect(written["permission"] == .null)
+        #expect(try await sut.record(name) == record)
+        #expect(try await sut.entry(name).json()["permission"] == .null)
+    }
+
+    @Test("a record that does not hold a permission does not read, and says so where it is shown")
+    func recordWithoutAPermissionDoesNotRead() async throws {
+        // Given
+        let sut = SessionStore(directory: try temporary.make("no-permission"))
+        let name = try SessionName("kept")
+
+        try temporary.write(Self.unpermitted, to: "no-permission/kept.json")
+
+        // When
+        let refusal = await #expect(throws: SessionStoreError.self) { try await sut.entry(name) }
+
+        // Then
+        #expect(refusal?.message.contains("permission") == true, "\(refusal?.message ?? "")")
+        #expect(await sut.all().isEmpty)
+    }
+
+    // MARK: - Public
     // MARK: - Private
-    private static func record(turns: Int, usedAt: String = "2026-11-22T09:05:00Z") -> SessionRecord {
+    // A session held to reading, its record without the key `permission`.
+    private static let unpermitted = """
+        {"provider":"claude","handle":{"session_id":"S-1","turn_index":1},"allowed":["files.read"],
+         "permission_mode":"safe","created_at":"2026-11-20T09:00:00Z","used_at":"2026-11-20T09:00:00Z","turns":1,
+         "compact":"auto","compactions":0,"needs_session_start":false,"needs_context_start":false}
+        """
+
+    private static func record(
+        turns: Int,
+        usedAt: String = "2026-11-22T09:05:00Z",
+        permission: String? = "read"
+    ) -> SessionRecord {
         SessionRecord(
             provider: "claude",
             handle: ["session_id": "S-1", "turn_index": .int(turns)],
             model: "claude:haiku",
-            allowed: ["files.read", ["command": "git *"]],
-            permissionMode: "safe",
+            permission: permission,
             createdAt: "2026-11-22T09:00:00Z",
             usedAt: usedAt,
             turns: turns,
