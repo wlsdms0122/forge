@@ -405,7 +405,8 @@ session the handler's turn belongs to cannot be entered from it.
 `agent(prompt: String) -> String`, failing `nonzero_exit`.
 
 One prompt turn in the session the enclosing `invoke` opened, holding a step
-slot. Outside a session it is refused. A piece of a fan-out speaks to no
+slot. The value is the turn's last answer: a `claude` turn that answers while
+work it left in the background runs answers again once that is over. Outside a session it is refused. A piece of a fan-out speaks to no
 session it did not open. A turn its backend refuses (a nonzero exit of the
 agent's CLI, an HTTP error below 500) fails with `nonzero_exit`, whose details
 are `exit_code`, `stderr` and `stdout`.

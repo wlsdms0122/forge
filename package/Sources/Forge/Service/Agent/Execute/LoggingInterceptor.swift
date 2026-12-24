@@ -54,7 +54,7 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
             "model_resolution": Self.modelResolution(model),
             "duration_ms": response.durationMs,
             "stdout_len": response.stdoutLength,
-            "stdout_preview": String(response.text.prefix(2000)),
+            "stdout_preview": String(response.text.prefix(AgentEventLog.responsePreviewLimit)),
             "tool_calls": response.toolEvents.count,
             "usage": response.usage?.asDictionary as Any? ?? NSNull()
         ]

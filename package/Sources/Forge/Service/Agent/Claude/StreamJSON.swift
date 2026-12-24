@@ -12,14 +12,14 @@ enum StreamJSON {
         // MARK: - Property
         private let lock = NSLock()
         
-        private var resultLineText = ""
+        private var answers: [StreamAnswer] = []
+        // What the agent last said since the last answer.
         private var lastAssistantText = ""
         private var toolEvents: [ToolEvent] = []
         private var usage: StreamUsage?
         private var usageSinceLastResult: StreamUsage?
         private var byID: [String: Int] = [:]
         private var malformedLineCount = 0
-        private var sawTerminalResult = false
         private var contextTokens: Int?
         private var sawCompaction = false
         
@@ -66,9 +66,15 @@ enum StreamJSON {
             
             switch object["type"] as? String {
             case "result":
-                sawTerminalResult = true
+                let result = object["result"] as? String ?? ""
                 
-                if let result = object["result"] as? String { resultLineText = result }
+                answers.append(
+                    StreamAnswer(
+                        text: result.isEmpty ? lastAssistantText : result,
+                        isError: object["is_error"] as? Bool ?? false
+                    )
+                )
+                lastAssistantText = ""
                 
                 if let rawUsage = object["usage"] as? [String: Any] {
                     usage = StreamUsage(
@@ -213,14 +219,13 @@ enum StreamJSON {
             
             defer { lock.unlock() }
             
-            let finalText = !resultLineText.isEmpty ? resultLineText : lastAssistantText
-            
             return StreamParseResult(
-                finalText: finalText,
+                finalText: answers.last?.text ?? lastAssistantText,
+                interimAnswers: answers.dropLast(),
                 toolEvents: toolEvents,
                 usage: usageSinceLastResult ?? usage,
                 malformedLineCount: malformedLineCount,
-                sawTerminalResult: sawTerminalResult,
+                sawTerminalResult: !answers.isEmpty,
                 contextTokens: contextTokens,
                 sawCompaction: sawCompaction
             )
@@ -240,24 +245,14 @@ enum StreamJSON {
             reader.feed(line: String(line), at: now)
         }
         
-        let snapshot = reader.snapshot()
-        let cleared = snapshot.toolEvents.map { event -> ToolEvent in
-            var cleared = event
-            cleared.startedAt = nil
-            cleared.completedAt = nil
-            
-            return cleared
+        var result = reader.snapshot()
+        
+        for index in result.toolEvents.indices {
+            result.toolEvents[index].startedAt = nil
+            result.toolEvents[index].completedAt = nil
         }
         
-        return StreamParseResult(
-            finalText: snapshot.finalText,
-            toolEvents: cleared,
-            usage: snapshot.usage,
-            malformedLineCount: snapshot.malformedLineCount,
-            sawTerminalResult: snapshot.sawTerminalResult,
-            contextTokens: snapshot.contextTokens,
-            sawCompaction: snapshot.sawCompaction
-        )
+        return result
     }
     
     // MARK: - Private

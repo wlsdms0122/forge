@@ -136,6 +136,17 @@ struct ClaudeBackend: CompactingBackend {
             )
         }
         
+        for (sequence, answer) in parsed.interimAnswers.enumerated() {
+            await AgentEventLog.interimResponse(
+                invocationID: invocation.id,
+                model: invocation.agent.model?.displayName,
+                turn: index,
+                sequence: sequence,
+                text: answer.text,
+                isError: answer.isError
+            )
+        }
+        
         try Self.validateSuccessfulProtocol(parsed, turn: index)
         
         let text = parsed.finalText
