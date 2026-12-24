@@ -98,7 +98,11 @@ struct CodexBackendSessionTests {
             guard let data = String(line).data(using: .utf8) else { return nil }
             
             return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        }.filter { toolEvent in (toolEvent["kind"] as? String)?.hasPrefix("agent.tool") == true }
+        }.filter { toolEvent in
+            // The turns of other suites log to the same sink.
+            (toolEvent["kind"] as? String)?.hasPrefix("agent.tool") == true
+                && (toolEvent["payload"] as? [String: Any])?["id"] as? String == "observed-invocation"
+        }
         #expect(records.count == 2)
         #expect(records.allSatisfy { record in record["kind"] as? String == "agent.tool" })
         #expect(((records[0]["payload"] as? [String: Any])?["seq"] as? NSNumber)?.intValue == 0)
