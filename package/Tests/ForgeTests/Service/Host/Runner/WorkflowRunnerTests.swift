@@ -250,6 +250,54 @@ struct WorkflowRunnerTests {
         #expect(result.output == "child got hello")
     }
 
+    @Test("a child a dispatch step runs is under its parent's root and correlator")
+    func dispatchedChildSharesTheRootAndCorrelator() async throws {
+        // Given
+        let harness = try makeRunner(workflows: [
+            "parent.yaml": """
+            failing: [child_run_failed, timeout]
+            body:
+              - value: { call: { procedure: dispatch, arguments: { path: child.yaml } } }
+            """,
+            "child.yaml": """
+            failing: [nonzero_exit, timeout]
+            body:
+              - value: { call: { procedure: shell, arguments: { command: ["/bin/sleep", "1"] } } }
+            """
+        ])
+        let workflow = try await harness.reader.workflow(at: "parent.yaml")
+        let runner = harness.runner
+        let run = Task {
+            try await runner.dispatch(
+                workflow,
+                inputs: [:],
+                principal: "cli:parent.yaml",
+                origin: .manual,
+                correlator: "C",
+                runID: "wf-parent",
+                mode: .awaited
+            )
+        }
+
+        // When
+        var child: WorkRecord?
+
+        for _ in 0..<40 where child == nil {
+            try await Task.sleep(for: .milliseconds(50))
+
+            if let info = await harness.pool.snapshot().first(where: { info in info.workflowName == "child.yaml" }) {
+                child = await runner.workRegistry.lookup(runID: info.runID)
+            }
+        }
+
+        _ = try await run.value
+
+        // Then
+        let sut = try #require(child)
+        #expect(sut.rootID == "wf-parent")
+        #expect(sut.correlator == "C")
+    }
+
     @Test("a dictionary a child returns reaches the parent with its keys as they are, which a cast reads")
     func dispatchHandsAChildDictionaryToACast() async throws {
         // Given

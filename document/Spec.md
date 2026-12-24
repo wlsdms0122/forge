@@ -414,7 +414,7 @@ failing `child_run_failed`, `timeout`. `inputs` defaults to an empty dictionary.
 Runs the workflow at `path` as a run of its own, with its own policy
 check, slot and ledger, and returns the value the child returns, as it is.
 The child is checked against the policy as `cli:<this workflow's path>`, and
-shares this run's root and `parameters`.
+shares this run's root, `parameters` and correlator.
 The value reads as `Any`, so a parent reads a part of it through a cast. A child that fails at its work fails with `child_run_failed`, which a
 catch may take. A child the policy refuses, or one that faults or is
 cancelled, fails the parent past any catch.

@@ -352,9 +352,12 @@ extension WorkflowRunner: RunDispatching {
         let workflow = try await workflows.workflow(at: path)
 
         let parentName = WorkflowExecutionState.context?.workflowName ?? "unknown"
+        var correlator: String?
 
         if let parentRunID = WorkflowExecutionState.context?.runID {
             await pool.markStarted(runID: parentRunID)
+
+            correlator = await workRegistry.lookup(runID: parentRunID)?.correlator
         }
 
         let result = try await dispatch(
@@ -366,6 +369,7 @@ extension WorkflowRunner: RunDispatching {
             parentNodeID: LogContext.nodeID,
             parentRunID: WorkflowExecutionState.context?.runID,
             parameters: LogContext.parameters,
+            correlator: correlator,
             mode: .awaited
         )
 
