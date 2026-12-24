@@ -133,8 +133,58 @@ struct AsyncDispatchTests {
         #expect(runID != "r-async")
         try await Task.sleep(for: .milliseconds(500))
     }
-    
+
+    @Test("A run an async dispatch answered with can be cancelled at once")
+    func asyncRunCanBeCancelledAtOnce() async throws {
+        // Given
+        let (sut, _) = try makeMethod()
+
+        for _ in 0..<20 {
+            // When
+            let result = try await sut.handle(Self.sleepingRequest(), claims: TokenClaims(principal: "system:rpc"))
+            let runID = try #require(result["run_id"]?.stringValue)
+
+            // Then
+            #expect(await sut.runner.pool.cancel(runID: runID), "the run was not in the pool as its id was answered")
+        }
+    }
+
+    @Test("An async dispatch the run cap refuses fails at once")
+    func asyncRunCapRefusalThrows() async throws {
+        // Given
+        let (sut, _) = try makeMethod(policy: ["*": ["*"]], maximumActiveRuns: 1)
+        try await sut.runner.pool.register(
+            runID: "wf-first",
+            workflowName: "first.yaml",
+            rootID: "wf-first",
+            origin: .manual,
+            principal: "system:rpc"
+        )
+
+        // When / Then
+        await #expect(throws: RunCapExceeded.self) {
+            _ = try await sut.handle(Self.sleepingRequest(), claims: TokenClaims(principal: "system:rpc"))
+        }
+        #expect(await sut.runner.pool.snapshot().map(\.runID) == ["wf-first"])
+    }
+
     // MARK: - Private
+    private static func sleepingRequest() -> RPCRequest {
+        RPCRequest(
+            id: "r-async",
+            method: "workflow.dispatch",
+            params: [
+                "spec": [
+                    "failing": ["nonzero_exit", "timeout"],
+                    "body": [
+                        ["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "5"]]]]]
+                    ]
+                ],
+                "async": true
+            ]
+        )
+    }
+
     private func makeMethod() throws -> (WorkflowDispatchMethod, TokenAuthority) {
         try makeMethod(policy: ["*": ["*"]])
     }
@@ -143,14 +193,17 @@ struct AsyncDispatchTests {
         try makeMethod(policy: ["system:other": ["*"]])
     }
 
-    private func makeMethod(policy: [String: [String]]) throws -> (WorkflowDispatchMethod, TokenAuthority) {
+    private func makeMethod(
+        policy: [String: [String]],
+        maximumActiveRuns: Int = Int.max
+    ) throws -> (WorkflowDispatchMethod, TokenAuthority) {
         let reader = try WorkflowReader(directory: nil)
         let bus = WorkflowEventBus()
         let authority = TokenAuthority()
         let runner = WorkflowRunner(workflows: reader,
             eventBus: bus,
             policyStore: PolicyStore(seed: policy),
-            pool: WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max),
+            pool: WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: maximumActiveRuns),
             workRegistry: WorkRegistry(),
             tokenAuthority: authority,
             capabilities: CapabilitySet(

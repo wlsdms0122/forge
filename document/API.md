@@ -693,9 +693,10 @@ nothing and has no `output`: its `status` and `error` say why. A
 {"run_id":"...","path":"...","status":"running"}
 ```
 
-`running` acknowledges acceptance, not completion. The policy gate is
-evaluated before the call returns: a denied principal gets the error
-synchronously, never a `running`. A background failure after acceptance is
+`running` acknowledges acceptance, not completion. The policy gate and the run
+cap are evaluated before the call returns: a denied principal, or a run past the
+cap, gets the error synchronously, never a `running`, and a `workflow.cancel` of
+the `run_id` finds the run. A background failure after acceptance is
 recorded as a `dispatch.failed` event (error level) in the forge log.
 
 ### `workflow.dispatch_stream`
