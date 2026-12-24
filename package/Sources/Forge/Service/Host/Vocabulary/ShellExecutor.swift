@@ -7,44 +7,44 @@
 
 import Foundation
 
-// The live process seam — `Subprocess` already terminates the process tree on
-// task cancellation, which is what the seam contract demands.
+/// The live process seam. `Subprocess` already terminates the process tree on
+/// task cancellation, which is what the seam contract demands.
 struct ShellExecutor: ShellExecuting {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Public
     func run(
         executable: String,
-        args: [String],
+        arguments: [String],
         cwd: String?,
-        env: [String: String],
+        environment: [String: String],
         stdin: String?,
         stepID: String?
     ) async throws -> ShellRunOutput {
-        let envExtra = SubprocessEnv.merge(
+        let merged = SubprocessEnv.merge(
             baseline: SubprocessEnv.baseline(accessToken: WorkflowExecutionState.accessToken),
-            specOverride: env
+            specOverride: environment
         )
         let invocationID = UUID().uuidString
-
+        
         await ShellLog.request(
             invocationID: invocationID,
             stepID: stepID,
             executable: executable,
-            args: args,
+            args: arguments,
             cwd: cwd,
             stdin: stdin
         )
-
+        
         let started = ContinuousClock.now
         let result: SubprocessResult
-
+        
         do {
             result = try await Subprocess.run(
                 executable: executable,
-                args: args,
+                arguments: arguments,
                 cwd: cwd,
-                envExtra: envExtra,
+                environment: merged,
                 stdin: stdin
             )
         } catch {
@@ -55,10 +55,10 @@ struct ShellExecutor: ShellExecuting {
                 error: error,
                 durationMs: (ContinuousClock.now - started).milliseconds
             )
-
+            
             throw error
         }
-
+        
         await ShellLog.response(
             invocationID: invocationID,
             stepID: stepID,
@@ -68,13 +68,13 @@ struct ShellExecutor: ShellExecuting {
             stdout: result.stdout,
             stderr: result.stderr
         )
-
+        
         return ShellRunOutput(
             exitCode: result.exitCode,
             stdout: result.stdout,
             stderr: result.stderr
         )
     }
-
+    
     // MARK: - Private
 }

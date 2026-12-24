@@ -5,9 +5,9 @@
 //  Created by JSilver on 11/23/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("AgentLoopBackendSession Tests")
 struct AgentLoopBackendSessionTests {
@@ -24,26 +24,26 @@ struct AgentLoopBackendSessionTests {
             )
         ])
         let sut = AgentLoopBackend(transport: transport)
-
+        
         // When
         let response = try await sut.invoke(invocation("go", in: sut.openSession()))
-
+        
         // Then
         #expect(response.contextTokens == 147)
     }
-
+    
     @Test("a turn whose endpoint counts nothing reports no size")
     func turnWithoutUsageReportsNoContextTokens() async throws {
         // Given
         let sut = AgentLoopBackend(transport: StubChatTransport([ChatCompletion(text: "answer")]))
-
+        
         // When
         let response = try await sut.invoke(invocation("go", in: sut.openSession()))
-
+        
         // Then
         #expect(response.contextTokens == nil)
     }
-
+    
     @Test(
         "a turn that asks for a summary leaves the conversation as it was, answered or not",
         arguments: [ChatFinishReason.stop, .length]
@@ -57,23 +57,23 @@ struct AgentLoopBackendSessionTests {
         let transport = StubChatTransport([ChatCompletion(text: "summary", finishReason: finishReason)])
         let session = AgentLoopSession(messages: messages)
         let sut = AgentLoopBackend(transport: transport)
-
+        
         // When
         _ = try? await sut.invoke(
             AgentInvocation(
                 id: "t",
-                agent: try Agent(model: "local:m", allowed: []),
+                agent: try Agent(model: "local:m"),
                 prompt: "summarize",
                 session: session,
                 isSummaryRequest: true
             )
         )
-
+        
         // Then
         #expect(await transport.lastMessages.map(\.content) == ["one", "answer", "summarize"])
         #expect(session.messages == messages)
     }
-
+    
     @Test("a record brings the conversation back, tool calls included")
     func recordRestoresMessages() throws {
         // Given
@@ -88,31 +88,34 @@ struct AgentLoopBackendSessionTests {
             ChatMessage(role: .tool, content: "a.txt", toolCallID: "c1"),
             ChatMessage(role: .assistant, content: "one file")
         ]
-
+        
         // When
         let record = try sut.record(of: AgentLoopSession(messages: messages))
         let restored = try sut.session(from: record) as? AgentLoopSession
-
+        
         // Then
         #expect(restored?.messages == messages)
     }
-
+    
     @Test("a record without messages names no session")
     func recordWithoutMessagesIsRefused() {
         // Given
         let sut = AgentLoopBackend(transport: StubChatTransport([]))
-
+        
+        // When
+        
         // Then
         #expect(throws: BackendSessionNotKept.self) {
             _ = try sut.session(from: ["thread_id": "t"])
         }
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
     private func invocation(_ prompt: String, in session: any BackendSession) -> AgentInvocation {
         AgentInvocation(
             id: UUID().uuidString,
-            agent: try! Agent(model: "local:m", allowed: []),
+            agent: try! Agent(model: "local:m"),
             prompt: prompt,
             session: session
         )

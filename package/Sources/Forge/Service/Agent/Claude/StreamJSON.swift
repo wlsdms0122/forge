@@ -163,10 +163,8 @@ enum StreamJSON {
                         
                         if let id = event.id, let name = event.name {
                             let input = block["input"].flatMap { input in try? JSONValue(jsonObject: input) }
-                            let use = ClaudeTranslator.toolUse(id: id, name: name, input: input ?? .null)
                             
-                            event.kind = use.kind
-                            event.command = use.command
+                            event.command = ClaudeTranslator.toolUse(id: id, name: name, input: input ?? .null).command
                         }
                         
                         toolEvents.append(event)
@@ -238,8 +236,8 @@ enum StreamJSON {
         }
         
         // MARK: - Private
-        // A request reads the whole conversation in, cached or not, and the
-        // next one reads its answer too. One that read nothing has no size.
+        /// A request reads the whole conversation in, cached or not, and the
+        /// next one reads its answer too. One that read nothing has no size.
         private static func size(after usage: [String: Any]) -> Int? {
             let read = (usage["input_tokens"] as? Int ?? 0)
                 + (usage["cache_creation_input_tokens"] as? Int ?? 0)
@@ -249,9 +247,6 @@ enum StreamJSON {
         }
     }
     
-    // MARK: - Property
-    // MARK: - Initializer
-    // MARK: - Public
     static func parse(_ raw: String) -> StreamParseResult {
         let reader = Reader()
         let now = Date()
@@ -269,6 +264,4 @@ enum StreamJSON {
         
         return result
     }
-    
-    // MARK: - Private
 }

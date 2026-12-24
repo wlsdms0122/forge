@@ -7,7 +7,7 @@
 
 import Foundation
 
-// The backends a provider's `kind` can name in `config.toml`.
+/// The backends a provider's `kind` can name in `config.toml`.
 package enum BackendKind: String, CaseIterable, Sendable {
     case claudeCLI = "claude-cli"
     case codexCLI = "codex-cli"

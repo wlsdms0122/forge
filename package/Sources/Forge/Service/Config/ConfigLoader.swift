@@ -12,6 +12,7 @@ enum ConfigLoader {
     struct PartialConfig {
         // MARK: - Property
         var providers: [PartialProvider]?
+        var permissions: [String: [BackendKind: [String]]] = [:]
         var services: [PartialService]?
         var workingDirectory: String?
         var policyDirectory: String?
@@ -89,8 +90,8 @@ enum ConfigLoader {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Public
-    // A file the caller named is the one read, so a name with no file behind
-    // it is refused; with none named, the instance's own is read if it is there.
+    /// A file the caller named is the one read, so a name with no file behind
+    /// it is refused; with none named, the instance's own is read if it is there.
     static func resolveConfigPath(_ explicit: String?, instanceHome: URL) throws -> URL? {
         if let explicit {
             let url = URL(fileURLWithPath: explicit)
@@ -122,7 +123,7 @@ enum ConfigLoader {
     ) throws -> (config: ForgeConfig, report: ConfigReport) {
         let tomlURL = try resolveConfigPath(configPath, instanceHome: instanceHome)
         let fromFile = try tomlURL.map { url in try parse(url) } ?? PartialConfig()
-        let config = build(
+        let config = try build(
             file: fromFile,
             tomlDirectory: tomlURL?.deletingLastPathComponent(),
             instanceHome: instanceHome,
@@ -203,6 +204,20 @@ enum ConfigLoader {
                     source: providersSource
                 )
             )
+        }
+        
+        for permission in config.permissions {
+            for kind in BackendKind.allCases {
+                guard let words = permission.words[kind] else { continue }
+                
+                entries.append(
+                    .init(
+                        key: "permission.\(permission.name).\(kind.rawValue)",
+                        value: try Self.text(of: words),
+                        source: fromFile.permissions[permission.name]?[kind] == nil ? .builtin : .toml
+                    )
+                )
+            }
         }
         
         let servicesSource: ConfigSource = (fromFile.services?.isEmpty == false) ? .toml : .none
@@ -323,7 +338,7 @@ enum ConfigLoader {
     
     static func parse(_ url: URL) throws -> PartialConfig {
         let file: ConfigTable
-
+        
         do {
             file = ConfigTable(try TOMLTable(string: String(contentsOf: url, encoding: .utf8)))
         } catch {
@@ -332,7 +347,7 @@ enum ConfigLoader {
         
         var partial = PartialConfig()
         
-        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "service"])
+        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "permission", "service"])
         
         if let directory = try file.table("directory") {
             try directory.admit(["working", "policy"])
@@ -375,6 +390,10 @@ enum ConfigLoader {
             partial.providers = try providers.tables().map { name, block in try provider(name, block) }
         }
         
+        if let permissions = try file.table("permission") {
+            for (name, block) in try permissions.tables() { partial.permissions[name] = try permission(block) }
+        }
+        
         if let services = try file.table("service") {
             partial.services = try services.tables().map { name, block in try service(name, block) }
         }
@@ -387,18 +406,19 @@ enum ConfigLoader {
         tomlDirectory: URL?,
         instanceHome: URL,
         environment: [String: String]
-    ) -> ForgeConfig {
+    ) throws -> ForgeConfig {
         let providers = resolveProviders(file.providers, environment: environment)
+        let permissions = try resolvePermissions(file.permissions)
         let anchor = tomlDirectory ?? instanceHome
         let stateDirectory = Instance.stateDirectory(in: instanceHome)
-        let logDir = instanceHome.appendingPathComponent("log")
+        let logDirectory = instanceHome.appendingPathComponent("log")
         let logJSONL = resolveURLWithDefault(
             cli: nil,
             environmentName: "FORGE_LOG_JSONL",
             environment: environment,
             toml: file.logJSONL,
             anchor: anchor,
-            fallback: logDir.appendingPathComponent("forge.log.jsonl")
+            fallback: logDirectory.appendingPathComponent("forge.log.jsonl")
         )
         let errorLog = resolveURLWithDefault(
             cli: nil,
@@ -406,7 +426,7 @@ enum ConfigLoader {
             environment: environment,
             toml: file.errorLog,
             anchor: anchor,
-            fallback: logDir.appendingPathComponent("error.log")
+            fallback: logDirectory.appendingPathComponent("error.log")
         )
         let logMaximumBytes = resolveInt(
             toml: file.logMaximumBytes,
@@ -486,7 +506,7 @@ enum ConfigLoader {
                 FileHandle.standardError.write(
                     Data(
                         ("forge: [service.\(service.name)]: 'command' (non-empty string array)"
-                            + " required — skipped\n").utf8
+                            + " required; skipped\n").utf8
                     )
                 )
                 
@@ -527,6 +547,7 @@ enum ConfigLoader {
             errorLog: errorLog,
             logMaximumBytes: logMaximumBytes,
             providers: providers,
+            permissions: permissions,
             workingDirectory: workingDirectory,
             policyDirectory: policyDirectory,
             services: services,
@@ -537,7 +558,7 @@ enum ConfigLoader {
     }
     
     // MARK: - Private
-    // Every key but `kind` is a setting, which the provider's kind admits.
+    /// Every key but `kind` is a setting, which the provider's kind admits.
     private static func provider(_ name: String, _ block: ConfigTable) throws -> PartialProvider {
         var provider = PartialProvider(name: name)
         
@@ -548,6 +569,16 @@ enum ConfigLoader {
         }
         
         return provider
+    }
+    
+    private static func permission(_ block: ConfigTable) throws -> [BackendKind: [String]] {
+        try block.admit(BackendKind.allCases.map(\.rawValue))
+        
+        var words: [BackendKind: [String]] = [:]
+        
+        for kind in BackendKind.allCases { words[kind] = try block.strings(kind.rawValue) }
+        
+        return words
     }
     
     private static func service(_ name: String, _ block: ConfigTable) throws -> PartialService {
@@ -607,6 +638,31 @@ enum ConfigLoader {
         }
     }
     
+    /// The names the binary ships and the file's, by name. A kind the file
+    /// writes under a shipped name stands in place of the shipped one.
+    private static func resolvePermissions(
+        _ fromToml: [String: [BackendKind: [String]]]
+    ) throws -> [Permission] {
+        try Permission.shipped
+            .merging(fromToml) { shipped, written in shipped.merging(written) { _, word in word } }
+            .sorted { left, right in left.key < right.key }
+            .map { name, words in
+                do throws(PermissionDeclarationError) {
+                    return try Permission(name: name, words: words)
+                } catch {
+                    throw ConfigError("config [permission.\(name)]: \(error.message)")
+                }
+            }
+    }
+    
+    /// The array as the file would write it.
+    private static func text(of words: [String]) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        
+        return String(decoding: try encoder.encode(words), as: UTF8.self)
+    }
+    
     private static func resolveInt(
         toml: Int?,
         environmentName: String,
@@ -660,35 +716,24 @@ enum ConfigLoader {
     ) -> URL {
         if let cli, !cli.isEmpty { return resolveURL(cli, anchor: anchor) }
         
-        switch channelSource(toml: toml, environment: environment, environmentName: environmentName) {
-        case .toml:
-            return resolveURL(toml!, anchor: anchor)
-        
-        case .environment:
-            return resolveURL(environment[environmentName]!, anchor: anchor)
-        
-        default:
-            return fallback
-        }
+        return resolveURL(
+            environmentName: environmentName,
+            environment: environment,
+            toml: toml,
+            anchor: anchor
+        ) ?? fallback
     }
     
-    // The file a setting names, where the toml or the environment names one.
+    /// The file a setting names, where the toml or the environment names one.
     private static func resolveURL(
         environmentName: String,
         environment: [String: String],
         toml: String?,
         anchor: URL
     ) -> URL? {
-        switch channelSource(toml: toml, environment: environment, environmentName: environmentName) {
-        case .toml:
-            return resolveURL(toml!, anchor: anchor)
+        let named = toml ?? environment[environmentName].flatMap { value in value.isEmpty ? nil : value }
         
-        case .environment:
-            return resolveURL(environment[environmentName]!, anchor: anchor)
-        
-        default:
-            return nil
-        }
+        return named.map { path in resolveURL(path, anchor: anchor) }
     }
     
     private static func resolveURL(_ raw: String, anchor: URL) -> URL {

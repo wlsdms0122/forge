@@ -11,8 +11,11 @@ enum SessionStoreError: ForgeError {
     case invalidName(String)
     case notFound(String)
     case unreadable(String, reason: String)
+    /// The file reads, and what it holds is no record of this version.
+    case unrecognized(String, reason: String)
     case held(String)
     
+    // MARK: - Property
     var message: String {
         switch self {
         case let .invalidName(name):
@@ -27,8 +30,16 @@ enum SessionStoreError: ForgeError {
             "session record present but unreadable: \(name) (\(reason));"
                 + " `forge session delete \(name)` starts it over"
         
+        case let .unrecognized(name, reason):
+            "the record of session \(name) is not one this version of forge keeps (\(reason));"
+                + " the next invoke that names it starts a new conversation"
+        
         case let .held(name):
             "session is held: \(name)"
         }
     }
+    
+    // MARK: - Initializer
+    // MARK: - Public
+    // MARK: - Private
 }

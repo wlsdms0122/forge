@@ -40,10 +40,9 @@
 (procedure Forge.Native.invoke
   (isolated)
   (parameter model (type (optional String)))
-  (parameter allowed (type (optional (array Any))))
+  (parameter permission (type (optional String)))
   (parameter env_extra (type (dictionary String String)))
   (parameter cwd (type (optional String)))
-  (parameter permission_mode (type (optional String)))
   (parameter session (type (optional Forge.Session)))
   (parameter on (type (optional Forge.Events)))
   (parameter compact (type Forge.Compaction))

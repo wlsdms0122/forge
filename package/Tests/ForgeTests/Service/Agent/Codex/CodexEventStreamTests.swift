@@ -165,7 +165,7 @@ struct CodexEventStreamTests {
         #expect(sut.toolEvents.first?.result == "/tmp")
     }
     
-    @Test("a call's record holds what its item tells once it is over, and the tool allowed names it by")
+    @Test("a call's record holds what its item tells once it is over")
     func callRecordHoldsWhatTheCompletedItemTells() {
         // Given
         let raw = #"""
@@ -179,7 +179,6 @@ struct CodexEventStreamTests {
         let sut = CodexEventStream.parse(raw)
         
         // Then
-        #expect(sut.toolEvents.map(\.kind) == [.web, .command])
         #expect(sut.toolEvents.map(\.input) == [#"{"query":"swift 6"}"#, #"{"command":"date"}"#])
         #expect(sut.toolEvents.map(\.command) == [nil, "date"])
         #expect(sut.toolEvents.map(\.result) == [#"[{"title":"Swift"}]"#, "now"])
@@ -200,12 +199,11 @@ struct CodexEventStreamTests {
         
         // Then
         #expect(sut.toolEvents.map(\.name) == ["exec", "local_shell", "view_image"])
-        #expect(sut.toolEvents.map(\.kind) == [nil, .command, .filesRead])
         #expect(sut.toolEvents.allSatisfy { event in event.input == nil && event.result.isEmpty && !event.isError })
     }
     
-    @Test("a call that reaches a subagent is a delegate, and the end of a subagent is no call")
-    func subagentActivityIsADelegate() {
+    @Test("what reaches a subagent is a call, and the end of a subagent is none")
+    func subagentActivityIsACall() {
         // Given
         let raw = #"""
         {"type":"item.completed","item":{"id":"item_0","type":"sub_agent_activity","kind":"interacted"}}
@@ -218,7 +216,6 @@ struct CodexEventStreamTests {
         
         // Then
         #expect(sut.toolEvents.map(\.id) == ["item_0", "item_1"])
-        #expect(sut.toolEvents.map(\.kind) == [.delegate, .delegate])
     }
     
     @Test("a broken frame is counted as malformed")

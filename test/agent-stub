@@ -4,7 +4,8 @@
 # result frame, exit 0. The reply embeds the session mode (new vs resume) and
 # the session id so workflows can assert session inheritance from the outside.
 # AGENT_STUB_CONTEXT_TOKENS is the conversation size a turn reports, and a
-# `/compact` prompt answers as claude's compact turn does.
+# `/compact` prompt answers as claude's compact turn does. An `arguments` prompt
+# answers with the arguments the turn was run with.
 import json
 import os
 import sys
@@ -20,7 +21,7 @@ prompt = option("-p") or ""
 resumed = option("--resume")
 fresh = option("--session-id")
 mode, session = ("resume", resumed) if resumed else ("new", fresh or "none")
-text = f"stub[{mode}:{session}] {prompt[:80]}"
+text = " ".join(arguments) if prompt == "arguments" else f"stub[{mode}:{session}] {prompt[:80]}"
 
 if prompt == "/compact":
     print(json.dumps({

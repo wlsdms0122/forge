@@ -1,4 +1,4 @@
-# e2e instance home — release-gate scenario. The runner copies this directory
+# e2e instance home: release-gate scenario. The runner copies this directory
 # to a throwaway instance home and replaces __AGENT_STUB__ with the absolute
 # path of E2E/agent-stub before booting the daemon under test.
 [directory]
@@ -18,6 +18,12 @@ context_limit = 250000
 [provider.claude]
 kind = "claude-cli"
 executable = "__AGENT_STUB__"
+
+[permission.review]
+claude-cli = ["--tools", "Read,Bash", "--allowedTools", "Bash(git *)"]
+
+[permission.elsewhere]
+codex-cli = ["-c", 'sandbox_mode="read-only"']
 
 [service.heartbeat]
 command = ["/bin/sh", "-c", "sleep 300"]

@@ -9,29 +9,32 @@ import Foundation
 
 struct ClaudeBackend: CompactingBackend {
     // MARK: - Property
-    // What claude writes to stderr when `--resume` names a conversation it does not have.
+    /// The options this backend writes itself, for the prompt, the model, the
+    /// output it reads, the conversation and the hooks.
+    static let ownOptions: Set<String> = [
+        "-p", "--print", "--model", "--output-format", "--session-id", "--resume", "--settings"
+    ]
+    
+    /// What claude writes to stderr when `--resume` names a conversation it does not have.
     private static let missingConversation = "No conversation found with session ID"
     
     let executable: String
     let translator: ClaudeTranslator
-    // Where the hooks of the processes this backend starts come back to, and
-    // the forge they run to get there; nil where its turns run without hooks.
+    /// Where the hooks of the processes this backend starts come back to; nil
+    /// where its turns run without hooks.
     let hooks: BackendHookRelay?
-    let hookExecutable: String
-    // The one-hour prompt cache claude code writes its conversations to.
+    /// The one-hour prompt cache claude code writes its conversations to.
     let cacheLifetime: Duration? = .seconds(3600)
     
     // MARK: - Initializer
     init(
         executable: String = "claude",
         translator: ClaudeTranslator = ClaudeTranslator(),
-        hooks: BackendHookRelay? = nil,
-        hookExecutable: String = SubprocessEnv.executablePath()
+        hooks: BackendHookRelay? = nil
     ) {
         self.executable = executable
         self.translator = translator
         self.hooks = hooks
-        self.hookExecutable = hookExecutable
     }
     
     // MARK: - Public
@@ -63,7 +66,7 @@ struct ClaudeBackend: CompactingBackend {
         return String(detail.prefix(300))
     }
     
-    static func buildArgs(
+    static func buildArguments(
         configuration: ClaudeAgentConfiguration,
         user: String,
         outputFormat: String,
@@ -76,35 +79,18 @@ struct ClaudeBackend: CompactingBackend {
         
         arguments += session
         
-        if let mode = configuration.permissionMode {
-            arguments += ["--permission-mode", mode]
-        }
-        
         arguments += ["--output-format", outputFormat]
         
-        if let tools = configuration.availableTools {
-            arguments += ["--tools", tools.joined(separator: ",")]
-        }
-        
-        if let allowed = configuration.allowedTools {
-            arguments += ["--allowedTools", allowed.joined(separator: " ")]
-        }
-        
+        arguments += configuration.permissionArguments
         arguments += extra
         
         return arguments
     }
     
+    func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
+    
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-        let translated = try translator.translate(invocation.agent)
-        let native = translated.value
-        
-        await AgentEventLog.translation(
-            invocationID: invocation.id,
-            backend: "claude",
-            diagnostics: translated.diagnostics
-        )
-        
+        let native = try translator.translate(invocation.agent)
         let claudeSession = invocation.session as? ClaudeSession
         let index = claudeSession?.turnIndex ?? 0
         let started = ContinuousClock.now
@@ -206,9 +192,9 @@ struct ClaudeBackend: CompactingBackend {
     }
     
     // MARK: - Private
-    // One claude process over the session's conversation, and what it wrote.
-    // A turn outside a session runs in a conversation of its own. Its tools
-    // run between Forge's hooks where someone observes them.
+    /// One claude process over the session's conversation, and what it wrote.
+    /// A turn outside a session runs in a conversation of its own. Its tools
+    /// run between Forge's hooks where someone observes them.
     private func run(
         _ prompt: String,
         in session: ClaudeSession?,
@@ -227,9 +213,7 @@ struct ClaudeBackend: CompactingBackend {
             prompt,
             in: session,
             configuration: configuration,
-            settings: try ClaudeToolHook.settings(
-                command: "\(ClaudeTranslator.shellWord(hookExecutable)) hook \(hook)"
-            ),
+            settings: try ClaudeToolHook.settings(command: hooks.command(of: hook)),
             toolCalls: toolCalls
         )
     }
@@ -244,7 +228,7 @@ struct ClaudeBackend: CompactingBackend {
         let sessionID = session?.sessionID ?? UUID().uuidString
         let index = session?.turnIndex ?? 0
         let established = session?.established ?? false
-        let arguments = Self.buildArgs(
+        let arguments = Self.buildArguments(
             configuration: configuration,
             user: prompt,
             outputFormat: "stream-json",
@@ -271,9 +255,9 @@ struct ClaudeBackend: CompactingBackend {
         }
         let result = try await Subprocess.run(
             executable: executable,
-            args: arguments,
+            arguments: arguments,
             cwd: configuration.workingDirectory,
-            envExtra: configuration.environment,
+            environment: configuration.environment,
             stdin: "",
             onStdoutLine: lineHandler
         )
