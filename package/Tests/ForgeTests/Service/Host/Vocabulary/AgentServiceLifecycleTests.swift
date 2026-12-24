@@ -281,6 +281,31 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("boot,one,two"))
     }
     
+    @Test("a handler that sends no turn leaves a conversation that is gone to start over at the invoke's first turn")
+    func handlerWithoutATurnLeavesALostConversationToStartOver() async throws {
+        // Given
+        let backend = TranscriptBackend()
+        let sut = Self.agent(backend, try temporary.make("gone-turnless"))
+        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
+        let events = OrderedCollector<String>()
+        
+        _ = try await sut.withSession(settings, lifecycle: AgentSessionLifecycle()) { .string(try await sut.send(prompt: "zero")) }
+        backend.forgetAll()
+        
+        // When
+        let reply = try await sut.withSession(
+            settings,
+            lifecycle: AgentSessionLifecycle(onContextStart: { events.append("context") })
+        ) {
+            .string(try await sut.send(prompt: "one"))
+        }
+        
+        // Then
+        #expect(reply == .string("one"))
+        // The new conversation holds none of the context built for the one that was gone.
+        #expect(events.elements == ["context", "context"])
+    }
+    
     @Test("a handler that ran stays on record when the turn after it fails")
     func finishedSetupStaysOnRecordWhenTheTurnFails() async throws {
         // Given

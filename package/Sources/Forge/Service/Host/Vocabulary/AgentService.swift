@@ -467,14 +467,14 @@ struct AgentService: AgentServing {
         guard result.isCompacted else {
             session.contextTokens = result.contextTokens ?? session.contextTokens
 
-            try await keep(session) { record in record.turns += 1 }
+            try await keep(session, isConfirmed: true) { record in record.turns += 1 }
 
             return result
         }
 
         await compacted(session, by: result, reason: .turn)
 
-        try await keep(session) { record in
+        try await keep(session, isConfirmed: true) { record in
             record.turns += 1
             record.compactions += 1
         }
@@ -513,9 +513,9 @@ struct AgentService: AgentServing {
 
         // Handlers whose turns finished are on record before the turn they ran
         // for; ones that sent none have no conversation to keep yet.
-        guard ran, case let .record(record, _, _) = session.keeping, record.turns > 0 else { return }
+        guard ran, case let .record(record, _, isConfirmed) = session.keeping, record.turns > 0 else { return }
 
-        try await keep(session) { _ in }
+        try await keep(session, isConfirmed: isConfirmed) { _ in }
     }
 
     // An invoke that takes up a kept conversation past its sizes compacts it
@@ -566,7 +566,7 @@ struct AgentService: AgentServing {
 
         await compacted(session, by: result, reason: reason)
 
-        try await keep(session) { record in record.compactions += 1 }
+        try await keep(session, isConfirmed: true) { record in record.compactions += 1 }
     }
 
     // Forge's own compaction. The size the summarizing turn measured is the
@@ -652,8 +652,13 @@ struct AgentService: AgentServing {
     }
 
     // The record follows the session, so a daemon that stops mid-invoke leaves
-    // the session where its last finished turn left it.
-    private func keep(_ session: AgentSession, change: (inout SessionRecord) -> Void) async throws {
+    // the session where its last finished turn left it. `isConfirmed` is
+    // whether what is kept went through the session's handle.
+    private func keep(
+        _ session: AgentSession,
+        isConfirmed: Bool,
+        change: (inout SessionRecord) -> Void
+    ) async throws {
         guard case .record(var record, let name, _) = session.keeping else { return }
 
         record.handle = try session.backend.record(of: session.handle)
@@ -663,7 +668,7 @@ struct AgentService: AgentServing {
         record.due = session.due.union([session.running].compactMap { event in event })
         record.summary = session.summary
         change(&record)
-        session.keeping = .record(record, name: name, isConfirmed: true)
+        session.keeping = .record(record, name: name, isConfirmed: isConfirmed)
 
         try await sessions.write(record, for: name)
     }
