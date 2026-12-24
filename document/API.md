@@ -82,7 +82,7 @@ directories and logs default under `instanceHome`. The state dir is
 instance-owned (`<instanceHome>/state`) and not configurable, like the socket.
 
 Every value the file writes is read or refused. A key outside the table below,
-or a value of another type than its key takes, fails `serve` and
+a value of another type than its key takes, or an empty path, fails `serve` and
 `service reload` with a `ConfigError` that names the table, e.g.
 `config [directory]: unknown key 'root'; known keys: policy, working`. A
 provider's keys besides `kind` are its settings, string values, and a setting
@@ -1278,7 +1278,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 
 | Type | Meaning |
 |------|---------|
-| `ConfigError` | the `--config` file is not there, or `config.toml` is not TOML, has a key the loader does not read, or a value of another type than its key takes (`service.reload`; `serve` exits with it). Fix the file; a retry meets the same refusal |
+| `ConfigError` | the `--config` file is not there, or `config.toml` is not TOML, has a key the loader does not read, a value of another type than its key takes, or an empty path (`service.reload`; `serve` exits with it). Fix the file; a retry meets the same refusal |
 | `BackendTimeout` | a backend call exceeded its timeout; a retry candidate |
 | `BackendNonzeroExit` | a backend exited non-zero (also carries `exit_code`, `stderr`, `stdout`); a `catch` reads it as `nonzero_exit` |
 | `BackendUnavailable` | a backend could not be reached (e.g. an OpenAI-compatible endpoint refused or errored) |
