@@ -247,6 +247,31 @@ struct WorkflowSchedulerLedgerTests {
         #expect(error.contains("fire-ledger") && error.contains("re-fire"), "a ledger that exists but cannot be read must surface (the buggy version is silent)")
     }
 
+    @Test("A repeating schedule that never fired counts from its creation, however often the daemon restarts")
+    func firstFireCountsFromCreation() async throws {
+        // Given
+        let marker = try fixture.marker("created")
+        let workflow = fixture.markerWorkflow(path: "wfcreated.yaml", marker: marker, tag: "x", sleep: 0)
+        let sut = try await fixture.scheduler(
+            workflows: [workflow],
+            scheduleYAML: ["overdue": "workflow: wfcreated.yaml\nevery: 1h\n", "early": "workflow: wfcreated.yaml\nevery: 1d\n"]
+        )
+
+        for id in ["overdue", "early"] {
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date().addingTimeInterval(-5_400)],
+                ofItemAtPath: fixture.temporary.url.appendingPathComponent("schedule/\(id).yaml").path
+            )
+        }
+
+        // When
+        await sut.tickOnce()
+        try await Task.sleep(for: .milliseconds(400))
+
+        // Then
+        #expect(fixture.read(marker) == "x")
+    }
+
     @Test("A fast-forwarded anchor survives restart")
     func fastForwardAnchorIsDurable() async throws {
         // Given

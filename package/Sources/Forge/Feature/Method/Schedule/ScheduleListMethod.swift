@@ -20,7 +20,6 @@ struct ScheduleListMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        let now = Date()
         let ledgerMap = await ledger.snapshot()
         let snapshot = await store.reload()
 
@@ -29,7 +28,7 @@ struct ScheduleListMethod: Sendable {
         let summary: [JSONValue] = try snapshot.entries.map { entry in
             let schedule = entry.schedule
             let record = ledgerMap[schedule.id]
-            let next = schedule.trigger.nextFire(after: record?.attemptedSlot, now: now)
+            let next = schedule.trigger.nextFire(after: record?.attemptedSlot, created: entry.mtime)
             var row: [String: JSONValue] = [
                 "id":          .string(schedule.id),
                 "workflow":    .string(schedule.workflow),

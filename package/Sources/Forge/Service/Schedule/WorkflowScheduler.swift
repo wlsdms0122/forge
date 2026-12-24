@@ -99,7 +99,7 @@ actor WorkflowScheduler {
                 seenTrigger[schedule.id] = schedule.trigger
                 nextFire[schedule.id] = schedule.trigger.nextFire(
                     after: ledgerMap[schedule.id]?.attemptedSlot,
-                    now: now
+                    created: entry.mtime
                 )
             }
             

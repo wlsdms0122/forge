@@ -335,6 +335,9 @@ so the caller never computes wall-clock time itself and a reload never slides
 the fire time.
 
 Repeating triggers (`--every`/`--at`) fire until the schedule is deleted.
+Their first slot counts from the schedule's creation, the modification time
+of its file, and each later one from the slot before it. Slots that pass
+while the daemon is down fire once, together, when it is back.
 One-shot triggers (`--once`/`--after`) fire exactly once, and the daemon removes a spent one
 once it has fired, unless that fire was denied: a denied one-shot stays listed
 until it is deleted. Fire-state lives in a daemon-owned ledger

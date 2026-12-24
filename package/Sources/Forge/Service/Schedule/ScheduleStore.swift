@@ -12,6 +12,8 @@ actor ScheduleStore {
     struct Entry: Sendable {
         // MARK: - Property
         let schedule: Schedule
+        // When the schedule was created: `create` writes its file, and the
+        // daemon writes it no more.
         let mtime: Date
         let path: URL
         let source: String

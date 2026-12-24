@@ -64,16 +64,16 @@ struct TriggerTests {
     func nextFireAnchorsOnLastFired() {
         // Given
         let every = Trigger.every(Interval(seconds: 3600))
-        let now = Date(timeIntervalSince1970: 1_000_000)
+        let created = Date(timeIntervalSince1970: 980_000)
         let last = Date(timeIntervalSince1970: 990_000)
 
         // Then
-        #expect(every.nextFire(after: last, now: now) == last.addingTimeInterval(3600))
-        #expect(every.nextFire(after: nil, now: now) == now.addingTimeInterval(3600))
+        #expect(every.nextFire(after: last, created: created) == last.addingTimeInterval(3600))
+        #expect(every.nextFire(after: nil, created: created) == created.addingTimeInterval(3600))
         let fireAt = Date(timeIntervalSince1970: 500_000)
         let once = Trigger.once(fireAt: fireAt, timezone: seoul)
-        #expect(once.nextFire(after: fireAt, now: now) == nil)
-        #expect(once.nextFire(after: nil, now: now) == fireAt)
+        #expect(once.nextFire(after: fireAt, created: created) == nil)
+        #expect(once.nextFire(after: nil, created: created) == fireAt)
     }
     
     // MARK: - every
@@ -85,7 +85,7 @@ struct TriggerTests {
 
         // Then
         #expect(result.advance(after: moment) == moment.addingTimeInterval(3600))
-        #expect(result.firstFire(now: moment) == moment.addingTimeInterval(3600))
+        #expect(result.firstFire(created: moment) == moment.addingTimeInterval(3600))
     }
     
     // MARK: - once
@@ -108,7 +108,7 @@ struct TriggerTests {
         let result = Trigger.once(fireAt: past, timezone: seoul)
 
         // Then
-        #expect(result.firstFire(now: Date()) == past)
+        #expect(result.firstFire(created: Date()) == past)
         #expect(result.isOneShot)
     }
     
