@@ -295,16 +295,31 @@ struct WorkflowDispatchTests {
                 rootID: "trace-xyz",
                 nodeID: "span-1",
                 correlator: "corr-1",
-                parameters: nil
+                parameters: ["who": "parent"]
         ))
         let token = authority.mint(TokenClaims(principal: "cli:parent", runID: "wf-parent"))
+        let own: [String: JSONValue] = [
+            "path": "echo.yaml",
+            "root": ["root_id": "forged", "parent_id": "forged"],
+            "correlator": "forged",
+            "origin": ["kind": "forged"],
+            "parameters": ["who": "forged"]
+        ]
 
         // When
+        let prepared = try await method.prepare(request(own), claims: try #require(authority.verify(token)))
         let result = try await method.handle(request(["token": .string(token), "path": "echo.yaml"]), claims: try #require(authority.verify(token)))
 
         // Then
         #expect(result["status"]?.stringValue == "ok")
         #expect(result["path"]?.stringValue == "echo.yaml")
+        #expect(prepared.rootID == "trace-xyz")
+        #expect(prepared.parentNodeID == "span-1")
+        #expect(prepared.parentRunID == "wf-parent")
+        #expect(prepared.correlator == "corr-1")
+        #expect(prepared.parameters == ["who": "parent"])
+        #expect(prepared.origin.kind == "workflow")
+        #expect(prepared.origin.id == "wf-parent")
     }
 
     @Test("A token of a finished run is rejected")
