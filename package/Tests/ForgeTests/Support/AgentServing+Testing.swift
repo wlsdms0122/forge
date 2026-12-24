@@ -19,8 +19,13 @@ extension AgentServing {
     }
 
     // A turn outside any pool of step slots.
-    func send(prompt: String) async throws -> String {
-        try await send(prompt: prompt, slots: FreeStepSlot())
+    func send(prompt: String, attachments: [Attachment] = []) async throws -> String {
+        try await send(prompt: prompt, attachments: attachments, slots: FreeStepSlot())
+    }
+
+    // A turn that goes with no file.
+    func send(prompt: String, slots: any StepSlotProviding) async throws -> String {
+        try await send(prompt: prompt, attachments: [], slots: slots)
     }
 
     // A compaction outside any pool of step slots.

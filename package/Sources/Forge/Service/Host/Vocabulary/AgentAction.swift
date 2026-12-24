@@ -12,9 +12,18 @@ import Warp
 struct AgentAction: ForgeAction {
     enum Parameters: Int, ParameterSet {
         case prompt
+        case attachments
 
         // MARK: - Property
-        var declared: Parameter { Parameter(name: "prompt", type: .string) }
+        var declared: Parameter {
+            switch self {
+            case .prompt:
+                Parameter(name: "prompt", type: .string)
+
+            case .attachments:
+                Parameter(name: "attachments", type: .array(.string))
+            }
+        }
 
         // MARK: - Initializer
         // MARK: - Public
@@ -33,8 +42,23 @@ struct AgentAction: ForgeAction {
     // MARK: - Public
     func act(_ invocation: Invocation<Self>, in environment: ForgeEnvironment) async throws -> Warp.Value {
         let prompt = ValueBridge.text(invocation[.prompt])
+        var attachments: [Attachment] = []
 
-        return .string(try await environment.capabilities.agent.send(prompt: prompt, slots: environment))
+        if case let .array(paths) = invocation[.attachments] {
+            for path in paths.map(ValueBridge.text) {
+                attachments.append(
+                    Attachment(path: path, data: try await environment.capabilities.resources.data(path))
+                )
+            }
+        }
+
+        return .string(
+            try await environment.capabilities.agent.send(
+                prompt: prompt,
+                attachments: attachments,
+                slots: environment
+            )
+        )
     }
 
     // MARK: - Private

@@ -33,6 +33,12 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
             "cwd": invocation.agent.workingDirectory as Any? ?? NSNull()
         ]
         
+        if !invocation.attachments.isEmpty {
+            payload["attachments"] = invocation.attachments.map { attachment -> [String: Any] in
+                ["path": attachment.path, "kind": attachment.kind.rawValue, "size": attachment.data.count]
+            }
+        }
+        
         for (key, value) in Self.forgeContext() { payload[key] = value }
         
         await log.append(

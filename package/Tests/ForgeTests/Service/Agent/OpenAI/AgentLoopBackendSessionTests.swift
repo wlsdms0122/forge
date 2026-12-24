@@ -70,7 +70,7 @@ struct AgentLoopBackendSessionTests {
         )
         
         // Then
-        #expect(await transport.lastMessages.map(\.content) == ["one", "answer", "summarize"])
+        #expect(await transport.lastMessages.map(\.content.plainText) == ["one", "answer", "summarize"])
         #expect(session.messages == messages)
     }
     

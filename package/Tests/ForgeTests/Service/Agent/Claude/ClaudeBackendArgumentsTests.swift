@@ -66,9 +66,10 @@ struct ClaudeBackendArgumentsTests {
         // When
         let first = arguments(configuration, session: ["--session-id", "S"], extra: ["--verbose", "--settings", "{}"])
         let later = arguments(configuration, session: ["--resume", "S"])
+        let attached = arguments(configuration, user: nil, session: ["--resume", "S"])
         
         // Then
-        let sut = Set((first + later).filter { argument in argument.hasPrefix("-") })
+        let sut = Set((first + later + attached).filter { argument in argument.hasPrefix("-") })
         
         #expect(sut == ClaudeBackend.ownOptions.union(["--verbose"]))
     }
@@ -107,12 +108,13 @@ struct ClaudeBackendArgumentsTests {
     
     private func arguments(
         _ configuration: ClaudeAgentConfiguration,
+        user: String? = "do work",
         session: [String],
         extra: [String] = []
     ) -> [String] {
         ClaudeBackend.buildArguments(
             configuration: configuration,
-            user: "do work",
+            user: user,
             outputFormat: "json",
             session: session,
             extra: extra

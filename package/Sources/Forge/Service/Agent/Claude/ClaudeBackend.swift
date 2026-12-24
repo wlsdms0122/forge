@@ -12,7 +12,7 @@ struct ClaudeBackend: CompactingBackend {
     /// The options this backend writes itself, for the prompt, the model, the
     /// output it reads, the conversation and the hooks.
     static let ownOptions: Set<String> = [
-        "-p", "--print", "--model", "--output-format", "--session-id", "--resume", "--settings"
+        "-p", "--print", "--model", "--input-format", "--output-format", "--session-id", "--resume", "--settings"
     ]
     
     /// What claude writes to stderr when `--resume` names a conversation it does not have.
@@ -66,14 +66,17 @@ struct ClaudeBackend: CompactingBackend {
         return String(detail.prefix(300))
     }
     
+    /// Without a `user` claude reads the prompt from its `stream-json` input.
     static func buildArguments(
         configuration: ClaudeAgentConfiguration,
-        user: String,
+        user: String?,
         outputFormat: String,
         session: [String] = [],
         extra: [String]
     ) -> [String] {
-        var arguments: [String] = ["--print", "-p", user]
+        var arguments: [String] = ["--print"]
+        
+        arguments += user.map { user in ["-p", user] } ?? ["--input-format", "stream-json"]
         
         if let model = configuration.model { arguments += ["--model", model] }
         
@@ -89,6 +92,8 @@ struct ClaudeBackend: CompactingBackend {
     
     func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
     
+    func validate(_ attachments: [Attachment]) throws { try BackendKind.claudeCLI.validate(attachments) }
+    
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
         let native = try translator.translate(invocation.agent)
         let claudeSession = invocation.session as? ClaudeSession
@@ -98,7 +103,7 @@ struct ClaudeBackend: CompactingBackend {
         try Task.checkCancellation()
         
         let output = try await run(
-            invocation.prompt,
+            ClaudeUserMessage(prompt: invocation.prompt, attachments: invocation.attachments),
             in: claudeSession,
             configuration: native,
             toolCalls: invocation.toolCalls
@@ -196,13 +201,13 @@ struct ClaudeBackend: CompactingBackend {
     /// A turn outside a session runs in a conversation of its own. Its tools
     /// run between Forge's hooks where someone observes them.
     private func run(
-        _ prompt: String,
+        _ message: ClaudeUserMessage,
         in session: ClaudeSession?,
         configuration: ClaudeAgentConfiguration,
         toolCalls: (any ToolCallObserving)?
     ) async throws -> (parsed: StreamParseResult, stdoutLength: Int) {
         guard let toolCalls, let hooks else {
-            return try await run(prompt, in: session, configuration: configuration, settings: nil, toolCalls: nil)
+            return try await run(message, in: session, configuration: configuration, settings: nil, toolCalls: nil)
         }
         
         let hook = hooks.register { payload in await ClaudeToolHook(toolCalls: toolCalls).answer(payload) }
@@ -210,7 +215,7 @@ struct ClaudeBackend: CompactingBackend {
         defer { hooks.remove(hook) }
         
         return try await run(
-            prompt,
+            message,
             in: session,
             configuration: configuration,
             settings: try ClaudeToolHook.settings(command: hooks.command(of: hook)),
@@ -219,7 +224,7 @@ struct ClaudeBackend: CompactingBackend {
     }
     
     private func run(
-        _ prompt: String,
+        _ message: ClaudeUserMessage,
         in session: ClaudeSession?,
         configuration: ClaudeAgentConfiguration,
         settings: String?,
@@ -228,9 +233,11 @@ struct ClaudeBackend: CompactingBackend {
         let sessionID = session?.sessionID ?? UUID().uuidString
         let index = session?.turnIndex ?? 0
         let established = session?.established ?? false
+        // An argument holds text alone, so a prompt with attachments goes by stdin.
+        let input = message.attachments.isEmpty ? nil : try message.line()
         let arguments = Self.buildArguments(
             configuration: configuration,
-            user: prompt,
+            user: input == nil ? message.prompt : nil,
             outputFormat: "stream-json",
             session: established ? ["--resume", sessionID] : ["--session-id", sessionID],
             extra: ["--verbose"] + (settings.map { settings in ["--settings", settings] } ?? [])
@@ -258,7 +265,7 @@ struct ClaudeBackend: CompactingBackend {
             arguments: arguments,
             cwd: configuration.workingDirectory,
             environment: configuration.environment,
-            stdin: "",
+            stdin: input ?? "",
             onStdoutLine: lineHandler
         )
         

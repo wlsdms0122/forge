@@ -23,6 +23,10 @@ struct ResourceReader: ResourceReading {
         try await workingDirectory.read(path)
     }
 
+    func data(_ path: String) async throws -> Data {
+        try await workingDirectory.data(path)
+    }
+
     // A located file must exist: a path is a promise the caller will act on
     // (usually exec), and a dangling one fails here, at the resource seam,
     // not as a confusing spawn error downstream.

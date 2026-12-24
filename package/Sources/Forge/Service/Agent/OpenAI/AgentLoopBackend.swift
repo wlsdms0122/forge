@@ -99,6 +99,8 @@ struct AgentLoopBackend: Backend {
     
     func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
     
+    func validate(_ attachments: [Attachment]) throws { try BackendKind.openAICompatible.validate(attachments) }
+    
     func openSession() -> any BackendSession {
         AgentLoopSession()
     }
@@ -135,7 +137,12 @@ struct AgentLoopBackend: Backend {
         let session = invocation.isSummaryRequest
             ? AgentLoopSession(messages: conversation.messages)
             : conversation
-        session.messages.append(ChatMessage(role: .user, content: invocation.prompt))
+        session.messages.append(
+            ChatMessage(
+                role: .user,
+                content: ChatContent(invocation.prompt, attachments: invocation.attachments)
+            )
+        )
         
         var toolEvents: [ToolEvent] = []
         var callIDs: Set<String> = []

@@ -148,9 +148,24 @@ The two are the backend's hooks, and a handler of one runs apart from the sessio
 
 ### `Forge.agent`
 
-`agent(prompt: String) -> String`, failing `nonzero_exit`.
+`agent(prompt: String, attachments: Array<String>) -> String`, failing `nonzero_exit`. `attachments` defaults to an empty array.
 
 One prompt turn in the session the enclosing `invoke` opened, holding a step slot. The value is the turn's last answer: a `claude` turn that answers while work it left in the background runs answers again once that is over. Outside a session it is refused. A piece of a fan-out speaks to no session it did not open. A turn its backend refuses (a nonzero exit of the agent's CLI, an HTTP error below 500) fails with `nonzero_exit`, whose details are `exit_code`, `stderr` and `stdout`.
+
+`attachments` are the files the prompt goes with, each named as a resource is: by an absolute path, or by one under the working directory. Forge reads them once, as the step begins, and hands the backend what they hold, so the agent needs no permission to read them. What a file is Forge tells from its first bytes and not from its name. A file that is not there fails the step with `ResourceError`, and one of a kind the backend does not take with `BackendAttachmentUnsupported`, before any handler of the turn is called.
+
+| | `claude-cli` | `codex-cli` | `openai-compat` |
+|---|---|---|---|
+| PNG, JPEG, GIF, WebP | yes | yes | yes, where the model reads images |
+| TIFF | yes | yes | no |
+| HEIC, BMP, PDF | yes | no | no |
+
+A file of text is no attachment: `resource` reads it into the prompt. What comes of a file of a kind the backend takes that it or its model cannot read is the backend's. The handlers of the turn's events are handed the prompt alone. `codex` takes a file by its path, so Forge writes what it read to a file of its own for the turn, and the model is told that path. A summary Forge's compaction makes is text, so the attachments before it are not in the conversation it opens. An OpenAI-compatible backend keeps the conversation in the session's record, its attachments with it, and sends them again and writes them again every turn, so without a `context_limit` such a session keeps growing.
+
+```yaml
+- let: seen
+  value: { call: { procedure: agent, arguments: { prompt: What is wrong in this screen?, attachments: [shot/login.png] } } }
+```
 
 ### `Forge.compact`
 

@@ -50,7 +50,7 @@ struct OpenAICompatibleTransport: ChatTransport {
     static func serializeMessage(_ message: ChatMessage) -> [String: Any] {
         var object: [String: Any] = [
             "role": message.role.rawValue,
-            "content": message.content
+            "content": serializeContent(message.content)
         ]
         
         if !message.toolCalls.isEmpty {
@@ -71,6 +71,24 @@ struct OpenAICompatibleTransport: ChatTransport {
         }
         
         return object
+    }
+    
+    static func serializeContent(_ content: ChatContent) -> Any {
+        switch content {
+        case let .text(text):
+            return text
+        
+        case let .parts(parts):
+            return parts.map { part -> [String: Any] in
+                switch part {
+                case let .text(text):
+                    ["type": "text", "text": text]
+                
+                case let .imageURL(url):
+                    ["type": "image_url", "image_url": ["url": url]]
+                }
+            }
+        }
     }
     
     static func serializeTool(_ tool: ToolSpec) -> [String: Any] {

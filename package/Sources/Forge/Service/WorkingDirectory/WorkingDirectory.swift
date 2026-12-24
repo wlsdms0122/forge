@@ -50,6 +50,17 @@ actor WorkingDirectory {
         try text(of: resolve(path), at: path)
     }
 
+    // What the file `read` reads holds, whether or not it is text.
+    func data(_ path: String) throws -> Data {
+        let url = try resolve(path)
+
+        do {
+            return try Data(contentsOf: url)
+        } catch {
+            throw ResourceError("resource read failed (\(path)): \(error)")
+        }
+    }
+
     // A file the directory hands out as its own: named relative to it, no
     // hidden part, and not led out of it by a link.
     func readInside(_ path: String) throws -> String {

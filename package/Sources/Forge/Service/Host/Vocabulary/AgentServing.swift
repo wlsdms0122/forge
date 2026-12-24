@@ -21,10 +21,15 @@ protocol AgentServing: Sendable {
         body: @Sendable () async throws -> Warp.Value
     ) async throws -> Warp.Value
 
-    // One turn of the current session. Each agent process the turn runs holds
-    // a step slot of `slots`; a handler the turn calls for runs holding none,
-    // since its own steps take theirs.
-    func send(prompt: String, slots: any StepSlotProviding) async throws -> String
+    // One turn of the current session. An attachment its backend does not take
+    // refuses it before anything of the turn runs. Each agent process the turn
+    // runs holds a step slot of `slots`; a handler the turn calls for runs
+    // holding none, since its own steps take theirs.
+    func send(
+        prompt: String,
+        attachments: [Attachment],
+        slots: any StepSlotProviding
+    ) async throws -> String
 
     // Compacts the current session's conversation, holding a step slot of
     // `slots`, and answers whether there was a conversation to compact.
