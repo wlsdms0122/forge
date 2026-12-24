@@ -20,14 +20,16 @@ enum SubprocessEnv {
         return environment
     }
     
-    static func forgeBinEnv() -> [String: String] {
+    // The binary's own variables, its folder put first on the given PATH.
+    static func forgeBinEnv(
+        path: String? = ProcessInfo.processInfo.environment["PATH"]
+    ) -> [String: String] {
         let executable = executablePath()
         var environment: [String: String] = ["FORGE_BIN": executable]
         let directory = (executable as NSString).deletingLastPathComponent
         
         if !directory.isEmpty {
-            let parent = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
-            environment["PATH"] = "\(directory):\(parent)"
+            environment["PATH"] = "\(directory):\(path ?? "/usr/bin:/bin")"
         }
         
         return environment

@@ -112,7 +112,7 @@ effective config + every key's source (`toml`/`env`/`default`).
 
 | Var | Meaning |
 |-----|---------|
-| `FORGE_BIN` | path to the `forge` binary: set by the daemon for its shell, agent and service subprocesses, with the binary's directory put first on their `PATH`; read by consumers to find the binary |
+| `FORGE_BIN` | path to the `forge` binary: set by the daemon for its shell, agent and service subprocesses, with the binary's directory put first on their `PATH`, except that a `PATH` in the `env` of a `shell` or an `invoke` stands as it is written; read by consumers to find the binary |
 | `FORGE_INSTANCE` | instance name when `--instance` is omitted; selects the daemon socket |
 | `FORGE_SOCKET` | exact socket path; overrides instance. Injected into spawned subprocesses |
 | `FORGE_STATE` | daemon state dir injected into subprocesses for `$FORGE_STATE/scratch/…` artifacts (not socket discovery) |

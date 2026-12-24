@@ -99,6 +99,29 @@ final class ServiceSupervisorTests {
         }
     }
     
+    @Test("The PATH a service declares stays, behind the folder of the forge binary")
+    func declaredPathStaysBehindTheBinary() async throws {
+        // Given
+        let written = temporaryDirectory.appendingPathComponent("path")
+        let supervisor = makeSupervisor([
+            ServiceConfig(
+                name: "svc",
+                command: ["/bin/sh", "-c", "printf '%s\\n' \"$PATH\" > '\(written.path)'; sleep 60"],
+                environment: ["PATH": "/declared:/usr/bin:/bin"],
+                autoSpawn: false
+            )
+        ])
+
+        // When
+        _ = try await supervisor.run("svc")
+        let path = try await waitForLine(in: written)
+        _ = try await supervisor.shutdown("svc")
+
+        // Then
+        let binary = (SubprocessEnv.executablePath() as NSString).deletingLastPathComponent
+        #expect(path == "\(binary):/declared:/usr/bin:/bin")
+    }
+
     // MARK: - crash loop
     @Test("Repeated crashes transition to failed and stop restarting")
     func crashLoopTransitionsToFailed() async throws {
@@ -293,6 +316,23 @@ final class ServiceSupervisorTests {
             autoSpawn: autoSpawn)
     }
     
+    // The first line a service writes to the file, once it is whole.
+    private func waitForLine(in file: URL) async throws -> String {
+        let deadline = ContinuousClock.now + .seconds(5)
+
+        while ContinuousClock.now < deadline {
+            if let text = try? String(contentsOf: file, encoding: .utf8), let end = text.firstIndex(of: "\n") {
+                return String(text[..<end])
+            }
+
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        Issue.record("no line in \(file.lastPathComponent)")
+
+        return ""
+    }
+
     private func waitForState(_ supervisor: ServiceSupervisor, _ name: String,
         _ state: String, timeout: TimeInterval = 5) async throws {
         let deadline = Date().addingTimeInterval(timeout)

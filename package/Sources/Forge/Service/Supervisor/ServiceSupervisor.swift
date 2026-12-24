@@ -362,7 +362,7 @@ actor ServiceSupervisor {
             TokenClaims(principal: "service:\(spec.name)")
         )
         
-        for (key, value) in SubprocessEnv.forgeBinEnv() { environment[key] = value }
+        for (key, value) in SubprocessEnv.forgeBinEnv(path: environment["PATH"]) { environment[key] = value }
         
         process.environment = environment
         
