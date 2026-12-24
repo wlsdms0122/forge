@@ -159,28 +159,33 @@ enum Subprocess {
 
 extension Subprocess {
     static func escalateTerminate(_ process: Process) {
-        guard process.isRunning else { return }
-        
-        let pid = process.processIdentifier
-        Self.signalTree(pid: pid, sig: SIGTERM)
-        
+        guard process.isRunning, let target = Self.signalTarget(pid: process.processIdentifier) else { return }
+
+        kill(target, SIGTERM)
+
         Task {
             try? await Task.sleep(for: .seconds(terminationGraceSeconds))
-            
-            if process.isRunning { Self.signalTree(pid: pid, sig: SIGKILL) }
+
+            // The group outlives the process that led it, and is not found
+            // by that process's pid any more.
+            if target < 0 || process.isRunning { kill(target, SIGKILL) }
         }
     }
-    
+
     static func signalTree(pid: pid_t, sig: Int32) {
-        guard pid > 1 else { return }
-        
-        let childPgid = getpgid(pid)
-        
-        if childPgid > 1 && childPgid != getpgid(0) {
-            kill(-childPgid, sig)
-        } else {
-            kill(pid, sig)
-        }
+        guard let target = signalTarget(pid: pid) else { return }
+
+        kill(target, sig)
+    }
+
+    // What `kill` takes to reach a process and its descendants: its group,
+    // negated, or the process alone where it shares the daemon's group.
+    private static func signalTarget(pid: pid_t) -> pid_t? {
+        guard pid > 1 else { return nil }
+
+        let group = getpgid(pid)
+
+        return group > 1 && group != getpgid(0) ? -group : pid
     }
     
     static func shellEscapeForExec(
