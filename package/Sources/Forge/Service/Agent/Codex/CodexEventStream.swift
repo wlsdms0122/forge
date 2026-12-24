@@ -117,16 +117,23 @@ enum CodexEventStream {
         }
         
         // MARK: - Private
-        private static func isTool(_ type: String) -> Bool {
-            [
-                "command_execution", "file_change", "mcp_tool_call", "web_search",
-                "collab_tool_call", "dynamic_tool_call", "dynamicToolCall"
-            ]
-            .contains(type)
+        private static func isTool(_ type: String, item: [String: Any]) -> Bool {
+            switch type {
+            case "command_execution", "file_change", "mcp_tool_call", "web_search", "collab_tool_call",
+                "dynamic_tool_call", "dynamicToolCall", "tool_call":
+                return true
+            
+            case "sub_agent_activity":
+                // The others are calls that reached a subagent; this is one that ended by itself.
+                return item["kind"] as? String != "completed"
+            
+            default:
+                return false
+            }
         }
         
-        // The tool of `allowed` an item of this type goes under.
-        private static func kind(_ type: String) -> ToolKind? {
+        // The tool of `allowed` an item goes under.
+        private static func kind(_ type: String, item: [String: Any]) -> ToolKind? {
             switch type {
             case "command_execution":
                 return .command
@@ -140,8 +147,14 @@ enum CodexEventStream {
             case "web_search":
                 return .web
             
-            case "collab_tool_call":
+            case "collab_tool_call", "sub_agent_activity":
                 return .delegate
+            
+            case "tool_call" where item["tool"] as? String == "local_shell":
+                return .command
+            
+            case "tool_call" where item["tool"] as? String == "view_image":
+                return .filesRead
             
             default:
                 return nil
@@ -168,6 +181,9 @@ enum CodexEventStream {
             case "collab_tool_call":
                 return item["tool"] as? String ?? "Agent"
             
+            case "tool_call":
+                return item["tool"] as? String ?? type
+            
             case "dynamic_tool_call", "dynamicToolCall":
                 return item["tool"] as? String ?? item["name"] as? String ?? "dynamic_tool"
             
@@ -177,6 +193,9 @@ enum CodexEventStream {
         }
         
         private static func input(_ type: String, item: [String: Any]) -> String? {
+            // Codex tells of this call by its name alone.
+            guard type != "tool_call" else { return nil }
+            
             if type == "command_execution", let command = item["command"] as? String {
                 return Self.json(["command": command])
             }
@@ -264,7 +283,7 @@ enum CodexEventStream {
                 return nil
             }
             
-            guard Self.isTool(itemType) else { return nil }
+            guard Self.isTool(itemType, item: item) else { return nil }
             
             let identifier = item["id"] as? String ?? UUID().uuidString
             let index: Int
@@ -272,7 +291,7 @@ enum CodexEventStream {
             if let existing = indexByIdentifier[identifier] {
                 index = existing
             } else {
-                toolEvents.append(ToolEvent(id: identifier, startedAt: date, kind: Self.kind(itemType)))
+                toolEvents.append(ToolEvent(id: identifier, startedAt: date, kind: Self.kind(itemType, item: item)))
                 index = toolEvents.count - 1
                 indexByIdentifier[identifier] = index
             }

@@ -174,6 +174,42 @@ struct CodexEventStreamTests {
         #expect(sut.toolEvents.map(\.result) == [#"[{"title":"Swift"}]"#, "now"])
     }
     
+    @Test("a call codex tells of by its name alone is a call of the turn, without an input or a result")
+    func namedCallIsACallOfTheTurn() {
+        // Given
+        let raw = #"""
+        {"type":"item.started","item":{"id":"item_0","type":"tool_call","tool":"exec"}}
+        {"type":"item.completed","item":{"id":"item_0","type":"tool_call","tool":"exec"}}
+        {"type":"item.completed","item":{"id":"item_1","type":"tool_call","tool":"local_shell"}}
+        {"type":"item.completed","item":{"id":"item_2","type":"tool_call","tool":"view_image"}}
+        """#
+        
+        // When
+        let sut = CodexEventStream.parse(raw)
+        
+        // Then
+        #expect(sut.toolEvents.map(\.name) == ["exec", "local_shell", "view_image"])
+        #expect(sut.toolEvents.map(\.kind) == [nil, .command, .filesRead])
+        #expect(sut.toolEvents.allSatisfy { event in event.input == nil && event.result.isEmpty && !event.isError })
+    }
+    
+    @Test("a call that reaches a subagent is a delegate, and the end of a subagent is no call")
+    func subagentActivityIsADelegate() {
+        // Given
+        let raw = #"""
+        {"type":"item.completed","item":{"id":"item_0","type":"sub_agent_activity","kind":"interacted"}}
+        {"type":"item.completed","item":{"id":"item_1","type":"sub_agent_activity","kind":"interrupted"}}
+        {"type":"item.completed","item":{"id":"item_2","type":"sub_agent_activity","kind":"completed"}}
+        """#
+        
+        // When
+        let sut = CodexEventStream.parse(raw)
+        
+        // Then
+        #expect(sut.toolEvents.map(\.id) == ["item_0", "item_1"])
+        #expect(sut.toolEvents.map(\.kind) == [.delegate, .delegate])
+    }
+    
     @Test("a broken frame is counted as malformed")
     func invalidUTF8FrameIsMalformed() {
         // Given
