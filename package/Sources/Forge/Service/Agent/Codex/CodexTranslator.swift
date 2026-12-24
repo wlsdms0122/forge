@@ -9,6 +9,12 @@ import Foundation
 
 struct CodexTranslator: AgentTranslator {
     // MARK: - Property
+    /// The hooks' name for a command line.
+    private static let commandToolName = "Bash"
+    /// The tools codex runs no hook for, by the names its stream gives them.
+    private static let hooklessToolNames: Set<String> = ["exec", "wait", "write_stdin", "tool_search"]
+    private static let searchToolName = "WebSearch"
+    
     private let permissions: PermissionTable<[String]>
     
     // MARK: - Initializer
@@ -17,6 +23,31 @@ struct CodexTranslator: AgentTranslator {
     }
     
     // MARK: - Public
+    /// One call of one of codex's tools, as its hooks tell of it.
+    static func toolUse(id: String, name: String, input: JSONValue) -> ToolUse {
+        ToolUse(
+            id: id,
+            name: name,
+            input: input,
+            command: name == commandToolName ? input["command"]?.stringValue : nil
+        )
+    }
+    
+    /// Whether codex runs its hooks for the call an event of its stream tells
+    /// of. The tools without one are told by their name alone, but for a
+    /// search: a `wait` with an input is the one on a subagent.
+    static func hasHook(_ event: ToolEvent) -> Bool {
+        guard let name = event.name else { return false }
+        
+        return event.input == nil ? !hooklessToolNames.contains(name) : name != searchToolName
+    }
+    
+    static func tomlString(_ value: String) -> String {
+        "\"" + value
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+    
     func translate(_ agent: Agent) throws -> CodexAgentConfiguration {
         let environmentNames = Set(
             ["PATH", "HOME", "TMPDIR", "LANG", "TERM", "FORGE_*"] + agent.environment.keys
@@ -51,9 +82,4 @@ struct CodexTranslator: AgentTranslator {
     }
     
     // MARK: - Private
-    private static func tomlString(_ value: String) -> String {
-        "\"" + value
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"") + "\""
-    }
 }

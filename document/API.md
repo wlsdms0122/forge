@@ -106,6 +106,8 @@ A table of a shipped name replaces the kinds it writes and leaves the others. `f
 
 An option Forge writes itself is refused with a `ConfigError` that names the permission, the kind and the option: for `claude-cli` `-p`, `--print`, `--model`, `--output-format`, `--session-id`, `--resume` and `--settings`, and for `codex-cli` `--model`, `--json` and a config key under `hooks` or `shell_environment_policy`. Another spelling the CLI takes for one of them is not looked for.
 
+Where an `invoke` on a `codex-cli` backend brings a `tool_start` or a `tool_end` handler, Forge first asks `codex app-server`, with the permission's arguments, whether it would run the hooks. `app-server` takes `-c`, `--enable`, `--disable`, `--sandbox` and `--dangerously-bypass-approvals-and-sandbox`, and refuses options of `codex exec` alone, such as `--profile`, `--ephemeral`, `--ignore-user-config` and `--ignore-rules`. A turn under a permission that holds one of those, or `--cd`, whose folder `app-server` does not follow, fails with `BackendHookUnsupported`. Without a tool handler nothing is asked, and any option of `codex exec` may stand.
+
 The daemon uses the permissions it read as it started; `service reload` leaves them as they are.
 
 ### Environment variables
@@ -927,6 +929,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |
 | `BackendSessionLost` | a backend no longer has the conversation a session names. An `invoke` does not surface it: taking up a kept session, the name starts a new conversation and the daemon logs `session.lost`; later in the body the turn fails with the backend's `BackendNonzeroExit` |
 | `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |
+| `BackendHookUnsupported` | an `invoke` brings a tool handler its backend's hooks do not carry: `codex` would not run Forge's hooks under the turn's settings, or a `tool_start` returned `allow` to a `codex` call; the message says which |
 | `AgentSessionMissing` | an `agent` step ran outside an `invoke`, where no agent session is open; fix the workflow |
 | `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file |
 | `ServiceFailed` | the service handling a `service.send` or a `send` step answered with an error, whose message this is, or with what is not an object; a `catch` reads it as `service_failed` |

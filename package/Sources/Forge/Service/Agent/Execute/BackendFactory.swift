@@ -31,7 +31,8 @@ enum BackendFactory {
                 executable: executable,
                 translator: CodexTranslator(
                     permissions: table(of: permissions, for: .codexCLI) { permission in permission.words[.codexCLI] }
-                )
+                ),
+                hooks: hooks
             )
         
         case let .openAICompatible(endpoint, apiKey):

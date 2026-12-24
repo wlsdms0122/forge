@@ -17,11 +17,19 @@ struct CodexBackend: Backend {
     
     let executable: String
     let translator: CodexTranslator
+    /// Where the hooks of the processes this backend starts come back to; nil
+    /// where its turns run without hooks.
+    let hooks: BackendHookRelay?
     
     // MARK: - Initializer
-    init(executable: String = "codex", translator: CodexTranslator = CodexTranslator()) {
+    init(
+        executable: String = "codex",
+        translator: CodexTranslator = CodexTranslator(),
+        hooks: BackendHookRelay? = nil
+    ) {
         self.executable = executable
         self.translator = translator
+        self.hooks = hooks
     }
     
     // MARK: - Public
@@ -123,20 +131,56 @@ struct CodexBackend: Backend {
     
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
         let native = try translator.translate(invocation.agent)
-        let session = invocation.session as? CodexSession
-        let baseIndex = session?.turnIndex ?? 0
         // The turn that writes a summary is the wait a compaction costs.
         let agentArguments = translator.agentArguments(configuration: native)
             + (invocation.isSummaryRequest ? ["-c", "model_reasoning_effort=\"low\""] : [])
+        
+        try Task.checkCancellation()
+        
+        guard let toolCalls = invocation.toolCalls, let hooks else {
+            return try await run(invocation, configuration: native, agentArguments: agentArguments)
+        }
+        
+        let terminator = SubprocessTerminator()
+        let hook = CodexToolHook(toolCalls: toolCalls, terminator: terminator)
+        let name = hooks.register { payload in await hook.answer(payload) }
+        
+        defer { hooks.remove(name) }
+        
+        let hookArguments = try await CodexHookInquiry(
+            executable: executable,
+            configuration: native,
+            agentArguments: agentArguments
+        )
+        .arguments(running: hooks.command(of: name))
+        
+        return try await run(
+            invocation,
+            configuration: native,
+            agentArguments: agentArguments + hookArguments,
+            hook: hook,
+            terminator: terminator
+        )
+    }
+    
+    // MARK: - Private
+    /// One codex process over the session's thread, its tools between the hook
+    /// where there is one.
+    private func run(
+        _ invocation: AgentInvocation,
+        configuration native: CodexAgentConfiguration,
+        agentArguments: [String],
+        hook: CodexToolHook? = nil,
+        terminator: SubprocessTerminator? = nil
+    ) async throws -> BackendResponse {
+        let session = invocation.session as? CodexSession
+        let baseIndex = session?.turnIndex ?? 0
         let resumed = session?.threadIdentifier
         let arguments = Self.arguments(agentArguments: agentArguments, resume: resumed)
         let modelLabel = invocation.agent.model?.displayName
         let eventLogContext = AgentEventLogContext.current
         let reader = CodexEventStream.Reader()
         let started = ContinuousClock.now
-        
-        try Task.checkCancellation()
-        
         let result: SubprocessResult
         
         do {
@@ -146,11 +190,14 @@ struct CodexBackend: Backend {
                 cwd: native.workingDirectory,
                 envExtra: native.environment,
                 stdin: invocation.prompt,
+                terminator: terminator,
                 onStdoutLine: { frame, at in reader.feed(frame: frame, at: at) }
             )
         } catch {
+            let toolEvents = reader.snapshot().toolEvents
+            
             _ = await Self.logTools(
-                reader.snapshot().toolEvents,
+                hook?.finish(toolEvents) ?? toolEvents,
                 invocation: invocation,
                 model: modelLabel,
                 turn: baseIndex,
@@ -170,7 +217,7 @@ struct CodexBackend: Backend {
         
         let parsed = streamed
         let observedToolEvents = await Self.logTools(
-            parsed.toolEvents,
+            hook?.finish(parsed.toolEvents) ?? parsed.toolEvents,
             invocation: invocation,
             model: modelLabel,
             turn: baseIndex,
@@ -178,6 +225,9 @@ struct CodexBackend: Backend {
         )
         
         try Task.checkCancellation()
+        
+        // The process ended for it, whatever it made of that.
+        if let failure = await hook?.failure { throw failure }
         
         if result.exitCode != 0 {
             let detail = parsed.failure
@@ -234,7 +284,6 @@ struct CodexBackend: Backend {
         )
     }
     
-    // MARK: - Private
     private static func logTools(
         _ completed: [ToolEvent],
         invocation: AgentInvocation,

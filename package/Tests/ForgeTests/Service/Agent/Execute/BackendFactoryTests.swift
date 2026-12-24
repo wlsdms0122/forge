@@ -97,6 +97,7 @@ struct BackendFactoryTests {
         // Then
         #expect(try (claude as? ClaudeBackend)?.translator.translate(agent).permissionArguments == ["--claude"])
         #expect(try (codex as? CodexBackend)?.translator.translate(agent).permissionArguments == ["--codex"])
+        #expect((codex as? CodexBackend)?.hooks === hooks)
         #expect(
             try (local as? AgentLoopBackend)?.translator.translate(agent).commandAuthorization
                 == CommandAuthorizationPolicy(patterns: ["git *"])
