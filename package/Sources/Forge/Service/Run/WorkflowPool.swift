@@ -268,8 +268,8 @@ actor WorkflowPool {
         
         if availableSlots > 0 && waiters.isEmpty {
             availableSlots -= 1
-            markRunning(runID)
-            
+            runs[runID]?.heldSlots += 1
+
             return
         }
         
@@ -296,7 +296,7 @@ actor WorkflowPool {
             Task { await self.cancelStepWaiter(id: id) }
         }
         
-        markRunning(runID)
+        runs[runID]?.heldSlots += 1
     }
     
     func releaseStepSlot(runID: String) {
@@ -323,8 +323,18 @@ actor WorkflowPool {
         availableSlots += 1
     }
     
+    // A run is running from the start of its body, whether or not a step of it
+    // holds a slot.
     func markStarted(runID: String) {
-        transitionToRunning(runID)
+        guard var info = runs[runID], info.state == .queued else { return }
+
+        info.state = .running
+        info.startedAt = Date()
+        runs[runID] = info
+
+        for waiter in runningWaiters.removeValue(forKey: runID) ?? [] {
+            waiter.continuation.resume()
+        }
     }
     
     @discardableResult
@@ -472,27 +482,6 @@ actor WorkflowPool {
             .sorted { left, right in left.value > right.value }
             .prefix(limit)
             .map { entry in (rootID: entry.key, count: entry.value) }
-    }
-    
-    private func markRunning(_ runID: String) {
-        guard var info = runs[runID] else { return }
-        
-        info.heldSlots += 1
-        runs[runID] = info
-        
-        transitionToRunning(runID)
-    }
-    
-    private func transitionToRunning(_ runID: String) {
-        guard var info = runs[runID], info.state == .queued else { return }
-        
-        info.state = .running
-        info.startedAt = Date()
-        runs[runID] = info
-        
-        for waiter in runningWaiters.removeValue(forKey: runID) ?? [] {
-            waiter.continuation.resume()
-        }
     }
     
     private func cancelStepWaiter(id: UInt64) {

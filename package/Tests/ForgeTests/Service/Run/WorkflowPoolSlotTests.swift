@@ -67,6 +67,7 @@ struct WorkflowPoolSlotTests {
     func activeRunsAreListed() async throws {
         // Given
         let pool = try await makePool(runs: ["first", "second"])
+        await pool.markStarted(runID: "first")
         try await pool.acquireStepSlot(runID: "first")
         let sut = WorkflowListActiveMethod(pool: pool)
 

@@ -190,6 +190,7 @@ actor WorkflowRunner {
         let path = workflow.path
         let started = ContinuousClock.now
 
+        await pool.markStarted(runID: runID)
         await eventBus.publish(WorkflowEvent(
             kind: .workflowStarted,
             runID: runID,
@@ -355,8 +356,6 @@ extension WorkflowRunner: RunDispatching {
         var correlator: String?
 
         if let parentRunID = WorkflowExecutionState.context?.runID {
-            await pool.markStarted(runID: parentRunID)
-
             correlator = await workRegistry.lookup(runID: parentRunID)?.correlator
         }
 

@@ -862,6 +862,43 @@ struct WorkflowRunnerTests {
         #expect(nothing.failure?.object.message.contains("above 0 tokens") == true)
     }
 
+    @Test("a run whose body has started is running, though it waits for its first slot")
+    func aStartedRunIsRunningWithoutASlot() async throws {
+        // Given
+        let pool = WorkflowPool(maximumConcurrentSteps: 1)
+        try await pool.register(
+            runID: "holder", workflowName: "wf", rootID: "holder", origin: .manual, principal: "t")
+        try await pool.acquireStepSlot(runID: "holder")
+        let sut = try makeRunner(
+            workflows: [
+                "waits.yaml": """
+                failing: [nonzero_exit, timeout]
+                body:
+                  - let: s
+                    value: { call: { procedure: shell, arguments: { command: [echo, hi] } } }
+                """
+            ],
+            pool: pool
+        )
+        let workflow = try await sut.reader.workflow(at: "waits.yaml")
+
+        // When
+        let run = Task { try await sut.dispatch(workflow, runID: "waiter") }
+
+        for _ in 0..<500 where await pool.queuedWaiters == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        let info = await pool.snapshot().first { info in info.runID == "waiter" }
+        await pool.releaseStepSlot(runID: "holder")
+        _ = try await run.value
+
+        // Then
+        #expect(info?.state == .running)
+        #expect(info?.startedAt != nil)
+        #expect(info?.heldSlots == 0)
+    }
+
     @Test("the step slot cap serializes concurrent shell execution")
     func stepSlotsSerializeShells() async throws {
         // Given

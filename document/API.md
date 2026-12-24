@@ -796,8 +796,10 @@ workflow → WorkflowNotFound `workflow not found: <path>`.
  "maximum_concurrent_steps":N,"free_slots":N,"queued_waiters":N}
 ```
 
-`state` ∈ `queued|running|cancelling`. Times are epoch seconds. `started_at`
-is omitted while queued.
+`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts
+and `running` from then on, also while a step of it waits for a slot, which
+`queued_waiters` counts. Times are epoch seconds. `started_at` is omitted while
+queued.
 
 ### `workflow.health`
 
