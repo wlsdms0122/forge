@@ -78,7 +78,11 @@ struct AgentService: AgentServing {
         }
     }
     
-    func send(prompt: String, slots: any StepSlotProviding) async throws -> String {
+    func send(
+        prompt: String,
+        attachments: [Attachment],
+        slots: any StepSlotProviding
+    ) async throws -> String {
         guard let binding = AgentSession.current else {
             throw AgentSessionMissing(
                 "agent step has no active agent session: run it inside an `invoke`'s"
@@ -86,7 +90,9 @@ struct AgentService: AgentServing {
             )
         }
         
-        return try await exchange(prompt, through: binding, slots: slots).text
+        try binding.session.backend.validate(attachments)
+        
+        return try await exchange(prompt, attachments: attachments, through: binding, slots: slots).text
     }
     
     func compact(slots: any StepSlotProviding) async throws -> Bool {
@@ -266,6 +272,7 @@ struct AgentService: AgentServing {
     
     private func turn(
         _ prompt: String,
+        attachments: [Attachment],
         in session: AgentSession,
         toolCalls: (any ToolCallObserving)?
     ) async throws -> AgentInvocationResult {
@@ -274,6 +281,7 @@ struct AgentService: AgentServing {
             agent: session.agent,
             prompt: session.summary
                 .map { summary in session.compactionSettings.summary.opening(prompt, after: summary) } ?? prompt,
+            attachments: attachments,
             session: session.handle,
             toolCalls: toolCalls
         )
@@ -332,6 +340,7 @@ struct AgentService: AgentServing {
     /// turns a handler sends pass through here and call for neither.
     private func exchange(
         _ prompt: String,
+        attachments: [Attachment],
         through binding: AgentSessionBinding,
         slots: any StepSlotProviding
     ) async throws -> AgentInvocationResult {
@@ -355,7 +364,7 @@ struct AgentService: AgentServing {
                 try await handlingTurn(of: session) { try await onTurnStart(prompt) }
             }
             
-            result = try await deliver(prompt, through: binding, slots: slots)
+            result = try await deliver(prompt, attachments: attachments, through: binding, slots: slots)
         } catch {
             if let onTurnEnd = lifecycle.onTurnEnd {
                 let turn = AgentTurn(prompt: prompt, isFailed: true, text: Self.message(of: error))
@@ -413,18 +422,31 @@ struct AgentService: AgentServing {
     /// one's was gone, in a new one.
     private func deliver(
         _ prompt: String,
+        attachments: [Attachment],
         through binding: AgentSessionBinding,
         slots: any StepSlotProviding
     ) async throws -> AgentInvocationResult {
         let session = binding.session
         
         do {
-            return try await turn(prompt, in: session, with: binding.lifecycle, slots: slots)
+            return try await turn(
+                prompt,
+                attachments: attachments,
+                in: session,
+                with: binding.lifecycle,
+                slots: slots
+            )
         } catch let lost as BackendSessionLost {
             try await restart(session, after: lost)
             try await prepare(session, with: binding.lifecycle, slots: slots)
             
-            return try await turn(prompt, in: session, with: binding.lifecycle, slots: slots)
+            return try await turn(
+                prompt,
+                attachments: attachments,
+                in: session,
+                with: binding.lifecycle,
+                slots: slots
+            )
         }
     }
     
@@ -455,12 +477,13 @@ struct AgentService: AgentServing {
     /// handlers, and the session's record of it.
     private func turn(
         _ prompt: String,
+        attachments: [Attachment],
         in session: AgentSession,
         with lifecycle: AgentSessionLifecycle,
         slots: any StepSlotProviding
     ) async throws -> AgentInvocationResult {
         let result = try await ToolEventLoop(lifecycle: lifecycle, slots: slots).run { toolCalls in
-            try await turn(prompt, in: session, toolCalls: toolCalls)
+            try await turn(prompt, attachments: attachments, in: session, toolCalls: toolCalls)
         }
         
         session.usedAt = Date()

@@ -54,6 +54,26 @@ struct WorkingDirectoryTests {
         #expect(absolute == "elsewhere")
     }
 
+    @Test("data names its file as read does and hands what is no text")
+    func dataHandsWhatIsNoText() async throws {
+        // Given
+        let base = try makeBase(); defer { try? FileManager.default.removeItem(at: base) }
+        let held = Data([0x89, 0x50, 0xFF, 0x00])
+        let file = base.appendingPathComponent("a.png")
+        try held.write(to: file)
+        let sut = WorkingDirectory(directory: base)
+
+        // When
+        let relative = try await sut.data("a.png")
+        let absolute = try await sut.data(file.path)
+
+        // Then
+        #expect(relative == held)
+        #expect(absolute == held)
+        await #expect(throws: ResourceError.self) { try await sut.data("missing.png") }
+        await #expect(throws: ResourceError.self) { try await sut.data("sub/../a.png") }
+    }
+
     @Test("readInside refuses an absolute path, even one under the directory")
     func readInsideRefusesAnAbsolutePath() async throws {
         // Given

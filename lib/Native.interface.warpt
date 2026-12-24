@@ -3,6 +3,7 @@
 (procedure Forge.Native.agent
   (isolated)
   (parameter prompt (type String))
+  (parameter attachments (type (array String)))
   (returns String)
   (failing nonzero_exit))
 

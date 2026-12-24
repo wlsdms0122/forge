@@ -12,6 +12,7 @@ struct AgentInvocation: Sendable, Equatable {
     let id: String
     let agent: Agent
     let prompt: String
+    let attachments: [Attachment]
     let session: (any BackendSession)?
     // Whether the prompt asks the conversation for its summary, which is a
     // reading of what is already there.
@@ -24,6 +25,7 @@ struct AgentInvocation: Sendable, Equatable {
         id: String,
         agent: Agent,
         prompt: String,
+        attachments: [Attachment] = [],
         session: (any BackendSession)? = nil,
         isSummaryRequest: Bool = false,
         toolCalls: (any ToolCallObserving)? = nil
@@ -31,6 +33,7 @@ struct AgentInvocation: Sendable, Equatable {
         self.id = id
         self.agent = agent
         self.prompt = prompt
+        self.attachments = attachments
         self.session = session
         self.isSummaryRequest = isSummaryRequest
         self.toolCalls = toolCalls
@@ -38,7 +41,10 @@ struct AgentInvocation: Sendable, Equatable {
 
     // MARK: - Public
     static func == (left: AgentInvocation, right: AgentInvocation) -> Bool {
-        left.id == right.id && left.agent == right.agent && left.prompt == right.prompt
+        left.id == right.id
+            && left.agent == right.agent
+            && left.prompt == right.prompt
+            && left.attachments == right.attachments
     }
 
     // MARK: - Private

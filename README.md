@@ -86,7 +86,7 @@ Each named instance (`--instance dev`) is its own daemon with its own home, `<XD
 
 ### Agent session
 
-`invoke` opens one LLM session around a body, and each `agent` call in it is one turn, so a validate-and-retry loop *continues the same dialogue* instead of starting over, and the model remembers what it already produced.
+`invoke` opens one LLM session around a body, and each `agent` call in it is one turn, so a validate-and-retry loop *continues the same dialogue* instead of starting over, and the model remembers what it already produced. A turn may go with files, images and PDFs as the backend takes them: `attachments` names them, and Forge reads them and hands over what they hold.
 
 What the agent is let do is a name, the `permission` of the `invoke`. The instance's `config.toml` says what the name is on each backend, in that backend's own words, and the backend holds its agent to them. `read`, `write` and `full` ship with the binary.
 

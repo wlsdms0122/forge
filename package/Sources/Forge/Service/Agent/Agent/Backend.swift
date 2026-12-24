@@ -11,6 +11,9 @@ protocol Backend: Sendable {
     // Refuses an agent this backend cannot run as it is described.
     func validate(_ agent: Agent) throws
 
+    // Refuses a turn that goes with a file of a kind this backend does not take.
+    func validate(_ attachments: [Attachment]) throws
+
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse
     func openSession() -> any BackendSession
 
@@ -26,6 +29,12 @@ protocol Backend: Sendable {
 
 extension Backend {
     func validate(_ agent: Agent) throws {}
+
+    func validate(_ attachments: [Attachment]) throws {
+        guard let attachment = attachments.first else { return }
+
+        throw BackendAttachmentUnsupported("attachment '\(attachment.path)': this backend takes no attachment")
+    }
 
     func openSession() -> any BackendSession { NoSession() }
 

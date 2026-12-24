@@ -90,6 +90,16 @@ struct FakeCodex {
             call=$(($(cat "$home/calls" 2>/dev/null || echo 0) + 1))
             echo "$call" > "$home/calls"
             printf '%s\n' "$@" > "$home/arguments.$call"
+            image=0
+            before=
+            for argument in "$@"; do
+              if [ "$before" = --image ]; then
+                image=$((image + 1))
+                cp "$argument" "$home/image.$call.$image"
+                stat -f '%Lp' "$(dirname "$argument")" "$argument" > "$home/modes.$call.$image"
+              fi
+              before=$argument
+            done
             cat > "$home/prompt.$call"
             if [ -e "$home/holds" ]; then exec sleep 60; fi
             thread=
@@ -135,6 +145,19 @@ struct FakeCodex {
                 prompt: try read("prompt.\(call)")
             )
         }
+    }
+    
+    /// What each image a call was handed held, and the modes of its folder and of itself, as the call saw them.
+    func images(of call: Int) throws -> [(data: Data, modes: [String])] {
+        var images: [(data: Data, modes: [String])] = []
+        
+        while let data = try? Data(contentsOf: directory.appendingPathComponent("image.\(call).\(images.count + 1)")) {
+            let modes = try read("modes.\(call).\(images.count + 1)").split(separator: "\n").map(String.init)
+            
+            images.append((data, modes))
+        }
+        
+        return images
     }
     
     /// The arguments of each question it was asked as an app server.
