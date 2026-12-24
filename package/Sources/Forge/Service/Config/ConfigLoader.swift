@@ -107,19 +107,6 @@ enum ConfigLoader {
         return FileManager.default.fileExists(atPath: candidate.path) ? candidate : nil
     }
     
-    static func load(configPath: String? = nil, instanceHome: URL) throws -> ForgeConfig {
-        let environment = ProcessInfo.processInfo.environment
-        let tomlURL = try resolveConfigPath(configPath, instanceHome: instanceHome)
-        let fromFile = try tomlURL.map { url in try parse(url) } ?? PartialConfig()
-        
-        return build(
-            file: fromFile,
-            tomlDirectory: tomlURL?.deletingLastPathComponent(),
-            instanceHome: instanceHome,
-            environment: environment
-        )
-    }
-    
     static func loadWithSources(
         configPath: String? = nil,
         instanceHome: URL,

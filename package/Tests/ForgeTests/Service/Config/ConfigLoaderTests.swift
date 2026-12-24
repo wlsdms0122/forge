@@ -356,7 +356,7 @@ struct ConfigLoaderTests {
 
         // When
         let refusal = #expect(throws: ConfigError.self) {
-            try ConfigLoader.load(configPath: path, instanceHome: directory)
+            _ = try ConfigLoader.loadResolved(configPath: path, instanceHome: directory)
         }
 
         // Then
