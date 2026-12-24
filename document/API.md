@@ -106,7 +106,8 @@ its kind does not read skips the provider as a missing one does.
 
 The socket is not a config key; it lives at `<instanceHome>/forged.sock`
 (see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's
-effective config + every key's source (`toml`/`env`/`default`).
+effective config + every key's source: `toml`, `environment (<VAR>)`, `default`,
+or `instance` for what the instance alone decides (the socket and the state dir).
 
 ### Environment variables
 
@@ -514,7 +515,7 @@ operator surface: a `cli:*` workflow-subprocess token is rejected, and a
 ### `forge status`
 
 Print the daemon's identity (instance, version, socket, pid, uptime), its effective
-`ForgeConfig` with each value's source (toml / env / default), and runtime counts
+`ForgeConfig` with each value's source (section 1), and runtime counts
 (schedules, jobs, services). RPC: `daemon.status` (token-free). If the
 socket is dead, falls back to reading `runtime.json` for a "not running / crashed"
 diagnostic.
