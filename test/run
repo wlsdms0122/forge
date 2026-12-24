@@ -476,6 +476,8 @@ def main():
                 break
             time.sleep(0.1)
         check(waiting, "a run waits on a managed service")
+        check({record["subsystem"] for record in harness.log_records()} == {"forge"},
+              "the log's records carry the subsystem forge")
         time.sleep(1)
         harness.restart()
         ended = [json.dumps(record) for record in harness.log_records()
