@@ -270,6 +270,63 @@ struct ToolEventLoopTests {
         #expect(outcomes.elements.map(\.status) == [.failed])
     }
 
+    @Test(
+        "where the start handlers of calls made together both fail, the first is the turn's and the other is logged",
+        .exclusive(.logSink)
+    )
+    func laterFailureOfAStartHandlerIsLogged() async throws {
+        // Given
+        let (arrivals, arrived) = AsyncStream<Void>.makeStream()
+        let (releases, release) = AsyncStream<Void>.makeStream()
+        let sut = ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(
+                onToolStart: { use in
+                    arrived.yield()
+
+                    // Neither fails before both arrived.
+                    for await _ in releases { break }
+
+                    throw BackendProtocolViolation("start-failure-\(use.id)")
+                }
+            ),
+            slots: FreeStepSlot()
+        )
+
+        // When
+        let (failure, logged) = try await LogSinkCapture.capture("tool-start-failures") { capture in
+            let failure = await #expect(throws: BackendProtocolViolation.self) {
+                try await sut.run { toolCalls in
+                    async let first = toolCalls?.toolWillStart(Self.use("a"))
+                    async let second = toolCalls?.toolWillStart(Self.use("b"))
+
+                    var count = 0
+
+                    for await _ in arrivals {
+                        count += 1
+
+                        if count == 2 { break }
+                    }
+
+                    release.finish()
+
+                    _ = try? await first
+                    _ = try? await second
+
+                    return AgentInvocationResult(text: "", durationMs: 0)
+                }
+            }
+
+            return (failure, capture.records(kind: "session.handler_failed"))
+        }
+
+        // Then
+        let messages = Set(["start-failure-a", "start-failure-b"])
+        let mine = logged.filter { record in messages.contains(record.payload["message"]?.stringValue ?? "") }
+
+        #expect(mine.map { record in record.payload["event"]?.stringValue } == ["tool_start"])
+        #expect(Set(mine.compactMap { record in record.payload["message"]?.stringValue }) == messages.subtracting([failure?.message ?? ""]))
+    }
+
     @Test("an end handler that fails fails the turn")
     func failingEndHandlerFailsTheTurn() async throws {
         // Given
