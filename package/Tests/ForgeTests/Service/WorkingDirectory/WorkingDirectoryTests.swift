@@ -128,6 +128,45 @@ struct WorkingDirectoryTests {
         #expect(refusal?.message.contains("outside the working directory") == true)
     }
 
+    @Test("A directory reached through a link lists what it reads", arguments: ["link/base", "direct"])
+    func aLinkedDirectoryListsItsFiles(path: String) async throws {
+        // Given
+        let root = try makeBase(); defer { try? FileManager.default.removeItem(at: root) }
+        try write("visible", to: "real/base/sub/a.md", in: root)
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("link"),
+            withDestinationURL: root.appendingPathComponent("real")
+        )
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("direct"),
+            withDestinationURL: root.appendingPathComponent("real/base")
+        )
+        let sut = WorkingDirectory(directory: root.appendingPathComponent(path))
+
+        // When
+        let listed = await sut.all()
+
+        // Then
+        #expect(listed.map(\.path) == ["sub/a.md"])
+        #expect(listed.first?.size == 7)
+        #expect(try await sut.readInside("sub/a.md") == "visible")
+    }
+
+    @Test("A file inside a package directory is listed, as it is read")
+    func aFileInsideAPackageIsListed() async throws {
+        // Given
+        let base = try makeBase(); defer { try? FileManager.default.removeItem(at: base) }
+        try write("project", to: "X.xcodeproj/project.pbxproj", in: base)
+        let sut = WorkingDirectory(directory: base)
+
+        // When
+        let listed = await sut.all().map(\.path)
+
+        // Then
+        #expect(listed == ["X.xcodeproj/project.pbxproj"])
+        #expect(try await sut.readInside("X.xcodeproj/project.pbxproj") == "project")
+    }
+
     // MARK: - Private
     private func makeBase() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
