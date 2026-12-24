@@ -420,6 +420,31 @@ struct AgentServiceLifecycleTests {
         #expect(reply == .string("greet,boot,two"))
     }
     
+    @Test("a conversation a context start handler finds gone starts the session again before the handler's turn")
+    func conversationAContextStartFindsGoneStartsTheSessionFirst() async throws {
+        // Given
+        let directory = try temporary.make("context-lost")
+        let backend = TranscriptBackend()
+        let sut = Self.agent(backend, directory)
+        let name = try SessionName("kept")
+        let settings = AgentSessionSettings(session: .named(name))
+        let greet = AgentSessionLifecycle(onSessionStart: { _ = try await sut.send(prompt: "greet") })
+
+        _ = try await sut.withSession(settings, lifecycle: greet) { .string(try await sut.send(prompt: "one")) }
+        backend.forgetAll()
+
+        // When
+        let reply = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
+            .string(try await sut.send(prompt: "two"))
+        }
+
+        // Then
+        let record = try #require(try await SessionStore(directory: directory).record(name))
+
+        #expect(reply == .string("greet,boot,two"))
+        #expect(record.due.isEmpty)
+    }
+
     @Test("a session an invoke without a session start handler used stays in need of one")
     func sessionWithoutASessionStartHandlerStaysInNeedOfOne() async throws {
         // Given

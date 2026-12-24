@@ -299,7 +299,10 @@ the event has happened and no handler has run for it since.
   mean anything to it. The session started, or the conversation was
   compacted, by the daemon or by a turn.
 
-Where both are due `session_start` runs first. A kept session whose handlers
+Where both are due `session_start` runs first. Where it is a turn that finds the
+conversation gone, they run as that turn goes again: `session_start` alone for
+a turn of a `context_start` handler, and both, after its `turn_start`, for a
+turn of the body. A kept session whose handlers
 ran does not run them again on the next `invoke`, so a workflow writes them
 once and does not ask whether the session is new. An `invoke` without a
 handler for one of the two sends its turns as they are and leaves the event

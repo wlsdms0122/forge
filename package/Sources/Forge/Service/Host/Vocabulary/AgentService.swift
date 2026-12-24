@@ -310,7 +310,7 @@ struct AgentService: AgentServing {
         session.usedAt = nil
         // Both events happened again. A handler this happens during runs its
         // turns in the new conversation, so its event is not due once more.
-        session.due = Set(AgentSessionEvent.allCases).subtracting([session.running].compactMap { event in event })
+        session.due = Set(AgentSessionEvent.allCases).subtracting(session.running)
         session.keeping = .record(
             record.restarted(
                 handle: try session.backend.record(of: session.handle),
@@ -335,7 +335,7 @@ struct AgentService: AgentServing {
         slots: any StepSlotProviding
     ) async throws -> AgentInvocationResult {
         let session = binding.session
-        let isHandlerTurn = session.running != nil || session.isRunningTurnHandler
+        let isHandlerTurn = !session.running.isEmpty || session.isRunningTurnHandler
         let lifecycle = isHandlerTurn ? AgentSessionLifecycle() : binding.lifecycle
 
         do {
@@ -482,30 +482,30 @@ struct AgentService: AgentServing {
         return result
     }
 
-    // Runs the handler of each event that is due. A handler's own turns pass
-    // through here while it runs, and an invoke that brings none for an event
-    // leaves it due.
+    // Runs the handler of each event that is due, and an invoke that brings
+    // none for an event leaves it due. A handler's own turns pass through here
+    // while it runs, and wait for the events before its own alone: one is due
+    // where such a turn found the conversation gone.
     private func startIfDue(_ session: AgentSession, with lifecycle: AgentSessionLifecycle) async throws {
-        guard session.running == nil else { return }
-
         for event in AgentSessionEvent.allCases {
+            guard !session.running.contains(event) else { return }
             guard session.due.contains(event), let handler = lifecycle.handler(for: event) else { continue }
 
             // Taken off before the handler runs, so the event happening again
             // during it leaves it due once more.
             session.due.remove(event)
-            session.running = event
+            session.running.insert(event)
 
             do {
                 try await handler()
             } catch {
-                session.running = nil
+                session.running.remove(event)
                 session.due.insert(event)
 
                 throw error
             }
 
-            session.running = nil
+            session.running.remove(event)
 
             // A handler that ran is on record before what comes after it can
             // fail; until a turn has finished there is no conversation to keep.
@@ -662,7 +662,7 @@ struct AgentService: AgentServing {
         record.usedAt = session.usedAt.map(ISO8601.string) ?? record.usedAt
         record.contextTokens = session.contextTokens
         // A handler still running has not finished what its event calls for.
-        record.due = session.due.union([session.running].compactMap { event in event })
+        record.due = session.due.union(session.running)
         record.summary = session.summary
         change(&record)
         session.keeping = .record(record, name: name, isConfirmed: isConfirmed)
