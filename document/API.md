@@ -339,8 +339,8 @@ Their first slot counts from the schedule's creation, the modification time
 of its file, and each later one from the slot before it. Slots that pass
 while the daemon is down fire once, together, when it is back.
 One-shot triggers (`--once`/`--after`) fire exactly once, and the daemon removes a spent one
-once it has fired, unless that fire was denied: a denied one-shot stays listed
-until it is deleted. Fire-state lives in a daemon-owned ledger
+once it has fired, unless that fire was denied or its outcome is unknown: such a
+one-shot stays listed until it is deleted. Fire-state lives in a daemon-owned ledger
 (`state_directory/fire-ledger.json`), separate from the declaration:
 recording it *before* dispatch gives at-most-once (no re-fire if the daemon
 dies mid-fire).
@@ -860,8 +860,8 @@ absent only while an attempt is in flight. `last_attempt_at` is the wall-clock
 moment of the attempt (the phase anchor slot is internal, and after downtime
 catch-up the two differ). `spent` (one-shot only) is true when its slot was
 consumed and it will not fire again. An attempt consumes the slot even if it
-was denied, and a denied one-shot is not removed: it stays listed with its
-flag until it is deleted. `flags` follows the `workflow.health` advisory
+was denied, and a one-shot whose outcome is `denied` or `unknown` is not
+removed: it stays listed, a denied one with its flag, until it is deleted. `flags` follows the `workflow.health` advisory
 conventions: `schedule_denied` marks a schedule while its latest slot's
 outcome is `denied`. `failures` lists the schedule files left out, each with
 its refusal, a part of a directory the scan could not see among them at path

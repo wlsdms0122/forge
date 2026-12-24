@@ -113,8 +113,16 @@ actor WorkflowScheduler {
                         "forge: schedule '\(schedule.id)' attempt (recorded \(ISO8601.string(record.recordedAt))) never closed — a fire path leaked the observability contract; collecting\n".utf8))
                 }
                 
-                if case .closed(.denied) = record.state, schedule.trigger.isOneShot { continue }
-                
+                // Only a one-shot known to have fired is spent for certain. The
+                // others stay for their owner to see.
+                switch record.state {
+                case .closed(.denied), .unknown:
+                    continue
+
+                case .pending, .closed(.launched), .closed(.skipped):
+                    break
+                }
+
                 do {
                     try await store.delete(id: schedule.id)
                     try await ledger.clear(id: schedule.id)
