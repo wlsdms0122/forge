@@ -43,6 +43,11 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
         self.allowedPatterns = allowed
     }
     
+    /// `*` alone is every command.
+    init(patterns: [String]) throws {
+        self.init(allowed: patterns == ["*"] ? nil : try patterns.map { pattern in try CommandPattern(pattern) })
+    }
+    
     // MARK: - Public
     static func tokenize(_ command: String) throws -> [String] {
         try tokenizeDetailed(command).map(\.text)
@@ -154,20 +159,20 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
         }
         
         switch Self.delegatedArguments(argv) {
-        case .arguments(let delegatedArguments):
+        case let .arguments(delegatedArguments):
             switch authorize(argv: delegatedArguments) {
             case .allowed:
                 return .allowed(argv: argv)
             
-            case .denied(let reason):
+            case let .denied(reason):
                 return .denied(reason: reason)
             }
         
-        case .invalid(let reason):
+        case let .invalid(reason):
             return .denied(reason: reason)
         
         case .notDelegated:
-            return .denied(reason: "no command tool declaration matched")
+            return .denied(reason: "the agent's permission does not let it run")
         }
     }
     
@@ -181,7 +186,7 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
             if index < arguments.count, arguments[index] == "--" { index += 1 }
             
             if index < arguments.count, arguments[index].hasPrefix("-") {
-                return .invalid("env options are outside a command tool declaration")
+                return .invalid("env options are outside a command pattern")
             }
             
             if index < arguments.count, isEnvironmentAssignment(arguments[index]) {
@@ -195,7 +200,7 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
             
             if index < arguments.count, arguments[index].hasPrefix("-") {
                 return .invalid(
-                    "command launcher options are outside a command tool declaration"
+                    "command launcher options are outside a command pattern"
                 )
             }
         

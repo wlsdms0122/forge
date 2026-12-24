@@ -88,9 +88,11 @@ Each named instance (`--instance dev`) is its own daemon with its own home, `<XD
 
 `invoke` opens one LLM session around a body, and each `agent` call in it is one turn, so a validate-and-retry loop *continues the same dialogue* instead of starting over, and the model remembers what it already produced.
 
+What the agent is let do is a name, the `permission` of the `invoke`. The instance's `config.toml` says what the name is on each backend, in that backend's own words, and the backend holds its agent to them. `read`, `write` and `full` ship with the binary.
+
 Given a `session` name, the dialogue outlives the `invoke`: the next one with the same name continues it, from this run or another, and across a daemon restart. Invokes of one name take turns, so parallel runs can share a reviewer or a chat thread without talking over each other. A process outside the daemon takes its turn the same way with `forge session hold <name>`, which holds the session while a command given after `--` runs, or until interrupted, so a person can open the backend's conversation by hand between the invokes.
 
-A kept dialogue grows, so the daemon compacts it as an `invoke` takes it up once it is past a size, or past a smaller one when the backend's cache of it has gone cold. The turns of one `invoke` are left whole. The backend's own compaction does it where there is one, and Forge's where there is none or the `invoke` asks for it with `compact_mode`: the dialogue summarizes itself and a new one opens with the summary. An `invoke` may bring handlers for the events of its session under `on`. The `context_start` handler holds the turns that build the session's context; the daemon runs it when the dialogue is new or was compacted, and the workflow never asks which. `session_start` runs once for each session the backend opens, and `turn_start` and `turn_end` around every turn the body sends.
+A kept dialogue grows, so the daemon compacts it as an `invoke` takes it up once it is past a size, or past a smaller one when the backend's cache of it has gone cold. The turns of one `invoke` are left whole. The backend's own compaction does it where there is one, and Forge's where there is none or the `invoke` asks for it with `compact_mode`: the dialogue summarizes itself and a new one opens with the summary. An `invoke` may bring handlers for the events of its session under `on`. The `context_start` handler holds the turns that build the session's context; the daemon runs it when the dialogue is new or was compacted, and the workflow never asks which. `session_start` runs once for each session the backend opens, and `turn_start` and `turn_end` around every turn the body sends. `tool_start` and `tool_end` run around each tool the agent calls, on every backend, and a `tool_start` may deny the call.
 
 ## Philosophy
 
@@ -214,7 +216,7 @@ open-package embed-library   # after editing a file in lib
 open-package lint            # the style of the files this branch changes
 ```
 
-`open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb) on `PATH`. What the repository tells it, where the sources stand and which way the tiers depend, is in `lint.toml`. `tool/lint.py fix` mends what plumb can mend in the same files.
+`open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb) and its `plumb-diff` on `PATH`. What the repository tells it, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop` mends what plumb can mend in the same files.
 
 The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It is the last gate before a binary ships.
 
@@ -231,9 +233,8 @@ package/        Swift package
   Sources/PackageVersionTool reads the manifest's version for the plugin
   Plugins/PackageVersion     the build plugin that hands Forge its version
 lib/            Forge.yaml, the library the verbs are written in
-tool/           build.sh (the binary), embed-library.sh (the library copy) and
-                lint.py (the style of what a branch changes)
-lint.toml       what plumb is told of this repository
+tool/           build.sh (the binary) and embed-library.sh (the library copy)
+plumb.toml      what plumb is told of this repository
 document/       Spec.md (workflows and verbs) and API.md (CLI and RPC)
 test/           the release e2e gate, `test/run <binary>`
 ```

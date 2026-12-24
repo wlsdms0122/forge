@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct ServeCommand: AsyncParsableCommand {
     // MARK: - Property
@@ -71,6 +71,13 @@ struct ServeCommand: AsyncParsableCommand {
                         Silent → a single `claude` (claude-cli) default. Declaring any
                         drops that default, so list `claude` explicitly alongside others.
                         Secrets via env FORGE_PROVIDER_<NAME>_API_KEY only.
+                [permission.<name>]  what a permission of that name is on each kind of
+                        backend, an array of strings under the kind: for a CLI kind
+                        the arguments added to its command, for openai-compat the
+                        patterns of the commands that may run (["*"]: every one).
+                        read, write and full ship with the binary; a kind written
+                        under one of them replaces that kind alone. An option Forge
+                        writes itself fails serve.
                 [service.<name>]    managed child processes (no default; must be declared):
                         command (argv) · working_directory · environment · auto_spawn · log_file ·
                         restart_backoff_initial_milliseconds · restart_backoff_maximum_milliseconds · restart_crash_loop_limit.

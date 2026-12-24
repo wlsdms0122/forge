@@ -132,35 +132,6 @@ enum CodexEventStream {
             }
         }
         
-        /// The tool of `allowed` an item goes under.
-        private static func kind(_ type: String, item: [String: Any]) -> ToolKind? {
-            switch type {
-            case "command_execution":
-                return .command
-            
-            case "file_change":
-                return .filesWrite
-            
-            case "mcp_tool_call":
-                return .modelContextProtocol
-            
-            case "web_search":
-                return .web
-            
-            case "collab_tool_call", "sub_agent_activity":
-                return .delegate
-            
-            case "tool_call" where item["tool"] as? String == "local_shell":
-                return .command
-            
-            case "tool_call" where item["tool"] as? String == "view_image":
-                return .filesRead
-            
-            default:
-                return nil
-            }
-        }
-        
         private static func toolName(_ type: String, item: [String: Any]) -> String {
             switch type {
             case "command_execution":
@@ -291,7 +262,7 @@ enum CodexEventStream {
             if let existing = indexByIdentifier[identifier] {
                 index = existing
             } else {
-                toolEvents.append(ToolEvent(id: identifier, startedAt: date, kind: Self.kind(itemType, item: item)))
+                toolEvents.append(ToolEvent(id: identifier, startedAt: date))
                 index = toolEvents.count - 1
                 indexByIdentifier[identifier] = index
             }

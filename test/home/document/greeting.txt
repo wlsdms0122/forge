@@ -1,1 +1,1 @@
-hello, ${name} — from a resource file
+hello, ${name}, from a resource file

@@ -9,39 +9,13 @@ import Foundation
 
 enum AgentEventLog {
     // MARK: - Property
-    // How much of an answer the log keeps.
+    /// How much of an answer the log keeps.
     static let responsePreviewLimit = 2000
     
     private static let category = "agent"
     
     // MARK: - Initializer
     // MARK: - Public
-    static func translation(
-        invocationID: String,
-        backend: String,
-        diagnostics: [AgentTranslationDiagnostic]
-    ) async {
-        for diagnostic in diagnostics {
-            var payload: [String: Any] = [
-                "id": invocationID,
-                "backend": backend,
-                "field": diagnostic.field,
-                "message": diagnostic.message
-            ]
-            
-            for (key, value) in LogContext.metadata?.dict ?? [:] {
-                payload[key] = value
-            }
-            
-            await Log.shared.append(
-                "agent.translation_fallback",
-                LogPayload(payload),
-                level: .warn,
-                category: category
-            )
-        }
-    }
-    
     static func tool(
         invocationID: String,
         model: String?,
@@ -158,7 +132,7 @@ enum AgentEventLog {
         )
     }
     
-    // An answer of a turn that went on to another. `agent.response` has the last.
+    /// An answer of a turn that went on to another. `agent.response` has the last.
     static func interimResponse(
         invocationID: String,
         model: String?,

@@ -149,6 +149,26 @@ class Harness:
         self.boot()
         return answers
 
+    # What a daemon of another instance exits with and says over a config of
+    # `text`, or None and what it said where it stays up.
+    def serve_with(self, text):
+        path = os.path.join(self.root, "refused.toml")
+        with open(path, "w") as handle:
+            handle.write(text)
+        daemon = subprocess.Popen(
+            [self.executable, "serve", "--instance", "refused", "--config", path],
+            env=self.environment(token=""),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            said = daemon.communicate(timeout=5)[1]
+            return daemon.returncode, said
+        except subprocess.TimeoutExpired:
+            daemon.send_signal(signal.SIGTERM)
+            return None, daemon.communicate(timeout=20)[1]
+
     def log_records(self):
         with open(os.path.join(self.home, "log", "forge.log.jsonl")) as handle:
             return [json.loads(line) for line in handle if line.strip()]
@@ -191,6 +211,13 @@ def main():
         status = harness.forge("status")
         check("working_directory" in status, "status speaks the config vocabulary", status)
         check(version in status, "status reports the daemon's version", status)
+        check('permission.read.claude-cli' in status and "dontAsk" in status,
+              "status shows what each permission is on each backend", status)
+
+        # A permission may not hold an option forge writes itself.
+        code, said = harness.serve_with('[permission.review]\nclaude-cli = ["--model", "opus"]\n')
+        check(code == 1 and "[permission.review]" in said and "'claude-cli'" in said and "--model" in said,
+              "serve refuses a permission that holds an option of forge's own", said)
 
         # Every fixture reads at its path under the working directory.
         for name in ["kernel.yaml", "child.yaml", "host.yaml", "converse.yaml", "remember.yaml", "parent.yaml",
@@ -229,7 +256,7 @@ def main():
         # failure-as-value catch contract.
         host = harness.forge("workflow", "dispatch", "host.yaml")
         check("shell:e2e" in host, "shell step answers", host)
-        check("hello, e2e — from a resource file" in host, "resource content renders", host)
+        check("hello, e2e, from a resource file" in host, "resource content renders", host)
         check("stamp:e2e" in host, "a located resource script runs", host)
         check("rescued(7): warned" in host, "a catch reads the failure payload", host)
 
@@ -242,6 +269,22 @@ def main():
         check(len(set(sessions)) == 1, "all turns share one session", str(sessions))
         check(agent.count("stub[resume:") == 2,
               "later turns resume instead of reopening", agent)
+
+        # Permissions: the agent's command carries the words of the name, a
+        # shipped one or the config's own, and none where none is named.
+        def permitted(**inputs):
+            return harness.forge("workflow", "dispatch", "permit.yaml", "--inputs", json.dumps(inputs))
+
+        check("--permission-mode dontAsk" in permitted(permission="read"),
+              "a shipped permission reaches the agent's command")
+        check("--tools Read,Bash --allowedTools Bash(git *)" in permitted(permission="review"),
+              "a permission of the config reaches the agent's command")
+        bare = permitted()
+        check("--tools" not in bare and "--permission-mode" not in bare,
+              "an invoke without a permission hands the agent none", bare)
+        refused = permitted(permission="elsewhere")
+        check("AgentValidationError" in refused and "claude-cli" in refused,
+              "a permission that says nothing for the backend is refused", refused)
 
         # Cross-run dispatch through the policy gate.
         parent = harness.forge("workflow", "dispatch", "parent.yaml")
@@ -430,10 +473,26 @@ def main():
         check("stub[new:" in fresh and stub_sessions(fresh) != kept,
               "a deleted name starts a new conversation", fresh)
 
+        # A record that does not say what its session is let do is not taken
+        # up: the name starts a new conversation.
+        started = stub_sessions(fresh)
+        kept_record = os.path.join(harness.root, "forge", "e2e", "state", "sessions", "e2e", "kept.json")
+        with open(kept_record) as file:
+            record = json.load(file)
+        check("permission" in record and record["permission"] is None,
+              "a record says a session was made without a permission", json.dumps(record))
+        del record["permission"]
+        with open(kept_record, "w") as file:
+            json.dump({**record, "allowed": ["files.read"]}, file)
+        renewed = harness.forge("workflow", "dispatch", "remember.yaml")
+        check("stub[new:" in renewed and stub_sessions(renewed) != started,
+              "a record without a permission is not taken up", renewed)
+        check(any(entry["kind"] == "session.unrecognized" for entry in harness.log_records()),
+              "the log tells of the record not taken up")
+
         # Retention: a session unused past the retention is dropped as the
         # daemon starts.
         harness.forge("workflow", "dispatch", "remember.yaml")
-        kept_record = os.path.join(harness.root, "forge", "e2e", "state", "sessions", "e2e", "kept.json")
         with open(kept_record) as file:
             record = json.load(file)
         record["used_at"] = "2026-01-01T00:00:00Z"

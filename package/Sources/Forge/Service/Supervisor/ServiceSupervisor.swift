@@ -55,19 +55,19 @@ actor ServiceSupervisor {
         
         await reapStaleOrphans()
         
-        for name in specs.keys.sorted() where specs[name]!.autoSpawn {
+        for name in specs.keys.sorted() where specs[name]?.autoSpawn == true {
             await start(name)
         }
     }
     
-    // Starts no service from here on; those that run stay up.
+    /// Starts no service from here on; those that run stay up.
     func beginShutdown() {
         shuttingDown = true
     }
-
+    
     func stopAll() async {
         beginShutdown()
-
+        
         for instance in instances.values {
             instance.desiredRunning = false
             instance.loop?.cancel()
@@ -76,7 +76,7 @@ actor ServiceSupervisor {
         let running = instances.values.compactMap(\.process)
         
         for process in running where process.isRunning {
-            Subprocess.signalTree(pid: process.processIdentifier, sig: SIGTERM)
+            Subprocess.signalTree(pid: process.processIdentifier, signal: SIGTERM)
         }
         
         let deadline = ContinuousClock.now + .seconds(5)
@@ -86,7 +86,7 @@ actor ServiceSupervisor {
         }
         
         for process in running where process.isRunning {
-            Subprocess.signalTree(pid: process.processIdentifier, sig: SIGKILL)
+            Subprocess.signalTree(pid: process.processIdentifier, signal: SIGKILL)
         }
         
         for instance in instances.values { await instance.loop?.value }
@@ -94,7 +94,7 @@ actor ServiceSupervisor {
     
     func run(_ name: String) async throws -> ServiceStatusRecord {
         guard specs[name] != nil else {
-            throw ProtocolError("service.run: '\(name)' is not in config — add [service.\(name)] to the daemon's config file (`forge status` names it), then `forge service reload`")
+            throw ProtocolError("service.run: '\(name)' is not in config: add [service.\(name)] to the daemon's config file (`forge status` names it), then `forge service reload`")
         }
         
         guard !shuttingDown else {
@@ -151,13 +151,13 @@ actor ServiceSupervisor {
         
         for name in removed {
             await stop(name)
-
+            
             // A reload that came while this one waited may have declared the
             // name again, and started it.
             if specs[name] == nil { instances.removeValue(forKey: name) }
         }
         
-        for name in added where newMap[name]!.autoSpawn {
+        for name in added where newMap[name]?.autoSpawn == true {
             await start(name)
         }
         
@@ -204,7 +204,7 @@ actor ServiceSupervisor {
         loop?.cancel()
         
         if let process = instance.process, process.isRunning {
-            Subprocess.signalTree(pid: process.processIdentifier, sig: SIGTERM)
+            Subprocess.signalTree(pid: process.processIdentifier, signal: SIGTERM)
             
             let deadline = ContinuousClock.now + .seconds(5)
             
@@ -213,7 +213,7 @@ actor ServiceSupervisor {
             }
             
             if process.isRunning {
-                Subprocess.signalTree(pid: process.processIdentifier, sig: SIGKILL)
+                Subprocess.signalTree(pid: process.processIdentifier, signal: SIGKILL)
             }
         }
         
@@ -239,7 +239,7 @@ actor ServiceSupervisor {
                     [
                         "service": name,
                         "error": String(describing: error),
-                        "crashes": instance.consecutiveCrashes,
+                        "crashes": instance.consecutiveCrashes
                     ],
                     level: .default,
                     category: "service"
@@ -310,7 +310,7 @@ actor ServiceSupervisor {
                     "service": name,
                     "exit_code": Int(code),
                     "uptime_s": Int(uptime),
-                    "crashes": instance.consecutiveCrashes,
+                    "crashes": instance.consecutiveCrashes
                 ],
                 level: .default,
                 category: "service"
@@ -345,7 +345,7 @@ actor ServiceSupervisor {
     private func spawn(_ spec: ServiceConfig, exitBox: ExitBox) throws -> Process {
         let process = Process()
         let executable = spec.command[0]
-        let args = Array(spec.command.dropFirst())
+        let arguments = Array(spec.command.dropFirst())
         
         if executable.contains("/") {
             if !executable.hasPrefix("/"), let cwd = spec.workingDirectory {
@@ -354,10 +354,10 @@ actor ServiceSupervisor {
                 process.executableURL = URL(fileURLWithPath: executable)
             }
             
-            process.arguments = args
+            process.arguments = arguments
         } else {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-            process.arguments = [executable] + args
+            process.arguments = [executable] + arguments
         }
         
         if let cwd = spec.workingDirectory { process.currentDirectoryURL = cwd }
@@ -411,15 +411,15 @@ actor ServiceSupervisor {
         directory.appendingPathComponent("\(name).pid")
     }
     
-    // A pid is handed out again once its process is gone, so the record tells
-    // its process by when it started too. One already gone leaves none.
+    /// A pid is handed out again once its process is gone, so the record tells
+    /// its process by when it started too. One already gone leaves none.
     private func writePidFile(name: String, pid: Int32) {
         guard let startedAt = Subprocess.startTime(of: pid) else { return }
-
+        
         let info: [String: Any] = [
             "service":    name,
             "pid":        Int(pid),
-            "started_at": ISO8601.string(startedAt),
+            "started_at": ISO8601.string(startedAt)
         ]
         
         if let data = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]) {
@@ -437,7 +437,8 @@ actor ServiceSupervisor {
         guard let entries = try? fileManager.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil
-        ) else {
+        )
+        else {
             return
         }
         
@@ -470,7 +471,7 @@ actor ServiceSupervisor {
                     [
                         "pid": Int(pid),
                         "pid_file": url.lastPathComponent,
-                        "reason": "pid reused by another process",
+                        "reason": "pid reused by another process"
                     ],
                     level: .default,
                     category: "service"
@@ -479,7 +480,7 @@ actor ServiceSupervisor {
                 continue
             }
             
-            Subprocess.signalTree(pid: pid, sig: SIGTERM)
+            Subprocess.signalTree(pid: pid, signal: SIGTERM)
             alive.append((url, pid))
         }
         
@@ -493,7 +494,7 @@ actor ServiceSupervisor {
         }
         
         for (url, pid) in alive {
-            if kill(pid, 0) == 0 { Subprocess.signalTree(pid: pid, sig: SIGKILL) }
+            if kill(pid, 0) == 0 { Subprocess.signalTree(pid: pid, signal: SIGKILL) }
             
             if let data = try? Data(contentsOf: url),
                 let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

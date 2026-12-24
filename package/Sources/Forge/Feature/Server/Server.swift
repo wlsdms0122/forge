@@ -59,7 +59,11 @@ package actor Server {
         var byProvider: [String: any Backend] = [:]
         
         for provider in config.providers {
-            byProvider[provider.name] = BackendFactory.make(provider.backend, hooks: hookRelay)
+            byProvider[provider.name] = BackendFactory.make(
+                provider.backend,
+                permissions: config.permissions,
+                hooks: hookRelay
+            )
         }
         
         let backends = BackendRegistry(byProvider)
@@ -230,12 +234,12 @@ package actor Server {
         // is gone, so of two started together one does nothing at all.
         try FileManager.default.createDirectory(at: instanceHome, withIntermediateDirectories: true)
         instanceLock = try FileLock(at: Instance.lock(in: instanceHome))
-
+        
         guard instanceLock != nil, !UnixSocketServer.isLive(path: socketPath) else {
-            throw SocketError("daemon already running at \(socketPath) — "
+            throw SocketError("daemon already running at \(socketPath): "
                 + "stop it, or use a different --instance")
         }
-
+        
         setenv("FORGE_SOCKET", socketPath, 1)
         setenv("FORGE_STATE", config.stateDirectory.path, 1)
         
@@ -302,13 +306,13 @@ package actor Server {
         await serviceSupervisor.stopAll()
         await workflowLogger.stop()
         await acceptLoop.stop()
-
+        
         deleteRuntimeInfo()
         instanceLock = nil
     }
     
-    nonisolated static func bootstrapSink(fdEnv: String?, isTTY: Bool) -> BootstrapSink {
-        if let fdEnv, let fd = Int32(fdEnv), fd >= 0 { return .fd(fd) }
+    nonisolated static func bootstrapSink(descriptor: String?, isTTY: Bool) -> BootstrapSink {
+        if let descriptor, let number = Int32(descriptor), number >= 0 { return .fd(number) }
         
         return isTTY ? .stdout : .withheld
     }
@@ -333,7 +337,7 @@ package actor Server {
         
         // A signal that comes during the boot stops the daemon once it is up.
         let stopSignal = AsyncSignalWaiter()
-
+        
         try await server.boot()
         await stopSignal.wait()
         await server.stop()
@@ -344,10 +348,10 @@ package actor Server {
         let token = tokenAuthority.mint(TokenClaims(principal: "system:admin"))
         
         switch Self.bootstrapSink(
-            fdEnv: ProcessInfo.processInfo.environment["FORGE_BOOTSTRAP_FD"],
+            descriptor: ProcessInfo.processInfo.environment["FORGE_BOOTSTRAP_FD"],
             isTTY: isatty(1) != 0
         ) {
-        case .fd(let fd):
+        case let .fd(fd):
             let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
             try? handle.write(contentsOf: Data((token + "\n").utf8))
             try? handle.close()
@@ -358,7 +362,7 @@ package actor Server {
         
         case .withheld:
             FileHandle.standardError.write(Data(
-                ("forge: FORGE_BOOTSTRAP_FD unset and stdout is not a tty — bootstrap token withheld " +
+                ("forge: FORGE_BOOTSTRAP_FD unset and stdout is not a tty: bootstrap token withheld " +
                 "(set FORGE_BOOTSTRAP_FD to receive it)\n").utf8))
         }
     }

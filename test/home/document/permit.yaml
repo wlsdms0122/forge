@@ -1,0 +1,16 @@
+# One turn under the permission named, whose reply is what the agent's command
+# was handed.
+uses: [Forge]
+procedures:
+  main:
+    access: public
+    parameters: [ permission: String? ]
+    returns: String
+    failing: anything
+    result:
+      call:
+        procedure: invoke
+        arguments:
+          model: claude
+          permission: { ref: permission }
+          body: { closure: { returns: String, result: { agent: arguments } } }

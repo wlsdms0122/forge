@@ -5,9 +5,9 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("CodexBackendSession Tests", .serialized, .exclusive(.logSink))
 struct CodexBackendSessionTests {
@@ -27,6 +27,8 @@ struct CodexBackendSessionTests {
         let backend = CodexBackend(executable: executable.path)
         let agent = try Agent(model: "codex", workingDirectory: base.path)
         let session = CodexSession()
+        
+        // When
         var firstTurnFailed = false
         do {
             _ = try await backend.invoke(
@@ -34,7 +36,7 @@ struct CodexBackendSessionTests {
         } catch is BackendNonzeroExit {
             firstTurnFailed = true
         }
-
+        
         // Then
         #expect(firstTurnFailed)
         #expect(session.threadIdentifier == "thread-created-before-failure")
@@ -78,10 +80,10 @@ struct CodexBackendSessionTests {
         let agent = try Agent(model: "codex")
         let response = try await backend.invoke(
             AgentInvocation(id: "observed-invocation", agent: agent, prompt: "echo twice"))
-
+        
         // When
         await Log.shared.setSink(nil)
-
+        
         // Then
         #expect(response.text == "done")
         #expect(response.usage?["cache_read_tokens"] == 2)
@@ -98,7 +100,11 @@ struct CodexBackendSessionTests {
             guard let data = String(line).data(using: .utf8) else { return nil }
             
             return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        }.filter { toolEvent in (toolEvent["kind"] as? String)?.hasPrefix("agent.tool") == true }
+        }.filter { toolEvent in
+            // The turns of other suites log to the same sink.
+            (toolEvent["kind"] as? String)?.hasPrefix("agent.tool") == true
+                && (toolEvent["payload"] as? [String: Any])?["id"] as? String == "observed-invocation"
+        }
         #expect(records.count == 2)
         #expect(records.allSatisfy { record in record["kind"] as? String == "agent.tool" })
         #expect(((records[0]["payload"] as? [String: Any])?["seq"] as? NSNumber)?.intValue == 0)
@@ -133,9 +139,11 @@ struct CodexBackendSessionTests {
         let backend = CodexBackend(executable: executable.path)
         let agent = try Agent(model: "codex")
         let session = CodexSession()
+        
+        // When
         let first = try await backend.invoke(
             AgentInvocation(id: "t0", agent: agent, prompt: "first", session: session))
-
+        
         // Then
         #expect(first.usage?["input_tokens"] == 20)
         #expect(first.usage?["cache_read_tokens"] == 80)
@@ -166,9 +174,11 @@ struct CodexBackendSessionTests {
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o755], ofItemAtPath: executable.path)
         let backend = CodexBackend(executable: executable.path)
+        
+        // When
         let response = try await backend.invoke(
             AgentInvocation(id: "solo", agent: Agent(model: "codex"), prompt: "hello"))
-
+        
         // Then
         #expect(response.usage?["input_tokens"] == 20)
         #expect(response.usage?["cache_read_tokens"] == 80)
@@ -194,14 +204,16 @@ struct CodexBackendSessionTests {
             [.posixPermissions: 0o755], ofItemAtPath: executable.path)
         let backend = CodexBackend(executable: executable.path)
         let session = CodexSession()
+        
+        // When
         var failedLoudly = false
         do {
             _ = try await backend.invoke(AgentInvocation(
-                    id: "incomplete", agent: Agent(model: "codex"), prompt: "hello", session: session))
+                id: "incomplete", agent: Agent(model: "codex"), prompt: "hello", session: session))
         } catch is BackendProtocolViolation {
             failedLoudly = true
         }
-
+        
         // Then
         #expect(failedLoudly)
         #expect(session.threadIdentifier == "incomplete-thread")
@@ -210,6 +222,7 @@ struct CodexBackendSessionTests {
     
     @Test("broken JSON lines surface as failure even on a clean exit")
     func successfulExitWithMalformedJSONLineFailsLoudly() async throws {
+        // Given
         let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("codex-malformed-protocol-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -227,12 +240,15 @@ struct CodexBackendSessionTests {
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o755], ofItemAtPath: executable.path)
         let backend = CodexBackend(executable: executable.path)
+        
+        // When, Then
         await #expect(throws: BackendProtocolViolation.self) {
             _ = try await backend.invoke(AgentInvocation(
-                    id: "malformed", agent: Agent(model: "codex"), prompt: "hello"))
+                id: "malformed", agent: Agent(model: "codex"), prompt: "hello"))
         }
     }
     
+    // MARK: - Public
     // MARK: - Private
     private func fakeCodex(logPath: String) throws -> URL {
         let directory = FileManager.default.temporaryDirectory

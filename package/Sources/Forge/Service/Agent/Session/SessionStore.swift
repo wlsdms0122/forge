@@ -7,9 +7,9 @@
 
 import Foundation
 
-// The named sessions of this daemon: one record file per name under the
-// directory, and one line per name so that a single holder speaks through a
-// session at a time. A name is the record's path under the directory.
+/// The named sessions of this daemon: one record file per name under the
+/// directory, and one line per name so that a single holder speaks through a
+/// session at a time. A name is the record's path under the directory.
 actor SessionStore {
     private struct Waiter {
         // MARK: - Property
@@ -45,7 +45,7 @@ actor SessionStore {
     }
     
     // MARK: - Public
-    // Returns once the caller holds the name. Callers leave in the order they came.
+    /// Returns once the caller holds the name. Callers leave in the order they came.
     func acquire(_ name: SessionName, as holder: SessionHolder) async throws {
         try Task.checkCancellation()
         
@@ -91,10 +91,18 @@ actor SessionStore {
         
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
         
+        let data: Data
+        
         do {
-            return try JSONDecoder().decode(SessionRecord.self, from: Data(contentsOf: file))
+            data = try Data(contentsOf: file)
         } catch {
             throw SessionStoreError.unreadable(name.rawValue, reason: "\(error)")
+        }
+        
+        do {
+            return try JSONDecoder().decode(SessionRecord.self, from: data)
+        } catch {
+            throw SessionStoreError.unrecognized(name.rawValue, reason: "\(error)")
         }
     }
     
@@ -122,8 +130,8 @@ actor SessionStore {
         removeEmptyDirectories(above: file)
     }
     
-    // Drops every session last used before the moment, and returns their
-    // names. A held session is in use whatever its record says.
+    /// Drops every session last used before the moment, and returns their
+    /// names. A held session is in use whatever its record says.
     func expire(before moment: Date) -> [SessionName] {
         names().filter { name in
             guard
@@ -145,8 +153,8 @@ actor SessionStore {
         return entry(name, record)
     }
     
-    // Every session whose record reads. A record that does not read is left
-    // to `entry`, which says why.
+    /// Every session whose record reads. A record that does not read is left
+    /// to `entry`, which says why.
     func all() -> [SessionEntry] {
         names().compactMap { name in
             guard let record = try? record(name) else { return nil }
@@ -207,7 +215,7 @@ actor SessionStore {
         waiter.continuation.resume(throwing: CancellationError())
     }
     
-    // A name's directories exist for its record, so they go with the last one in them.
+    /// A name's directories exist for its record, so they go with the last one in them.
     private func removeEmptyDirectories(above file: URL) {
         let root = directory.standardizedFileURL.path
         var parent = file.deletingLastPathComponent().standardizedFileURL

@@ -7,16 +7,16 @@
 
 import Foundation
 
-// Where a backend tells of the tool calls of the turn it runs.
+/// Where a backend tells of the tool calls of the turn it runs.
 protocol ToolCallObserving: Sendable {
-    // A tool is about to run. The answer is the decision on the call, nil
-    // where there is none. A failure ends the turn, and the tool does not run.
+    /// A tool is about to run. The answer is the decision on the call, nil
+    /// where there is none. A failure ends the turn, and the tool does not run.
     func toolWillStart(_ use: ToolUse) async throws -> ToolDecision?
-
-    // A tool the backend ran ended. A failure ends the turn.
+    
+    /// A tool the backend ran ended. A failure ends the turn.
     func toolDidEnd(_ use: ToolUse, outcome: ToolOutcome) async throws
-
-    // The backend's record shows the call of this name over. It says nothing
-    // new of a call whose end was told, and a failure ends the turn.
+    
+    /// The backend's record shows the call of this name over. It says nothing
+    /// new of a call whose end was told, and a failure ends the turn.
     func toolDidEnd(id: String, outcome: ToolOutcome) async throws
 }
