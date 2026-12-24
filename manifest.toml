@@ -5,9 +5,9 @@ version = "1.0.0"
 
 [package]
 name = "forge"
-version = "0.9.0"
+version = "0.9.1"
 description = "A daemon that runs workflows written in Warp: shell work, LLM agent sessions and dispatch between workflows, behind one CLI"
-requires = ["swift", "bash", "python3"]
+requires = ["swift", "bash", "python3", "git", "plumb"]
 
 # `build` is what this package is for: the `forge` binary, at .build/forge.
 [command]
@@ -15,3 +15,4 @@ build = "tool/build.sh"
 test = "swift test --package-path package"
 e2e = "tool/build.sh && test/run .build/forge"
 embed-library = "tool/embed-library.sh"
+lint = "tool/lint.py"
