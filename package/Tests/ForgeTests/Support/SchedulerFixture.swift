@@ -74,6 +74,17 @@ struct SchedulerFixture {
         (try? String(contentsOf: marker, encoding: .utf8)) ?? ""
     }
 
+    // Returns once the condition holds, or after 20 seconds where it never does.
+    func wait(until condition: () async -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(20)
+
+        while ContinuousClock.now < deadline {
+            if await condition() { return }
+
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     func reader(directory: URL?) throws -> WorkflowReader {
         try WorkflowReader(directory: directory)
     }

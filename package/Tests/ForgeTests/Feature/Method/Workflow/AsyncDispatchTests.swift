@@ -112,26 +112,24 @@ struct AsyncDispatchTests {
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
             "body": [
-                ["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "0.3"]]]]],
+                ["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "30"]]]]],
             ],
         ]
-        // The library is read once a process; what is timed is the dispatch.
-        _ = try ForgeVocabulary.shipped.get().frontend
         let startedAt = ContinuousClock.now
         let result = try await method.handle(RPCRequest(
                 id: "r-async",
                 method: "workflow.dispatch",
                 params: ["token": .string(token), "spec": .object(specJSON), "async": true]
         ), claims: try #require(authority.verify(token)))
-        let elapsedMs = (ContinuousClock.now - startedAt).milliseconds
+        let elapsed = ContinuousClock.now - startedAt
 
         // Then
-        #expect(elapsedMs < 100, "async=true should return before the workflow completes (actual: \(elapsedMs)ms)")
+        #expect(elapsed < .seconds(15), "async=true should return before the workflow completes")
         #expect(result["status"]?.stringValue == "running")
         let runID = try #require(result["run_id"]?.stringValue)
         #expect(runID.hasPrefix("wf-"), "runID should be forge-minted (wf-*): \(runID)")
         #expect(runID != "r-async")
-        try await Task.sleep(for: .milliseconds(500))
+        #expect(await method.runner.pool.cancel(runID: runID))
     }
 
     @Test("A run an async dispatch answered with can be cancelled at once")

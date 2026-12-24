@@ -31,7 +31,7 @@ struct WorkflowSchedulerOnceTests {
         // When
         let records = try await LogSinkCapture.capture("sched-once-denied") { capture in
             await sut.tickOnce()
-            try await Task.sleep(for: .milliseconds(200))
+            try await fixture.wait { await ledger.snapshot()["bad"]?.state != .pending }
             await sut.tickOnce()
 
             return capture.records(kind: "schedule.denied")
@@ -82,7 +82,7 @@ struct WorkflowSchedulerOnceTests {
 
         // When
         await sut.tickOnce()
-        try await Task.sleep(for: .milliseconds(300))
+        try await fixture.wait { await ledger.snapshot()["o"]?.state != .pending }
         await sut.tickOnce()
 
         // Then
@@ -103,7 +103,7 @@ struct WorkflowSchedulerOnceTests {
 
         // When
         await sut.tickOnce()
-        try await Task.sleep(for: .milliseconds(400))
+        try await fixture.wait { fixture.read(marker) == "1" }
         let fileAfterFire = FileManager.default.fileExists(atPath: onceFile.path)
         let fired = await ledger.lastAttempt(id: "one")
         await sut.tickOnce()
@@ -132,7 +132,7 @@ struct WorkflowSchedulerOnceTests {
 
         // When
         await sut.tickOnce()
-        try await Task.sleep(for: .milliseconds(400))
+        try await fixture.wait { fixture.read(marker) == "1" }
         let fired = await ledger.lastAttempt(id: "made")
         await sut.tickOnce()
         try await Task.sleep(for: .milliseconds(300))
@@ -175,7 +175,7 @@ struct WorkflowSchedulerOnceTests {
 
         // When
         await sut.tickOnce()
-        try await Task.sleep(for: .milliseconds(400))
+        try await fixture.wait { fixture.read(marker) == "ran" }
 
         // Then
         #expect(fixture.read(marker) == "ran")

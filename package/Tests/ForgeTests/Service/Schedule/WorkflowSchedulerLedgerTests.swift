@@ -37,7 +37,6 @@ struct WorkflowSchedulerLedgerTests {
             ledger: ledger, runner: fixture.runner(workflows: reader), tickIntervalSeconds: 1)
 
         // When
-        await scheduler.tickOnce()
         try await Task.sleep(for: .milliseconds(1_200))
         await scheduler.tickOnce()
         var snapshot = await ledger.snapshot()
@@ -77,7 +76,7 @@ struct WorkflowSchedulerLedgerTests {
         await sut.tickOnce()
         try await Task.sleep(for: .milliseconds(1_200))
         await sut.tickOnce()
-        try await Task.sleep(for: .milliseconds(400))
+        try await fixture.wait { await ledger.snapshot()["once"]?.state != .pending }
         let snapshot = await ledger.snapshot()
 
         // Then
@@ -197,7 +196,7 @@ struct WorkflowSchedulerLedgerTests {
         let schedB = try await fixture.scheduler(
             workflows: [workflow], scheduleYAML: ["o": onceYAML], ledgerPath: ledgerPath)
         await schedB.tickOnce()
-        try await Task.sleep(for: .milliseconds(400))
+        try await fixture.wait { fixture.read(marker) == "o" }
         #expect(fixture.read(marker) == "o", "restart after recovery: must fire exactly once (the buggy version yields 'oo')")
     }
 
