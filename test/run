@@ -149,6 +149,26 @@ class Harness:
         self.boot()
         return answers
 
+    # What a daemon of another instance exits with and says over a config of
+    # `text`, or None and what it said where it stays up.
+    def serve_with(self, text):
+        path = os.path.join(self.root, "refused.toml")
+        with open(path, "w") as handle:
+            handle.write(text)
+        daemon = subprocess.Popen(
+            [self.executable, "serve", "--instance", "refused", "--config", path],
+            env=self.environment(token=""),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            said = daemon.communicate(timeout=5)[1]
+            return daemon.returncode, said
+        except subprocess.TimeoutExpired:
+            daemon.send_signal(signal.SIGTERM)
+            return None, daemon.communicate(timeout=20)[1]
+
     def log_records(self):
         with open(os.path.join(self.home, "log", "forge.log.jsonl")) as handle:
             return [json.loads(line) for line in handle if line.strip()]
@@ -191,6 +211,13 @@ def main():
         status = harness.forge("status")
         check("working_directory" in status, "status speaks the config vocabulary", status)
         check(version in status, "status reports the daemon's version", status)
+        check('permission.read.claude-cli' in status and "dontAsk" in status,
+              "status shows what each permission is on each backend", status)
+
+        # A permission may not hold an option forge writes itself.
+        code, said = harness.serve_with('[permission.review]\nclaude-cli = ["--model", "opus"]\n')
+        check(code == 1 and "[permission.review]" in said and "'claude-cli'" in said and "--model" in said,
+              "serve refuses a permission that holds an option of forge's own", said)
 
         # Every fixture reads at its path under the working directory.
         for name in ["kernel.yaml", "child.yaml", "host.yaml", "converse.yaml", "remember.yaml", "parent.yaml",

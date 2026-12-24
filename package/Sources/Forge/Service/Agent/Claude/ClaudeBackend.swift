@@ -9,6 +9,12 @@ import Foundation
 
 struct ClaudeBackend: CompactingBackend {
     // MARK: - Property
+    // The options this backend writes itself, for the prompt, the model, the
+    // output it reads, the conversation and the hooks.
+    static let ownOptions: Set<String> = [
+        "-p", "--print", "--model", "--output-format", "--session-id", "--resume", "--settings"
+    ]
+
     // What claude writes to stderr when `--resume` names a conversation it does not have.
     private static let missingConversation = "No conversation found with session ID"
     

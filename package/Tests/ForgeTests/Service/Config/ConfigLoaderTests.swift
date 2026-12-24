@@ -50,7 +50,7 @@ struct ConfigLoaderTests {
         let home = try temporary.make("poolzero-home")
         defer { for d in [directory, home] { try? FileManager.default.removeItem(at: d) } }
         let url = try writeTOML("[pool]\nmaximum_concurrent_steps = 0\n", in: directory)
-        let configuration = ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
+        let configuration = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
 
         // Then
         #expect(configuration.pool.maximumConcurrentSteps == 10, "an invalid toml value (0) must fall through to the builtin default")
@@ -69,7 +69,7 @@ struct ConfigLoaderTests {
         let url = try writeTOML("[session]\ncontext_limit = 120000\n", in: directory)
         
         // When
-        let configuration = ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
+        let configuration = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
         
         // Then
         #expect(configuration.session.contextLimit == 120_000)
@@ -88,7 +88,7 @@ struct ConfigLoaderTests {
         try "Sum it up.".write(to: directory.appendingPathComponent("summary.md"), atomically: true, encoding: .utf8)
         
         // When
-        let sut = ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:]).session
+        let sut = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:]).session
         
         // Then
         #expect(sut.compactionPrompt?.path == directory.appendingPathComponent("summary.md").path)
@@ -120,7 +120,7 @@ struct ConfigLoaderTests {
         let home = try temporary.make("home")
         defer { for d in [directory, home] { try? FileManager.default.removeItem(at: d) } }
         let url = try writeTOML("[pool]\nmaximum_concurrent_steps = 2\n", in: directory)
-        let configuration = ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
+        let configuration = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
 
         // Then
         #expect(configuration.workingDirectory?.path == home.appendingPathComponent("document").path)
@@ -147,7 +147,7 @@ struct ConfigLoaderTests {
         error     = "./logs/e.log"
         maximum_bytes = 12345
         """, in: directory)
-        let configuration = ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
+        let configuration = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
 
         // Then
         #expect(configuration.stateDirectory.path == home.appendingPathComponent("state").path)
@@ -171,7 +171,7 @@ struct ConfigLoaderTests {
         """, in: directory)
 
         // When
-        let configuration = ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
+        let configuration = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
 
         // Then — a parsed provider must replace the builtin default, or a stub
         // executable in config silently falls through to the real CLI
@@ -194,7 +194,7 @@ struct ConfigLoaderTests {
         """, in: directory)
 
         // When
-        let configuration = ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
+        let configuration = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
 
         // Then
         #expect(configuration.providers == [ProviderConfig(name: "claude", backend: .claudeCLI(executable: "claude"))])
@@ -213,7 +213,7 @@ struct ConfigLoaderTests {
         """, in: directory)
 
         // When
-        let configuration = ConfigLoader.build(
+        let configuration = try ConfigLoader.build(
             file: try ConfigLoader.parse(url),
             tomlDirectory: directory,
             instanceHome: home,
@@ -232,7 +232,7 @@ struct ConfigLoaderTests {
         let home = try temporary.make("home")
         defer { try? FileManager.default.removeItem(at: directory); try? FileManager.default.removeItem(at: home) }
         let url = try writeTOML("", in: directory)
-        let configuration = ConfigLoader.build(
+        let configuration = try ConfigLoader.build(
             file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home,
             environment: ["FORGE_WORKING_DIRECTORY": "/abs/doc"])
 

@@ -101,6 +101,7 @@ its kind does not read skips the provider as a missing one does.
 | `[session]` `retention_days` | `7` | how long a session no `invoke` uses is kept; the daemon drops older ones as it starts and every hour, logging `session.expired`, and a dropped name starts a new conversation |
 | `[session]` `compaction_prompt` | the one the binary ships | a file holding the prompt Forge's own compaction asks a conversation for its summary with; a relative path resolves against the toml's directory, and a file that does not read or holds nothing stops `serve` as it starts |
 | `[provider.<name>]` `kind` (+ settings) | one `claude` (claude-cli) | backend instances. `kind` = `claude-cli` \| `codex-cli` \| `openai-compat`. CLI kinds accept `executable` (default: the CLI's name on `PATH`); `openai-compat` requires `endpoint`, the base URL, and an Agent reference without a model leaves the choice to the endpoint. A provider without a known `kind` or a required setting, or with a setting its kind does not read, is skipped with a warning on stderr. Declaring any drops the built-in claude default, so list it explicitly alongside others. API keys via `FORGE_PROVIDER_<NAME>_API_KEY` env only. |
+| `[permission.<name>]` `claude-cli` / `codex-cli` / `openai-compat` | the names `read`, `write` and `full` (see *Permissions*) | what a permission of that name is on a backend of that `kind`, an array of strings in the backend's own words. |
 | `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. No wait before a restart is longer than the maximum, the first included. A block without `command` is skipped with a warning on stderr. See CONFIG SCHEMA in `forge serve --help` |
 | `[interceptors]` `logging` | `true` | log each agent invocation (request, response, error) to the forge log |
 
@@ -108,6 +109,46 @@ The socket is not a config key; it lives at `<instanceHome>/forged.sock`
 (see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's
 effective config + every key's source: `toml`, `environment (<VAR>)`, `default`,
 or `instance` for what the instance alone decides (the socket and the state dir).
+
+### Permissions
+
+A `[permission.<name>]` table says what the name is on each kind of backend. A
+key is a provider's `kind`, and its value is in that backend's own words: for a
+CLI kind the arguments added to its command, and for `openai-compat`, whose
+commands Forge runs, the patterns of the commands that may run.
+
+```toml
+[permission.review]
+claude-cli = ["--tools", "Read,Grep,Glob,Bash", "--allowedTools", "Bash(git *)", "--permission-mode", "dontAsk"]
+codex-cli = ["-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"']
+openai-compat = ["git *"]
+```
+
+Forge hands a CLI its arguments as they are and does not judge what they allow.
+A command pattern is an executable and its arguments, matched word by word, and
+a `*` at its end stands for any arguments after it. `["*"]` is every command,
+and `[]` is none, which leaves the agent without a tool.
+
+Three names ship with the binary:
+
+| Name | `claude-cli` | `codex-cli` | `openai-compat` |
+|---|---|---|---|
+| `read` | the tools `Read`, `Glob` and `Grep`, allowed, under `dontAsk` | a read-only sandbox under `approval_policy="never"`, with web search and subagents off | no command |
+| `write` | those and `Edit`, `Write` and `NotebookEdit`, under `acceptEdits`, which lets an edit in the working directory through | a `workspace-write` sandbox under `approval_policy="never"` | no command |
+| `full` | `bypassPermissions` | `--dangerously-bypass-approvals-and-sandbox` | every command |
+
+A table of a shipped name replaces the kinds it writes and leaves the others.
+`forge status` prints every name, kind and value as `permission.<name>.<kind>`.
+
+An option Forge writes itself is refused with a `ConfigError` that names the
+permission, the kind and the option: for `claude-cli` `-p`, `--print`,
+`--model`, `--output-format`, `--session-id`, `--resume` and `--settings`, and
+for `codex-cli` `--model`, `--json` and a config key under `hooks` or
+`shell_environment_policy`. Another spelling the CLI takes for one of them is
+not looked for.
+
+The daemon uses the permissions it read as it started; `service reload` leaves
+them as they are.
 
 ### Environment variables
 
@@ -1323,7 +1364,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 
 | Type | Meaning |
 |------|---------|
-| `ConfigError` | the `--config` file is not there, or `config.toml` is not TOML, has a key the loader does not read, a value of another type than its key takes, or an empty path (`service.reload`; `serve` exits with it). Fix the file; a retry meets the same refusal |
+| `ConfigError` | the `--config` file is not there, or `config.toml` is not TOML, has a key the loader does not read, a value of another type than its key takes, an empty path, or a permission that holds an option Forge writes itself or a command pattern that does not parse (`service.reload`; `serve` exits with it). Fix the file; a retry meets the same refusal |
 | `BackendTimeout` | a backend call exceeded its timeout; a retry candidate |
 | `BackendNonzeroExit` | a backend exited non-zero (also carries `exit_code`, `stderr`, `stdout`); a `catch` reads it as `nonzero_exit` |
 | `BackendUnavailable` | a backend could not be reached (e.g. an OpenAI-compatible endpoint refused or errored) |

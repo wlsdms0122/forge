@@ -88,6 +88,7 @@ struct ForgeConfig: Sendable {
     let errorLog: URL
     let logMaximumBytes: Int
     let providers: [ProviderConfig]
+    let permissions: [PermissionConfig]
     let workingDirectory: URL?
     let policyDirectory: URL?
     let services: [ServiceConfig]
@@ -102,6 +103,7 @@ struct ForgeConfig: Sendable {
         errorLog: URL,
         logMaximumBytes: Int = 50 * 1024 * 1024,
         providers: [ProviderConfig] = [],
+        permissions: [PermissionConfig] = [],
         workingDirectory: URL? = nil,
         policyDirectory: URL? = nil,
         services: [ServiceConfig] = [],
@@ -114,6 +116,7 @@ struct ForgeConfig: Sendable {
         self.errorLog = errorLog
         self.logMaximumBytes = logMaximumBytes
         self.providers = providers
+        self.permissions = permissions
         self.workingDirectory = workingDirectory
         self.policyDirectory = policyDirectory
         self.services = services

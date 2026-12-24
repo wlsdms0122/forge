@@ -42,7 +42,12 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
     init(allowed: [CommandPattern]?) {
         self.allowedPatterns = allowed
     }
-    
+
+    // `*` alone is every command.
+    init(patterns: [String]) throws {
+        self.init(allowed: patterns == ["*"] ? nil : try patterns.map { pattern in try CommandPattern(pattern) })
+    }
+
     // MARK: - Public
     static func tokenize(_ command: String) throws -> [String] {
         try tokenizeDetailed(command).map(\.text)

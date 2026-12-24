@@ -9,6 +9,9 @@ import Foundation
 
 struct CodexBackend: Backend {
     // MARK: - Property
+    // The options, and the tables of codex's config, this backend writes itself.
+    private static let ownOptions: Set<String> = ["--model", "--json"]
+    private static let ownTables: Set<Substring> = ["hooks", "shell_environment_policy"]
     // What codex says of a resume whose thread it has no record of.
     private static let missingThread = "no rollout found for thread id"
     
@@ -22,6 +25,23 @@ struct CodexBackend: Backend {
     }
     
     // MARK: - Public
+    // The option or the config key an argument spells, where this backend writes it itself.
+    static func ownOption(_ argument: String) -> String? {
+        if ownOptions.contains(argument) { return argument }
+
+        // A config override is `<key>=<value>`, its key a path of tables.
+        guard
+            let key = argument.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).first,
+            key.count < argument.count,
+            let table = key.split(separator: ".").first,
+            ownTables.contains(table)
+        else {
+            return nil
+        }
+
+        return String(key)
+    }
+
     static func validateSuccessfulProtocol(_ result: CodexEventStreamResult) throws {
         guard result.malformedLineCount == 0 else {
             throw BackendProtocolViolation(

@@ -12,6 +12,7 @@ enum ConfigLoader {
     struct PartialConfig {
         // MARK: - Property
         var providers: [PartialProvider]?
+        var permissions: [String: [BackendKind: [String]]] = [:]
         var services: [PartialService]?
         var workingDirectory: String?
         var policyDirectory: String?
@@ -122,7 +123,7 @@ enum ConfigLoader {
     ) throws -> (config: ForgeConfig, report: ConfigReport) {
         let tomlURL = try resolveConfigPath(configPath, instanceHome: instanceHome)
         let fromFile = try tomlURL.map { url in try parse(url) } ?? PartialConfig()
-        let config = build(
+        let config = try build(
             file: fromFile,
             tomlDirectory: tomlURL?.deletingLastPathComponent(),
             instanceHome: instanceHome,
@@ -205,6 +206,20 @@ enum ConfigLoader {
             )
         }
         
+        for permission in config.permissions {
+            for kind in BackendKind.allCases {
+                guard let words = permission.words[kind] else { continue }
+
+                entries.append(
+                    .init(
+                        key: "permission.\(permission.name).\(kind.rawValue)",
+                        value: try Self.text(of: words),
+                        source: fromFile.permissions[permission.name]?[kind] == nil ? .builtin : .toml
+                    )
+                )
+            }
+        }
+
         let servicesSource: ConfigSource = (fromFile.services?.isEmpty == false) ? .toml : .none
         
         for service in config.services {
@@ -332,7 +347,7 @@ enum ConfigLoader {
         
         var partial = PartialConfig()
         
-        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "service"])
+        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "permission", "service"])
         
         if let directory = try file.table("directory") {
             try directory.admit(["working", "policy"])
@@ -375,6 +390,10 @@ enum ConfigLoader {
             partial.providers = try providers.tables().map { name, block in try provider(name, block) }
         }
         
+        if let permissions = try file.table("permission") {
+            for (name, block) in try permissions.tables() { partial.permissions[name] = try permission(block) }
+        }
+
         if let services = try file.table("service") {
             partial.services = try services.tables().map { name, block in try service(name, block) }
         }
@@ -387,8 +406,9 @@ enum ConfigLoader {
         tomlDirectory: URL?,
         instanceHome: URL,
         environment: [String: String]
-    ) -> ForgeConfig {
+    ) throws -> ForgeConfig {
         let providers = resolveProviders(file.providers, environment: environment)
+        let permissions = try resolvePermissions(file.permissions)
         let anchor = tomlDirectory ?? instanceHome
         let stateDirectory = Instance.stateDirectory(in: instanceHome)
         let logDir = instanceHome.appendingPathComponent("log")
@@ -527,6 +547,7 @@ enum ConfigLoader {
             errorLog: errorLog,
             logMaximumBytes: logMaximumBytes,
             providers: providers,
+            permissions: permissions,
             workingDirectory: workingDirectory,
             policyDirectory: policyDirectory,
             services: services,
@@ -549,7 +570,17 @@ enum ConfigLoader {
         
         return provider
     }
-    
+
+    private static func permission(_ block: ConfigTable) throws -> [BackendKind: [String]] {
+        try block.admit(BackendKind.allCases.map(\.rawValue))
+
+        var words: [BackendKind: [String]] = [:]
+
+        for kind in BackendKind.allCases { words[kind] = try block.strings(kind.rawValue) }
+
+        return words
+    }
+
     private static func service(_ name: String, _ block: ConfigTable) throws -> PartialService {
         try block.admit([
             "command",
@@ -607,6 +638,25 @@ enum ConfigLoader {
         }
     }
     
+    // The names the binary ships and the file's, by name. A kind the file
+    // writes under a shipped name stands in place of the shipped one.
+    private static func resolvePermissions(
+        _ fromToml: [String: [BackendKind: [String]]]
+    ) throws -> [PermissionConfig] {
+        try PermissionConfig.shipped
+            .merging(fromToml) { shipped, written in shipped.merging(written) { _, word in word } }
+            .sorted { left, right in left.key < right.key }
+            .map { name, words in try PermissionConfig(name: name, words: words) }
+    }
+
+    // The array as the file would write it.
+    private static func text(of words: [String]) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+
+        return String(decoding: try encoder.encode(words), as: UTF8.self)
+    }
+
     private static func resolveInt(
         toml: Int?,
         environmentName: String,
