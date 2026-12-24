@@ -94,7 +94,7 @@ actor ServiceSupervisor {
     
     func run(_ name: String) async throws -> ServiceStatusRecord {
         guard specs[name] != nil else {
-            throw ProtocolError("service.run: '\(name)' is not in config — add [service.\(name)] to .forge/config.toml, then `forge service reload`")
+            throw ProtocolError("service.run: '\(name)' is not in config — add [service.\(name)] to the daemon's config file (`forge status` names it), then `forge service reload`")
         }
         
         guard !shuttingDown else {
