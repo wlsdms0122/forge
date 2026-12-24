@@ -29,8 +29,12 @@ struct ResourceReadMethod: Sendable {
 
         let cap: Int
 
-        if let maxBytes = request.params["maximum_bytes"]?.intValue, maxBytes > 0 {
-            cap = maxBytes
+        if let field = request.params["maximum_bytes"] {
+            guard let maximumBytes = field.intValue, maximumBytes > 0 else {
+                throw ProtocolError("resource.read: 'maximum_bytes' must be a positive integer")
+            }
+
+            cap = maximumBytes
         } else {
             cap = defaultMaxBytes
         }

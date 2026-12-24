@@ -424,7 +424,7 @@ forge resource read <path> [--max-bytes N] [--json]
 | Option | Meaning |
 |--------|---------|
 | `<path>` | Path relative to the working directory. An absolute path, a `..` part, a hidden part and a link leading out are rejected by the daemon |
-| `--max-bytes` | Truncation cap, default 64 KiB. Bytes beyond are dropped (a `... (truncated)` marker is appended) and `truncated=true` |
+| `--max-bytes` | Truncation cap, a positive number, default 64 KiB. Bytes beyond are dropped (a `... (truncated)` marker is appended) and `truncated=true` |
 
 Plain output: body. JSON: `{ "path", "body", "size", "truncated" }`.
 
@@ -1054,7 +1054,7 @@ hidden part and a link leading out are rejected by the daemon; oversize bodies a
 |-------|-----|-------|
 | `token` | ✅ | any authenticated token |
 | `path` | ✅ | relative to the working directory |
-| `maximum_bytes` | no | truncation cap; default 64 KiB |
+| `maximum_bytes` | no | truncation cap, a positive integer; default 64 KiB |
 
 **result** `{"path","body","size","truncated"}`. `size` is the full
 (untruncated) byte count; a truncated `body` ends with a `... (truncated)`
