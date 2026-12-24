@@ -329,6 +329,40 @@ struct AgentLoopBackendTests {
         #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "seen\n")])
     }
     
+    @Test("calls an endpoint names the same are told apart, and each is answered under the id it was made with")
+    func callsOfOneNameAreToldApart() async throws {
+        // Given
+        let transport = StubChatTransport([
+            commandCall("echo one", id: "call_0"),
+            commandCall("echo two", id: "call_0"),
+            commandCall("echo three", id: "call_0"),
+            ChatCompletion(text: "done")
+        ])
+        let observer = StubToolCallObserver()
+        let sut = AgentLoopBackend(transport: transport)
+
+        // When
+        let result = try await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: profile([.command(try commandPattern(["echo", "*"]))]),
+                prompt: "go",
+                toolCalls: observer
+            )
+        )
+
+        // Then
+        let messages = await transport.lastMessages
+        let started = observer.started.map(\.id)
+
+        #expect(Set(started).count == 3)
+        #expect(started.first == "call_0")
+        #expect(observer.ended.map(\.use.id) == started)
+        #expect(result.toolEvents.map(\.id) == started)
+        #expect(messages.flatMap(\.toolCalls).map(\.id) == started)
+        #expect(messages.compactMap(\.toolCallID) == started)
+    }
+
     @Test("a call the observer denies does not run, and the model reads the reason")
     func deniedCallDoesNotRun() async throws {
         // Given
