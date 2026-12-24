@@ -1,0 +1,4 @@
+source_roots = ["package/Sources/*", "package/Tests/*", "package/Plugins/*"]
+
+[rules.tier-direction]
+tiers = ["Core", "Error", "Module", "Service", "Feature"]
