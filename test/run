@@ -252,21 +252,19 @@ def main():
               "the supervisor runs the heartbeat service")
 
         # External service: a registered co-process answers what is sent to it.
+        echo_log = os.path.join(harness.home, "log", "echo.log")
         echo = subprocess.Popen(
             [harness.executable, "service", "register", "e2e-echo"],
             env=harness.environment(),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
+            stderr=open(echo_log, "w"),
             text=True,
         )
-        try:
-            services = ""
-            for _ in range(50):
-                services = harness.forge("service", "list")
-                if "e2e-echo" in services:
-                    break
-                time.sleep(0.1)
-            check("e2e-echo" in services, "service list carries a registered service", services)
+
+        # Sends to the service and hands the frame it receives to `react`;
+        # answers the frame, what `service send` wrote and its exit code.
+        def send_to_echo(react):
             sent = subprocess.Popen(
                 [harness.executable, "service", "send", "e2e-echo", "--payload", '{"text":"hi"}'],
                 env=harness.environment(),
@@ -277,16 +275,36 @@ def main():
             readable, _, _ = select.select([echo.stdout], [], [], 10)
             frame = json.loads(echo.stdout.readline()) if readable else {}
             if frame:
-                echo.stdin.write(json.dumps({
-                    "message_id": frame["message_id"],
-                    "result": {"echo": frame["payload"]["text"]},
-                }) + "\n")
+                react(frame)
+            try:
+                output = sent.communicate(timeout=10)[0]
+            except subprocess.TimeoutExpired:
+                sent.terminate()
+                output = sent.communicate()[0] + "(no answer in 10 seconds)"
+            return frame, output, sent.returncode
+
+        def answer(**fields):
+            def react(frame):
+                echo.stdin.write(json.dumps({"message_id": frame["message_id"], **fields}) + "\n")
                 echo.stdin.flush()
-            answer = sent.communicate(timeout=10)[0]
-            check(frame.get("kind") == "service.message", "a registered service receives a message",
-                  json.dumps(frame))
-            check("echo" in answer and "hi" in answer, "service send answers the service's ack",
-                  answer)
+            return react
+
+        try:
+            services = ""
+            for _ in range(50):
+                services = harness.forge("service", "list")
+                if "e2e-echo" in services:
+                    break
+                time.sleep(0.1)
+            check("e2e-echo" in services, "service list carries a registered service", services)
+            frame, output, _ = send_to_echo(answer(result={"echo": "hi"}))
+            check(frame.get("kind") == "service.message" and frame["payload"] == {"text": "hi"},
+                  "a registered service receives a message", json.dumps(frame))
+            check("echo" in output and "hi" in output, "service send answers the service's ack", output)
+            _, output, code = send_to_echo(answer(error={"message": "boom"}))
+            check(code == 5 and "boom" in output, "service send fails with the service's error", output)
+            _, output, code = send_to_echo(answer(error="boom"))
+            check(code == 5, "an error that is not an object fails the send too", output)
         finally:
             echo.stdin.close()
             echo.wait(timeout=10)

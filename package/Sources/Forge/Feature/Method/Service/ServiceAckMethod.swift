@@ -32,15 +32,14 @@ struct ServiceAckMethod: Sendable {
             throw ProtocolError("service.ack: 'message_id' required")
         }
 
-        if let errorObject = request.params["error"]?.objectValue {
-            let message = errorObject["message"]?.stringValue ?? "service error"
+        if let error = try await answer("error", in: request, service: service, messageID: messageID) {
             await serviceBus.deliverError(
                 service: service,
                 messageID: messageID,
-                message: message
+                message: error["message"]?.stringValue ?? "service error"
             )
         } else {
-            let result = request.params["result"]?.objectValue ?? [:]
+            let result = try await answer("result", in: request, service: service, messageID: messageID) ?? [:]
             await serviceBus.deliverResult(
                 service: service,
                 messageID: messageID,
@@ -52,4 +51,27 @@ struct ServiceAckMethod: Sendable {
     }
 
     // MARK: - Private
+    // The object the service answered with under the field, nil where it left
+    // the field out. Anything else there is refused, and fails the send it
+    // answers, which no other answer is coming for.
+    private func answer(
+        _ field: String,
+        in request: RPCRequest,
+        service: String,
+        messageID: String
+    ) async throws -> [String: JSONValue]? {
+        guard let value = request.params[field], value != .null else { return nil }
+
+        guard let object = value.objectValue else {
+            await serviceBus.deliverError(
+                service: service,
+                messageID: messageID,
+                message: "service '\(service)' answered with '\(field)' that is not an object"
+            )
+
+            throw ProtocolError("service.ack: '\(field)' must be an object")
+        }
+
+        return object
+    }
 }

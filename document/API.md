@@ -1116,10 +1116,12 @@ caller-sent and opaque to forge. Closing the connection unregisters the service.
 
 Acknowledge a processed `service.message`.
 
-**params** `{"token","service","message_id","result":object?}`, or `"error"`
-instead of `"result"`. **result** `{"ok":true}`. Same principal↔service
-binding as register: a `service:<name>` token cannot deliver results for
-another service.
+**params** `{"token","service","message_id","result":object?}`, or `"error"`,
+an object whose `message` says what failed, instead of `"result"`. **result**
+`{"ok":true}`. A `result` or an `error` that is not an object is refused with
+`ProtocolError`, and the message it answers fails with `ServiceFailed`. Same
+principal↔service binding as register: a `service:<name>` token cannot deliver
+results for another service.
 
 ### `service.run` / `service.shutdown` / `service.restart`
 
