@@ -978,7 +978,7 @@ several runs may update one ticket concurrently).
 
 **params** `{"token","id"}` plus any of: `note` (append a comment), `brief`
 (set/replace), `ref` + `ref_note`? (append a reference pointer), `item` (int
-plan-item id) + `item_status`? + `item_desc`? (an existing item keeps what is not given), `status`
+plan-item id) + `item_status`? + `item_desc`? (an existing item keeps what is not given, and a new one needs its `item_desc`), `status`
 (set the overall status). When called by a live run's token, the daemon
 records the attachment as a touch event.
 
@@ -1313,7 +1313,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendNotRegistered` | an `invoke` names a provider no backend is registered for, or names none while there is not exactly one backend |
 | `WorkflowNotFound` | no file at that path (`workflow.dispatch`, `workflow.describe`, `schedule.create`, a `dispatch` step) |
 | `ProtocolError` | the request's envelope or payload is malformed, or an id it names is invalid, taken or missing |
-| `JobStoreError` | a job file is missing or unreadable |
+| `JobStoreError` | a job's file is there and does not read |
 | `AgentValidationError` | an `invoke`'s agent cannot be built: its model, tools or `permission_mode`, or a combination its provider cannot run; fix the workflow |
 | `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot or ending in `.json`), no session is kept under it, its record does not read, or it is held (`session.delete`) |
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |

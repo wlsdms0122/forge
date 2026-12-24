@@ -101,6 +101,18 @@ actor JobStore {
         return cache[id]?.job
     }
     
+    // The job a request names. An id no job has is the request's mistake, and
+    // a file that does not read is the store's.
+    func requireJob(_ id: String) async throws -> Job {
+        if let job = await lookup(id) { return job }
+
+        let reason = missingReason(id)
+
+        if case .unreadable = reason { throw reason }
+
+        throw ProtocolError("job not found: \(id)")
+    }
+
     func create(_ job: Job) async throws {
         guard let directory else {
             throw JobStoreError.notConfigured

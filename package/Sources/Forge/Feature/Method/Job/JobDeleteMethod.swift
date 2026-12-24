@@ -22,6 +22,8 @@ struct JobDeleteMethod: Sendable {
             throw ProtocolError("job.delete: 'id' (string) required")
         }
 
+        _ = try await store.requireJob(id)
+
         try await store.delete(id: id, by: claims.id)
 
         return ["id": .string(id), "deleted": true]
