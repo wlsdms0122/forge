@@ -1,18 +1,13 @@
 # Forge API Reference
 
-`forge` is an LLM-invocation daemon and its client, shipped as one binary. The
-CLI is the surface for using forge: every consumer (a script, a service, a
-workflow subprocess) runs the `forge` binary as a subprocess. Nothing else
-opens the daemon's Unix socket directly.
+`forge` is an LLM-invocation daemon and its client, shipped as one binary. The CLI is the surface for using forge: every consumer (a script, a service, a workflow subprocess) runs the `forge` binary as a subprocess. Nothing else opens the daemon's Unix socket directly.
 
 ```
 forge serve                       run the daemon (long-running)
 forge <subcommand> ...             client subcommands → JSON-RPC over the socket
 ```
 
-This document covers the full CLI surface and the JSON-RPC methods underneath.
-For what a workflow file holds and the verbs Forge lends a run, see
-**[Spec.md](./Spec.md)**.
+This document covers the full CLI surface and the JSON-RPC methods underneath. For what a workflow file holds and the verbs Forge lends a run, see **[Spec.md](./Spec.md)**.
 
 - [1. Invocation & configuration](#1-invocation--configuration): version, binary/socket discovery, config, env, global options, exit status
 - [2. CLI surface](#2-cli-surface): [`serve`](#forge-serve) · [`workflow`](#forge-workflow) · [`schedule`](#forge-schedule) · [`job`](#forge-job) · [`session`](#forge-session) · [`resource`](#forge-resource) · [`service`](#forge-service) · [`status`](#forge-status) · [`policy`](#forge-policy) · [`token issue`](#forge-token-issue)
@@ -28,10 +23,7 @@ For what a workflow file holds and the verbs Forge lends a run, see
 
 ### Version
 
-`forge --version` prints the product version, the `[package] version` of
-`manifest.toml` (e.g. `0.1.0`), and exits. The same
-version appears in `forge status` under the daemon's identity and in the
-instance's `runtime.json`, so a client can tell which build a running daemon is.
+`forge --version` prints the product version, the `[package] version` of `manifest.toml` (e.g. `0.1.0`), and exits. The same version appears in `forge status` under the daemon's identity and in the instance's `runtime.json`, so a client can tell which build a running daemon is.
 
 ### Binary discovery
 
@@ -50,43 +42,25 @@ instanceHome = <XDG_CONFIG_HOME | ~/.config>/forge/<instance>
 instance     = --instance  >  FORGE_INSTANCE  >  "default"
 ```
 
-`serve` binds that canonical socket. A client falls back to it but honors
-`FORGE_SOCKET` first, so a spawned child reaches the exact daemon that spawned it
-without re-deriving the instance. A client never reads config.
+`serve` binds that canonical socket. A client falls back to it but honors `FORGE_SOCKET` first, so a spawned child reaches the exact daemon that spawned it without re-deriving the instance. A client never reads config.
 
-An *instance* is one named daemon, with its own socket, config and state.
-Several daemons running side by side are several instances.
+An *instance* is one named daemon, with its own socket, config and state. Several daemons running side by side are several instances.
 
 ### Config resolution (`serve` only)
 
-The daemon reads one config file, and clients never read config. The file is
-the `--config` path when one is given, and `<instanceHome>/config.toml`
-otherwise. Each key then resolves in this order:
+The daemon reads one config file, and clients never read config. The file is the `--config` path when one is given, and `<instanceHome>/config.toml` otherwise. Each key then resolves in this order:
 
 ```
 the file read  >  FORGE_* env vars  >  built-in defaults
 ```
 
-An env var fills only a key the file leaves unset (or, for a `[pool]` or
-`[session]` key, sets to a number that is not positive).
-A `--config` path with no file behind it is a `ConfigError`
-(`config <path>: no such file`); with no `--config`, `<instanceHome>/config.toml`
-is read if it is there and the defaults apply if it is not.
+An env var fills only a key the file leaves unset (or, for a `[pool]` or `[session]` key, sets to a number that is not positive). A `--config` path with no file behind it is a `ConfigError` (`config <path>: no such file`); with no `--config`, `<instanceHome>/config.toml` is read if it is there and the defaults apply if it is not.
 
 ### Config file (`config.toml`)
 
-Every key is optional and has a built-in default, so a minimal toml declares
-only what differs from the defaults and the managed services. A relative path
-written in the toml resolves against the toml's directory; unspecified
-directories and logs default under `instanceHome`. The state dir is
-instance-owned (`<instanceHome>/state`) and not configurable, like the socket.
+Every key is optional and has a built-in default, so a minimal toml declares only what differs from the defaults and the managed services. A relative path written in the toml resolves against the toml's directory; unspecified directories and logs default under `instanceHome`. The state dir is instance-owned (`<instanceHome>/state`) and not configurable, like the socket.
 
-Every value the file writes is read or refused. A key outside the table below,
-a value of another type than its key takes, or an empty path, fails `serve` and
-`service reload` with a `ConfigError` that names the table, e.g.
-`config [directory]: unknown key 'root'; known keys: policy, working`. A
-provider's keys besides `kind` are its settings, string values, and a setting
-its kind does not read skips the provider as a missing one does.
+Every value the file writes is read or refused. A key outside the table below, a value of another type than its key takes, or an empty path, fails `serve` and `service reload` with a `ConfigError` that names the table, e.g. `config [directory]: unknown key 'root'; known keys: policy, working`. A provider's keys besides `kind` are its settings, string values, and a setting its kind does not read skips the provider as a missing one does.
 
 | Table / key | Default | Meaning |
 |---|---|---|
@@ -105,18 +79,11 @@ its kind does not read skips the provider as a missing one does.
 | `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. No wait before a restart is longer than the maximum, the first included. A block without `command` is skipped with a warning on stderr. See CONFIG SCHEMA in `forge serve --help` |
 | `[interceptors]` `logging` | `true` | log each agent invocation (request, response, error) to the forge log |
 
-The socket is not a config key; it lives at `<instanceHome>/forged.sock`
-(see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's
-effective config + every key's source: `toml`, `environment (<VAR>)`, `default`,
-or `instance` for what the instance alone decides (the socket and the state dir).
+The socket is not a config key; it lives at `<instanceHome>/forged.sock` (see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's effective config + every key's source: `toml`, `environment (<VAR>)`, `default`, or `instance` for what the instance alone decides (the socket and the state dir).
 
 ### Permissions
 
-An `invoke` names what its agent is let do under `permission` (see
-[Spec.md](./Spec.md), `Forge.invoke`). A `[permission.<name>]` table says what
-the name is on each kind of backend. A key is a provider's `kind`, and its value is in that backend's own words: for a
-CLI kind the arguments added to its command, and for `openai-compat`, whose
-commands Forge runs, the patterns of the commands that may run.
+An `invoke` names what its agent is let do under `permission` (see [Spec.md](./Spec.md), `Forge.invoke`). A `[permission.<name>]` table says what the name is on each kind of backend. A key is a provider's `kind`, and its value is in that backend's own words: for a CLI kind the arguments added to its command, and for `openai-compat`, whose commands Forge runs, the patterns of the commands that may run.
 
 ```toml
 [permission.review]
@@ -125,10 +92,7 @@ codex-cli = ["-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"']
 openai-compat = ["git *"]
 ```
 
-Forge hands a CLI its arguments as they are and does not judge what they allow.
-A command pattern is an executable and its arguments, matched word by word, and
-a `*` at its end stands for any arguments after it. `["*"]` is every command,
-and `[]` is none, which leaves the agent without a tool.
+Forge hands a CLI its arguments as they are and does not judge what they allow. A command pattern is an executable and its arguments, matched word by word, and a `*` at its end stands for any arguments after it. `["*"]` is every command, and `[]` is none, which leaves the agent without a tool.
 
 Three names ship with the binary:
 
@@ -138,18 +102,11 @@ Three names ship with the binary:
 | `write` | those and `Edit`, `Write` and `NotebookEdit`, under `acceptEdits`, which lets an edit in the working directory through | a `workspace-write` sandbox under `approval_policy="never"` | no command |
 | `full` | `bypassPermissions` | `--dangerously-bypass-approvals-and-sandbox` | every command |
 
-A table of a shipped name replaces the kinds it writes and leaves the others.
-`forge status` prints every name, kind and value as `permission.<name>.<kind>`.
+A table of a shipped name replaces the kinds it writes and leaves the others. `forge status` prints every name, kind and value as `permission.<name>.<kind>`.
 
-An option Forge writes itself is refused with a `ConfigError` that names the
-permission, the kind and the option: for `claude-cli` `-p`, `--print`,
-`--model`, `--output-format`, `--session-id`, `--resume` and `--settings`, and
-for `codex-cli` `--model`, `--json` and a config key under `hooks` or
-`shell_environment_policy`. Another spelling the CLI takes for one of them is
-not looked for.
+An option Forge writes itself is refused with a `ConfigError` that names the permission, the kind and the option: for `claude-cli` `-p`, `--print`, `--model`, `--output-format`, `--session-id`, `--resume` and `--settings`, and for `codex-cli` `--model`, `--json` and a config key under `hooks` or `shell_environment_policy`. Another spelling the CLI takes for one of them is not looked for.
 
-The daemon uses the permissions it read as it started; `service reload` leaves
-them as they are.
+The daemon uses the permissions it read as it started; `service reload` leaves them as they are.
 
 ### Environment variables
 
@@ -170,8 +127,7 @@ them as they are.
 
 ### Global options
 
-Every client subcommand accepts these, placed **after** the leaf subcommand
-(`forge workflow describe bot/review.yaml --instance prod`):
+Every client subcommand accepts these, placed **after** the leaf subcommand (`forge workflow describe bot/review.yaml --instance prod`):
 
 | Option | Meaning |
 |--------|---------|
@@ -180,11 +136,7 @@ Every client subcommand accepts these, placed **after** the leaf subcommand
 
 (To reach a daemon at a non-default socket, set `FORGE_SOCKET`; children inherit it.)
 
-Every RPC requires a token (except read-only `daemon.status`), `token.issue`
-included. It is supplied as input (`--token` or the `FORGE_ACCESS_TOKEN` env
-var) and never minted on the caller's behalf. The first token is the daemon's
-boot-minted `system:admin`, handed to its launcher over an inherited fd; from
-there issuance is delegation (section 5).
+Every RPC requires a token (except read-only `daemon.status`), `token.issue` included. It is supplied as input (`--token` or the `FORGE_ACCESS_TOKEN` env var) and never minted on the caller's behalf. The first token is the daemon's boot-minted `system:admin`, handed to its launcher over an inherited fd; from there issuance is delegation (section 5).
 
 ### Exit status
 
@@ -203,36 +155,23 @@ The exit code reports the call, not the work it started. A `workflow dispatch` w
 
 ## 2. CLI surface
 
-Output is human-friendly plain text by default; pass `--json` for
-machine-parseable output. The "RPC" column links each command to section 4.
+Output is human-friendly plain text by default; pass `--json` for machine-parseable output. The "RPC" column links each command to section 4.
 
 ### `forge serve`
 
-Run the LLM-invocation daemon over a Unix socket. Long-running; owns LLM
-backends, workflow execution, schedules, and the ACL gate.
+Run the LLM-invocation daemon over a Unix socket. Long-running; owns LLM backends, workflow execution, schedules, and the ACL gate.
 
 ```
 forge serve [--instance <name>] [--config <config>]
 ```
 
-`--instance` picks where to bind (`<instanceHome>/forged.sock`); `--config` only
-locates the daemon's settings/data. Under `<instanceHome>`: `forged.sock` (RPC socket),
-`forged.lock` (held by the instance's one daemon while it lives; the file itself
-stays) and `runtime.json` (self-record: pid, instance, socket, resolved paths; written on
-boot, deleted on clean shutdown). Refuses to start if a live daemon of the
-instance already runs. Signals `SIGINT`/`SIGTERM` → graceful shutdown: runs are
-cancelled first, then the managed services stop. A signal that comes while the
-daemon boots stops it once it is up.
+`--instance` picks where to bind (`<instanceHome>/forged.sock`); `--config` only locates the daemon's settings/data. Under `<instanceHome>`: `forged.sock` (RPC socket), `forged.lock` (held by the instance's one daemon while it lives; the file itself stays) and `runtime.json` (self-record: pid, instance, socket, resolved paths; written on boot, deleted on clean shutdown). Refuses to start if a live daemon of the instance already runs. Signals `SIGINT`/`SIGTERM` → graceful shutdown: runs are cancelled first, then the managed services stop. A signal that comes while the daemon boots stops it once it is up.
 
 ### `forge workflow`
 
 Dispatch and inspect workflow runs.
 
-Hot reload applies content edits within the workflow schema understood by
-the running daemon; it is not a schema-migration mechanism. A breaking workflow
-key change must be deployed as one generation: stop every daemon reading those
-workflows, install the matching binary and workflows, then restart. Forge intentionally
-does not retain legacy decoder keys solely to bridge a mixed-generation process.
+Hot reload applies content edits within the workflow schema understood by the running daemon; it is not a schema-migration mechanism. A breaking workflow key change must be deployed as one generation: stop every daemon reading those workflows, install the matching binary and workflows, then restart. Forge intentionally does not retain legacy decoder keys solely to bridge a mixed-generation process.
 
 #### `forge workflow dispatch`
 
@@ -258,54 +197,21 @@ forge workflow dispatch [<path>] [--spec <spec>] [--inputs <json>]
 | `--async` | return as soon as dispatched (fire-and-forget) |
 | `--stream` | stream the run's progress as JSONL (mutually exclusive with `--async`) |
 
-Without `--async`, the command blocks until the workflow completes and
-returns the full result. The run belongs to that wait: if the command's
-connection drops before the result, as when it is interrupted, the run is
-cancelled. With `--async`, it returns immediately with
-`{run_id, path, status:"running"}`; the run continues in the background
-and is observable in the forge log.
+Without `--async`, the command blocks until the workflow completes and returns the full result. The run belongs to that wait: if the command's connection drops before the result, as when it is interrupted, the run is cancelled. With `--async`, it returns immediately with `{run_id, path, status:"running"}`; the run continues in the background and is observable in the forge log.
 
-With `--stream`, the command keeps the connection open and prints the run's
-progress as JSONL, one object per line (RPC: `workflow.dispatch_stream`): first
-the ack (`{id, result:{run_id, path, status:"streaming"}}`), then
-`{"kind":"workflow.event", ...}` lines, then a terminal
-`{"kind":"workflow.result","result":{...}}` with the result shape of a blocking
-dispatch. Child workflows dispatched by the run share its root and stream
-too. Disconnecting does not cancel the run (use `workflow cancel`).
-`--stream` implies JSON output.
+With `--stream`, the command keeps the connection open and prints the run's progress as JSONL, one object per line (RPC: `workflow.dispatch_stream`): first the ack (`{id, result:{run_id, path, status:"streaming"}}`), then `{"kind":"workflow.event", ...}` lines, then a terminal `{"kind":"workflow.result","result":{...}}` with the result shape of a blocking dispatch. Child workflows dispatched by the run share its root and stream too. Disconnecting does not cancel the run (use `workflow cancel`). `--stream` implies JSON output.
 
-Events of runs this stream's root does not await carry `"unawaited": true`.
-A run is unawaited when the path from the root to it crosses at least one
-`--async` dispatch edge. The run above that edge does not wait for it, so once
-the root finishes and the subscription closes, this stream relays no more
-events from below the edge. A consumer must not wait forever on a `started` it
-saw for such a run; it observes the run's completion by streaming that run
-itself, or through `workflow.list_active`.
+Events of runs this stream's root does not await carry `"unawaited": true`. A run is unawaited when the path from the root to it crosses at least one `--async` dispatch edge. The run above that edge does not wait for it, so once the root finishes and the subscription closes, this stream relays no more events from below the edge. A consumer must not wait forever on a `started` it saw for such a run; it observes the run's completion by streaming that run itself, or through `workflow.list_active`.
 
-The flag holds in one direction only. Its presence means the terminal event may
-never arrive on this stream. Its absence does not promise delivery: a cancelled
-parent, a crash or a dropped connection can still cut a stream short, so a
-consumer needs a closing rule of its own for those cases.
+The flag holds in one direction only. Its presence means the terminal event may never arrive on this stream. Its absence does not promise delivery: a cancelled parent, a crash or a dropped connection can still cut a stream short, so a consumer needs a closing rule of its own for those cases.
 
-`unawaited` belongs to the pair of a stream and a run, not to the run: a stream
-of the async run itself awaits it. An event carries `"async": true` when the
-edge that started its run did not await that run; the flag is not inherited by
-the run's children. The relay derives `unawaited` for each stream. It filters
-no events by lineage: events of unawaited children are relayed like any other,
-and the consumer decides what to display.
+`unawaited` belongs to the pair of a stream and a run, not to the run: a stream of the async run itself awaits it. An event carries `"async": true` when the edge that started its run did not await that run; the flag is not inherited by the run's children. The relay derives `unawaited` for each stream. It filters no events by lineage: events of unawaited children are relayed like any other, and the consumer decides what to display.
 
-Identity and envelope: the bearer token carries the caller's identity. A
-workflow subprocess's injected token is a `cli:<path>` token; root /
-correlator / parameters / origin are then inherited from the parent run
-server-side and the corresponding flags are ignored (a nested run cannot forge
-its own coordinates). An operator token (`system:*`) carries no parent, so
-those flags apply.
+Identity and envelope: the bearer token carries the caller's identity. A workflow subprocess's injected token is a `cli:<path>` token; root / correlator / parameters / origin are then inherited from the parent run server-side and the corresponding flags are ignored (a nested run cannot forge its own coordinates). An operator token (`system:*`) carries no parent, so those flags apply.
 
 #### `forge workflow describe`
 
-Show one workflow's calling contract: description, inputs (type and hint)
-and the return type. Counterpart to `service describe`. RPC:
-`workflow.describe`.
+Show one workflow's calling contract: description, inputs (type and hint) and the return type. Counterpart to `service describe`. RPC: `workflow.describe`.
 
 ```
 forge workflow describe <path> [--json]
@@ -313,8 +219,7 @@ forge workflow describe <path> [--json]
 
 #### `forge workflow active`
 
-Show runs the pool is currently tracking (queued / running / cancelling).
-RPC: `workflow.list_active`.
+Show runs the pool is currently tracking (queued / running / cancelling). RPC: `workflow.list_active`.
 
 ```
 forge workflow active [--json]
@@ -322,8 +227,7 @@ forge workflow active [--json]
 
 #### `forge workflow health`
 
-One-shot health check of the workflow pool: slots, waiter ages, run trees,
-spawn rate, advisory flags. RPC: `workflow.health`.
+One-shot health check of the workflow pool: slots, waiter ages, run trees, spawn rate, advisory flags. RPC: `workflow.health`.
 
 ```
 forge workflow health [--json]
@@ -339,25 +243,13 @@ forge workflow cancel <run-id> [--json]
 
 #### `forge workflow check`
 
-Check workflow YAML file(s) the way the daemon reads them. Local-only; does
-not contact the daemon. Intended for CI and pre-commit hooks. **No RPC
-counterpart.**
+Check workflow YAML file(s) the way the daemon reads them. Local-only; does not contact the daemon. Intended for CI and pre-commit hooks. **No RPC counterpart.**
 
 ```
 forge workflow check <path>...
 ```
 
-Reads each file the way the daemon reads one: through the
-YAML front end using Forge's library, loaded, held to the file
-convention (a public procedure `main`), and built against the library, the
-natives and std. What the daemon refuses for a file is what the check prints, so a
-file passes the check where the daemon admits it. Beside that, no plain
-string may hold `${` (a string is a literal; `format` interpolates). A line
-per file: `✓ <path>`; `✗ <path>: cannot read: <error>`; `✗ <path>: refused`
-followed by the refusal on an indented line (a build refusal starts `build:`);
-or `✗ <path>: N issue(s)` followed by indented issue lines. When any file
-fails, `N file(s) failed` is written to stderr and the exit code is 1;
-otherwise it is 0. Shell globs are expanded by the shell.
+Reads each file the way the daemon reads one: through the YAML front end using Forge's library, loaded, held to the file convention (a public procedure `main`), and built against the library, the natives and std. What the daemon refuses for a file is what the check prints, so a file passes the check where the daemon admits it. Beside that, no plain string may hold `${` (a string is a literal; `format` interpolates). A line per file: `✓ <path>`; `✗ <path>: cannot read: <error>`; `✗ <path>: refused` followed by the refusal on an indented line (a build refusal starts `build:`); or `✗ <path>: N issue(s)` followed by indented issue lines. When any file fails, `N file(s) failed` is written to stderr and the exit code is 1; otherwise it is 0. Shell globs are expanded by the shell.
 
 ### `forge schedule`
 
@@ -372,37 +264,13 @@ A schedule fires its workflow on a **trigger**, exactly one of:
 | `--once` | `"yyyy-MM-dd HH:mm:ss"` + `--timezone` | fire once at this wall-clock time |
 | `--after` | duration (`30s 5m 1h 2d`, compound `1h30m`) | fire once, this much from now (timezone-agnostic) |
 
-A duration is one or more `<int><unit>` tokens (`s`/`m`/`h`/`d`) summed:
-`90m` and `1h30m` are both valid; a bare integer is seconds. `--after` is
-resolved against the daemon clock at creation and stored as an absolute time,
-so the caller never computes wall-clock time itself and a reload never slides
-the fire time.
+A duration is one or more `<int><unit>` tokens (`s`/`m`/`h`/`d`) summed: `90m` and `1h30m` are both valid; a bare integer is seconds. `--after` is resolved against the daemon clock at creation and stored as an absolute time, so the caller never computes wall-clock time itself and a reload never slides the fire time.
 
-Repeating triggers (`--every`/`--at`) fire until the schedule is deleted.
-Their first slot counts from the schedule's creation, the modification time
-of its file, and each later one from the slot before it. Slots that pass
-while the daemon is down fire once, together, when it is back. Slots that
-pass while the schedule is disabled do not fire: enabled again, it counts from
-that moment, and a one-shot whose time has passed stays listed and never
-fires.
-One-shot triggers (`--once`/`--after`) fire exactly once, and the daemon removes a spent one
-once it has fired, unless that fire was denied or its outcome is unknown: such a
-one-shot stays listed until it is deleted. Fire-state lives in a daemon-owned ledger
-(`state_directory/fire-ledger.json`), separate from the declaration:
-recording it *before* dispatch gives at-most-once (no re-fire if the daemon
-dies mid-fire).
+Repeating triggers (`--every`/`--at`) fire until the schedule is deleted. Their first slot counts from the schedule's creation, the modification time of its file, and each later one from the slot before it. Slots that pass while the daemon is down fire once, together, when it is back. Slots that pass while the schedule is disabled do not fire: enabled again, it counts from that moment, and a one-shot whose time has passed stays listed and never fires. One-shot triggers (`--once`/`--after`) fire exactly once, and the daemon removes a spent one once it has fired, unless that fire was denied or its outcome is unknown: such a one-shot stays listed until it is deleted. Fire-state lives in a daemon-owned ledger (`state_directory/fire-ledger.json`), separate from the declaration: recording it *before* dispatch gives at-most-once (no re-fire if the daemon dies mid-fire).
 
-Deleting a schedule removes its trigger, and disabling it holds the trigger
-back: either way it fires no more, and what it has already fired, running or
-waiting under `queue`, runs to its end. Stopping a run is `workflow cancel`'s
-job.
+Deleting a schedule removes its trigger, and disabling it holds the trigger back: either way it fires no more, and what it has already fired, running or waiting under `queue`, runs to its end. Stopping a run is `workflow cancel`'s job.
 
-Schedules are daemon state: one file each under `state_directory/schedule/`,
-written by `create` and removed by `delete`, and a schedule's id is where its
-file sits there, without the extension. `set_enabled` records in the
-daemon-owned ledger (`state_directory/schedule-enabled.json`); a schedule is
-enabled while the ledger holds its id against the workflow it fires, with the
-moment it was enabled where that was not its creation.
+Schedules are daemon state: one file each under `state_directory/schedule/`, written by `create` and removed by `delete`, and a schedule's id is where its file sits there, without the extension. `set_enabled` records in the daemon-owned ledger (`state_directory/schedule-enabled.json`); a schedule is enabled while the ledger holds its id against the workflow it fires, with the moment it was enabled where that was not its creation.
 
 | Command | RPC | Notes |
 |---------|-----|-------|
@@ -412,20 +280,11 @@ moment it was enabled where that was not its creation.
 | `forge schedule enable <id> [--json]` | `schedule.set_enabled` | `enabled=true` |
 | `forge schedule disable <id> [--json]` | `schedule.set_enabled` | `enabled=false` |
 
-`schedule list` names each schedule file that did not load, and why, on stderr;
-with `--json` they are the result's `failures`.
+`schedule list` names each schedule file that did not load, and why, on stderr; with `--json` they are the result's `failures`.
 
 ### `forge job`
 
-Create and track work tickets (jobs) agents coordinate through. A job is a
-*work ticket*: durable shared data that carries a task's context across
-ephemeral agent sessions, distinct from a workflow (the action) and a run
-(one execution). A ticket is a free-form canvas, not bound to any workflow.
-Its association with a run is observed: when a run's session runs a
-ticket-targeting command (`job show` / `job update`), the daemon records the
-attachment. `status` is a free string forge never interprets; its vocabulary
-belongs to the agents. Every mutation is stamped with the id of the caller's
-token (each token has its own id), not with its principal.
+Create and track work tickets (jobs) agents coordinate through. A job is a *work ticket*: durable shared data that carries a task's context across ephemeral agent sessions, distinct from a workflow (the action) and a run (one execution). A ticket is a free-form canvas, not bound to any workflow. Its association with a run is observed: when a run's session runs a ticket-targeting command (`job show` / `job update`), the daemon records the attachment. `status` is a free string forge never interprets; its vocabulary belongs to the agents. Every mutation is stamped with the id of the caller's token (each token has its own id), not with its principal.
 
 | Command | RPC | Notes |
 |---------|-----|-------|
@@ -437,13 +296,7 @@ token (each token has its own id), not with its principal.
 
 ### `forge session`
 
-List, show and delete the agent sessions kept by name. An `invoke` that names
-a `session` speaks through a conversation that outlives it (see
-[Spec.md](./Spec.md), `Forge.invoke`). The daemon keeps one record per name
-under `<instanceHome>/state/sessions/<name>.json`: the backend's handle on the
-conversation, the settings the session was made with, and when it was made and
-last used. The conversation itself stays with the backend. A record is written
-when a turn finishes, so a session no turn finished in is not kept.
+List, show and delete the agent sessions kept by name. An `invoke` that names a `session` speaks through a conversation that outlives it (see [Spec.md](./Spec.md), `Forge.invoke`). The daemon keeps one record per name under `<instanceHome>/state/sessions/<name>.json`: the backend's handle on the conversation, the settings the session was made with, and when it was made and last used. The conversation itself stays with the backend. A record is written when a turn finishes, so a session no turn finished in is not kept.
 
 | Command | RPC | Notes |
 |---------|-----|-------|
@@ -454,9 +307,7 @@ when a turn finishes, so a session no turn finished in is not kept.
 
 ### `forge resource`
 
-Inspect files under the working directory. The daemon hands out only relative
-paths with no hidden part and no link leading out of the directory, and external tools (admin, scripts, agents) read files through these RPCs
-instead of touching the filesystem.
+Inspect files under the working directory. The daemon hands out only relative paths with no hidden part and no link leading out of the directory, and external tools (admin, scripts, agents) read files through these RPCs instead of touching the filesystem.
 
 #### `forge resource list`
 
@@ -486,10 +337,7 @@ Plain output: body. JSON: `{ "path", "body", "size", "truncated" }`.
 
 ### `forge service`
 
-Inspect, register, and call external services, and control the managed
-child processes the daemon supervises. An external service (e.g. `slack`) is a
-process that registers with the daemon and implements a capability forge
-itself does not.
+Inspect, register, and call external services, and control the managed child processes the daemon supervises. An external service (e.g. `slack`) is a process that registers with the daemon and implements a capability forge itself does not.
 
 #### `forge service list`
 
@@ -501,9 +349,7 @@ forge service list [--json]
 
 #### `forge service describe`
 
-Show one service's call schema: its description and the actions/ops it
-accepts, with params and returns. The contract to consult before `forge
-service send`. RPC: `service.list` (filtered to one).
+Show one service's call schema: its description and the actions/ops it accepts, with params and returns. The contract to consult before `forge service send`. RPC: `service.list` (filtered to one).
 
 ```
 forge service describe <name> [--json]
@@ -511,10 +357,7 @@ forge service describe <name> [--json]
 
 #### `forge service register`
 
-Run the current process as a service, a long-lived **co-process**.
-forge owns the socket and the `service.register` handshake; the parent
-process speaks JSON over stdio and never touches the socket. RPC:
-`service.register` + `service.ack`.
+Run the current process as a service, a long-lived **co-process**. forge owns the socket and the `service.register` handshake; the parent process speaks JSON over stdio and never touches the socket. RPC: `service.register` + `service.ack`.
 
 ```
 forge service register <name> [--schema <json>]
@@ -525,11 +368,7 @@ forge service register <name> [--schema <json>]
 | `<name>` | service name to register (e.g. `slack`) |
 | `--schema` | call schema, JSON object (advertised via `forge service list`) |
 
-The bearer token (`FORGE_ACCESS_TOKEN` / `--token`) is read once at startup.
-The daemon binds the service name to the token's principal: a `service:<name>`
-token may only register/ack as that service (a mismatching `<name>` fails
-loud), a `cli:*` workflow subprocess is rejected outright, and operator
-principals (`system:*`, `admin:*`) may register any name.
+The bearer token (`FORGE_ACCESS_TOKEN` / `--token`) is read once at startup. The daemon binds the service name to the token's principal: a `service:<name>` token may only register/ack as that service (a mismatching `<name>` fails loud), a `cli:*` workflow subprocess is rejected outright, and operator principals (`system:*`, `admin:*`) may register any name.
 
 | Stream | Content |
 |--------|---------|
@@ -537,31 +376,21 @@ principals (`system:*`, `admin:*`) may register any name.
 | stdin | one JSON line per ack: `{"message_id":"...","result":{...}}` or `{"message_id":"...","error":{...}}` |
 | stderr | the registration, each ack line dropped or refused, and what it exits for |
 
-It connects and registers once. Any failure (connect refused, register
-rejected, connection lost) exits **1**; the parent treats that as fatal and
-exits, and the supervisor respawns the whole service with a fresh token.
-The last to register a name has it, and the one that had it loses its connection.
-Exits 0 on stdin EOF.
+It connects and registers once. Any failure (connect refused, register rejected, connection lost) exits **1**; the parent treats that as fatal and exits, and the supervisor respawns the whole service with a fresh token. The last to register a name has it, and the one that had it loses its connection. Exits 0 on stdin EOF.
 
 #### `forge service send`
 
-Hand a JSON payload to a registered service. RPC: `service.send`. To run a
-workflow use `forge workflow dispatch`: `send` is for external services only.
+Hand a JSON payload to a registered service. RPC: `service.send`. To run a workflow use `forge workflow dispatch`: `send` is for external services only.
 
 ```
 forge service send <name> --payload <json> [--async] [--json]
 ```
 
-`--async` returns as soon as the work is dispatched (`{message_id,
-status:"dispatched"}`) instead of blocking for the service's result.
+`--async` returns as soon as the work is dispatched (`{message_id, status:"dispatched"}`) instead of blocking for the service's result.
 
 #### Managed-service control
 
-Control the child processes forge itself spawns/supervises (`[service.<name>]`
-entries in `config.toml`). `run`, `shutdown`, `restart` and `reload` are the
-operator surface: a `cli:*` workflow-subprocess token is rejected, and a
-`service:<name>` token may only act on its own name and may not use `reload`
-(global control). `status` takes any token.
+Control the child processes forge itself spawns/supervises (`[service.<name>]` entries in `config.toml`). `run`, `shutdown`, `restart` and `reload` are the operator surface: a `cli:*` workflow-subprocess token is rejected, and a `service:<name>` token may only act on its own name and may not use `reload` (global control). `status` takes any token.
 
 | Command | RPC | Notes |
 |---------|-----|-------|
@@ -573,11 +402,7 @@ operator surface: a `cli:*` workflow-subprocess token is rejected, and a
 
 ### `forge status`
 
-Print the daemon's identity (instance, version, socket, pid, uptime), its effective
-`ForgeConfig` with each value's source (section 1), and runtime counts
-(schedules, jobs, services). RPC: `daemon.status` (token-free). If the
-socket is dead, falls back to reading `runtime.json` for a "not running / crashed"
-diagnostic.
+Print the daemon's identity (instance, version, socket, pid, uptime), its effective `ForgeConfig` with each value's source (section 1), and runtime counts (schedules, jobs, services). RPC: `daemon.status` (token-free). If the socket is dead, falls back to reading `runtime.json` for a "not running / crashed" diagnostic.
 
 ```
 forge status [--json]
@@ -592,48 +417,33 @@ Inspect the ACL policy that gates `workflow dispatch`.
 | `forge policy list [--json]` | `policy.list` |
 | `forge policy check <principal> <workflow> [--json]` | `policy.check` |
 
-`policy check` exits 1 (in addition to printing) when the call is denied.
-`policy list` names each policy file that did not load, and why, on stderr; with
-`--json` they are the result's `failures`.
+`policy check` exits 1 (in addition to printing) when the call is denied. `policy list` names each policy file that did not load, and why, on stderr; with `--json` they are the result's `failures`.
 
 ### `forge token issue`
 
-Mint a daemon-signed bearer token. RPC: `token.issue`. Like every RPC it
-requires a presented token, and mints under attenuation: only an admin-tier
-presenter (`system:admin` / `admin:<user>`) may delegate (section 5).
+Mint a daemon-signed bearer token. RPC: `token.issue`. Like every RPC it requires a presented token, and mints under attenuation: only an admin-tier presenter (`system:admin` / `admin:<user>`) may delegate (section 5).
 
 ```
 forge token issue <principal> [--json]
 ```
 
-`<principal>` is required: `system:runner`, `system:admin`, or `admin:<user>`.
-The issuer states the identity explicitly. See section 5 for the
-issue gate. The very first token comes from the daemon's boot fd, not this call.
+`<principal>` is required: `system:runner`, `system:admin`, or `admin:<user>`. The issuer states the identity explicitly. See section 5 for the issue gate. The very first token comes from the daemon's boot fd, not this call.
 
 ### `forge hook`
 
-Internal. What the daemon has an agent backend run as its hook around a tool,
-where an `invoke` brings a `tool_start` or a `tool_end` handler. RPC:
-`hook.call`.
+Internal. What the daemon has an agent backend run as its hook around a tool, where an `invoke` brings a `tool_start` or a `tool_end` handler. RPC: `hook.call`.
 
 ```
 forge hook <name>
 ```
 
-`<name>` is the daemon's, given for one agent process and gone with it. The
-hook's input is read from stdin as the backend writes it and handed to the
-daemon, which runs the handlers. The command writes the output the daemon
-answers with, to stdout where the exit is 0 and to stderr otherwise, and
-exits as the daemon answers. Where it could not ask (no token, no daemon, a
-name no process waits under, an input that is not JSON) it exits 2, the code
-a backend blocks the tool on.
+`<name>` is the daemon's, given for one agent process and gone with it. The hook's input is read from stdin as the backend writes it and handed to the daemon, which runs the handlers. The command writes the output the daemon answers with, to stdout where the exit is 0 and to stderr otherwise, and exits as the daemon answers. Where it could not ask (no token, no daemon, a name no process waits under, an input that is not JSON) it exits 2, the code a backend blocks the tool on.
 
 ---
 
 ## 3. RPC transport
 
-Clients speak **line-delimited JSON-RPC over a Unix domain socket**
-(`<instanceHome>/forged.sock`). One JSON object per line, `\n`-terminated.
+Clients speak **line-delimited JSON-RPC over a Unix domain socket** (`<instanceHome>/forged.sock`). One JSON object per line, `\n`-terminated.
 
 Request:
 
@@ -653,28 +463,17 @@ Response on error:
 {"id": "<client-id>", "error": {"type": "<ErrorType>", "message": "<text>"}}
 ```
 
-A line that is no request (not a JSON object, or without a string `id` or
-`method`) is answered with a `ProtocolError` under the `id` it carries, or
-`"id": null` where it carries none that reads.
+A line that is no request (not a JSON object, or without a string `id` or `method`) is answered with a `ProtocolError` under the `id` it carries, or `"id": null` where it carries none that reads.
 
-**Streaming methods** (`service.register`, `workflow.dispatch_stream`, `session.hold`)
-keep the connection open and emit multiple lines: first an ack envelope, then a
-stream of frames.
+**Streaming methods** (`service.register`, `workflow.dispatch_stream`, `session.hold`) keep the connection open and emit multiple lines: first an ack envelope, then a stream of frames.
 
-The CLI flattens this: a `--json` command prints the `result` object; an RPC
-error becomes a non-zero exit (code 5, or 6 for `TokenRejected`) with the
-message on stderr.
+The CLI flattens this: a `--json` command prints the `result` object; an RPC error becomes a non-zero exit (code 5, or 6 for `TokenRejected`) with the message on stderr.
 
 ---
 
 ## 4. RPC methods
 
-Auth column: `token` means a valid bearer token is required in
-`params.token`; `operator` means a valid token whose principal is not `cli:*`
-(a `cli:*` token is refused with `ProtocolError`); `none` means
-unauthenticated (read-only). All methods require a token except
-`daemon.status` (read-only introspection and liveness). `token.issue` mints
-under attenuation from the presenter's principal (section 5).
+Auth column: `token` means a valid bearer token is required in `params.token`; `operator` means a valid token whose principal is not `cli:*` (a `cli:*` token is refused with `ProtocolError`); `none` means unauthenticated (read-only). All methods require a token except `daemon.status` (read-only introspection and liveness). `token.issue` mints under attenuation from the presenter's principal (section 5).
 
 | Method | Auth | Streaming | CLI |
 |--------|------|-----------|-----|
@@ -716,8 +515,7 @@ under attenuation from the presenter's principal (section 5).
 
 ### `workflow.dispatch`
 
-Single entry point for all workflow dispatch. Operator/runner/admin fresh-root
-calls and nested calls from inside a workflow are distinguished by the **token**.
+Single entry point for all workflow dispatch. Operator/runner/admin fresh-root calls and nested calls from inside a workflow are distinguished by the **token**.
 
 **params**
 
@@ -730,8 +528,7 @@ calls and nested calls from inside a workflow are distinguished by the **token**
 | `async` | no | bool, default `false` |
 | `parameters` / `correlator` / `origin` / `root` | no | honored only for fresh-root tokens; for a workflow-subprocess token they are inherited from the parent `WorkRecord` and caller values are ignored |
 
-`root`: `{"root_id": "...", "parent_id": "..."}`, the parent node tree to attach under. Omit to self-root (the run's node tree roots at its own run_id, so `root_id == run_id`).
-`origin`: `{"kind": "...", "id": "..."}`, what dispatched this run. The kind is the caller's `origin` where it gives one, and `rpc` where it gives none; a schedule fire has kind `schedule` and the schedule id, a dispatch sent from a run's subprocess has kind `workflow` and the parent run id, and a run started by a `dispatch` step has kind `manual` and no id. Read inside the workflow through the `origin` verb, `{ call: { procedure: origin } }`, whose `kind` and `id` are these.
+`root`: `{"root_id": "...", "parent_id": "..."}`, the parent node tree to attach under. Omit to self-root (the run's node tree roots at its own run_id, so `root_id == run_id`). `origin`: `{"kind": "...", "id": "..."}`, what dispatched this run. The kind is the caller's `origin` where it gives one, and `rpc` where it gives none; a schedule fire has kind `schedule` and the schedule id, a dispatch sent from a run's subprocess has kind `workflow` and the parent run id, and a run started by a `dispatch` step has kind `manual` and no id. Read inside the workflow through the `origin` verb, `{ call: { procedure: origin } }`, whose `kind` and `id` are these.
 
 **result** for `async=false`:
 
@@ -740,14 +537,7 @@ calls and nested calls from inside a workflow are distinguished by the **token**
 {"run_id":"...","path":"...","status":"failed","duration_ms":1234,"error":{"type":"...","message":"..."}}
 ```
 
-`output` is the value the workflow returned, as itself: a struct as an
-object of its fields, a dictionary as an object of its entries with each key
-spelled as text, an array as an array, a string, a number or a bool as
-itself, and null as null. Bytes are an array of their numbers. A value JSON
-cannot hold, a procedure or a dictionary two of whose keys are spelled as
-one text, fails the run with `UnwritableValue`. A run that failed returned
-nothing and has no `output`: its `status` and `error` say why. A
-`workflow.completed` event carries the same value in its `output` field.
+`output` is the value the workflow returned, as itself: a struct as an object of its fields, a dictionary as an object of its entries with each key spelled as text, an array as an array, a string, a number or a bool as itself, and null as null. Bytes are an array of their numbers. A value JSON cannot hold, a procedure or a dictionary two of whose keys are spelled as one text, fails the run with `UnwritableValue`. A run that failed returned nothing and has no `output`: its `status` and `error` say why. A `workflow.completed` event carries the same value in its `output` field.
 
 **result** for `async=true`:
 
@@ -755,17 +545,11 @@ nothing and has no `output`: its `status` and `error` say why. A
 {"run_id":"...","path":"...","status":"running"}
 ```
 
-`running` acknowledges acceptance, not completion. The policy gate and the run
-cap are evaluated before the call returns: a denied principal, or a run past the
-cap, gets the error synchronously, never a `running`, and a `workflow.cancel` of
-the `run_id` finds the run. A background failure after acceptance is
-recorded as a `dispatch.failed` event (error level) in the forge log.
+`running` acknowledges acceptance, not completion. The policy gate and the run cap are evaluated before the call returns: a denied principal, or a run past the cap, gets the error synchronously, never a `running`, and a `workflow.cancel` of the `run_id` finds the run. A background failure after acceptance is recorded as a `dispatch.failed` event (error level) in the forge log.
 
 ### `workflow.dispatch_stream`
 
-Streaming variant of `workflow.dispatch`, with the same params (minus `async`)
-and the same identity/envelope/policy rules. The connection stays open for the run's
-lifetime and relays its progress:
+Streaming variant of `workflow.dispatch`, with the same params (minus `async`) and the same identity/envelope/policy rules. The connection stays open for the run's lifetime and relays its progress:
 
 ```json
 {"id":"<client-id>","result":{"run_id":"...","path":"...","status":"streaming"}}
@@ -776,41 +560,7 @@ lifetime and relays its progress:
 {"kind":"workflow.result","result":{...same shape as blocking dispatch result...}}
 ```
 
-An event's `workflow_name`, like a run record's, is the workflow's path, or
-`<inline>`. Event lines are `WorkflowEvent` objects (`workflow.started/completed/failed`,
-`step.started/completed/failed`) filtered to this run's **root**. A
-step is a call of a verb that reaches outside the program, from its
-native's start to its return or throw, named by the statement that called
-the verb, and its `action` is the verb's full name, or the native's
-(`Forge.Native.<verb>`) where a workflow calls one directly. A
-`step.completed` event's `output` is the value the verb returned, in the
-JSON form a run's `output` takes, and is left out where JSON cannot hold
-it. `step.completed` and `workflow.completed` carry `output_preview` and
-`output_len` beside `output`, and `workflow.started` carries
-`input_preview` and `input_len` beside `inputs`: the preview is the
-value's JSON text, or a string's own text, cut to its first 2000
-characters, and the length counts the characters of the whole text. A
-null previews as `null`. Where a value is left out, its preview and
-length are left out with it, so a `step.completed` without
-`output_preview` is a step whose value JSON cannot hold. The forge log
-writes the previews and leaves out `output` and `inputs`. A
-`step.failed` event's `error_message` is the trace of the call, a
-colon, and the failure's sentence, whatever the failure and whether or not
-a catch takes it, and a refusal that carries a trace of its own keeps that
-deeper trace, so the rounds of a loop and the pieces of a fan-out, which
-share one `step`, differ there. Each call of a step is a node of its
-own: its `step.started` and its `step.completed` or `step.failed` carry
-one `node_id`, and its `parent_node_id` is the node it ran in, the run's
-or that of the step whose call ran it (an `invoke` running its body, an
-`agent` call running a handler). Child workflows dispatched by the run
-(a `dispatch` step) inherit the root and stream too, under the node of
-that step; `root_id`/`node_id`/`parent_node_id` let the consumer rebuild
-the tree. A policy denial is returned as a plain RPC error line (no stream). If
-the run fails to even start after the ack (e.g. run cap), the terminal
-`workflow.result` line carries the real error type in `error.type`, by the same
-mapping the blocking path's RPC error envelope uses. If the client disconnects
-mid-run the run continues (same semantics as `async=true`); interruption is
-`workflow.cancel`'s job.
+An event's `workflow_name`, like a run record's, is the workflow's path, or `<inline>`. Event lines are `WorkflowEvent` objects (`workflow.started/completed/failed`, `step.started/completed/failed`) filtered to this run's **root**. A step is a call of a verb that reaches outside the program, from its native's start to its return or throw, named by the statement that called the verb, and its `action` is the verb's full name, or the native's (`Forge.Native.<verb>`) where a workflow calls one directly. A `step.completed` event's `output` is the value the verb returned, in the JSON form a run's `output` takes, and is left out where JSON cannot hold it. `step.completed` and `workflow.completed` carry `output_preview` and `output_len` beside `output`, and `workflow.started` carries `input_preview` and `input_len` beside `inputs`: the preview is the value's JSON text, or a string's own text, cut to its first 2000 characters, and the length counts the characters of the whole text. A null previews as `null`. Where a value is left out, its preview and length are left out with it, so a `step.completed` without `output_preview` is a step whose value JSON cannot hold. The forge log writes the previews and leaves out `output` and `inputs`. A `step.failed` event's `error_message` is the trace of the call, a colon, and the failure's sentence, whatever the failure and whether or not a catch takes it, and a refusal that carries a trace of its own keeps that deeper trace, so the rounds of a loop and the pieces of a fan-out, which share one `step`, differ there. Each call of a step is a node of its own: its `step.started` and its `step.completed` or `step.failed` carry one `node_id`, and its `parent_node_id` is the node it ran in, the run's or that of the step whose call ran it (an `invoke` running its body, an `agent` call running a handler). Child workflows dispatched by the run (a `dispatch` step) inherit the root and stream too, under the node of that step; `root_id`/`node_id`/`parent_node_id` let the consumer rebuild the tree. A policy denial is returned as a plain RPC error line (no stream). If the run fails to even start after the ack (e.g. run cap), the terminal `workflow.result` line carries the real error type in `error.type`, by the same mapping the blocking path's RPC error envelope uses. If the client disconnects mid-run the run continues (same semantics as `async=true`); interruption is `workflow.cancel`'s job.
 
 ### `workflow.describe`
 
@@ -822,13 +572,7 @@ mid-run the run continues (same semantics as `async=true`); interruption is
  "returns"}
 ```
 
-`inputs` is `main`'s parameters. `type` is the declared type
-as the language spells it (`String`, `Array<String>`, `String?`, …); an input
-of an Optional type is one a caller may leave out, and the daemon hands it
-null. An input the file gives a `default:` reads Optional too, and the
-workflow settles the null it is handed to that default. `hint` is what the file writes under the input's `hint:`. `returns` is the declared return type. Empty `inputs` is returned as
-`{}` (not omitted) so the caller can iterate without null-checks. Unknown
-workflow → WorkflowNotFound `workflow not found: <path>`.
+`inputs` is `main`'s parameters. `type` is the declared type as the language spells it (`String`, `Array<String>`, `String?`, …); an input of an Optional type is one a caller may leave out, and the daemon hands it null. An input the file gives a `default:` reads Optional too, and the workflow settles the null it is handed to that default. `hint` is what the file writes under the input's `hint:`. `returns` is the declared return type. Empty `inputs` is returned as `{}` (not omitted) so the caller can iterate without null-checks. Unknown workflow → WorkflowNotFound `workflow not found: <path>`.
 
 ### `workflow.list_active`
 
@@ -840,10 +584,7 @@ workflow → WorkflowNotFound `workflow not found: <path>`.
  "maximum_concurrent_steps":N,"free_slots":N,"queued_waiters":N}
 ```
 
-`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts
-and `running` from then on, also while a step of it waits for a slot, which
-`queued_waiters` counts. Times are epoch seconds. `started_at` is omitted while
-queued.
+`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. Times are epoch seconds. `started_at` is omitted while queued.
 
 ### `workflow.health`
 
@@ -860,19 +601,11 @@ One-shot pool health snapshot with advisory flags.
  "flags":[{"kind":"...","class":"saturation|anomaly", ...}]}
 ```
 
-`flags` are threshold-derived advisories: `long_wait` (a waiter queued ≥60s),
-`long_run` (a run alive ≥30min), `big_tree` (≥16 runs under one root),
-`high_rate` (≥30 dispatches in 60s), `runs_refused` (any refusal in 60s).
-Each flag carries the fields of the row that tripped it. `oldest` and `trees`
-list the first five, and the flags cover every run and tree.
+`flags` are threshold-derived advisories: `long_wait` (a waiter queued ≥60s), `long_run` (a run alive ≥30min), `big_tree` (≥16 runs under one root), `high_rate` (≥30 dispatches in 60s), `runs_refused` (any refusal in 60s). Each flag carries the fields of the row that tripped it. `oldest` and `trees` list the first five, and the flags cover every run and tree.
 
 ### `workflow.cancel`
 
-**params** `{"token","run_id"}`. **result** `{"cancelled":bool,"run_id"}`.
-`cancelled=false` means the id was already unregistered (finished/failed).
-Cancelling a live run is gated by policy on that run's workflow path, the
-same dispatch ACL, so a principal that may not dispatch a workflow may not
-cancel its runs either.
+**params** `{"token","run_id"}`. **result** `{"cancelled":bool,"run_id"}`. `cancelled=false` means the id was already unregistered (finished/failed). Cancelling a live run is gated by policy on that run's workflow path, the same dispatch ACL, so a principal that may not dispatch a workflow may not cancel its runs either.
 
 ### `schedule.list`
 
@@ -885,67 +618,17 @@ cancel its runs either.
  "failures":[...],"flags":[{"kind":"schedule_denied","schedule_id","reason"?,"outcome_at"?}]}
 ```
 
-`trigger` is the trigger dict, one of `{"every":"1h"}`,
-`{"at":"09:20","days":["mon",…]?,"timezone":"Asia/Seoul"}`, or
-`{"once":"2026-06-20 09:00:00","timezone":"Asia/Seoul"}`. All schedules appear
-(repeating and one-shot). `next_fire_at` is a UTC ISO8601 display estimate
-(absent for a one-shot that is spent, or whose time passed while it was
-disabled). `last_attempt_at` is the last consumed fire
-slot, from the ledger. It is an attempt, recorded before dispatch for
-at-most-once, so it advances even when the fire could not launch.
-`last_outcome` is that slot's disposition: `launched` (the scheduler committed
-the slot to the run chain; the run's start is the `schedule.fired` log event
-with its run_id, and its success or failure is in the run's own record),
-`denied` (the fire could not start a run, with a machine-readable `reason`:
-`workflow_missing`, `workflow_invalid` or `spec_decode` when its target could
-not be resolved, `policy_denied` when the policy refuses its principal, and
-for a one-shot `run_cap_exceeded` or `daemon_shutting_down` when its run was
-refused as it was admitted), or
-`skipped` (the concurrency policy dropped it, a normal disposition and not a
-failure). A repeating fire is `launched` before its run is admitted, since it
-may wait behind an earlier run; one refused then, at the run cap or during
-shutdown, stays `launched` and logs `schedule.denied` with `stage: dispatch`
-and the run_id. `last_outcome: "unknown"` means the disposition cannot be known (a
-ledger entry from before an upgrade, or a crash between attempt and close); it
-is reported as a value so it stays distinct from a clean close. The field is
-absent only while an attempt is in flight. `last_attempt_at` is the wall-clock
-moment of the attempt (the phase anchor slot is internal, and after downtime
-catch-up the two differ). `spent` (one-shot only) is true when its slot was
-consumed and it will not fire again. An attempt consumes the slot even if it
-was denied, and a one-shot whose outcome is `denied` or `unknown` is not
-removed: it stays listed, a denied one with its flag, until it is deleted. `flags` follows the `workflow.health` advisory
-conventions: `schedule_denied` marks a schedule while its latest slot's
-outcome is `denied`. `failures` lists the schedule files left out, each with
-its refusal, a part of a directory the scan could not see among them at path
-`<scan>`.
+`trigger` is the trigger dict, one of `{"every":"1h"}`, `{"at":"09:20","days":["mon",…]?,"timezone":"Asia/Seoul"}`, or `{"once":"2026-06-20 09:00:00","timezone":"Asia/Seoul"}`. All schedules appear (repeating and one-shot). `next_fire_at` is a UTC ISO8601 display estimate (absent for a one-shot that is spent, or whose time passed while it was disabled). `last_attempt_at` is the last consumed fire slot, from the ledger. It is an attempt, recorded before dispatch for at-most-once, so it advances even when the fire could not launch. `last_outcome` is that slot's disposition: `launched` (the scheduler committed the slot to the run chain; the run's start is the `schedule.fired` log event with its run_id, and its success or failure is in the run's own record), `denied` (the fire could not start a run, with a machine-readable `reason`: `workflow_missing`, `workflow_invalid` or `spec_decode` when its target could not be resolved, `policy_denied` when the policy refuses its principal, and for a one-shot `run_cap_exceeded` or `daemon_shutting_down` when its run was refused as it was admitted), or `skipped` (the concurrency policy dropped it, a normal disposition and not a failure). A repeating fire is `launched` before its run is admitted, since it may wait behind an earlier run; one refused then, at the run cap or during shutdown, stays `launched` and logs `schedule.denied` with `stage: dispatch` and the run_id. `last_outcome: "unknown"` means the disposition cannot be known (a ledger entry from before an upgrade, or a crash between attempt and close); it is reported as a value so it stays distinct from a clean close. The field is absent only while an attempt is in flight. `last_attempt_at` is the wall-clock moment of the attempt (the phase anchor slot is internal, and after downtime catch-up the two differ). `spent` (one-shot only) is true when its slot was consumed and it will not fire again. An attempt consumes the slot even if it was denied, and a one-shot whose outcome is `denied` or `unknown` is not removed: it stays listed, a denied one with its flag, until it is deleted. `flags` follows the `workflow.health` advisory conventions: `schedule_denied` marks a schedule while its latest slot's outcome is `denied`. `failures` lists the schedule files left out, each with its refusal, a part of a directory the scan could not see among them at path `<scan>`.
 
 ### `schedule.set_enabled`
 
-**params** `{"token","id","enabled":bool}`. **result** `{"id","enabled"}`.
-Gated by the dispatch ACL on the schedule's target workflow.
+**params** `{"token","id","enabled":bool}`. **result** `{"id","enabled"}`. Gated by the dispatch ACL on the schedule's target workflow.
 
 ### `schedule.create`
 
-Creates a schedule in `state_directory/schedule` (daemon-owned). Fails if the `id`
-collides, no workflow loads at the `workflow` path, the inline `spec` fails
-decode/validation, or the caller's principal is not allowed to dispatch the
-target workflow (`policy/*.yaml`, checked against its path, or
-`<inline>` for a spec). The caller's principal is not stored. Each fire runs as
-`system:schedule:<id>` and is checked against the policy again, so the policy
-must grant that principal the target (for example through `system:*` or
-`system:schedule:*`). A fire the policy refuses starts no run, closes its slot
-as `denied` with reason `policy_denied`, and is logged as a `schedule.denied`
-event with `stage: resolve`.
+Creates a schedule in `state_directory/schedule` (daemon-owned). Fails if the `id` collides, no workflow loads at the `workflow` path, the inline `spec` fails decode/validation, or the caller's principal is not allowed to dispatch the target workflow (`policy/*.yaml`, checked against its path, or `<inline>` for a spec). The caller's principal is not stored. Each fire runs as `system:schedule:<id>` and is checked against the policy again, so the policy must grant that principal the target (for example through `system:*` or `system:schedule:*`). A fire the policy refuses starts no run, closes its slot as `denied` with reason `policy_denied`, and is logged as a `schedule.denied` event with `stage: resolve`.
 
-Fire target via `workflow` (a path) or `spec` (inline), the same
-rules as `workflow.dispatch`: mutually exclusive, and `spec` runs under the
-`<inline>` sigil. A schedule file writes one of the two; a file writing both
-is a load failure. At create time the spec is
-read the way a workflow file is, through the YAML front end using
-Forge's library, and loaded, so what the front
-end or the load refuses surfaces at create time. It is not built there: a
-refusal of the build surfaces when the schedule fires. The spec is stored on
-the schedule record as written and read again on every fire.
+Fire target via `workflow` (a path) or `spec` (inline), the same rules as `workflow.dispatch`: mutually exclusive, and `spec` runs under the `<inline>` sigil. A schedule file writes one of the two; a file writing both is a load failure. At create time the spec is read the way a workflow file is, through the YAML front end using Forge's library, and loaded, so what the front end or the load refuses surfaces at create time. It is not built there: a refusal of the build surfaces when the schedule fires. The spec is stored on the schedule record as written and read again on every fire.
 
 **params**
 
@@ -964,15 +647,11 @@ the schedule record as written and read again on every fire.
 | `concurrency` | no | `queue` \| `skip` \| `replace`, default `queue` |
 | `inputs` | no | object passed to the workflow on fire |
 
-Exactly one of `every` / `at` / `once` / `after`. **result**
-`{"id","workflow","trigger","fire_at"?}` (`fire_at` present for
-one-shot; `workflow` is the sigil `<inline>` when created with `spec`).
+Exactly one of `every` / `at` / `once` / `after`. **result** `{"id","workflow","trigger","fire_at"?}` (`fire_at` present for one-shot; `workflow` is the sigil `<inline>` when created with `spec`).
 
 ### `schedule.delete`
 
-Deletes a schedule by id. Gated by the dispatch ACL on the schedule's target
-workflow. It fires no more, and what it has fired, running or queued, runs to
-its end.
+Deletes a schedule by id. Gated by the dispatch ACL on the schedule's target workflow. It fires no more, and what it has fired, running or queued, runs to its end.
 
 **params** `{"token","id"}`. **result** `{"id","deleted":true}`.
 
@@ -998,20 +677,11 @@ Create a work ticket.
 
 ### `job.show`
 
-**params** `{"token","id"}`. **result** `{"job":{...}}`: the full ticket
-(title, status, brief, refs, plan, comments, events, children, created/updated
-stamps) plus derived `open` (an opening event with no terminal yet, other than
-the calling run's own, in `job.list` too) and, when
-the ticket has children, `children_detail` (`[{"id","title","status"?}]`, or
-`{"id","missing":true}` for a dangling link). When called by a live run's
-token, the daemon records the attachment as a touch event. Unknown id →
-ProtocolError `job not found: <id>`.
+**params** `{"token","id"}`. **result** `{"job":{...}}`: the full ticket (title, status, brief, refs, plan, comments, events, children, created/updated stamps) plus derived `open` (an opening event with no terminal yet, other than the calling run's own, in `job.list` too) and, when the ticket has children, `children_detail` (`[{"id","title","status"?}]`, or `{"id","missing":true}` for a dangling link). When called by a live run's token, the daemon records the attachment as a touch event. Unknown id → ProtocolError `job not found: <id>`.
 
 ### `job.list`
 
-**params** `{"token","status"?,"origin_key"?,"origin_value"?}`; `status`
-filters on the exact status string; `origin_key`+`origin_value` filter on an
-origin-object entry. **result**
+**params** `{"token","status"?,"origin_key"?,"origin_value"?}`; `status` filters on the exact status string; `origin_key`+`origin_value` filter on an origin-object entry. **result**
 
 ```json
 {"jobs":[{"id","title","status"?,"updated_at","open",
@@ -1020,27 +690,19 @@ origin-object entry. **result**
 
 Sorted by `updated_at`, newest first.
 
-A job file that does not load is left out of the list and named once on the
-daemon's stderr, at the reload that first meets it.
+A job file that does not load is left out of the list and named once on the daemon's stderr, at the reload that first meets it.
 
 ### `job.update`
 
-Field-level edits: each present param applies independently (append-safe;
-several runs may update one ticket concurrently).
+Field-level edits: each present param applies independently (append-safe; several runs may update one ticket concurrently).
 
-**params** `{"token","id"}` plus any of: `note` (append a comment), `brief`
-(set/replace), `ref` + `ref_note`? (append a reference pointer), `item` (int
-plan-item id) + `item_status`? + `item_desc`? (an existing item keeps what is not given, and a new one needs its `item_desc`), `status`
-(set the overall status). When called by a live run's token, the daemon
-records the attachment as a touch event.
+**params** `{"token","id"}` plus any of: `note` (append a comment), `brief` (set/replace), `ref` + `ref_note`? (append a reference pointer), `item` (int plan-item id) + `item_status`? + `item_desc`? (an existing item keeps what is not given, and a new one needs its `item_desc`), `status` (set the overall status). When called by a live run's token, the daemon records the attachment as a touch event.
 
 **result** `{"id","status"?}`.
 
 ### `job.delete`
 
-**params** `{"token","id"}`. **result** `{"id","deleted":true}`. Removes the
-ticket, unlinks it from its parent's children and clears its own children's
-`parent_job`. The tickets it edits so are stamped with the caller.
+**params** `{"token","id"}`. **result** `{"id","deleted":true}`. Removes the ticket, unlinks it from its parent's children and clears its own children's `parent_job`. The tickets it edits so are stamped with the caller.
 
 ### `session.list`
 
@@ -1051,61 +713,27 @@ ticket, unlinks it from its parent's children and clears its own children's
               "needs_session_start","needs_context_start","holder"?,"waiting"}]}
 ```
 
-Sorted by name; a name is in lowercase, whatever case the `invoke` spelled it in. `handle` is what the backend wrote to find the conversation
-again (`claude`: `{"session_id","turn_index","established"}`). What was said in a
-session is not in its row: an OpenAI-compatible backend's `handle` comes
-without the messages the record holds, and a summary of Forge's compaction that
-waits for its turn is left out. `model` and `permission` are the session's
-settings as its first `invoke` gave them; where it gave none, `model` is absent
-and `permission` is null. `turns` counts the turns finished since the
-conversation started. `context_tokens` is the conversation's size as the last
-turn the daemon ran ended, which is what the next turn reads (what that turn's last
-request read in, cached or not, and what it answered), absent
-until a turn reports one and again after a compaction until the next turn
-measures it. `compact` is when the daemon compacts the session as an `invoke` takes
-it up (`"auto"`, `"none"` or a size in tokens), `compact_mode` whose compaction
-shrinks it (`"auto"`, `"provider"` or `"builtin"`),
-and `compactions` how many times the conversation was compacted, by the
-daemon or by a turn. `needs_session_start` is whether the
-session started and no `invoke`'s `session_start` handler has run since, and
-`needs_context_start` whether the conversation holds no context an
-`context_start` handler built: the session started or was compacted since one ran. `holder` is who holds the session now, absent
-while no one does (`{"kind":"invoke","run_id"?}` for an `invoke`, `{"kind":"hold","pid","command"}`
-for a `session.hold`), and `waiting` how many wait behind it.
+Sorted by name; a name is in lowercase, whatever case the `invoke` spelled it in. `handle` is what the backend wrote to find the conversation again (`claude`: `{"session_id","turn_index","established"}`). What was said in a session is not in its row: an OpenAI-compatible backend's `handle` comes without the messages the record holds, and a summary of Forge's compaction that waits for its turn is left out. `model` and `permission` are the session's settings as its first `invoke` gave them; where it gave none, `model` is absent and `permission` is null. `turns` counts the turns finished since the conversation started. `context_tokens` is the conversation's size as the last turn the daemon ran ended, which is what the next turn reads (what that turn's last request read in, cached or not, and what it answered), absent until a turn reports one and again after a compaction until the next turn measures it. `compact` is when the daemon compacts the session as an `invoke` takes it up (`"auto"`, `"none"` or a size in tokens), `compact_mode` whose compaction shrinks it (`"auto"`, `"provider"` or `"builtin"`), and `compactions` how many times the conversation was compacted, by the daemon or by a turn. `needs_session_start` is whether the session started and no `invoke`'s `session_start` handler has run since, and `needs_context_start` whether the conversation holds no context an `context_start` handler built: the session started or was compacted since one ran. `holder` is who holds the session now, absent while no one does (`{"kind":"invoke","run_id"?}` for an `invoke`, `{"kind":"hold","pid","command"}` for a `session.hold`), and `waiting` how many wait behind it.
 
-A record that does not read is left out of the list; `session.show` says why.
-One whose file reads and holds no record of this version, a record without
-`permission` among them, is replaced once a turn finishes in the new
-conversation its name starts (see [Spec.md](./Spec.md), `Forge.invoke`).
+A record that does not read is left out of the list; `session.show` says why. One whose file reads and holds no record of this version, a record without `permission` among them, is replaced once a turn finishes in the new conversation its name starts (see [Spec.md](./Spec.md), `Forge.invoke`).
 
 ### `session.show`
 
-**params** `{"token","name"}`. **result** `{"session":{...}}`, one row of
-`session.list`. Unknown name, a name that is not a session name, or a record
-that does not read → `SessionStoreError`.
+**params** `{"token","name"}`. **result** `{"session":{...}}`, one row of `session.list`. Unknown name, a name that is not a session name, or a record that does not read → `SessionStoreError`.
 
 ### `session.delete`
 
-**params** `{"token","name"}`. **result** `{"name","deleted":true}`. Removes
-the daemon's record and leaves the backend's conversation alone. A held
-session, or a name with no record → `SessionStoreError`.
+**params** `{"token","name"}`. **result** `{"name","deleted":true}`. Removes the daemon's record and leaves the backend's conversation alone. A held session, or a name with no record → `SessionStoreError`.
 
 ### `session.hold`
 
-**params** `{"token","name","pid","command"}`. Holds the session for a process
-outside the daemon: it waits in the session's line like an `invoke`, then
-answers once it holds the name and keeps the connection open:
+**params** `{"token","name","pid","command"}`. Holds the session for a process outside the daemon: it waits in the session's line like an `invoke`, then answers once it holds the name and keeps the connection open:
 
 ```json
 {"id":"<client-id>","result":{"session":{...}}}
 ```
 
-`session` is the row of `session.list`, with this hold as its `holder`. `pid` is
-the process that holds the name and `command` what it runs, empty when it runs
-none; they are what `holder` shows. The name is held
-until the connection closes; invokes that name the session meanwhile wait
-behind it. Nothing else is sent. A name with no record, or a record that does
-not read → `SessionStoreError`.
+`session` is the row of `session.list`, with this hold as its `holder`. `pid` is the process that holds the name and `command` what it runs, empty when it runs none; they are what `holder` shows. The name is held until the connection closes; invokes that name the session meanwhile wait behind it. Nothing else is sent. A name with no record, or a record that does not read → `SessionStoreError`.
 
 ### `resource.list`
 
@@ -1115,8 +743,7 @@ not read → `SessionStoreError`.
 
 ### `resource.read`
 
-Read one file under the working directory. An absolute path, a `..` part, a
-hidden part and a link leading out are rejected by the daemon; oversize bodies are truncated and `truncated=true`.
+Read one file under the working directory. An absolute path, a `..` part, a hidden part and a link leading out are rejected by the daemon; oversize bodies are truncated and `truncated=true`.
 
 **params**
 
@@ -1126,39 +753,27 @@ hidden part and a link leading out are rejected by the daemon; oversize bodies a
 | `path` | ✅ | relative to the working directory |
 | `maximum_bytes` | no | truncation cap, a positive integer; default 64 KiB |
 
-**result** `{"path","body","size","truncated"}`. `size` is the full
-(untruncated) byte count; a truncated `body` ends with a `... (truncated)`
-marker line.
+**result** `{"path","body","size","truncated"}`. `size` is the full (untruncated) byte count; a truncated `body` ends with a `... (truncated)` marker line.
 
 ### `policy.list`
 
-**params** `{"token"}`. **result**
-`{"policy":{"<principal-pattern>":["<workflow-pattern>"]},"failures":[{"path","reason","mtime"}]}`.
-`failures` lists policy files that couldn't be loaded (same convention as
-`schedule.list`).
+**params** `{"token"}`. **result** `{"policy":{"<principal-pattern>":["<workflow-pattern>"]},"failures":[{"path","reason","mtime"}]}`. `failures` lists policy files that couldn't be loaded (same convention as `schedule.list`).
 
 ### `policy.check`
 
-**params** `{"token","principal","workflow"}`. **result**
-`{"principal","workflow","allowed":bool}`.
+**params** `{"token","principal","workflow"}`. **result** `{"principal","workflow","allowed":bool}`.
 
 ### `token.issue`
 
 **params** `{"token","principal"}`. **result** `{"token","principal"}`.
 
-Requires a presented token and mints under attenuation: only `system:admin` /
-`admin:*` presenters may delegate (section 5). Issuable principals: `system:runner`,
-`system:admin`, `admin:*`.
+Requires a presented token and mints under attenuation: only `system:admin` / `admin:*` presenters may delegate (section 5). Issuable principals: `system:runner`, `system:admin`, `admin:*`.
 
 ### `hook.call`
 
 **params** `{"token","hook","payload"}`. **result** `{"output","exit_code"}`.
 
-`hook` is the name the daemon gave one agent process's hooks, and `payload`
-the hook's input as the backend wrote it. The daemon runs the tool handlers
-of the `invoke` the process runs for and answers with what the hook process
-writes and exits with. A name no process waits under fails with
-`BackendHookUnknown`.
+`hook` is the name the daemon gave one agent process's hooks, and `payload` the hook's input as the backend wrote it. The daemon runs the tool handlers of the `invoke` the process runs for and answers with what the hook process writes and exits with. A name no process waits under fails with `BackendHookUnknown`.
 
 ### `service.send`
 
@@ -1166,26 +781,17 @@ Send a payload to a registered external service.
 
 **params** `{"token","service","payload","async":bool?}`.
 
-**result**: `async=false` gives the service's ack result (service-defined), and
-fails with `ServiceFailed` where the service answers with an error, and with
-`ServiceUnavailable` where none of the name is registered or it leaves without
-answering.
-`async=true`: `{"service","message_id","status":"dispatched"}`.
+**result**: `async=false` gives the service's ack result (service-defined), and fails with `ServiceFailed` where the service answers with an error, and with `ServiceUnavailable` where none of the name is registered or it leaves without answering. `async=true`: `{"service","message_id","status":"dispatched"}`.
 
 ### `service.list`
 
-**params** `{"token"}`. **result** `{"services":[{"service","schema"?}]}`:
-registered external services only, sorted by name; `schema` is present only
-when the service advertised one.
+**params** `{"token"}`. **result** `{"services":[{"service","schema"?}]}`: registered external services only, sorted by name; `schema` is present only when the service advertised one.
 
 ### `service.register` (streaming)
 
 Register an external service on a long-lived connection.
 
-**params** `{"token","service","schema":object?}`. The service name is bound
-to the verified principal: a `service:<name>` token may only register as that
-service (mismatch fails loud), `cli:*` is rejected (a workflow subprocess
-cannot register a service), operator principals may register any name.
+**params** `{"token","service","schema":object?}`. The service name is bound to the verified principal: a `service:<name>` token may only register as that service (mismatch fails loud), `cli:*` is rejected (a workflow subprocess cannot register a service), operator principals may register any name.
 
 **flow**
 
@@ -1198,119 +804,64 @@ daemon → client : {"kind":"service.message_cancelled","service","message_id"} 
 client → daemon : {"method":"service.ack","params":{...}}                       ← same connection
 ```
 
-The `envelope` carries forge's server-side coordinates:
-`{run_id, origin, root_id?, id?, correlator?}`. The `payload` is
-caller-sent and opaque to forge. Closing the connection unregisters the service,
-and a call that waits for its answer fails with `ServiceUnavailable`. The last to
-register a name has it: the daemon closes the connection that had it.
+The `envelope` carries forge's server-side coordinates: `{run_id, origin, root_id?, id?, correlator?}`. The `payload` is caller-sent and opaque to forge. Closing the connection unregisters the service, and a call that waits for its answer fails with `ServiceUnavailable`. The last to register a name has it: the daemon closes the connection that had it.
 
-A `service.message_cancelled` follows a `service.message` whose caller stopped
-waiting before the answer came: its run was cancelled, its `timeout` was over,
-or its connection closed. It comes once, after its message, and says only that
-no one reads the answer: whether to stop the work is the service's to decide.
-An ack that comes after it is taken and dropped. A message sent with `async`
-has no one waiting, so none follows it.
+A `service.message_cancelled` follows a `service.message` whose caller stopped waiting before the answer came: its run was cancelled, its `timeout` was over, or its connection closed. It comes once, after its message, and says only that no one reads the answer: whether to stop the work is the service's to decide. An ack that comes after it is taken and dropped. A message sent with `async` has no one waiting, so none follows it.
 
 ### `service.ack`
 
 Acknowledge a processed `service.message`.
 
-**params** `{"token","service","message_id","result":object?}`, or `"error"`,
-an object whose `message` says what failed, instead of `"result"`. **result**
-`{"ok":true}`. A `result` or an `error` that is not an object is refused with
-`ProtocolError`, and the message it answers fails with `ServiceFailed`. Same
-principal↔service binding as register: a `service:<name>` token cannot deliver
-results for another service.
+**params** `{"token","service","message_id","result":object?}`, or `"error"`, an object whose `message` says what failed, instead of `"result"`. **result** `{"ok":true}`. A `result` or an `error` that is not an object is refused with `ProtocolError`, and the message it answers fails with `ServiceFailed`. Same principal↔service binding as register: a `service:<name>` token cannot deliver results for another service.
 
 ### `service.run` / `service.shutdown` / `service.restart`
 
-Start / stop / restart a managed service (a `[service.<name>]` entry in
-`config.toml`). Operator methods: a `cli:*` token is rejected; a
-`service:<name>` token may only act on its own name.
+Start / stop / restart a managed service (a `[service.<name>]` entry in `config.toml`). Operator methods: a `cli:*` token is rejected; a `service:<name>` token may only act on its own name.
 
-**params** `{"token","name"}`. **result** is the service's status record:
-`{"name","state","auto_spawn","crashes","pid"?,"started_at"?,"last_exit_code"?}`.
+**params** `{"token","name"}`. **result** is the service's status record: `{"name","state","auto_spawn","crashes","pid"?,"started_at"?,"last_exit_code"?}`.
 
 ### `service.status`
 
-**params** `{"token"}` (any authenticated token). **result**
-`{"services":[{...status record...,"registered":bool}]}`, one row per
-managed service; `registered` is whether a live service of that name is
-currently registered on the service bus.
+**params** `{"token"}` (any authenticated token). **result** `{"services":[{...status record...,"registered":bool}]}`, one row per managed service; `registered` is whether a live service of that name is currently registered on the service bus.
 
 ### `service.reload`
 
-Re-read the daemon's `config.toml`, apply the `[service.*]` diff (removed
-services are stopped, added `auto_spawn` ones started), and refresh the
-config snapshot. Global service control: rejected for both `cli:*` and
-`service:*` tokens.
+Re-read the daemon's `config.toml`, apply the `[service.*]` diff (removed services are stopped, added `auto_spawn` ones started), and refresh the config snapshot. Global service control: rejected for both `cli:*` and `service:*` tokens.
 
-**params** `{"token"}`. **result**
-`{"reloaded":true,"added":[...],"removed":[...],"changed":[...]}`.
+**params** `{"token"}`. **result** `{"reloaded":true,"added":[...],"removed":[...],"changed":[...]}`.
 
 ---
 
 ## 5. Authentication
 
-Every RPC carries a bearer token in `params.token`. The token *is* the
-request's identity: forge verifies its signature and reads `principal` from
-its claims; it never inspects who the OS-level caller is. A request without a
-valid token is rejected. forge does not mint a token on the caller's behalf:
-the token is supplied as input (`--token` / `FORGE_ACCESS_TOKEN`), obtained
-beforehand from `token.issue` (which itself requires a token) or, for the very
-first token, from the daemon's boot fd handed to its launcher.
+Every RPC carries a bearer token in `params.token`. The token *is* the request's identity: forge verifies its signature and reads `principal` from its claims; it never inspects who the OS-level caller is. A request without a valid token is rejected. forge does not mint a token on the caller's behalf: the token is supplied as input (`--token` / `FORGE_ACCESS_TOKEN`), obtained beforehand from `token.issue` (which itself requires a token) or, for the very first token, from the daemon's boot fd handed to its launcher.
 
 ### Token model
 
-The daemon signs tokens with a random seed minted at boot and held only in
-memory: `base64(claims).base64(HMAC-SHA256(claims, seed))`. Claims carry the
-`principal` and, for workflow-subprocess tokens, a `run_id`.
+The daemon signs tokens with a random seed minted at boot and held only in memory: `base64(claims).base64(HMAC-SHA256(claims, seed))`. Claims carry the `principal` and, for workflow-subprocess tokens, a `run_id`.
 
 - Unforgeable: only forge knows the seed.
-- Revocation by restart: a daemon restart rotates the seed, invalidating
-  every outstanding token. A rejected token surfaces as `TokenRejected` (CLI
-  exit 6); the holder re-issues and retries.
-- A run's token starts work only while the run lives. Once the run has ended,
-  `workflow.dispatch`, `workflow.dispatch_stream`, `service.send` and every
-  call the dispatch ACL gates (`schedule.create`, `schedule.set_enabled`,
-  `schedule.delete`, `workflow.cancel` of a live run) refuse it with
-  `TokenRejected`. The calls that read, and `job.*`, still take it.
+- Revocation by restart: a daemon restart rotates the seed, invalidating every outstanding token. A rejected token surfaces as `TokenRejected` (CLI exit 6); the holder re-issues and retries.
+- A run's token starts work only while the run lives. Once the run has ended, `workflow.dispatch`, `workflow.dispatch_stream`, `service.send` and every call the dispatch ACL gates (`schedule.create`, `schedule.set_enabled`, `schedule.delete`, `workflow.cancel` of a live run) refuse it with `TokenRejected`. The calls that read, and `job.*`, still take it.
 
 ### Carrying the token
 
-- **Workflow subprocess**: the daemon mints a `cli:<path>` token at spawn
-  and injects it as `FORGE_ACCESS_TOKEN`. Never issuable over RPC.
-- **admin**: the daemon's launcher; receives the boot-minted `system:admin`
-  token over an inherited fd (`FORGE_BOOTSTRAP_FD`) and delegates from it.
-- **runner / managed services**: receive an injected `FORGE_ACCESS_TOKEN` from
-  their launcher (admin issues `system:runner` for the runner; the supervisor
-  injects `service:<name>` for managed services). They do not self-issue. On
-  `TokenRejected` (forge restart) the launcher re-mints and respawns them.
+- **Workflow subprocess**: the daemon mints a `cli:<path>` token at spawn and injects it as `FORGE_ACCESS_TOKEN`. Never issuable over RPC.
+- **admin**: the daemon's launcher; receives the boot-minted `system:admin` token over an inherited fd (`FORGE_BOOTSTRAP_FD`) and delegates from it.
+- **runner / managed services**: receive an injected `FORGE_ACCESS_TOKEN` from their launcher (admin issues `system:runner` for the runner; the supervisor injects `service:<name>` for managed services). They do not self-issue. On `TokenRejected` (forge restart) the launcher re-mints and respawns them.
 
 ### Issuing tokens (`token.issue`)
 
-`token.issue` is a normal authenticated RPC: it requires a presented token and
-mints under attenuation, and **both** of these must hold:
+`token.issue` is a normal authenticated RPC: it requires a presented token and mints under attenuation, and **both** of these must hold:
 
 1. the requested principal is in the issuable set (`isIssuable`), and
-2. the presenter's principal may delegate it (`canIssue`); only `system:admin`
-   and `admin:<user>` qualify.
+2. the presenter's principal may delegate it (`canIssue`); only `system:admin` and `admin:<user>` qualify.
 
-A workflow subprocess only ever holds a `cli:*` token (re-minted fresh at every
-process boundary), and `cli:*` may delegate nothing — so an LLM cannot escalate,
-regardless of how it reaches the socket. There is no peer-credential gate; the
-unforgeable token *is* the identity.
+A workflow subprocess only ever holds a `cli:*` token (re-minted fresh at every process boundary), and `cli:*` may delegate nothing, so an LLM cannot escalate, regardless of how it reaches the socket. There is no peer-credential gate; the unforgeable token *is* the identity.
 
-The bootstrap exception is the boot mint, not this RPC: at startup the daemon
-mints one `system:admin` token, writes it to the fd named by
-`FORGE_BOOTSTRAP_FD` (its launcher's pipe) and closes the fd. The token is not
-written to disk or to a child's environment, so whoever launches the daemon
-holds the first token. With no such fd and an interactive tty, the daemon
-prints the token to stdout; otherwise it withholds the token.
+The bootstrap exception is the boot mint, not this RPC: at startup the daemon mints one `system:admin` token, writes it to the fd named by `FORGE_BOOTSTRAP_FD` (its launcher's pipe) and closes the fd. The token is not written to disk or to a child's environment, so whoever launches the daemon holds the first token. With no such fd and an interactive tty, the daemon prints the token to stdout; otherwise it withholds the token.
 
-Issuable principals: `system:runner`, `system:admin`, `admin:*`, each stated
-explicitly by the issuer (no default). `cli:<path>` tokens are minted
-internally at workflow-subprocess spawn, never over RPC.
+Issuable principals: `system:runner`, `system:admin`, `admin:*`, each stated explicitly by the issuer (no default). `cli:<path>` tokens are minted internally at workflow-subprocess spawn, never over RPC.
 
 ### Principal classes
 
@@ -1327,17 +878,11 @@ internally at workflow-subprocess spawn, never over RPC.
 
 ## 6. Policy / ACL
 
-Every dispatch is gated by the policy store: a `workflow.dispatch` from an
-operator, a runner or an admin, a schedule's fire, and a `dispatch` step inside
-a workflow.
+Every dispatch is gated by the policy store: a `workflow.dispatch` from an operator, a runner or an admin, a schedule's fire, and a `dispatch` step inside a workflow.
 
-- YAML files (`*.yaml`) under the policy dir (`[directory] policy`, default
-  `<instanceHome>/policy`). Each file is a flat mapping of **principal
-  patterns** to lists of **workflow-path patterns**.
-- Multiple files are union-merged by principal key. Changes hot-reload on the
-  next dispatch, without a daemon restart.
-- No rules (empty or missing policy dir) → closed-by-default → **every**
-  `workflow.dispatch` denied.
+- YAML files (`*.yaml`) under the policy dir (`[directory] policy`, default `<instanceHome>/policy`). Each file is a flat mapping of **principal patterns** to lists of **workflow-path patterns**.
+- Multiple files are union-merged by principal key. Changes hot-reload on the next dispatch, without a daemon restart.
+- No rules (empty or missing policy dir) → closed-by-default → **every** `workflow.dispatch` denied.
 
 **Pattern matching**
 
@@ -1349,8 +894,7 @@ a workflow.
 
 Workflow-path patterns support exact, a trailing `*` (`bot/*` is every workflow under `bot/`), and `*`.
 
-Inline specs (`workflow.dispatch` with `spec`) are anonymous: the caller
-cannot choose a path, so they are gated under the fixed sigil `<inline>`.
+Inline specs (`workflow.dispatch` with `spec`) are anonymous: the caller cannot choose a path, so they are gated under the fixed sigil `<inline>`.
 
 ```yaml
 "system:*":     ["*"]
