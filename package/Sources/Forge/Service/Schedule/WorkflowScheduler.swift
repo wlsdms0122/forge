@@ -52,15 +52,19 @@ actor WorkflowScheduler {
     func start() async {
         await stop()
         
-        let interval = tickIntervalSeconds
-        
+        var pause = Duration.seconds(tickIntervalSeconds)
+
         tickerTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(interval))
-                
+                try? await Task.sleep(for: pause)
+
                 if Task.isCancelled { return }
-                
+
                 await self?.tick()
+
+                guard let next = await self?.pauseBeforeNextTick() else { return }
+
+                pause = next
             }
         }
     }
@@ -79,6 +83,19 @@ actor WorkflowScheduler {
     }
     
     // MARK: - Private
+    // Until the next slot is due, or the tick interval where none is sooner.
+    // A slot already due is one the last tick could not fire or that came due
+    // as it ran, tried again a second on.
+    private func pauseBeforeNextTick() -> Duration {
+        let interval = Double(tickIntervalSeconds)
+
+        guard let due = nextFire.values.min() else { return .seconds(interval) }
+
+        let wait = due.timeIntervalSinceNow
+
+        return .seconds(min(wait > 0 ? wait : 1, interval))
+    }
+
     private func tick() async {
         let snapshot = await store.tickSnapshot()
         let entries = snapshot.entries
