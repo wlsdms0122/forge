@@ -50,7 +50,9 @@ actor WorkflowRunner {
     static func newRunID() -> String { "wf-\(UUID().uuidString.prefix(8))" }
 
     // The one dispatch door: policy, pool registration and log adoption happen
-    // here for every caller (RPC, scheduler and child steps alike).
+    // here for every caller (RPC, scheduler and child steps alike). It throws
+    // where the run is refused, and `onAdmission` is called where it is not,
+    // before the run starts.
     func dispatch(
         _ workflow: Workflow,
         inputs: [String: Warp.Value],
@@ -62,7 +64,8 @@ actor WorkflowRunner {
         parameters: [String: JSONValue]? = nil,
         correlator: String? = nil,
         runID: String? = nil,
-        mode: DispatchMode
+        mode: DispatchMode,
+        onAdmission: @Sendable () async -> Void = {}
     ) async throws -> WorkflowRunResult {
         let path = workflow.path
 
@@ -82,6 +85,7 @@ actor WorkflowRunner {
             origin: origin,
             principal: principal
         )
+        await onAdmission()
 
         let result = await LogContext.adoptRun(
             runID: runID,

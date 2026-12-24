@@ -80,13 +80,14 @@ struct SchedulerFixture {
 
     func runner(
         workflows: WorkflowReader,
-        policy: [String: [String]] = ["*": ["*"]]
+        policy: [String: [String]] = ["*": ["*"]],
+        pool: WorkflowPool = WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max)
     ) -> WorkflowRunner {
         WorkflowRunner(
             workflows: workflows,
             eventBus: WorkflowEventBus(),
             policyStore: PolicyStore(seed: policy),
-            pool: WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max),
+            pool: pool,
             workRegistry: WorkRegistry(),
             tokenAuthority: TokenAuthority(),
             capabilities: CapabilitySet(

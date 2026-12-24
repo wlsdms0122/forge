@@ -48,6 +48,49 @@ struct WorkflowSchedulerOnceTests {
         #expect(fixture.read(marker) == "", "must not re-fire (the slot is exhausted)")
     }
 
+    @Test(
+        "A once whose run is refused as it is admitted stays, denied with the reason",
+        arguments: [("run_cap_exceeded", false), ("daemon_shutting_down", true)]
+    )
+    func onceRefusedAtAdmissionIsRetained(reason: String, shutsDown: Bool) async throws {
+        // Given
+        let marker = try fixture.marker("refused-\(reason)")
+        let workflows = try fixture.temporary.make("refused-wf")
+        let schedules = try fixture.temporary.make("refused-sched")
+        let file = schedules.appendingPathComponent("o.yaml")
+        try fixture.write(
+            fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "1", sleep: 0), to: workflows)
+        try "workflow: wf.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n".write(
+            to: file, atomically: true, encoding: .utf8)
+        let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
+
+        if shutsDown {
+            await pool.beginShutdown()
+        } else {
+            try await pool.register(
+                runID: "occupier", workflowName: "other", rootID: "occupier", origin: .manual, principal: "t")
+        }
+
+        let reader = try fixture.reader(directory: workflows)
+        let ledger = FireLedger(path: try fixture.temporary.file("refused.json"))
+        let sut = WorkflowScheduler(
+            workflows: reader,
+            store: try fixture.scheduleStore(directory: schedules, ids: ["o": "wf.yaml"]),
+            ledger: ledger,
+            runner: fixture.runner(workflows: reader, pool: pool),
+            tickIntervalSeconds: 1)
+
+        // When
+        await sut.tickOnce()
+        try await Task.sleep(for: .milliseconds(300))
+        await sut.tickOnce()
+
+        // Then
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(await ledger.snapshot()["o"]?.state == .closed(.denied(reason: reason)))
+        #expect(fixture.read(marker) == "")
+    }
+
     @Test("A spent once written as a file is collected after firing")
     func writtenOnceFiresThenIsCollected() async throws {
         // Given

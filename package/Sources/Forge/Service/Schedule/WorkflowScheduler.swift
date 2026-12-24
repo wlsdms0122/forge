@@ -283,13 +283,19 @@ actor WorkflowScheduler {
                 return
             }
             
-            await ledgerLocal.close(id: schedule.id, .launched)
-            await Self.dispatchScheduled(
+            // A one-shot has no later slot, so its slot closes by whether the
+            // run was admitted.
+            let refusal = await Self.dispatchScheduled(
                 target: target,
                 inputs: schedule.inputs ?? [:],
                 id: schedule.id,
-                runner: runnerLocal
+                runner: runnerLocal,
+                onAdmission: { await ledgerLocal.close(id: schedule.id, .launched) }
             )
+
+            if let refusal {
+                await ledgerLocal.close(id: schedule.id, .denied(reason: Self.reason(of: refusal)))
+            }
         }
     }
     
@@ -360,12 +366,26 @@ actor WorkflowScheduler {
         await ledger.close(id: scheduleID, .denied(reason: reason))
     }
     
+    // The reason a refusal at the dispatch door closes a slot with.
+    private static func reason(of refusal: any Error) -> String {
+        switch refusal {
+        case is RunCapExceeded: "run_cap_exceeded"
+        case is DaemonShuttingDown: "daemon_shutting_down"
+        case is PolicyDenied: "policy_denied"
+        default: "dispatch_refused"
+        }
+    }
+
+    // Runs the fire to its end, or answers the refusal of a run that was
+    // never admitted.
+    @discardableResult
     private static func dispatchScheduled(
         target: Workflow,
         inputs: [String: JSONValue],
         id: String,
-        runner: WorkflowRunner
-    ) async {
+        runner: WorkflowRunner,
+        onAdmission: @Sendable () async -> Void = {}
+    ) async -> (any Error)? {
         let principal = firePrincipal(id)
         let runID = WorkflowRunner.newRunID()
     
@@ -388,8 +408,11 @@ actor WorkflowScheduler {
                 principal: principal,
                 origin: .schedule(id),
                 runID: runID,
-                mode: .awaited
+                mode: .awaited,
+                onAdmission: onAdmission
             )
+
+            return nil
         } catch {
             await Log.shared.append(
                 "schedule.denied",
@@ -404,6 +427,8 @@ actor WorkflowScheduler {
                 level: .error,
                 category: "schedule"
             )
+
+            return error
         }
     }
 }

@@ -843,14 +843,17 @@ slot, from the ledger. It is an attempt, recorded before dispatch for
 at-most-once, so it advances even when the fire could not launch.
 `last_outcome` is that slot's disposition: `launched` (the scheduler committed
 the slot to the run chain; the run's start is the `schedule.fired` log event
-with its run_id, and its success or failure is in the run's own record; a
-dispatch that refuses the run when it is admitted, at the run cap or during
-shutdown, logs `schedule.denied` with `stage: dispatch` and that run_id),
+with its run_id, and its success or failure is in the run's own record),
 `denied` (the fire could not start a run, with a machine-readable `reason`:
 `workflow_missing`, `workflow_invalid` or `spec_decode` when its target could
-not be resolved, `policy_denied` when the policy refuses its principal), or
+not be resolved, `policy_denied` when the policy refuses its principal, and
+for a one-shot `run_cap_exceeded` or `daemon_shutting_down` when its run was
+refused as it was admitted), or
 `skipped` (the concurrency policy dropped it, a normal disposition and not a
-failure). `last_outcome: "unknown"` means the disposition cannot be known (a
+failure). A repeating fire is `launched` before its run is admitted, since it
+may wait behind an earlier run; one refused then, at the run cap or during
+shutdown, stays `launched` and logs `schedule.denied` with `stage: dispatch`
+and the run_id. `last_outcome: "unknown"` means the disposition cannot be known (a
 ledger entry from before an upgrade, or a crash between attempt and close); it
 is reported as a value so it stays distinct from a clean close. The field is
 absent only while an attempt is in flight. `last_attempt_at` is the wall-clock
