@@ -1,16 +1,8 @@
 # Forge
 
-Forge is a per-instance daemon that runs **workflows written as pure data**:
-shell work, LLM agent sessions, and dispatch from one workflow to another,
-driven by a small YAML-shaped language in which no string is ever secretly
-code.
+Forge is a per-instance daemon that runs **workflows written as pure data**: shell work, LLM agent sessions, and dispatch from one workflow to another, driven by a small YAML-shaped language in which no string is ever secretly code.
 
-It exists for one recurring situation: an operator (human or LLM runtime)
-who needs long-running, repeatable, observable automations ("review this
-diff adversarially", "consolidate memory nightly", "validate, retry, then
-report") and needs them to be *auditable artifacts*, not prompt spaghetti.
-A workflow here is a file you can read, validate before running, diff in
-review, and trust to mean exactly what it says.
+It exists for one recurring situation: an operator (human or LLM runtime) who needs long-running, repeatable, observable automations ("review this diff adversarially", "consolidate memory nightly", "validate, retry, then report") and needs them to be *auditable artifacts*, not prompt spaghetti. A workflow here is a file you can read, validate before running, diff in review, and trust to mean exactly what it says.
 
 - [Concepts](#concepts)
   - [Workflow](#workflow)
@@ -34,11 +26,7 @@ review, and trust to mean exactly what it says.
 
 ### Workflow
 
-A workflow is one YAML file, a Warp program written in the notation of the
-Warp YAML front end. Its path is its identity: an absolute path as
-written, or one relative to the working directory. A run starts from its
-procedure `main`: its parameters are the workflow's inputs, what it returns
-is its result, and `failing` says what it may fail with.
+A workflow is one YAML file, a Warp program written in the notation of the Warp YAML front end. Its path is its identity: an absolute path as written, or one relative to the working directory. A run starts from its procedure `main`: its parameters are the workflow's inputs, what it returns is its result, and `failing` says what it may fail with.
 
 ```yaml
 # bot/review.yaml
@@ -67,40 +55,19 @@ procedures:
     result: { dictionary: { verdict: { ref: verdict } } }
 ```
 
-Each file is a program of its own. The daemon keeps no list of them: when a
-run, a `dispatch` or a schedule names a path, it reads that one file
-using Forge's library alone and builds it, and builds it again only
-where the file changed. A file that does not load, has no public `main` or
-does not build is refused to whoever named it, and no other file is
-touched.
+Each file is a program of its own. The daemon keeps no list of them: when a run, a `dispatch` or a schedule names a path, it reads that one file using Forge's library alone and builds it, and builds it again only where the file changed. A file that does not load, has no public `main` or does not build is refused to whoever named it, and no other file is touched.
 
 ### Verbs
 
-The verbs a workflow reaches the world with (`shell`, `invoke`, `agent`, `compact`,
-`dispatch`, `send`, `resource`, `locate`, `extract`, `run`, `origin`) are the
-procedures of Forge's library, a document written in the same notation that
-the daemon carries. A workflow writes `uses: [Forge]` to use them. A verb is
-written by its short name and its arguments by name; one left out takes the
-library's default or null. Under each verb is a native procedure the daemon
-implements, `Forge.Native.<verb>`, which takes its arguments by position.
-[Spec.md](document/Spec.md) lists them.
+The verbs a workflow reaches the world with (`shell`, `invoke`, `agent`, `compact`, `dispatch`, `send`, `resource`, `locate`, `extract`, `run`, `origin`) are the procedures of Forge's library, a document written in the same notation that the daemon carries. A workflow writes `uses: [Forge]` to use them. A verb is written by its short name and its arguments by name; one left out takes the library's default or null. Under each verb is a native procedure the daemon implements, `Forge.Native.<verb>`, which takes its arguments by position. [Spec.md](document/Spec.md) lists them.
 
 ### Statements and expressions
 
-Everything else is the language's: `let` and `var`, `set`, conditionals,
-`cases`, loops, `each`, fan-out through `Standard.Concurrent.allKeyed`,
-calls to the file's own procedures, and expressions (`{ ref: x }`, operator
-mappings such as `{ of: x, plus: 1 }`, `format` templates, dictionary
-literals). A bare
-string is always literal text, and `format` is closed over the bindings it
-declares under `with`. The front end's README documents the notation.
+Everything else is the language's: `let` and `var`, `set`, conditionals, `cases`, loops, `each`, fan-out through `Standard.Concurrent.allKeyed`, calls to the file's own procedures, and expressions (`{ ref: x }`, operator mappings such as `{ of: x, plus: 1 }`, `format` templates, dictionary literals). A bare string is always literal text, and `format` is closed over the bindings it declares under `with`. The front end's README documents the notation.
 
 ### Catch
 
-`try` runs a body and, when it fails with a declared failure, a
-`catch`. Inside the catch the failure is readable under the try's
-name: `type`, `message` and `details`, which each failure fills with its
-own fields (a shell failure: `exit_code`, `stderr`, `stdout`).
+`try` runs a body and, when it fails with a declared failure, a `catch`. Inside the catch the failure is readable under the try's name: `type`, `message` and `details`, which each failure fills with its own fields (a shell failure: `exit_code`, `stderr`, `stdout`).
 
 ```yaml
 - let: checked
@@ -115,104 +82,47 @@ own fields (a shell failure: `exit_code`, `stderr`, `stdout`).
 
 ### Instance
 
-Each named instance (`--instance dev`) is its own daemon with its own home,
-`<XDG_CONFIG_HOME | ~/.config>/forge/<instance>`: the socket, `config.toml`,
-policy, logs, and the state that outlives a restart (jobs, schedules,
-named agent sessions, service records). Workflows and the files they read live in the instance's
-working directory, `<home>/document` unless the config names another.
+Each named instance (`--instance dev`) is its own daemon with its own home, `<XDG_CONFIG_HOME | ~/.config>/forge/<instance>`: the socket, `config.toml`, policy, logs, and the state that outlives a restart (jobs, schedules, named agent sessions, service records). Workflows and the files they read live in the instance's working directory, `<home>/document` unless the config names another.
 
 ### Agent session
 
-`invoke` opens one LLM session around a body, and each `agent` call in it is
-one turn, so a validate-and-retry loop *continues the same dialogue* instead
-of starting over, and the model remembers what it already produced.
+`invoke` opens one LLM session around a body, and each `agent` call in it is one turn, so a validate-and-retry loop *continues the same dialogue* instead of starting over, and the model remembers what it already produced.
 
-Given a `session` name, the dialogue outlives the `invoke`: the next one
-with the same name continues it, from this run or another, and across a
-daemon restart. Invokes of one name take turns, so parallel runs can share
-a reviewer or a chat thread without talking over each other. A process outside
-the daemon takes its turn the same way with `forge session hold <name>`,
-which holds the session while a command given after `--` runs, or until
-interrupted, so a person can open the backend's conversation by hand between
-the invokes.
+Given a `session` name, the dialogue outlives the `invoke`: the next one with the same name continues it, from this run or another, and across a daemon restart. Invokes of one name take turns, so parallel runs can share a reviewer or a chat thread without talking over each other. A process outside the daemon takes its turn the same way with `forge session hold <name>`, which holds the session while a command given after `--` runs, or until interrupted, so a person can open the backend's conversation by hand between the invokes.
 
-A kept dialogue grows, so the daemon compacts it as an `invoke` takes it up
-once it is past a size, or past a smaller one when the backend's cache of it
-has gone cold. The turns of one `invoke` are left whole. The backend's own
-compaction does it where there is one, and Forge's where there is none or the
-`invoke` asks for it with `compact_mode`: the dialogue summarizes itself and
-a new one opens with the summary. An `invoke` may bring handlers for the events of its session under `on`.
-The `context_start` handler holds the turns that build the session's
-context; the daemon runs it when the dialogue is new or was compacted, and
-the workflow never asks which. `session_start` runs once for each session
-the backend opens, and `turn_start` and `turn_end` around every turn the
-body sends.
+A kept dialogue grows, so the daemon compacts it as an `invoke` takes it up once it is past a size, or past a smaller one when the backend's cache of it has gone cold. The turns of one `invoke` are left whole. The backend's own compaction does it where there is one, and Forge's where there is none or the `invoke` asks for it with `compact_mode`: the dialogue summarizes itself and a new one opens with the summary. An `invoke` may bring handlers for the events of its session under `on`. The `context_start` handler holds the turns that build the session's context; the daemon runs it when the dialogue is new or was compacted, and the workflow never asks which. `session_start` runs once for each session the backend opens, and `turn_start` and `turn_end` around every turn the body sends.
 
 ## Philosophy
 
 ### Everything is data
 
-The classic failure mode of workflow engines is the string that becomes
-code: a template rendered into a template, an output spliced into a
-command, an interpolation that reaches further than anyone intended. Forge
-removes the class instead of guarding instances: no value is ever re-parsed
-into something live. A string is text. A reference is a `{ ref: }` object.
-The two interpolation surfaces that do exist (`format` templates and
-resource file bodies) are closed over the bindings they are handed.
+The classic failure mode of workflow engines is the string that becomes code: a template rendered into a template, an output spliced into a command, an interpolation that reaches further than anyone intended. Forge removes the class instead of guarding instances: no value is ever re-parsed into something live. A string is text. A reference is a `{ ref: }` object. The two interpolation surfaces that do exist (`format` templates and resource file bodies) are closed over the bindings they are handed.
 
-The payoff is mechanical: `forge workflow check` reads workflow files the
-way the daemon does, with no daemon and no run, because the program's
-meaning is entirely in its text.
+The payoff is mechanical: `forge workflow check` reads workflow files the way the daemon does, with no daemon and no run, because the program's meaning is entirely in its text.
 
 ### Judge before the run
 
-Unknown keys, a name nothing declares, a call that does not fit its
-procedure's signature, a type that does not hold, a failure the
-declaration does not admit: the front end, the load or the build refuses
-each when the file is read, before its run starts. There are no legacy
-spellings and no fallback reading. A workflow that runs is one that built;
-what remains for runtime is the world, not the text.
+Unknown keys, a name nothing declares, a call that does not fit its procedure's signature, a type that does not hold, a failure the declaration does not admit: the front end, the load or the build refuses each when the file is read, before its run starts. There are no legacy spellings and no fallback reading. A workflow that runs is one that built; what remains for runtime is the world, not the text.
 
 ### Failures are loud and classified
 
 Three things stay apart:
 
-- **Absence**: null is a value, an Optional input is declared `T?`, and an
-  input that must not be absent is declared `T`, so the build refuses
-  handing it null.
-- **Recoverable failure**: the world did not cooperate. A nonzero exit, a
-  failed child run, an expired deadline, a text that does not hold what an
-  extraction asks, an author's own `abort`. Each is declared under
-  `failing`, and exactly this class is what a `catch` may take.
-- **Fault**: what no declaration admits, a policy denial, cancellation, an
-  extractor that does not parse.
-  Never taken by a catch, so a catch cannot swallow a defect that happened
-  to sit near a timeout.
+- **Absence**: null is a value, an Optional input is declared `T?`, and an input that must not be absent is declared `T`, so the build refuses handing it null.
+- **Recoverable failure**: the world did not cooperate. A nonzero exit, a failed child run, an expired deadline, a text that does not hold what an extraction asks, an author's own `abort`. Each is declared under `failing`, and exactly this class is what a `catch` may take.
+- **Fault**: what no declaration admits, a policy denial, cancellation, an extractor that does not parse. Never taken by a catch, so a catch cannot swallow a defect that happened to sit near a timeout.
 
 ### Boundaries are signatures
 
-A workflow's parameters are its inputs. A caller hands them by name, an
-Optional one may be left out and is handed null, and a default is the
-declaration's, settled first in the body. What the procedure returns is its
-whole public surface. Another workflow is started with `dispatch`, which
-asks the daemon for an isolated run, with its own run id, policy principal
-and lifetime.
+A workflow's parameters are its inputs. A caller hands them by name, an Optional one may be left out and is handed null, and a default is the declaration's, settled first in the body. What the procedure returns is its whole public surface. Another workflow is started with `dispatch`, which asks the daemon for an isolated run, with its own run id, policy principal and lifetime.
 
 ### The language owns structure; Forge owns the world
 
-Warp is the language: statements, scopes, expressions, types, failures and
-control flow, with no I/O. Forge is a host of it: it lends a run the native
-verbs that touch the world (processes, agent sessions, resources, child
-runs, registered services) and writes its grammar over them as a library in
-the language's own notation, where the verbs' names, parameter names,
-defaults and closure types are decided. When a capability is missing, the
-question is never how to extend the grammar; it is which side owns the word.
+Warp is the language: statements, scopes, expressions, types, failures and control flow, with no I/O. Forge is a host of it: it lends a run the native verbs that touch the world (processes, agent sessions, resources, child runs, registered services) and writes its grammar over them as a library in the language's own notation, where the verbs' names, parameter names, defaults and closure types are decided. When a capability is missing, the question is never how to extend the grammar; it is which side owns the word.
 
 ## A complete example
 
-Validate-and-retry with a bounded budget, the idiom that exercises most of
-the language. The session persists across rounds, so each fix continues
-the same dialogue:
+Validate-and-retry with a bounded budget, the idiom that exercises most of the language. The session persists across rounds, so each fix continues the same dialogue:
 
 ```yaml
 uses: [Forge]
@@ -267,17 +177,11 @@ procedures:
     result: { ref: blocks }
 ```
 
-Every piece is doing declared work: the session persists across retries,
-the failure crosses into `catch` as a value, the budget is explicit, its
-exhaustion is an `abort` the declaration admits, and nothing in the file
-could mean anything other than what it says.
+Every piece is doing declared work: the session persists across retries, the failure crosses into `catch` as a value, the budget is explicit, its exhaustion is an `abort` the declaration admits, and nothing in the file could mean anything other than what it says.
 
 ## Using it
 
-Forge ships as one binary, `forge`, built by `open-package build` to
-`.build/forge` (see [Development](#development)); put it on `PATH`. The CLI
-is the single surface: every consumer invokes `forge` as a subprocess, and
-clients speak JSON-RPC to the daemon's Unix socket underneath.
+Forge ships as one binary, `forge`, built by `open-package build` to `.build/forge` (see [Development](#development)); put it on `PATH`. The CLI is the single surface: every consumer invokes `forge` as a subprocess, and clients speak JSON-RPC to the daemon's Unix socket underneath.
 
 ```sh
 forge serve --instance dev           # the daemon (one per instance)
@@ -287,8 +191,7 @@ forge workflow dispatch <path> --inputs '{"key": "value"}'
 forge status
 ```
 
-The operational surface (instances, config, tokens, schedules, services,
-jobs, RPC methods) is documented in [API.md](document/API.md).
+The operational surface (instances, config, tokens, schedules, services, jobs, RPC methods) is documented in [API.md](document/API.md).
 
 ## Documents
 
@@ -301,9 +204,7 @@ jobs, RPC methods) is documented in [API.md](document/API.md).
 
 ## Development
 
-The repository is an [open-package](https://github.com/wlsdms0122/open-package):
-`manifest.toml` names what it can run, and `open-package` with no command
-lists it.
+The repository is an [open-package](https://github.com/wlsdms0122/open-package): `manifest.toml` names what it can run, and `open-package` with no command lists it.
 
 ```sh
 open-package build           # the release binary, at .build/forge
@@ -315,22 +216,11 @@ open-package lint            # the style of the files this branch changes
 
 `open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb) on `PATH`. What the repository tells it, where the sources stand and which way the tiers depend, is in `lint.toml`. `tool/lint.py fix` mends what plumb can mend in the same files.
 
-The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo
-instance home (`test/home`) with a stub agent, walks every user-facing
-feature shallowly, and tears everything down. It is the last gate before a
-binary ships.
+The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It is the last gate before a binary ships.
 
-The version is `[package] version` in `manifest.toml`. The `PackageVersion`
-build plugin writes it into the binary at every build, so `forge --version`,
-`forge status` and `runtime.json` report the manifest's number.
+The version is `[package] version` in `manifest.toml`. The `PackageVersion` build plugin writes it into the binary at every build, so `forge --version`, `forge status` and `runtime.json` report the manifest's number.
 
-The library is edited in `lib/Forge.yaml`. The binary carries a copy of it,
-`Library.swift`, which `tool/embed-library.sh` writes; run it after an edit.
-`ForgeVocabularyTests` holds the copy to the file, so an edit that was not
-embedded is a red test. The prompt Forge's compaction asks a conversation for
-its summary with is `lib/Compaction.prompt.md` and ships the same way, as
-`CompactionPrompt.swift`. A daemon reads its own from the file
-`[session] compaction_prompt` names.
+The library is edited in `lib/Forge.yaml`. The binary carries a copy of it, `Library.swift`, which `tool/embed-library.sh` writes; run it after an edit. `ForgeVocabularyTests` holds the copy to the file, so an edit that was not embedded is a red test. The prompt Forge's compaction asks a conversation for its summary with is `lib/Compaction.prompt.md` and ships the same way, as `CompactionPrompt.swift`. A daemon reads its own from the file `[session] compaction_prompt` names.
 
 ```
 manifest.toml   the open-package manifest: version, requirements, commands
