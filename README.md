@@ -310,7 +310,10 @@ open-package build           # the release binary, at .build/forge
 open-package test            # unit and integration suites
 open-package e2e             # build, then the release e2e gate on .build/forge
 open-package embed-library   # after editing a file in lib
+open-package lint            # the style of the files this branch changes
 ```
+
+`open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb) on `PATH`. What the repository tells it, where the sources stand and which way the tiers depend, is in `lint.toml`. `tool/lint.py fix` mends what plumb can mend in the same files.
 
 The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo
 instance home (`test/home`) with a stub agent, walks every user-facing
@@ -338,7 +341,9 @@ package/        Swift package
   Sources/PackageVersionTool reads the manifest's version for the plugin
   Plugins/PackageVersion     the build plugin that hands Forge its version
 lib/            Forge.yaml, the library the verbs are written in
-tool/           build.sh (the binary) and embed-library.sh (the library copy)
+tool/           build.sh (the binary), embed-library.sh (the library copy) and
+                lint.py (the style of what a branch changes)
+lint.toml       what plumb is told of this repository
 document/       Spec.md (workflows and verbs) and API.md (CLI and RPC)
 test/           the release e2e gate, `test/run <binary>`
 ```
