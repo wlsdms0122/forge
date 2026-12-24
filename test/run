@@ -305,6 +305,9 @@ def main():
             check(code == 5 and "boom" in output, "service send fails with the service's error", output)
             _, output, code = send_to_echo(answer(error="boom"))
             check(code == 5, "an error that is not an object fails the send too", output)
+            with open(echo_log) as handle:
+                told = handle.read()
+            check("ack refused" in told, "the service is told its ack was refused", told)
         finally:
             echo.stdin.close()
             echo.wait(timeout=10)

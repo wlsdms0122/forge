@@ -472,6 +472,7 @@ principals (`system:*`, `admin:*`) may register any name.
 |--------|---------|
 | stdout | one JSON line per incoming `service.message` frame |
 | stdin | one JSON line per ack: `{"message_id":"...","result":{...}}` or `{"message_id":"...","error":{...}}` |
+| stderr | the registration, each ack line dropped or refused, and what it exits for |
 
 It connects and registers once. Any failure (connect refused, register
 rejected, connection lost) exits **1**; the parent treats that as fatal and
