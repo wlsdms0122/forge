@@ -94,6 +94,22 @@ struct ForgeVocabularyTests {
         #expect(sut.procedures.mapValues(\.signature) == interface.procedures.mapValues(\.signature))
     }
 
+    @Test("a tool call is handed to a handler as its id, its name, its input and its command line")
+    func aToolCallIsHandedAsFourFields() throws {
+        // Given
+        let use = ToolUse(id: "c1", name: "Agent", input: ["prompt": "look"], runsSubagent: true)
+
+        // When
+        let sut = try #require(try ForgeVocabulary.natives().types[ForgeVocabulary.toolUseType])
+
+        // Then
+        #expect(sut == .struct(["id": .string, "name": .string, "input": .any, "command": .optional(.string)]))
+        #expect(
+            try ValueBridge.json(use.value)
+                == ["id": "c1", "name": "Agent", "input": ["prompt": "look"], "command": .null]
+        )
+    }
+
     @Test("the library builds with the natives and the standard vocabulary")
     func theLibraryBuilds() async throws {
         // Given

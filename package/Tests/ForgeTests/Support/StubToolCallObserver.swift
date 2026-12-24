@@ -43,7 +43,7 @@ final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
     }
 
     func toolDidEnd(id: String, outcome: ToolOutcome) async throws {
-        let use = ToolUse(id: id, kind: nil, name: "", input: .null)
+        let use = ToolUse(id: id, name: "", input: .null)
 
         lock.withLock { endedCalls.append((use: use, outcome: outcome)) }
 

@@ -107,7 +107,6 @@ struct ForgeVocabulary: Sendable {
                 toolUseType: .struct(
                     [
                         "id": .string,
-                        "tool": .optional(.string),
                         "name": .string,
                         "input": .any,
                         "command": .optional(.string)

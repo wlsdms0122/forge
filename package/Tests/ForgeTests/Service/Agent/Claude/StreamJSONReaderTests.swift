@@ -58,7 +58,7 @@ struct StreamJSONReaderTests {
         // Then
         let events = sut.snapshot().toolEvents
 
-        #expect(events.map(\.kind) == [.delegate, .command, .filesRead])
+        #expect(events.map(\.name) == ["Agent", "Bash", "Read"])
         #expect(events.map(\.command) == [nil, "ls", nil])
     }
 

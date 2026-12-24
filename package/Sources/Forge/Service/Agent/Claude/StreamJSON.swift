@@ -163,10 +163,8 @@ enum StreamJSON {
                         
                         if let id = event.id, let name = event.name {
                             let input = block["input"].flatMap { input in try? JSONValue(jsonObject: input) }
-                            let use = ClaudeTranslator.toolUse(id: id, name: name, input: input ?? .null)
                             
-                            event.kind = use.kind
-                            event.command = use.command
+                            event.command = ClaudeTranslator.toolUse(id: id, name: name, input: input ?? .null).command
                         }
                         
                         toolEvents.append(event)

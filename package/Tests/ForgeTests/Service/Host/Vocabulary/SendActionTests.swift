@@ -18,7 +18,7 @@ struct SendActionTests {
         // MARK: - Initializer
         // MARK: - Public
         func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-            let use = ToolUse(id: "call-1", kind: .command, name: "Bash", input: ["command": "ls"])
+            let use = ToolUse(id: "call-1", name: "Bash", input: ["command": "ls"])
 
             _ = try await invocation.toolCalls?.toolWillStart(use)
             try await invocation.toolCalls?.toolDidEnd(use, outcome: ToolOutcome(output: "ran"))

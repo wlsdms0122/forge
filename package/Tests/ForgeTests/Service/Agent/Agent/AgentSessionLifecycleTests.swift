@@ -45,7 +45,7 @@ struct AgentSessionLifecycleTests {
         }), onDroppedFailure: { _, _ in })
         
         // When
-        let decision = try await sut.onToolStart?(ToolUse(id: "call", kind: .command, name: "Bash", input: .null))
+        let decision = try await sut.onToolStart?(ToolUse(id: "call", name: "Bash", input: .null))
         
         // Then
         #expect(decision == expected)
@@ -61,7 +61,7 @@ struct AgentSessionLifecycleTests {
         
         // When
         try await sut.onToolEnd?(
-            ToolUse(id: "call", kind: .command, name: "Bash", input: .null),
+            ToolUse(id: "call", name: "Bash", input: .null),
             ToolOutcome(status: .succeeded, output: "")
         )
         
@@ -87,7 +87,7 @@ struct AgentSessionLifecycleTests {
         }
         await #expect(throws: HandlerFailed.self) {
             try await sut.onToolEnd?(
-                ToolUse(id: "call", kind: .command, name: "Bash", input: .null),
+                ToolUse(id: "call", name: "Bash", input: .null),
                 ToolOutcome(status: .succeeded, output: "")
             )
         }
@@ -117,7 +117,7 @@ struct AgentSessionLifecycleTests {
         }
         await #expect(throws: HandlerFailed.self) {
             try await sut.onToolEnd?(
-                ToolUse(id: "call", kind: .command, name: "Bash", input: .null),
+                ToolUse(id: "call", name: "Bash", input: .null),
                 ToolOutcome(status: .succeeded, output: "")
             )
         }

@@ -324,7 +324,6 @@ struct AgentLoopBackendTests {
 
         // Then
         #expect(observer.started.map(\.id) == ["c1"])
-        #expect(observer.started.map(\.kind) == [.command])
         #expect(observer.started.map(\.command) == ["echo seen"])
         #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "seen\n")])
     }

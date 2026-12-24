@@ -125,14 +125,14 @@ struct ToolEventLoopTests {
         try await slots.withStepSlot {}
     }
 
-    @Test("a delegate that runs holds no slot against the handlers of its subagent's calls")
-    func runningDelegateHoldsNoSlotAgainstItsSubagentsHandlers() async throws {
+    @Test("a call that runs a subagent holds no slot against the handlers of its subagent's calls")
+    func callRunningASubagentHoldsNoSlotAgainstItsHandlers() async throws {
         // Given
         let slots = SingleStepSlot()
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(
                 onToolStart: { use in
-                    // The subagent's call waits here while the delegate runs.
+                    // The subagent's call waits here while the subagent runs.
                     if use.id == "b" { try await slots.withStepSlot {} }
 
                     return nil
@@ -143,7 +143,7 @@ struct ToolEventLoopTests {
 
         // When
         let result = try await sut.run { toolCalls in
-            _ = try await toolCalls?.toolWillStart(ToolUse(id: "a", kind: .delegate, name: "Agent", input: .null))
+            _ = try await toolCalls?.toolWillStart(ToolUse(id: "a", name: "Agent", input: .null, runsSubagent: true))
             _ = try await toolCalls?.toolWillStart(Self.use("b"))
 
             return AgentInvocationResult(text: "through", durationMs: 0)
@@ -429,6 +429,6 @@ struct ToolEventLoopTests {
 
     // MARK: - Private
     private static func use(_ id: String) -> ToolUse {
-        ToolUse(id: id, kind: .command, name: "Bash", input: .object([:]))
+        ToolUse(id: id, name: "Bash", input: .object([:]))
     }
 }

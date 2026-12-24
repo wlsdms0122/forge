@@ -18,6 +18,8 @@ struct ClaudeTranslator: AgentTranslator {
         (.schedule, ["CronCreate", "CronList", "CronDelete", "ScheduleWakeup"])
     ]
     private static let commandToolName = "Bash"
+    // The tools of claude a subagent runs in.
+    private static let subagentToolNames: Set<String> = ["Agent", "Task", "Workflow"]
     private static let modelContextProtocolPrefix = "mcp__"
     
     // MARK: - Initializer
@@ -58,24 +60,14 @@ struct ClaudeTranslator: AgentTranslator {
             .filter { name in seen.insert(name).inserted }
     }
     
-    // The tool of `allowed` one of claude's tools goes under.
-    static func kind(ofToolNamed name: String) -> ToolKind? {
-        if name == commandToolName { return .command }
-        if name.hasPrefix(modelContextProtocolPrefix) { return .modelContextProtocol }
-        
-        return toolNames.first { tool in tool.names.contains(name) }?.kind
-    }
-    
     // One call of one of claude's tools, as the name and the input tell of it.
     static func toolUse(id: String, name: String, input: JSONValue) -> ToolUse {
-        let kind = kind(ofToolNamed: name)
-        
-        return ToolUse(
+        ToolUse(
             id: id,
-            kind: kind,
             name: name,
             input: input,
-            command: kind == .command ? input["command"]?.stringValue : nil
+            command: name == commandToolName ? input["command"]?.stringValue : nil,
+            runsSubagent: subagentToolNames.contains(name)
         )
     }
     

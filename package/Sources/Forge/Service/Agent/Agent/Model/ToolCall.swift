@@ -30,7 +30,6 @@ struct ToolCall: Sendable, Equatable {
         self.init(
             use: ToolUse(
                 id: event.id ?? "",
-                kind: event.kind,
                 name: event.name ?? "",
                 input: input ?? event.input.map { input in .string(input) } ?? .null,
                 command: event.command

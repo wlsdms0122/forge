@@ -23,7 +23,6 @@ struct ToolCallTests {
             input: #"{"command":"ls"}"#,
             result: "refused",
             isError: true,
-            kind: .command,
             command: "ls"
         )
 
@@ -36,7 +35,6 @@ struct ToolCallTests {
         #expect(
             sut.use == ToolUse(
                 id: "c1",
-                kind: .command,
                 name: "Bash",
                 input: ["command": "ls"],
                 command: "ls"

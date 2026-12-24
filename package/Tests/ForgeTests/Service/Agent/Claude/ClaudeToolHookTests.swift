@@ -52,7 +52,6 @@ struct ClaudeToolHookTests {
             observer.started == [
                 ToolUse(
                     id: "toolu_1",
-                    kind: .command,
                     name: "Bash",
                     input: ["command": "ls -la"],
                     command: "ls -la"
@@ -61,18 +60,23 @@ struct ClaudeToolHookTests {
         )
     }
 
-    @Test("a start carries the tool allowed names it by, and a tool allowed has no name for carries no kind")
-    func startCarriesItsKind() async throws {
+    @Test("a start tells which call runs a subagent, and which does not", arguments: [
+        ("Agent", true),
+        ("Task", true),
+        ("Workflow", true),
+        ("Edit", false),
+        ("Bash", false)
+    ])
+    func startTellsWhichCallRunsASubagent(tool: String, runsSubagent: Bool) async throws {
         // Given
         let observer = StubToolCallObserver()
         let sut = ClaudeToolHook(toolCalls: observer)
 
         // When
-        _ = await sut.answer(Self.payload("PreToolUse", tool: "Edit", input: ["file_path": "/tmp/a.txt"]))
-        _ = await sut.answer(Self.payload("PreToolUse", tool: "Unheard", input: ["file_path": "/tmp/b.txt"]))
+        _ = await sut.answer(Self.payload("PreToolUse", tool: tool, input: ["prompt": "look"]))
 
         // Then
-        #expect(observer.started.map(\.kind) == [.filesWrite, nil])
+        #expect(observer.started.map(\.runsSubagent) == [runsSubagent])
     }
 
     @Test(

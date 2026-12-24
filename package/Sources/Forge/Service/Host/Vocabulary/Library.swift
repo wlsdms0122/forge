@@ -236,8 +236,7 @@ enum Library {
           (field command (optional String))
           (field id String)
           (field input Any)
-          (field name String)
-          (field tool (optional String)))
+          (field name String))
         
         (struct Forge.Turn
           (field failed Bool)

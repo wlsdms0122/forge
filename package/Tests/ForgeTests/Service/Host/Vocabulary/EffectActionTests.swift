@@ -158,7 +158,7 @@ struct EffectActionTests {
                         text: reply,
                         tools: [
                             ToolCall(
-                                use: ToolUse(id: "call-1", kind: .command, name: "Bash", input: ["command": "ls"]),
+                                use: ToolUse(id: "call-1", name: "Bash", input: ["command": "ls"]),
                                 outcome: ToolOutcome(output: "ran")
                             )
                         ]
@@ -174,7 +174,6 @@ struct EffectActionTests {
         private func callTool(_ command: String, lifecycle: AgentSessionLifecycle) async throws {
             let use = ToolUse(
                 id: "call-1",
-                kind: .command,
                 name: "Bash",
                 input: ["command": .string(command)],
                 command: command

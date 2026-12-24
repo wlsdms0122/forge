@@ -260,7 +260,6 @@ struct AgentLoopBackend: Backend {
                     input: call.arguments,
                     result: outcome.output,
                     isError: outcome.status != .succeeded,
-                    kind: use.kind,
                     command: use.command
                 )
                 event.isDenied = outcome.status == .denied
@@ -331,7 +330,6 @@ struct AgentLoopBackend: Backend {
         
         return ToolUse(
             id: call.id,
-            kind: call.name == commandToolName ? .command : nil,
             name: call.name,
             input: input ?? .string(call.arguments),
             command: call.name == commandToolName ? parseArgv(call.arguments)?.joined(separator: " ") : nil
