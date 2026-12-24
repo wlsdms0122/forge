@@ -38,4 +38,18 @@ struct ConfigSnapshotTests {
         #expect(current.entries.first { entry in entry.key == "service.slack" }?.value == "new-cmd")
         #expect(current.entries.first { entry in entry.key == "service.jira" }?.value == "added")
     }
+
+    @Test("A reload that finds the file a boot went without names it")
+    func updateServicesNamesTheFileItRead() async {
+        // Given
+        let sut = ConfigSnapshot(ConfigReport(tomlPath: nil, entries: []))
+
+        // When
+        await sut.updateServices(from: ConfigReport(tomlPath: "/a.toml", entries: [
+            .init(key: "service.slack", value: "cmd", source: .toml)
+        ]))
+
+        // Then
+        #expect(await sut.current().tomlPath == "/a.toml")
+    }
 }
