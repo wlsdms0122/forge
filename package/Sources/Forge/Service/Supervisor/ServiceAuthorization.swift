@@ -27,7 +27,7 @@ enum ServiceAuthorization {
     static func requireGlobal(claims: TokenClaims, method: String) throws {
         guard !claims.principal.hasPrefix("service:") else {
             throw ProtocolError(
-                "\(method): a service token cannot perform global service control — use an operator token"
+                "\(method): a service token controls its own service alone: use an operator token"
             )
         }
     }

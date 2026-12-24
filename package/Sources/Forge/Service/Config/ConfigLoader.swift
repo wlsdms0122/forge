@@ -140,28 +140,32 @@ enum ConfigLoader {
             .init(
                 key: "working_directory",
                 value: config.workingDirectory?.path ?? "(unset)",
-                source: source(toml: fromFile.workingDirectory, environmentName: "FORGE_WORKING_DIRECTORY")
+                source: source(toml: fromFile.workingDirectory, environmentName: "FORGE_WORKING_DIRECTORY"),
+                isReadAtStart: true
             )
         )
         entries.append(
             .init(
                 key: "policy_directory",
                 value: config.policyDirectory?.path ?? "(unset)",
-                source: source(toml: fromFile.policyDirectory, environmentName: "FORGE_POLICY_DIRECTORY")
+                source: source(toml: fromFile.policyDirectory, environmentName: "FORGE_POLICY_DIRECTORY"),
+                isReadAtStart: true
             )
         )
         entries.append(
             .init(
                 key: "log_jsonl",
                 value: config.logJSONL.path,
-                source: source(toml: fromFile.logJSONL, environmentName: "FORGE_LOG_JSONL")
+                source: source(toml: fromFile.logJSONL, environmentName: "FORGE_LOG_JSONL"),
+                isReadAtStart: true
             )
         )
         entries.append(
             .init(
                 key: "error_log",
                 value: config.errorLog.path,
-                source: source(toml: fromFile.errorLog, environmentName: "FORGE_ERROR_LOG")
+                source: source(toml: fromFile.errorLog, environmentName: "FORGE_ERROR_LOG"),
+                isReadAtStart: true
             )
         )
         
@@ -177,7 +181,8 @@ enum ConfigLoader {
             .init(
                 key: "log_maximum_bytes",
                 value: String(config.logMaximumBytes),
-                source: logMaxSource
+                source: logMaxSource,
+                isReadAtStart: true
             )
         )
         
@@ -201,7 +206,8 @@ enum ConfigLoader {
                 .init(
                     key: "provider.\(provider.name)",
                     value: "kind=\(provider.backend.kind.rawValue)  \(description)",
-                    source: providersSource
+                    source: providersSource,
+                    isReadAtStart: false
                 )
             )
         }
@@ -214,7 +220,8 @@ enum ConfigLoader {
                     .init(
                         key: "permission.\(permission.name).\(kind.rawValue)",
                         value: try Self.text(of: words),
-                        source: fromFile.permissions[permission.name]?[kind] == nil ? .builtin : .toml
+                        source: fromFile.permissions[permission.name]?[kind] == nil ? .builtin : .toml,
+                        isReadAtStart: false
                     )
                 )
             }
@@ -231,7 +238,8 @@ enum ConfigLoader {
                     key: "service.\(service.name)",
                     value: "command=\(command)\(workingDirectoryDescription)"
                         + "  auto_spawn=\(service.autoSpawn)",
-                    source: servicesSource
+                    source: servicesSource,
+                    isReadAtStart: false
                 )
             )
         }
@@ -240,7 +248,8 @@ enum ConfigLoader {
             .init(
                 key: "interceptors.logging",
                 value: String(config.interceptors.logging),
-                source: fromFile.interceptors.logging != nil ? .toml : .builtin
+                source: fromFile.interceptors.logging != nil ? .toml : .builtin,
+                isReadAtStart: true
             )
         )
         
@@ -256,7 +265,8 @@ enum ConfigLoader {
             .init(
                 key: "pool.maximum_concurrent_steps",
                 value: String(config.pool.maximumConcurrentSteps),
-                source: poolSource
+                source: poolSource,
+                isReadAtStart: true
             )
         )
         
@@ -272,7 +282,8 @@ enum ConfigLoader {
             .init(
                 key: "pool.maximum_active_runs",
                 value: String(config.pool.maximumActiveRuns),
-                source: runCapSource
+                source: runCapSource,
+                isReadAtStart: true
             )
         )
         
@@ -287,7 +298,8 @@ enum ConfigLoader {
             .init(
                 key: "session.context_limit",
                 value: config.session.contextLimit.map(String.init) ?? "(unset)",
-                source: contextLimitSource
+                source: contextLimitSource,
+                isReadAtStart: false
             )
         )
         
@@ -302,7 +314,8 @@ enum ConfigLoader {
             .init(
                 key: "session.cold_compact_floor",
                 value: config.session.coldCompactFloor.map(String.init) ?? "(unset)",
-                source: coldCompactFloorSource
+                source: coldCompactFloorSource,
+                isReadAtStart: false
             )
         )
         
@@ -318,7 +331,8 @@ enum ConfigLoader {
             .init(
                 key: "session.retention_days",
                 value: String(config.session.retentionDays),
-                source: retentionDaysSource
+                source: retentionDaysSource,
+                isReadAtStart: true
             )
         )
         
@@ -329,7 +343,8 @@ enum ConfigLoader {
                 source: source(
                     toml: fromFile.session.compactionPrompt,
                     environmentName: "FORGE_SESSION_COMPACTION_PROMPT"
-                )
+                ),
+                isReadAtStart: false
             )
         )
         
@@ -407,7 +422,8 @@ enum ConfigLoader {
         instanceHome: URL,
         environment: [String: String]
     ) throws -> ForgeConfig {
-        let providers = resolveProviders(file.providers, environment: environment)
+        var skipped: [SkippedTable] = []
+        let providers = resolveProviders(file.providers, environment: environment, skipped: &skipped)
         let permissions = try resolvePermissions(file.permissions)
         let anchor = tomlDirectory ?? instanceHome
         let stateDirectory = Instance.stateDirectory(in: instanceHome)
@@ -503,10 +519,10 @@ enum ConfigLoader {
         
         let services: [ServiceConfig] = (file.services ?? []).compactMap { service in
             guard !service.command.isEmpty else {
-                FileHandle.standardError.write(
-                    Data(
-                        ("forge: [service.\(service.name)]: 'command' (non-empty string array)"
-                            + " required; skipped\n").utf8
+                skipped.append(
+                    SkippedTable(
+                        table: "service.\(service.name)",
+                        reason: "'command' (non-empty string array) required"
                     )
                 )
                 
@@ -553,7 +569,8 @@ enum ConfigLoader {
             services: services,
             interceptors: interceptors,
             pool: pool,
-            session: session
+            session: session,
+            skipped: skipped
         )
     }
     
@@ -612,7 +629,8 @@ enum ConfigLoader {
     
     private static func resolveProviders(
         _ fromToml: [PartialProvider]?,
-        environment: [String: String]
+        environment: [String: String],
+        skipped: inout [SkippedTable]
     ) -> [ProviderConfig] {
         guard let fromToml else {
             return [ProviderConfig(name: "claude", backend: .claudeCLI(executable: "claude"))]
@@ -629,9 +647,7 @@ enum ConfigLoader {
                     apiKey: apiKey?.isEmpty == false ? apiKey : nil
                 )
             } catch {
-                FileHandle.standardError.write(
-                    Data("forge: [provider.\(provider.name)]: \(error.message); skipped\n".utf8)
-                )
+                skipped.append(SkippedTable(table: "provider.\(provider.name)", reason: error.message))
                 
                 return nil
             }

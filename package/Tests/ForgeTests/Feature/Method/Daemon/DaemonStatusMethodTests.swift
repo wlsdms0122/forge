@@ -49,7 +49,14 @@ struct DaemonStatusMethodTests {
         // Given
         let home = try temporary.make("notok"); defer { try? FileManager.default.removeItem(at: home) }
         let (method, authority) = try makeMethod(home, socket: home.appendingPathComponent("forged.sock").path)
-        let router = RPCRouter(methods: DaemonNamespace(status: method).methods, authority: authority)
+        let reload = DaemonReloadMethod(
+            configPath: nil,
+            instanceHome: home,
+            hooks: BackendHookRelay(),
+            configSnapshot: method.configSnapshot,
+            supervisor: method.supervisor
+        )
+        let router = RPCRouter(methods: DaemonNamespace(status: method, reload: reload).methods, authority: authority)
 
         // When
         let result = try await router.dispatch(request([:]))

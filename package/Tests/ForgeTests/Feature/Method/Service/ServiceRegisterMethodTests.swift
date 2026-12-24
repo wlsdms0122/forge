@@ -103,10 +103,7 @@ struct ServiceRegisterMethodTests {
         let service = ServiceNamespace(
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
             serviceBus: bus,
-            messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry()),
-            configPath: nil,
-            instanceHome: home,
-            configSnapshot: ConfigSnapshot(ConfigReport(tomlPath: nil, entries: []))
+            messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry())
         )
 
         return RPCRouter(methods: service.methods, authority: authority)

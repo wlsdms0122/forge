@@ -95,7 +95,8 @@ struct ForgeConfig: Sendable {
     let interceptors: InterceptorToggles
     let pool: PoolConfig
     let session: SessionConfig
-    
+    let skipped: [SkippedTable]
+
     // MARK: - Initializer
     init(
         stateDirectory: URL,
@@ -109,7 +110,8 @@ struct ForgeConfig: Sendable {
         services: [ServiceConfig] = [],
         interceptors: InterceptorToggles = InterceptorToggles(),
         pool: PoolConfig = PoolConfig(),
-        session: SessionConfig = SessionConfig()
+        session: SessionConfig = SessionConfig(),
+        skipped: [SkippedTable] = []
     ) {
         self.stateDirectory = stateDirectory
         self.logJSONL = logJSONL
@@ -123,6 +125,7 @@ struct ForgeConfig: Sendable {
         self.interceptors = interceptors
         self.pool = pool
         self.session = session
+        self.skipped = skipped
     }
     
     // MARK: - Public

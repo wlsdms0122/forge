@@ -84,8 +84,15 @@ struct ServeCommand: AsyncParsableCommand {
                         A block without `command` is skipped with a warning.
                 [interceptors] logging (default true).
                 A key outside this schema, or a value of another type than its
-                key takes, fails serve (and `service reload`) naming the table.
+                key takes, fails serve (and `forge reload`) naming the table.
                 Inspect the resolved values + their source with `forge status`.
+
+            CONFIG RELOAD
+                The file is read as the daemon starts and at each `forge reload`,
+                which puts in force [provider.*], [permission.*], [service.*],
+                and of [session] context_limit, cold_compact_floor and
+                compaction_prompt. The rest waits for a restart. FORGE_* env is
+                what the daemon was started with.
 
             FILES
                 <instanceHome>/forged.sock      Unix socket (RPC entry).
@@ -106,8 +113,8 @@ struct ServeCommand: AsyncParsableCommand {
                 Every method, its params, result shape, and the token it
                 demands, is written in document/API.md (4. RPC methods). The
                 client subcommands (`forge workflow`, `schedule`, `job`,
-                `resource`, `policy`, `token`, `service`, `status`) cover
-                the same surface from a terminal.
+                `resource`, `policy`, `token`, `service`, `status`, `reload`)
+                cover the same surface from a terminal.
 
             SIGNALS
                 SIGINT, SIGTERM    graceful shutdown (drains in-flight RPCs).

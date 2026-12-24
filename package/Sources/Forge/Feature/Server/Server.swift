@@ -186,14 +186,20 @@ package actor Server {
         let resource = ResourceNamespace(workingDirectory: workingDirectory)
         let policy = PolicyNamespace(store: policyStoreLocal)
         let token = TokenNamespace(authority: tokenAuthorityLocal)
-        let daemon = DaemonNamespace(status: daemonStatusMethod)
+        let daemon = DaemonNamespace(
+            status: daemonStatusMethod,
+            reload: DaemonReloadMethod(
+                configPath: configPath,
+                instanceHome: instanceHome,
+                hooks: hookRelay,
+                configSnapshot: configSnapshot,
+                supervisor: supervisorLocal
+            )
+        )
         let service = ServiceNamespace(
             supervisor: supervisorLocal,
             serviceBus: serviceBus,
-            messenger: messenger,
-            configPath: configPath,
-            instanceHome: instanceHome,
-            configSnapshot: configSnapshot
+            messenger: messenger
         )
         let router = RPCRouter(
             methods: workflow.methods
@@ -313,6 +319,9 @@ package actor Server {
             configPath: absoluteConfigPath,
             instanceHome: home
         )
+
+        for table in configuration.skipped { FileHandle.standardError.write(Data(table.warning.utf8)) }
+
         let server = try Server(
             config: configuration,
             configReport: report,

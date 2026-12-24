@@ -286,6 +286,37 @@ def main():
         check("AgentValidationError" in refused and "claude-cli" in refused,
               "a permission that says nothing for the backend is refused", refused)
 
+        # Reload: the daemon takes a permission and a service from the file as
+        # it runs, names what waits for a restart, and refuses a bad file whole.
+        configuration = os.path.join(harness.home, "config.toml")
+        with open(configuration) as handle:
+            original = handle.read()
+
+        def reload(text):
+            with open(configuration, "w") as handle:
+                handle.write(text)
+            return harness.call("reload", "--json")
+
+        reloaded = reload(
+            original.replace('"Bash(git *)"', '"Bash(ls *)"').replace("maximum_concurrent_steps = 4",
+                                                                      "maximum_concurrent_steps = 5")
+            + '\n[service.extra]\ncommand = ["/bin/sh", "-c", "sleep 300"]\n')
+        answer = json.loads(reloaded.stdout) if reloaded.returncode == 0 else {}
+        check(answer.get("applied") == ["permission.review.claude-cli", "service.extra"]
+              and answer.get("restart") == ["pool.maximum_concurrent_steps"]
+              and answer.get("services", {}).get("added") == ["extra"],
+              "reload answers with what it applied and what waits", reloaded.stdout + reloaded.stderr)
+        check("--allowedTools Bash(ls *)" in permitted(permission="review"),
+              "an invoke after a reload takes the permission of the file")
+        refusal = reload("[service.other]\ncommand = [\"/bin/sh\"]\n\n[pool]\nunheard = 1\n")
+        services = harness.forge("service", "status")
+        check(refusal.returncode == 5 and "[pool]" in refusal.stderr
+              and "extra" in services and "other" not in services,
+              "a file serve would refuse leaves the services as they were", refusal.stderr + services)
+        restored = reload(original)
+        check(restored.returncode == 0 and "extra" not in harness.forge("service", "status"),
+              "a service the file no longer declares is stopped", restored.stdout + restored.stderr)
+
         # Cross-run dispatch through the policy gate.
         parent = harness.forge("workflow", "dispatch", "parent.yaml")
         check("child:from-dispatch" in parent, "dispatch chain reaches the child", parent)
