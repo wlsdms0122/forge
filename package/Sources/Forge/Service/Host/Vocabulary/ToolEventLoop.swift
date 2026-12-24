@@ -78,7 +78,7 @@ struct ToolEventLoop: Sendable {
                 if failure == nil, late == nil, case .success = result {
                     late = error
                 } else {
-                    await Self.log(error)
+                    await Self.log(error, of: "tool_end")
                 }
             }
         }
@@ -115,7 +115,8 @@ struct ToolEventLoop: Sendable {
                     try await ledger.advance(use.id, to: .running)
                 }
             } catch {
-                _ = await ledger.fail(error)
+                if await !ledger.fail(error) { await Self.log(error, of: "tool_start") }
+
                 // The call started, so it ends, though its tool never runs.
                 await conclude(use, outcome: ToolOutcome(status: .failed, output: Self.message(of: error)), in: ledger)
 
@@ -136,7 +137,7 @@ struct ToolEventLoop: Sendable {
         do {
             try await end(use, outcome: outcome)
         } catch {
-            if await !ledger.fail(error) { await Self.log(error) }
+            if await !ledger.fail(error) { await Self.log(error, of: "tool_end") }
         }
 
         try? await ledger.advance(use.id, to: nil)
@@ -172,10 +173,10 @@ struct ToolEventLoop: Sendable {
         return ToolOutcome(event)
     }
 
-    private static func log(_ error: any Error) async {
+    private static func log(_ error: any Error, of event: String) async {
         await Log.shared.append(
             "session.handler_failed",
-            LogPayload(["event": "tool_end", "message": message(of: error)]),
+            LogPayload(["event": event, "message": message(of: error)]),
             level: .error,
             category: category
         )

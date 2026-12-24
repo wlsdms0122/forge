@@ -75,9 +75,7 @@ struct CodexBackendSessionTests {
         await Log.shared.setSink(logURL)
         await Log.shared.setMaxBytes(0)
         let backend = CodexBackend(executable: executable.path)
-        let agent = try Agent(
-            model: "codex",
-            allowed: [.command(try commandPattern(["echo", "*"]))])
+        let agent = try Agent(model: "codex")
         let response = try await backend.invoke(
             AgentInvocation(id: "observed-invocation", agent: agent, prompt: "echo twice"))
 
@@ -89,7 +87,7 @@ struct CodexBackendSessionTests {
         #expect(response.usage?["cache_read_tokens"] == 2)
         #expect(response.toolEvents.count == 2)
         #expect(response.toolEvents.allSatisfy { toolEvent in toolEvent.isError == false })
-        #expect(response.toolEvents.map(\.resultPreview) == ["one", "two"])
+        #expect(response.toolEvents.map(\.result) == ["one", "two"])
         let argv = try String(
             contentsOfFile: directory.appendingPathComponent("argv.txt").path, encoding: .utf8)
         #expect(!argv.contains("--decision-socket"))

@@ -152,6 +152,15 @@ with `AgentValidationError`. `cwd` and `permission_mode` left out are
 unset; an empty string is refused. An `invoke` still running after
 `timeout` seconds fails with `timeout`.
 
+A list the backend cannot narrow its tools to is refused with
+`AgentValidationError` as the `invoke` opens. Under `bypass` no call asks for
+permission, so a `command` pattern there narrows nothing: every command runs
+where the list has a `command`, and none where it has not. `codex` always has
+its shell and can turn off `web` and `delegate` alone, so it takes a list under
+`bypass` only, and only one that has a `command`. `files.read`, `files.write`
+and the mcp tools such a list leaves out stay available to `codex`, and the
+log says so.
+
 `session` is the session the body speaks through, a `Forge.Session`. Left
 out, it is one of the `invoke`'s own, which ends with it.
 `{ case: shared }` is the session of an enclosing `invoke` where there is
@@ -159,7 +168,8 @@ one: the `invoke` joins it, and none of its settings are read. Where there
 is none it is one of the `invoke`'s own.
 `{ case: { named: { name: <name> } } }` is the session of that name, kept
 past the `invoke`. A name is path components of
-`[A-Za-z0-9._-]`, none starting with a dot or ending in `.json`, joined by `/`
+`[A-Za-z0-9._-]`, none starting with a dot, ending in `.json` or longer than
+250 characters, joined by `/`
 (`slack/C123/1700000000.000100`), and whoever knows a name may use it.
 
 - Where no session of that name is kept, the `invoke` makes one from its own
@@ -197,7 +207,7 @@ size is past `[session] context_limit`, or it is past
 `[session] cold_compact_floor` and the backend's cache of it has expired, so
 the turn would read all of it at full price. Neither has a default, and one
 left out compacts nothing: with both left out, it is up to the backend. The
-size is what the last turn's final request carried in; a backend that reports none is not compacted. The turns of one `invoke` stand on one another, so the daemon
+size is what the next turn reads: what the last turn's final request read in, cached or not, and what it answered; a backend that reports none is not compacted. The turns of one `invoke` stand on one another, so the daemon
 leaves the conversation whole between them: a session without a name, which
 ends with its `invoke`, is never compacted by the daemon, and a body that
 grows a conversation calls the `compact` step where it can lose the turns
@@ -216,7 +226,9 @@ Two compactions shrink a conversation. A backend may have one of its own:
 none. Forge's works on any backend: a turn asks the conversation for a
 summary of itself (with the prompt the binary ships, or the one
 `[session] compaction_prompt` names), the session opens a new conversation on its backend, and
-the first turn that goes into it opens with the summary. The session, its
+the first turn that goes into it opens with the summary. A summary that fails leaves the
+session in the conversation it had, and `claude` and `codex`, which hold their
+conversations themselves, keep the request for the summary in it. The session, its
 name and its record stay as they were; `session_start` is not due again.
 `compact_mode` says whose compaction the session takes, a case of the enum
 `Forge.CompactionMode`: `{ case: auto }` (the default) the backend's own
@@ -296,7 +308,10 @@ the event has happened and no handler has run for it since.
   mean anything to it. The session started, or the conversation was
   compacted, by the daemon or by a turn.
 
-Where both are due `session_start` runs first. A kept session whose handlers
+Where both are due `session_start` runs first. Where it is a turn that finds the
+conversation gone, they run as that turn goes again: `session_start` alone for
+a turn of a `context_start` handler, and both, after its `turn_start`, for a
+turn of the body. A kept session whose handlers
 ran does not run them again on the next `invoke`, so a workflow writes them
 once and does not ask whether the session is new. An `invoke` without a
 handler for one of the two sends its turns as they are and leaves the event
@@ -390,7 +405,8 @@ session the handler's turn belongs to cannot be entered from it.
 `agent(prompt: String) -> String`, failing `nonzero_exit`.
 
 One prompt turn in the session the enclosing `invoke` opened, holding a step
-slot. Outside a session it is refused. A piece of a fan-out speaks to no
+slot. The value is the turn's last answer: a `claude` turn that answers while
+work it left in the background runs answers again once that is over. Outside a session it is refused. A piece of a fan-out speaks to no
 session it did not open. A turn its backend refuses (a nonzero exit of the
 agent's CLI, an HTTP error below 500) fails with `nonzero_exit`, whose details
 are `exit_code`, `stderr` and `stdout`.

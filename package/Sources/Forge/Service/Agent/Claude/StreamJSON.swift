@@ -12,14 +12,14 @@ enum StreamJSON {
         // MARK: - Property
         private let lock = NSLock()
         
-        private var resultLineText = ""
+        private var answers: [StreamAnswer] = []
+        // What the agent last said since the last answer.
         private var lastAssistantText = ""
         private var toolEvents: [ToolEvent] = []
         private var usage: StreamUsage?
         private var usageSinceLastResult: StreamUsage?
         private var byID: [String: Int] = [:]
         private var malformedLineCount = 0
-        private var sawTerminalResult = false
         private var contextTokens: Int?
         private var sawCompaction = false
         
@@ -66,9 +66,15 @@ enum StreamJSON {
             
             switch object["type"] as? String {
             case "result":
-                sawTerminalResult = true
+                let result = object["result"] as? String ?? ""
                 
-                if let result = object["result"] as? String { resultLineText = result }
+                answers.append(
+                    StreamAnswer(
+                        text: result.isEmpty ? lastAssistantText : result,
+                        isError: object["is_error"] as? Bool ?? false
+                    )
+                )
+                lastAssistantText = ""
                 
                 if let rawUsage = object["usage"] as? [String: Any] {
                     usage = StreamUsage(
@@ -78,6 +84,16 @@ enum StreamJSON {
                             rawUsage["cache_creation_input_tokens"] as? Int,
                         cacheReadInputTokens: rawUsage["cache_read_input_tokens"] as? Int
                     )
+                    
+                    // A message is written before its answer is counted, and
+                    // the result counts the last request whole.
+                    let requests = rawUsage["iterations"] as? [[String: Any]] ?? []
+                    
+                    if contextTokens != nil,
+                        let last = requests.last(where: { request in request["type"] as? String == "message" }),
+                        let size = Self.size(after: last) {
+                        contextTokens = size
+                    }
                 }
                 
                 // `usage` leaves out what a subagent's requests and a compaction
@@ -109,15 +125,11 @@ enum StreamJSON {
                 let content = message["content"] as? [[String: Any]] ?? []
                 var turnText = ""
                 
-                // Each request reads the whole conversation in, cached or not.
                 // A subagent's request reads its own conversation, and a message
                 // claude wrote without a request read nothing.
-                if object["parent_tool_use_id"] as? String == nil, let usage = message["usage"] as? [String: Any] {
-                    let size = (usage["input_tokens"] as? Int ?? 0)
-                        + (usage["cache_creation_input_tokens"] as? Int ?? 0)
-                        + (usage["cache_read_input_tokens"] as? Int ?? 0)
-                    
-                    if size > 0 { contextTokens = size }
+                if object["parent_tool_use_id"] as? String == nil, let usage = message["usage"] as? [String: Any],
+                    let size = Self.size(after: usage) {
+                    contextTokens = size
                 }
                 
                 for block in content {
@@ -196,7 +208,7 @@ enum StreamJSON {
                         text = ""
                     }
                     
-                    toolEvents[index].resultPreview = String(text.prefix(300))
+                    toolEvents[index].result = text
                     toolEvents[index].isError = (block["is_error"] as? Bool) ?? false
                     toolEvents[index].completedAt = now
                     
@@ -213,20 +225,28 @@ enum StreamJSON {
             
             defer { lock.unlock() }
             
-            let finalText = !resultLineText.isEmpty ? resultLineText : lastAssistantText
-            
             return StreamParseResult(
-                finalText: finalText,
+                finalText: answers.last?.text ?? lastAssistantText,
+                interimAnswers: answers.dropLast(),
                 toolEvents: toolEvents,
                 usage: usageSinceLastResult ?? usage,
                 malformedLineCount: malformedLineCount,
-                sawTerminalResult: sawTerminalResult,
+                sawTerminalResult: !answers.isEmpty,
                 contextTokens: contextTokens,
                 sawCompaction: sawCompaction
             )
         }
         
         // MARK: - Private
+        // A request reads the whole conversation in, cached or not, and the
+        // next one reads its answer too. One that read nothing has no size.
+        private static func size(after usage: [String: Any]) -> Int? {
+            let read = (usage["input_tokens"] as? Int ?? 0)
+                + (usage["cache_creation_input_tokens"] as? Int ?? 0)
+                + (usage["cache_read_input_tokens"] as? Int ?? 0)
+            
+            return read > 0 ? read + (usage["output_tokens"] as? Int ?? 0) : nil
+        }
     }
     
     // MARK: - Property
@@ -240,24 +260,14 @@ enum StreamJSON {
             reader.feed(line: String(line), at: now)
         }
         
-        let snapshot = reader.snapshot()
-        let cleared = snapshot.toolEvents.map { event -> ToolEvent in
-            var cleared = event
-            cleared.startedAt = nil
-            cleared.completedAt = nil
-            
-            return cleared
+        var result = reader.snapshot()
+        
+        for index in result.toolEvents.indices {
+            result.toolEvents[index].startedAt = nil
+            result.toolEvents[index].completedAt = nil
         }
         
-        return StreamParseResult(
-            finalText: snapshot.finalText,
-            toolEvents: cleared,
-            usage: snapshot.usage,
-            malformedLineCount: snapshot.malformedLineCount,
-            sawTerminalResult: snapshot.sawTerminalResult,
-            contextTokens: snapshot.contextTokens,
-            sawCompaction: snapshot.sawCompaction
-        )
+        return result
     }
     
     // MARK: - Private

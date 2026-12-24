@@ -53,7 +53,10 @@ struct AgentToolTests {
     @Test("a tool that is no tool is refused in the tool's words", arguments: [
         (JSONValue.object(["mcp": .string("")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got ''"),
         (.object(["mcp": .string("github")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got 'github'"),
-        (.object(["mcp": .int(1)]), "tool `mcp` takes a pattern string"),
+        (.object(["mcp": .string("github.")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got 'github.'"),
+        (.object(["mcp": .string(".search")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got '.search'"),
+        (.object(["mcp": .string(".")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got '.'"),
+        (.object(["mcp": .int(1)]),"tool `mcp` takes a pattern string"),
         (.object(["command": .array([])]), "tool `command` takes a pattern string"),
         (.object(["claude_tool": .string("Read")]), "unknown tool 'claude_tool'"),
         (.object([:]), "a tool dictionary has exactly one key, got 0"),
@@ -124,13 +127,36 @@ struct AgentToolTests {
         #expect(translated.permissionMode == "bypassPermissions")
     }
     
-    @Test("declaring bypass together with allowed is rejected")
-    func openAIRejectsBypassDeclaredWithAllowed() {
-        #expect(throws: AgentValidationError.self) {
-            let agent = try Agent(
-                model: "local:m", allowed: [.filesRead], permissionMode: .bypass)
-            _ = try OpenAICompatibleTranslator().translate(agent)
-        }
+    @Test("under bypass a listed command runs every command, its pattern narrowing nothing")
+    func openAIBypassRunsEveryCommandOfAListedCommand() throws {
+        // Given
+        let agent = try Agent(
+            model: "local:m",
+            allowed: [.command(try commandPattern(["git", "*"]))],
+            permissionMode: .bypass
+        )
+
+        // When
+        let translated = try OpenAICompatibleTranslator().translate(agent).value
+
+        // Then
+        #expect(translated.tools.map(\.name) == ["run_command"])
+        #expect(translated.commandAuthorization.authorize(argv: ["ls", "-l"]) == .allowed(argv: ["ls", "-l"]))
+    }
+
+    @Test("under bypass a list without command shows no tool", arguments: [[], [.filesRead]] as [[AgentTool]])
+    func openAIBypassWithoutCommandShowsNoTool(allowed: [AgentTool]) throws {
+        // Given
+        let agent = try Agent(model: "local:m", allowed: allowed, permissionMode: .bypass)
+
+        // When
+        let translated = try OpenAICompatibleTranslator().translate(agent)
+
+        // Then
+        #expect(translated.value.tools.isEmpty)
+        #expect(translated.value.commandAuthorization.authorize(argv: ["ls"]) ==
+            .denied(reason: "no command tool declaration matched"))
+        #expect(translated.diagnostics.map(\.field) == allowed.map { _ in "tools.allowed" })
     }
     
     @Test("unspecified allowed closes to nothing, not allow-all")

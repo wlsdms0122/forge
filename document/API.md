@@ -406,7 +406,7 @@ when a turn finishes, so a session no turn finished in is not kept.
 | Command | RPC | Notes |
 |---------|-----|-------|
 | `forge session list [--json]` | `session.list` | every kept session, by name |
-| `forge session show <name> [--json]` | `session.show` | one session in full |
+| `forge session show <name> [--json]` | `session.show` | one session: its settings, the backend's handle and its line |
 | `forge session delete <name> [--json]` | `session.delete` | drop the record; the name starts a new conversation next time |
 | `forge session hold <name> [-- <command...>]` | `session.hold` | hold the session while the command runs, or until interrupted; invokes that name it wait behind |
 
@@ -1007,15 +1007,19 @@ ticket, unlinks it from its parent's children and clears its own children's
 ```json
 {"sessions":[{"name","provider","handle","model"?,"allowed"?,"permission_mode"?,
               "created_at","used_at","turns","context_tokens"?,"compact","compact_mode","compactions",
-              "needs_session_start","needs_context_start","summary"?,"holder"?,"waiting"}]}
+              "needs_session_start","needs_context_start","holder"?,"waiting"}]}
 ```
 
 Sorted by name; a name is in lowercase, whatever case the `invoke` spelled it in. `handle` is what the backend wrote to find the conversation
-again (`claude`: `{"session_id","turn_index","established"}`). `model`, `allowed` and
+again (`claude`: `{"session_id","turn_index","established"}`). What was said in a
+session is not in its row: an OpenAI-compatible backend's `handle` comes
+without the messages the record holds, and a summary of Forge's compaction that
+waits for its turn is left out. `model`, `allowed` and
 `permission_mode` are the session's settings as its first `invoke` gave them,
 absent where it gave none. `turns` counts the turns finished since the
 conversation started. `context_tokens` is the conversation's size as the last
-turn the daemon ran ended (what that turn's last request carried in, cached or not), absent
+turn the daemon ran ended, which is what the next turn reads (what that turn's last
+request read in, cached or not, and what it answered), absent
 until a turn reports one and again after a compaction until the next turn
 measures it. `compact` is when the daemon compacts the session as an `invoke` takes
 it up (`"auto"`, `"none"` or a size in tokens), `compact_mode` whose compaction
@@ -1024,9 +1028,7 @@ and `compactions` how many times the conversation was compacted, by the
 daemon or by a turn. `needs_session_start` is whether the
 session started and no `invoke`'s `session_start` handler has run since, and
 `needs_context_start` whether the conversation holds no context an
-`context_start` handler built: the session started or was compacted since one ran. `summary` is what
-Forge's compaction left of the conversation it replaced, present until a turn
-has opened the new one with it. `holder` is who holds the session now, absent
+`context_start` handler built: the session started or was compacted since one ran. `holder` is who holds the session now, absent
 while no one does (`{"kind":"invoke","run_id"?}` for an `invoke`, `{"kind":"hold","pid","command"}`
 for a `session.hold`), and `waiting` how many wait behind it.
 
@@ -1318,14 +1320,14 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendNonzeroExit` | a backend exited non-zero (also carries `exit_code`, `stderr`, `stdout`); a `catch` reads it as `nonzero_exit` |
 | `BackendUnavailable` | a backend could not be reached (e.g. an OpenAI-compatible endpoint refused or errored) |
 | `MalformedOutput` | a backend response was not the promised shape |
-| `BackendProtocolViolation` | a CLI backend's successful turn broke its stream: malformed frames, no terminal result, or neither text nor a tool call |
+| `BackendProtocolViolation` | a CLI backend's successful turn broke its stream: malformed frames, or no terminal result |
 | `IncompleteCompletion` | an agent turn ended without completing (a `finish_reason` such as `length` or `content_filter`), so its answer is a fragment |
 | `BackendNotRegistered` | an `invoke` names a provider no backend is registered for, or names none while there is not exactly one backend |
 | `WorkflowNotFound` | no file at that path (`workflow.dispatch`, `workflow.describe`, `schedule.create`, a `dispatch` step) |
 | `ProtocolError` | the request's envelope or payload is malformed, or an id it names is invalid, taken or missing |
 | `JobStoreError` | a job's file is there and does not read |
 | `AgentValidationError` | an `invoke`'s agent cannot be built: its model, tools or `permission_mode`, or a combination its provider cannot run; fix the workflow |
-| `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot or ending in `.json`), no session is kept under it, its record does not read, or it is held (`session.delete`) |
+| `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot, ending in `.json` or longer than 250 characters), no session is kept under it, its record does not read, or it is held (`session.delete`) |
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |
 | `BackendSessionLost` | a backend no longer has the conversation a session names. An `invoke` does not surface it: taking up a kept session, the name starts a new conversation and the daemon logs `session.lost`; later in the body the turn fails with the backend's `BackendNonzeroExit` |
 | `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |

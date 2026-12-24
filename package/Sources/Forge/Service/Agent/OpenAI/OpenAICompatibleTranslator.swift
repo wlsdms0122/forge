@@ -20,25 +20,22 @@ struct OpenAICompatibleTranslator: AgentTranslator {
     func translate(_ agent: Agent) throws -> AgentTranslation<OpenAICompatibleAgentConfiguration> {
         let allowedTools: [AgentTool]?
 
-        if agent.permissionMode == .bypass {
-            guard agent.allowed == nil else {
-                throw AgentValidationError(
-                    "openai-compatible loop: 'allowed' is the execution boundary here, so"
-                        + " declaring it together with bypass is contradictory (drop 'allowed'"
-                        + " or drop bypass)"
-                )
-            }
+        switch agent.permissionMode {
+        case .bypass:
+            allowedTools = agent.allowed
 
-            allowedTools = nil
-        } else if agent.permissionMode == .restrict {
+        case .restrict:
             allowedTools = []
-        } else {
+
+        case .safe, nil:
             allowedTools = agent.allowed ?? []
         }
 
-        let commandAuthorization = CommandAuthorizationPolicy(
-            allowed: allowedTools.map { tools in tools.compactMap(Self.commandPattern) }
-        )
+        let patterns = allowedTools.map { tools in tools.compactMap(Self.commandPattern) }
+        // `bypass` asks no permission, so a pattern shows the tool and holds
+        // no command back.
+        let runsEveryCommand = agent.permissionMode == .bypass && patterns?.isEmpty != true
+        let commandAuthorization = CommandAuthorizationPolicy(allowed: runsEveryCommand ? nil : patterns)
 
         var diagnostics: [AgentTranslationDiagnostic] = []
 

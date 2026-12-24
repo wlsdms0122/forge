@@ -9,6 +9,9 @@ import Foundation
 
 struct AgentLoopBackend: Backend {
     // MARK: - Property
+    // Where a session's record holds the conversation itself.
+    static let messagesKey = "messages"
+
     private static let commandToolName = "run_command"
     // What answers a call the turn failed before.
     private static let notRun = "not run: the turn failed before this call"
@@ -104,11 +107,11 @@ struct AgentLoopBackend: Backend {
             throw BackendSessionNotKept("the session is not one this backend opened")
         }
         
-        return ["messages": try JSONValue(encoding: session.messages)]
+        return .object([Self.messagesKey: try JSONValue(encoding: session.messages)])
     }
     
     func session(from record: JSONValue) throws -> any BackendSession {
-        guard let messages: [ChatMessage] = try? record["messages"]?.decoded() else {
+        guard let messages: [ChatMessage] = try? record[Self.messagesKey]?.decoded() else {
             throw BackendSessionNotKept("the record does not hold a conversation's messages")
         }
         
@@ -132,10 +135,16 @@ struct AgentLoopBackend: Backend {
         let tools = native.tools
         let workingDirectory = native.workingDirectory
         let environment = native.environment
-        let session = (invocation.session as? AgentLoopSession) ?? AgentLoopSession()
+        let conversation = (invocation.session as? AgentLoopSession) ?? AgentLoopSession()
+        // A summary stands in a conversation's place, so the turn that asks for
+        // one is no part of it, and one that fails leaves it as it was.
+        let session = invocation.isSummaryRequest
+            ? AgentLoopSession(messages: conversation.messages)
+            : conversation
         session.messages.append(ChatMessage(role: .user, content: invocation.prompt))
         
         var toolEvents: [ToolEvent] = []
+        var callIDs: Set<String> = []
         var totalUsage: AgentUsage?
         
         let started = ContinuousClock.now
@@ -203,15 +212,23 @@ struct AgentLoopBackend: Backend {
                 )
             }
             
+            // A call's id tells it from every other of the turn, and an
+            // endpoint may give the calls of two rounds the same one.
+            let toolCalls = completion.toolCalls.map { call in
+                callIDs.insert(call.id).inserted
+                    ? call
+                    : ChatToolCall(id: "call_\(UUID().uuidString)", name: call.name, arguments: call.arguments)
+            }
+            
             session.messages.append(
                 ChatMessage(
                     role: .assistant,
                     content: completion.text,
-                    toolCalls: completion.toolCalls
+                    toolCalls: toolCalls
                 )
             )
             
-            for (sequence, call) in completion.toolCalls.enumerated() {
+            for (sequence, call) in toolCalls.enumerated() {
                 let use = Self.use(of: call)
                 let (outcome, failure) = await Self.run(
                     call,
@@ -229,7 +246,7 @@ struct AgentLoopBackend: Backend {
                     sequence: sequence,
                     name: call.name,
                     input: call.arguments,
-                    resultPreview: outcome.output,
+                    result: outcome.output,
                     isError: outcome.status != .succeeded
                 )
                 
@@ -241,7 +258,7 @@ struct AgentLoopBackend: Backend {
                     id: call.id,
                     name: call.name,
                     input: call.arguments,
-                    resultPreview: String(outcome.output.prefix(300)),
+                    result: outcome.output,
                     isError: outcome.status != .succeeded,
                     kind: use.kind,
                     command: use.command
@@ -252,7 +269,7 @@ struct AgentLoopBackend: Backend {
                 if let failure {
                     // A conversation the model reads again answers every
                     // call its assistant message made.
-                    for call in completion.toolCalls.dropFirst(sequence + 1) {
+                    for call in toolCalls.dropFirst(sequence + 1) {
                         session.messages.append(
                             ChatMessage(role: .tool, content: Self.notRun, toolCallID: call.id)
                         )

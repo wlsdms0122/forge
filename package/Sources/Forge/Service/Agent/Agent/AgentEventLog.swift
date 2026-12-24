@@ -9,6 +9,9 @@ import Foundation
 
 enum AgentEventLog {
     // MARK: - Property
+    // How much of an answer the log keeps.
+    static let responsePreviewLimit = 2000
+    
     private static let category = "agent"
     
     // MARK: - Initializer
@@ -46,7 +49,7 @@ enum AgentEventLog {
         sequence: Int,
         name: String?,
         input: String?,
-        resultPreview: String,
+        result: String,
         isError: Bool,
         durationMilliseconds: Int? = nil,
         startedAt: Date? = nil,
@@ -60,7 +63,7 @@ enum AgentEventLog {
             "seq": sequence,
             "name": name as Any? ?? NSNull(),
             "input": input as Any? ?? NSNull(),
-            "result_preview": String(resultPreview.prefix(500)),
+            "result_preview": String(result.prefix(500)),
             "is_error": isError
         ]
         
@@ -152,6 +155,34 @@ enum AgentEventLog {
             level: .default,
             category: category,
             at: startedAt
+        )
+    }
+    
+    // An answer of a turn that went on to another. `agent.response` has the last.
+    static func interimResponse(
+        invocationID: String,
+        model: String?,
+        turn: Int,
+        sequence: Int,
+        text: String,
+        isError: Bool
+    ) async {
+        var payload: [String: Any] = [
+            "id": invocationID,
+            "model": model as Any? ?? NSNull(),
+            "turn": turn,
+            "seq": sequence,
+            "stdout_preview": String(text.prefix(responsePreviewLimit)),
+            "is_error": isError
+        ]
+        
+        for (key, value) in LogContext.metadata?.dict ?? [:] { payload[key] = value }
+        
+        await Log.shared.append(
+            "agent.interim_response",
+            LogPayload(payload),
+            level: .default,
+            category: category
         )
     }
     

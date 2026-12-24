@@ -760,6 +760,83 @@ struct WorkflowRunnerTests {
         #expect(ContinuousClock.now - started < .seconds(8))
     }
 
+    @Test("an invoke still running past its timeout fails with timeout")
+    func invokePastItsTimeoutFails() async throws {
+        // Given
+        let harness = try makeRunner(
+            workflows: [
+                "late.yaml": """
+                failing: anything
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments: { model: claude, timeout: 0.05, body: { closure: { returns: String, result: { agent: hi } } } }
+                """
+            ],
+            backend: SleepingBackend()
+        )
+        let workflow = try await harness.reader.workflow(at: "late.yaml")
+        let started = ContinuousClock.now
+
+        // When
+        let result = try await harness.dispatch(workflow)
+
+        // Then
+        #expect(result.failure?.object.type == "timeout")
+        #expect(ContinuousClock.now - started < .seconds(8))
+    }
+
+    @Test("an invoke's timeout counts its wait for a held session, and it leaves the line")
+    func invokeTimeoutCountsTheWaitForAHeldSession() async throws {
+        // Given
+        let sessions = SessionStore(directory: try temporary.make("sessions"))
+        let name = try SessionName("kept")
+        let recorder = AgentRecorder()
+        let harness = try makeRunner(
+            workflows: [
+                "waits.yaml": """
+                failing: anything
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments: { model: claude, session: { case: { named: { name: kept } } }, timeout: 0.05, body: { closure: { returns: String, result: { agent: hi } } } }
+                """
+            ],
+            backend: recorder,
+            sessions: sessions
+        )
+        let workflow = try await harness.reader.workflow(at: "waits.yaml")
+
+        try await sessions.write(
+            SessionRecord(
+                provider: "claude",
+                handle: .null,
+                model: nil,
+                allowed: nil,
+                permissionMode: nil,
+                createdAt: "2026-12-24T09:00:00Z",
+                usedAt: "2026-12-24T09:00:00Z",
+                turns: 1,
+                compact: .automatic,
+                compactMode: .automatic
+            ),
+            for: name
+        )
+        try await sessions.acquire(name, as: .hold(pid: 42, command: "claude"))
+
+        // When
+        let result = try await harness.dispatch(workflow)
+
+        // Then
+        #expect(result.failure?.object.type == "timeout")
+        #expect(try await sessions.entry(name).waiting == 0)
+        #expect(recorder.invocations.elements.isEmpty)
+
+        await sessions.release(name)
+    }
+
     @Test("a run that meets Swift's CancellationError reports RunCancelled")
     func cancellationErrorReportsRunCancelled() async throws {
         // Given
@@ -992,9 +1069,11 @@ struct WorkflowRunnerTests {
         workflows sources: [String: String],
         policy: [String: [String]] = ["*": ["*"]],
         backend: (any Backend)? = nil,
+        sessions: SessionStore? = nil,
         pool: WorkflowPool? = nil
     ) throws -> Harness {
         let directory = try temporary.make("workflows")
+        let executor = AgentExecutor(backend: backend ?? EchoBackend())
 
         for (path, yaml) in sources {
             // A source writing its own procedures is a whole file.
@@ -1018,7 +1097,8 @@ struct WorkflowRunnerTests {
             tokenAuthority: TokenAuthority(),
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: backend ?? EchoBackend())),
+                agent: sessions.map { sessions in AgentService(executor: executor, sessions: sessions) }
+                    ?? AgentService(executor: executor),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil))
             )
         )

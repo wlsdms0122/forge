@@ -64,7 +64,7 @@ struct CodexEventStreamTests {
         #expect(parsed.usage?["reasoning_output_tokens"] == 4)
         #expect(parsed.toolEvents.count == 1)
         #expect(parsed.toolEvents.first?.name == "Bash")
-        #expect(parsed.toolEvents.first?.resultPreview == "hi")
+        #expect(parsed.toolEvents.first?.result == "hi")
         #expect(parsed.toolEvents.first?.isError == false)
         #expect(parsed.sawThreadStarted)
         #expect(parsed.sawAgentMessage)
@@ -138,7 +138,7 @@ struct CodexEventStreamTests {
         // Then
         #expect(completed.snapshot.count == 1)
         #expect(completed.snapshot.first?.0 == 0)
-        #expect(completed.snapshot.first?.1.resultPreview == "/tmp")
+        #expect(completed.snapshot.first?.1.result == "/tmp")
     }
     
     @Test("parses dynamic tool calls of the current codex surface")
@@ -151,7 +151,7 @@ struct CodexEventStreamTests {
         #expect(parsed.toolEvents.count == 1)
         #expect(parsed.toolEvents.first?.name == "exec")
         #expect(parsed.toolEvents.first?.input?.contains("pwd") == true)
-        #expect(parsed.toolEvents.first?.resultPreview == "/tmp")
+        #expect(parsed.toolEvents.first?.result == "/tmp")
     }
     
     @Test("a call's record holds what its item tells once it is over, and the tool allowed names it by")
@@ -171,7 +171,7 @@ struct CodexEventStreamTests {
         #expect(sut.toolEvents.map(\.kind) == [.web, .command])
         #expect(sut.toolEvents.map(\.input) == [#"{"query":"swift 6"}"#, #"{"command":"date"}"#])
         #expect(sut.toolEvents.map(\.command) == [nil, "date"])
-        #expect(sut.toolEvents.map(\.resultPreview) == [#"[{"title":"Swift"}]"#, "now"])
+        #expect(sut.toolEvents.map(\.result) == [#"[{"title":"Swift"}]"#, "now"])
     }
     
     @Test("a broken frame is counted as malformed")

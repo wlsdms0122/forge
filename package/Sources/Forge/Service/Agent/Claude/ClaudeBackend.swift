@@ -128,11 +128,22 @@ struct ClaudeBackend: CompactingBackend {
                 sequence: sequence,
                 name: event.name,
                 input: event.input,
-                resultPreview: event.resultPreview,
+                result: event.result,
                 isError: event.isError,
                 durationMilliseconds: event.durationMs,
                 startedAt: event.startedAt,
                 completedAt: event.completedAt
+            )
+        }
+        
+        for (sequence, answer) in parsed.interimAnswers.enumerated() {
+            await AgentEventLog.interimResponse(
+                invocationID: invocation.id,
+                model: invocation.agent.model?.displayName,
+                turn: index,
+                sequence: sequence,
+                text: answer.text,
+                isError: answer.isError
             )
         }
         

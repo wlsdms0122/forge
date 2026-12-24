@@ -15,6 +15,8 @@ struct SessionName: Sendable, Hashable, CustomStringConvertible {
     // What a record's file ends in. No component ends in it, so no name's
     // record sits where another name's directory would.
     static let recordExtension = "json"
+    // A file name holds 255 bytes, and a record's ends in ".json".
+    static let maximumComponentLength = 250
     
     let rawValue: String
     
@@ -26,6 +28,7 @@ struct SessionName: Sendable, Hashable, CustomStringConvertible {
         let components = name.split(separator: "/", omittingEmptySubsequences: false)
         let isSafe = components.allSatisfy { component in
             !component.isEmpty
+                && component.utf8.count <= Self.maximumComponentLength
                 && !component.hasPrefix(".")
                 && !component.hasSuffix(".\(Self.recordExtension)")
                 && component.allSatisfy { character in
