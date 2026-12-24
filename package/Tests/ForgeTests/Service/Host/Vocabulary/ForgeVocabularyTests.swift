@@ -165,6 +165,45 @@ struct ForgeVocabularyTests {
         _ = try await Builder().build([module] + ForgeVocabulary.shipped.get().linkables)
     }
     
+    @Test("a verb whose other arguments are all optional is written as its name and its first argument", arguments: [
+        ("{ agent: hello }", "String"),
+        ("{ resource: note.md }", "String"),
+        ("{ locate: note.md }", "String"),
+        ("{ shell: [ls, -la] }", "String"),
+        ("{ dispatch: child.yaml }", "Any")
+    ])
+    func aVerbIsWrittenInItsShortForm(written: String, returns: String) async throws {
+        // Given
+        let sut = try WorkflowBuilder.shipped.get()
+        let text = workflowFile("""
+        returns: \(returns)
+        failing: anything
+        result: \(written)
+        """)
+        
+        // When / Then
+        await #expect(throws: Never.self) { _ = try await sut.workflow(at: "written.yaml", text: text) }
+    }
+    
+    @Test("a verb that must be handed more than one argument is refused by its name and one")
+    func aVerbThatTakesMoreIsRefused() async throws {
+        // Given
+        let sut = try WorkflowBuilder.shipped.get()
+        let text = workflowFile("""
+        returns: Any
+        failing: anything
+        result: { extract: text }
+        """)
+        
+        // When
+        let refusal = await #expect(throws: WorkflowValidationError.self) {
+            _ = try await sut.workflow(at: "written.yaml", text: text)
+        }
+        
+        // Then
+        #expect(refusal?.message.contains("sending 'Forge.extract' with 1 arguments") == true, "\(refusal?.message ?? "")")
+    }
+    
     @Test("a native takes the value the library settles, so null where the library holds a default is refused by the build at that argument's line")
     func aNativeTakesTheSettledDefault() async throws {
         // Given
