@@ -9,35 +9,32 @@ import Foundation
 
 struct ClaudeBackend: CompactingBackend {
     // MARK: - Property
-    // The options this backend writes itself, for the prompt, the model, the
-    // output it reads, the conversation and the hooks.
+    /// The options this backend writes itself, for the prompt, the model, the
+    /// output it reads, the conversation and the hooks.
     static let ownOptions: Set<String> = [
         "-p", "--print", "--model", "--output-format", "--session-id", "--resume", "--settings"
     ]
     
-    // What claude writes to stderr when `--resume` names a conversation it does not have.
+    /// What claude writes to stderr when `--resume` names a conversation it does not have.
     private static let missingConversation = "No conversation found with session ID"
     
     let executable: String
     let translator: ClaudeTranslator
-    // Where the hooks of the processes this backend starts come back to, and
-    // the forge they run to get there; nil where its turns run without hooks.
+    /// Where the hooks of the processes this backend starts come back to; nil
+    /// where its turns run without hooks.
     let hooks: BackendHookRelay?
-    let hookExecutable: String
-    // The one-hour prompt cache claude code writes its conversations to.
+    /// The one-hour prompt cache claude code writes its conversations to.
     let cacheLifetime: Duration? = .seconds(3600)
     
     // MARK: - Initializer
     init(
         executable: String = "claude",
         translator: ClaudeTranslator = ClaudeTranslator(),
-        hooks: BackendHookRelay? = nil,
-        hookExecutable: String = SubprocessEnv.executablePath()
+        hooks: BackendHookRelay? = nil
     ) {
         self.executable = executable
         self.translator = translator
         self.hooks = hooks
-        self.hookExecutable = hookExecutable
     }
     
     // MARK: - Public
@@ -216,9 +213,7 @@ struct ClaudeBackend: CompactingBackend {
             prompt,
             in: session,
             configuration: configuration,
-            settings: try ClaudeToolHook.settings(
-                command: "\(ClaudeTranslator.shellWord(hookExecutable)) hook \(hook)"
-            ),
+            settings: try ClaudeToolHook.settings(command: hooks.command(of: hook)),
             toolCalls: toolCalls
         )
     }

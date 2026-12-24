@@ -32,16 +32,6 @@ struct ClaudeTranslator: AgentTranslator {
         )
     }
     
-    static func shellWord(_ value: String) -> String {
-        let safe = CharacterSet(
-            charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-=,:@+"
-        )
-        
-        if value.unicodeScalars.allSatisfy({ scalar in safe.contains(scalar) }) { return value }
-        
-        return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-    
     func translate(_ agent: Agent) throws -> ClaudeAgentConfiguration {
         ClaudeAgentConfiguration(
             model: agent.model?.specifiedModel,
