@@ -27,6 +27,7 @@ package actor Server {
     let workRegistry: WorkRegistry
     let serviceSupervisor: ServiceSupervisor
     let tokenAuthority: TokenAuthority
+    let router: RPCRouter
     let instanceHome: URL
     let socketPath: String
     let instance: String
@@ -212,6 +213,7 @@ package actor Server {
             authority: tokenAuthorityLocal
         )
         
+        self.router = router
         self.socketServer = UnixSocketServer(path: socketPath)
         self.acceptLoop = AcceptLoop(server: socketServer, router: router)
     }
