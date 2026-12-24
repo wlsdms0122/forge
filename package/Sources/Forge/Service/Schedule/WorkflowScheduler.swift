@@ -389,7 +389,7 @@ actor WorkflowScheduler {
         do {
             _ = try await runner.dispatch(
                 target,
-                inputs: try inputs.mapValues(ValueBridge.value),
+                inputs: try target.inputs(inputs),
                 principal: principal,
                 origin: .schedule(id),
                 runID: runID,

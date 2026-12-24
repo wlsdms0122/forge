@@ -104,6 +104,40 @@ struct WorkflowSchedulerOnceTests {
         #expect(cleared == nil, "the ledger entry must be cleaned up with the collection")
     }
 
+    @Test("A schedule's JSON integer is the Double its workflow's input declares")
+    func scheduledIntegerFitsADoubleInput() async throws {
+        // Given
+        let marker = try fixture.marker("double")
+        let sut = try await fixture.scheduler(
+            workflows: [
+                SchedulerFixture.WorkflowFixture(
+                    path: "limited.yaml",
+                    yaml: """
+                    parameters: [ limit: "Double?" ]
+                    failing: [nonzero_exit, timeout]
+                    body:
+                      - value: { call: { procedure: shell, arguments: { command: ["/bin/sh", "-c", "printf ran >> '\(marker.path)'"], timeout: { ref: limit } } } }
+                    """
+                )
+            ],
+            scheduleYAML: [
+                "limited": """
+                workflow: limited.yaml
+                once: "2020-01-01 00:00:00"
+                timezone: Asia/Seoul
+                inputs: { limit: 30 }
+                """
+            ]
+        )
+
+        // When
+        await sut.tickOnce()
+        try await Task.sleep(for: .milliseconds(400))
+
+        // Then
+        #expect(fixture.read(marker) == "ran")
+    }
+
     @Test("A recurring schedule's resolution failure is observed as a denied event")
     func recurringResolveFailureEmitsDeniedEvent() async throws {
         // Given

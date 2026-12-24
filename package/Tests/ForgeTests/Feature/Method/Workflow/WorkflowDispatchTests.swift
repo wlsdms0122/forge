@@ -202,6 +202,39 @@ struct WorkflowDispatchTests {
         }
     }
 
+    // MARK: - inputs
+    @Test(
+        "A JSON integer is the Double its input declares, and an Int where it declares none",
+        arguments: [
+            ("Double", .int(1), .double(1)),
+            ("Double?", .int(1), .double(1)),
+            ("Double?", .null, .null),
+            ("Array<Double>", [.int(1), .double(2.5)], [.double(1), .double(2.5)]),
+            ("Dictionary<String, Double>", ["a": .int(1)], ["a": .double(1)]),
+            ("Int", .int(1), .int(1)),
+            ("Any", .int(1), .int(1))
+        ] as [(JSONValue, JSONValue, JSONValue)]
+    )
+    func jsonIntegerFitsADoubleInput(type: JSONValue, input: JSONValue, expected: JSONValue) async throws {
+        // Given
+        let (sut, _, _) = try await makeMethod(policy: ["*": ["*"]])
+        let spec: [String: JSONValue] = [
+            "parameters": [["ratio": type]],
+            "returns": type,
+            "result": ["ref": "ratio"]
+        ]
+
+        // When
+        let result = try await sut.handle(
+            request(["spec": .object(spec), "inputs": ["ratio": input]]),
+            claims: TokenClaims(principal: "cli:test")
+        )
+
+        // Then
+        #expect(result["error"] == nil)
+        #expect(result["output"] == expected)
+    }
+
     // MARK: - path
     @Test("A path under the working directory dispatches as-is")
     func pathUnderTheRootDispatches() async throws {

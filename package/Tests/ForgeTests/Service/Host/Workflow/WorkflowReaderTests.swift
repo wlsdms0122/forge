@@ -268,6 +268,29 @@ struct WorkflowReaderTests {
         #expect(answer == .int(42))
     }
 
+    @Test("A JSON integer is a Double where the input's declared name stands for one")
+    func aJSONIntegerFitsAnAliasOfDouble() async throws {
+        // Given
+        let directory = try temporary.make("wf-alias")
+        try write("""
+        types:
+          Ratio: Double
+        procedures:
+          main:
+            access: public
+            parameters: [ ratios: "Array<Ratio>", count: Int ]
+            returns: Int
+            result: { ref: count }
+        """, named: "aliased", in: directory)
+        let sut = try await WorkflowReader(directory: directory).workflow(at: "aliased.yaml")
+
+        // When
+        let inputs = try sut.inputs(["ratios": [.int(1)], "count": .int(1), "other": .int(1)])
+
+        // Then
+        #expect(inputs == ["ratios": .array([.double(1)]), "count": .int(1), "other": .int(1)])
+    }
+
     // MARK: - Absence
     @Test("A path with no file is not found")
     func aPathWithNoFileIsNotFound() async throws {

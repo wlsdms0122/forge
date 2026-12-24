@@ -38,7 +38,9 @@ for `<inline>` grants inline specs only.
 
 - **Inputs** are the procedure's parameters. A caller hands them by name. An
   input of an optional type (`String?`) may be left out, and the daemon hands
-  it null; any other input must be handed.
+  it null; any other input must be handed. JSON tells no integer from a
+  whole `Double`, so a caller's `30` or `30.0` is a `Double` where the input
+  declares one.
 - **The result** is what the procedure returns, and the run answers that value
   as it is. A workflow that answers with named parts returns a struct or a
   dictionary. A run that fails returns nothing and answers its failure. The

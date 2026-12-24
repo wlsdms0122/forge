@@ -46,5 +46,22 @@ struct Workflow: Sendable {
     }
 
     // MARK: - Public
+    // The inputs a caller wrote in JSON, each read as what the entry declares
+    // it. One the entry does not declare is read as it is written, and the run
+    // refuses it.
+    func inputs(_ json: [String: JSONValue]) throws -> [String: Warp.Value] {
+        let parameters = module.procedures[try Warp.Name(Self.entry)]?.signature.parameters ?? []
+        let types = Dictionary(
+            parameters.map { parameter in (parameter.name.spelling, parameter.type) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        return try Dictionary(
+            uniqueKeysWithValues: json.map { name, value in
+                (name, try ValueBridge.value(value, as: types[name] ?? .any, in: module.types))
+            }
+        )
+    }
+
     // MARK: - Private
 }
