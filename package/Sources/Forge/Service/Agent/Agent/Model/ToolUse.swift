@@ -18,22 +18,18 @@ struct ToolUse: Sendable, Equatable {
     let input: JSONValue
     /// The command line, where the call runs one.
     let command: String?
-    /// The tool is a subagent at work while it runs.
-    let runsSubagent: Bool
     
     // MARK: - Initializer
     init(
         id: String,
         name: String,
         input: JSONValue,
-        command: String? = nil,
-        runsSubagent: Bool = false
+        command: String? = nil
     ) {
         self.id = id
         self.name = name
         self.input = input
         self.command = command
-        self.runsSubagent = runsSubagent
     }
     
     // MARK: - Public

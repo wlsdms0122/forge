@@ -125,15 +125,53 @@ struct ToolEventLoopTests {
         try await slots.withStepSlot {}
     }
     
-    @Test("a call that runs a subagent holds no slot against the handlers of its subagent's calls")
-    func callRunningASubagentHoldsNoSlotAgainstItsHandlers() async throws {
+    @Test("a handler's step runs on the one slot while the tool of another call runs")
+    func handlerTakesTheOneSlotBesideARunningTool() async throws {
         // Given
         let slots = SingleStepSlot()
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(
                 onToolStart: { use in
-                    // The subagent's call waits here while the subagent runs.
+                    // Fails where the process still holds the one slot.
                     if use.id == "b" { try await slots.withStepSlot {} }
+                    
+                    return nil
+                },
+                onToolEnd: { use, _ in
+                    if use.id == "b" { try await slots.withStepSlot {} }
+                }
+            ),
+            slots: slots
+        )
+        
+        // When
+        let result = try await sut.run { toolCalls in
+            _ = try await toolCalls?.toolWillStart(Self.use("a"))
+            _ = try await toolCalls?.toolWillStart(Self.use("b"))
+            
+            try await toolCalls?.toolDidEnd(Self.use("b"), outcome: ToolOutcome(output: ""))
+            
+            return AgentInvocationResult(text: "through", durationMs: 0)
+        }
+        
+        // Then
+        #expect(result.text == "through")
+    }
+    
+    @Test("the process holds no slot until the last call that waits for a handler is answered")
+    func slotIsTakenAgainForTheLastAnswer() async throws {
+        // Given
+        let slots = SingleStepSlot()
+        let (arrivals, arrived) = AsyncStream<Void>.makeStream()
+        let (releases, release) = AsyncStream<Void>.makeStream()
+        let sut = ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(
+                onToolStart: { use in
+                    guard use.id == "b" else { return nil }
+                    
+                    arrived.finish()
+                    
+                    for await _ in releases {}
                     
                     return nil
                 }
@@ -143,31 +181,36 @@ struct ToolEventLoopTests {
         
         // When
         let result = try await sut.run { toolCalls in
-            _ = try await toolCalls?.toolWillStart(ToolUse(id: "a", name: "Agent", input: .null, runsSubagent: true))
-            _ = try await toolCalls?.toolWillStart(Self.use("b"))
+            async let last = toolCalls?.toolWillStart(Self.use("b"))
             
-            return AgentInvocationResult(text: "through", durationMs: 0)
+            for await _ in arrivals {}
+            
+            _ = try await toolCalls?.toolWillStart(Self.use("a"))
+            
+            let isFreeBefore = (try? await slots.withStepSlot {}) != nil
+            
+            release.finish()
+            
+            _ = try await last
+            
+            let isFreeAfter = (try? await slots.withStepSlot {}) != nil
+            
+            return AgentInvocationResult(text: "\(isFreeBefore) \(isFreeAfter)", durationMs: 0)
         }
         
         // Then
-        #expect(result.text == "through")
+        #expect(result.text == "true false")
     }
     
-    @Test("a call the backend's record shows over ends then, and lets go of the slot for the handlers after it")
+    @Test("a call the backend's record shows over ends then, and once")
     func recordedEndEndsACallNoOneToldTheEndOf() async throws {
         // Given
-        let slots = SingleStepSlot()
         let ended = OrderedCollector<String>()
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(
-                onToolStart: { use in
-                    if use.id == "b" { try await slots.withStepSlot {} }
-                    
-                    return nil
-                },
                 onToolEnd: { use, outcome in ended.append("\(use.id) \(outcome.status) \(outcome.output)") }
             ),
-            slots: slots
+            slots: FreeStepSlot()
         )
         
         // When

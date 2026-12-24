@@ -10,8 +10,8 @@ import Foundation
 /// The tool calls of one agent process that are open, started and not over
 /// yet, and the process's hold on its step slot. The backend tells it of each
 /// call, and it hands the call to whoever runs the handlers and waits for
-/// their answer. While every open call waits for a handler nothing of the
-/// process runs, so it lets go of the slot until one is answered.
+/// their answer. While a call waits for a handler the process holds no slot,
+/// so a step of the handler can take it.
 actor ToolCallLedger: ToolCallObserving {
     enum Phase: Sendable {
         /// The call waits for its start handler.
@@ -62,16 +62,7 @@ actor ToolCallLedger: ToolCallObserving {
     private var isSettling = false
     private var settlements: [CheckedContinuation<Void, any Error>] = []
     
-    // A call that runs a subagent is the subagent at work, whose own calls
-    // are open beside it: it holds the slot for them no more than the
-    // agent's own thinking does.
-    private var wantsSlot: Bool {
-        guard !isClosed else { return false }
-        
-        let calls = open.filter { call in !(call.phase == .running && call.use.runsSubagent) }
-        
-        return calls.isEmpty || calls.contains { call in call.phase == .running }
-    }
+    private var wantsSlot: Bool { !isClosed && open.allSatisfy { call in call.phase == .running } }
     
     // MARK: - Initializer
     /// The process already holds a slot of `slots`.

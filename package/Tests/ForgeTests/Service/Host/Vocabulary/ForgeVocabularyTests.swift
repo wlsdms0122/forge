@@ -97,7 +97,7 @@ struct ForgeVocabularyTests {
     @Test("a tool call is handed to a handler as its id, its name, its input and its command line")
     func aToolCallIsHandedAsFourFields() throws {
         // Given
-        let use = ToolUse(id: "c1", name: "Agent", input: ["prompt": "look"], runsSubagent: true)
+        let use = ToolUse(id: "c1", name: "Agent", input: ["prompt": "look"])
         
         // When
         let sut = try #require(try ForgeVocabulary.natives().types[ForgeVocabulary.toolUseType])

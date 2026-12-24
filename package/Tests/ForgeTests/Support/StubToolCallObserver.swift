@@ -9,11 +9,14 @@
 import Foundation
 
 /// Answers every call's start with `decision`, or fails with `failure` at the
-/// start and the end, and keeps what it was told.
+/// start, or leaves that out, and at the end, denies the calls `denying` names,
+/// and keeps what it was told.
 final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
     // MARK: - Property
     private let decision: ToolDecision?
     private let failure: (any Error)?
+    private let failsAtStart: Bool
+    private let denying: [String: String]
     private let lock = NSLock()
     private var startedCalls: [ToolUse] = []
     private var endedCalls: [(use: ToolUse, outcome: ToolOutcome)] = []
@@ -22,18 +25,25 @@ final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
     var ended: [(use: ToolUse, outcome: ToolOutcome)] { lock.withLock { endedCalls } }
     
     // MARK: - Initializer
-    init(decision: ToolDecision? = nil, failure: (any Error)? = nil) {
+    init(
+        decision: ToolDecision? = nil,
+        failure: (any Error)? = nil,
+        failsAtStart: Bool = true,
+        denying: [String: String] = [:]
+    ) {
         self.decision = decision
         self.failure = failure
+        self.failsAtStart = failsAtStart
+        self.denying = denying
     }
     
     // MARK: - Lifecycle
     func toolWillStart(_ use: ToolUse) async throws -> ToolDecision? {
         lock.withLock { startedCalls.append(use) }
         
-        if let failure { throw failure }
+        if let failure, failsAtStart { throw failure }
         
-        return decision
+        return denying[use.id].map { reason in .deny(reason: reason) } ?? decision
     }
     
     func toolDidEnd(_ use: ToolUse, outcome: ToolOutcome) async throws {

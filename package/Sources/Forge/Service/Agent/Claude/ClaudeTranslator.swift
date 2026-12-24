@@ -10,8 +10,6 @@ import Foundation
 struct ClaudeTranslator: AgentTranslator {
     // MARK: - Property
     private static let commandToolName = "Bash"
-    /// The tools of claude a subagent runs in.
-    private static let subagentToolNames: Set<String> = ["Agent", "Task", "Workflow"]
     
     private let permissions: PermissionTable<[String]>
     
@@ -27,8 +25,7 @@ struct ClaudeTranslator: AgentTranslator {
             id: id,
             name: name,
             input: input,
-            command: name == commandToolName ? input["command"]?.stringValue : nil,
-            runsSubagent: subagentToolNames.contains(name)
+            command: name == commandToolName ? input["command"]?.stringValue : nil
         )
     }
     

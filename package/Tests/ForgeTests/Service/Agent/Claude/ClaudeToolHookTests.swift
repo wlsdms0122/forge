@@ -62,25 +62,6 @@ struct ClaudeToolHookTests {
         )
     }
     
-    @Test("a start tells which call runs a subagent, and which does not", arguments: [
-        ("Agent", true),
-        ("Task", true),
-        ("Workflow", true),
-        ("Edit", false),
-        ("Bash", false)
-    ])
-    func startTellsWhichCallRunsASubagent(tool: String, runsSubagent: Bool) async throws {
-        // Given
-        let observer = StubToolCallObserver()
-        let sut = ClaudeToolHook(toolCalls: observer)
-        
-        // When
-        _ = await sut.answer(Self.payload("PreToolUse", tool: tool, input: ["prompt": "look"]))
-        
-        // Then
-        #expect(observer.started.map(\.runsSubagent) == [runsSubagent])
-    }
-    
     @Test(
         "the observer's decision is written as claude's permission decision",
         arguments: [
