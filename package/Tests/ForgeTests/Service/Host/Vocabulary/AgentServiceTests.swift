@@ -19,7 +19,7 @@ struct AgentServiceTests {
     func sendSpeaksThroughAmbientSession() async throws {
         // Given
         let recorder = AgentRecorder()
-        let sut = AgentService(executor: AgentExecutor(backend: recorder))
+        let sut = AgentService(backend: recorder)
         let settings = AgentSessionSettings(model: "claude:probe")
         
         // When
@@ -35,7 +35,7 @@ struct AgentServiceTests {
     @Test("send without a session throws as an author error")
     func sendThrowsWithoutSession() async throws {
         // Given
-        let sut = AgentService(executor: AgentExecutor(backend: StubBackend()))
+        let sut = AgentService(backend: StubBackend())
         
         // When / Then
         await #expect(throws: AgentSessionMissing.self) {
@@ -47,7 +47,7 @@ struct AgentServiceTests {
     func sharedSessionIsTheOuterSession() async throws {
         // Given
         let recorder = AgentRecorder()
-        let sut = AgentService(executor: AgentExecutor(backend: recorder))
+        let sut = AgentService(backend: recorder)
         let outer = AgentSessionSettings(model: "claude:outer")
         let inner = AgentSessionSettings(session: .shared)
         
@@ -67,7 +67,7 @@ struct AgentServiceTests {
         // Given: a shared session is conditional joining, so it carries a config for the
         // case where joining fails. Without an ambient session, that config is used.
         let recorder = AgentRecorder()
-        let sut = AgentService(executor: AgentExecutor(backend: recorder))
+        let sut = AgentService(backend: recorder)
         let settings = AgentSessionSettings(model: "claude:fallback", session: .shared)
         
         // When
@@ -84,7 +84,7 @@ struct AgentServiceTests {
     func noModelRunsOnTheSoleBackend() async throws {
         // Given
         let recorder = AgentRecorder()
-        let sut = AgentService(executor: AgentExecutor(backend: recorder))
+        let sut = AgentService(backend: recorder)
         let settings = AgentSessionSettings()
         
         // When
@@ -103,7 +103,7 @@ struct AgentServiceTests {
     func noModelIsRefusedAmongBackends() async throws {
         // Given
         let registry = BackendRegistry(["claude": StubBackend(), "codex": StubBackend()])
-        let sut = AgentService(executor: AgentExecutor(backends: registry))
+        let sut = AgentService(backends: registry)
         let settings = AgentSessionSettings()
         let reason = #expect(throws: BackendNotRegistered.self) {
             try registry.resolve(provider: nil)
@@ -121,7 +121,7 @@ struct AgentServiceTests {
     @Test("a permission that says nothing for the backend is refused as the invoke opens, before its body")
     func permissionTheBackendHasNoWordsForIsRefusedAtOpen() async throws {
         // Given
-        let sut = AgentService(executor: AgentExecutor(backends: Self.codex(permissions: ["read": []])))
+        let sut = AgentService(backends: Self.codex(permissions: ["read": []]))
         let settings = AgentSessionSettings(
             model: "codex",
             permission: "review",
@@ -146,7 +146,7 @@ struct AgentServiceTests {
     @Test("a kept session whose permission says nothing any more is refused as an invoke takes it up")
     func keptPermissionWithoutWordsIsRefused() async throws {
         // Given
-        let sut = AgentService(executor: AgentExecutor(backends: Self.codex(permissions: ["read": []])))
+        let sut = AgentService(backends: Self.codex(permissions: ["read": []]))
         let name = try SessionName("kept")
         let now = ISO8601.string(.fixture)
         
@@ -187,9 +187,7 @@ struct AgentServiceTests {
         // When
         for word in ["--before", "--after"] {
             let sut = AgentService(
-                executor: AgentExecutor(
-                    backends: Self.codex(executable: codex.executable.path, permissions: ["review": [word]])
-                ),
+                backends: Self.codex(executable: codex.executable.path, permissions: ["review": [word]]),
                 sessions: SessionStore(directory: directory)
             )
             

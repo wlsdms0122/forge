@@ -126,6 +126,24 @@ struct ForgeConfig: Sendable {
     }
     
     // MARK: - Public
+    /// What an invoke takes of these settings.
+    func invokeConfiguration(hooks: BackendHookRelay) throws -> InvokeConfiguration {
+        var backends: [String: any Backend] = [:]
+
+        for provider in providers {
+            backends[provider.name] = BackendFactory.make(provider.backend, permissions: permissions, hooks: hooks)
+        }
+
+        return InvokeConfiguration(
+            backends: BackendRegistry(backends),
+            compaction: CompactionSettings(
+                contextLimit: session.contextLimit,
+                coldCompactFloor: session.coldCompactFloor,
+                summary: try session.summaryCompaction()
+            )
+        )
+    }
+
     static func cwdDefault() -> ForgeConfig {
         let cwd = URL(
             fileURLWithPath: FileManager.default.currentDirectoryPath,

@@ -31,7 +31,7 @@ struct ConfigSnapshotTests {
         await snapshot.updateServices(from: reloaded)
 
         // Then
-        let current = await snapshot.current()
+        let current = await snapshot.report
         #expect(
             current.entries.first { entry in entry.key == "pool.maximum_concurrent_steps" }?.value == "10",
             "reload reapplies services only — pool keeps the boot value")
@@ -50,6 +50,6 @@ struct ConfigSnapshotTests {
         ]))
 
         // Then
-        #expect(await sut.current().tomlPath == "/a.toml")
+        #expect(await sut.report.tomlPath == "/a.toml")
     }
 }

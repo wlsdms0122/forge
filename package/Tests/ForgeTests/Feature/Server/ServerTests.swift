@@ -116,7 +116,7 @@ struct ServerTests {
     private func makeServer() throws -> Server {
         let home = try temporary.make()
 
-        return Server(
+        return try Server(
             config: ForgeConfig(
                 stateDirectory: home.appendingPathComponent("state"),
                 logJSONL: home.appendingPathComponent("forge.log.jsonl"),
@@ -125,7 +125,7 @@ struct ServerTests {
             configReport: ConfigReport(tomlPath: nil, entries: []),
             instanceHome: home,
             instance: "test",
-            vocabulary: try ForgeVocabulary.shipped.get()
+            vocabulary: ForgeVocabulary.shipped.get()
         )
     }
 }

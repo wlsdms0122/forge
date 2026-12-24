@@ -7,23 +7,24 @@
 
 import Foundation
 
+/// The configuration the daemon has in force.
 actor ConfigSnapshot {
     // MARK: - Property
-    private var report: ConfigReport
-    
+    private(set) var report: ConfigReport
+    private(set) var invoke: InvokeConfiguration
+
     // MARK: - Initializer
-    init(_ report: ConfigReport) {
+    init(_ report: ConfigReport, invoke: InvokeConfiguration) {
         self.report = report
+        self.invoke = invoke
     }
-    
+
     // MARK: - Public
-    func current() -> ConfigReport { report }
-    
     func updateServices(from new: ConfigReport) {
         let kept = report.entries.filter { entry in !entry.key.hasPrefix("service.") }
         let fresh = new.entries.filter { entry in entry.key.hasPrefix("service.") }
         report = ConfigReport(tomlPath: new.tomlPath ?? report.tomlPath, entries: kept + fresh)
     }
-    
+
     // MARK: - Private
 }
