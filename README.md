@@ -77,7 +77,7 @@ touched.
 ### Verbs
 
 The verbs a workflow reaches the world with (`shell`, `invoke`, `agent`, `compact`,
-`dispatch`, `resource`, `locate`, `extract`, `run`, `origin`) are the
+`dispatch`, `send`, `resource`, `locate`, `extract`, `run`, `origin`) are the
 procedures of Forge's library, a document written in the same notation that
 the daemon carries. A workflow writes `uses: [Forge]` to use them. A verb is
 written by its short name and its arguments by name; one left out takes the
@@ -203,10 +203,10 @@ and lifetime.
 Warp is the language: statements, scopes, expressions, types, failures and
 control flow, with no I/O. Forge is a host of it: it lends a run the native
 verbs that touch the world (processes, agent sessions, resources, child
-runs) and writes its grammar over them as a library in the language's own
-notation, where the verbs' names, parameter names, defaults and closure
-types are decided. When a capability is missing, the question is never how
-to extend the grammar; it is which side owns the word.
+runs, registered services) and writes its grammar over them as a library in
+the language's own notation, where the verbs' names, parameter names,
+defaults and closure types are decided. When a capability is missing, the
+question is never how to extend the grammar; it is which side owns the word.
 
 ## A complete example
 

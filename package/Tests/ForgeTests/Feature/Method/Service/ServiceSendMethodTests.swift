@@ -59,6 +59,6 @@ struct ServiceSendMethodTests {
     }
 
     private func method() -> ServiceSendMethod {
-        ServiceSendMethod(serviceBus: bus, workRegistry: WorkRegistry())
+        ServiceSendMethod(messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry()))
     }
 }

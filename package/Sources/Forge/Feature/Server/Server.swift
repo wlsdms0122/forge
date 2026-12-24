@@ -101,6 +101,7 @@ package actor Server {
         let bus = WorkflowEventBus()
         let serviceBus = ServiceBus()
         let workRegistryLocal = WorkRegistry()
+        let messenger = ServiceMessenger(serviceBus: serviceBus, workRegistry: workRegistryLocal)
         let tokenAuthorityLocal = TokenAuthority()
         self.tokenAuthority = tokenAuthorityLocal
         
@@ -125,7 +126,8 @@ package actor Server {
                     limits: config.session,
                     summaryCompaction: summaryCompaction
                 ),
-                resources: ResourceReader(workingDirectory: workingDirectory)
+                resources: ResourceReader(workingDirectory: workingDirectory),
+                services: messenger
             )
         )
         let scheduler = WorkflowScheduler(
@@ -196,7 +198,7 @@ package actor Server {
         let service = ServiceNamespace(
             supervisor: supervisorLocal,
             serviceBus: serviceBus,
-            workRegistry: workRegistryLocal,
+            messenger: messenger,
             configPath: configPath,
             instanceHome: instanceHome,
             configSnapshot: configSnapshot

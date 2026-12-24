@@ -16,7 +16,7 @@ struct ServiceNamespace: Sendable {
     init(
         supervisor: ServiceSupervisor,
         serviceBus: ServiceBus,
-        workRegistry: WorkRegistry,
+        messenger: ServiceMessenger,
         configPath: String?,
         instanceHome: URL,
         configSnapshot: ConfigSnapshot
@@ -31,7 +31,7 @@ struct ServiceNamespace: Sendable {
             instanceHome: instanceHome,
             configSnapshot: configSnapshot
         )
-        let send = ServiceSendMethod(serviceBus: serviceBus, workRegistry: workRegistry)
+        let send = ServiceSendMethod(messenger: messenger)
         let ack = ServiceAckMethod(serviceBus: serviceBus)
         let list = ServiceListMethod(serviceBus: serviceBus)
         let register = ServiceRegisterMethod(serviceBus: serviceBus)

@@ -25,7 +25,7 @@ struct ConnectionHandlerTests {
         let service = StubService()
         _ = await bus.register(service: "svc", schema: nil, sink: service)
         let authority = TokenAuthority()
-        let send = ServiceSendMethod(serviceBus: bus, workRegistry: WorkRegistry())
+        let send = ServiceSendMethod(messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry()))
         let sut = ConnectionHandler(
             connection: Connection(fd: descriptors[0]),
             router: RPCRouter(

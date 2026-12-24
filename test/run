@@ -385,6 +385,20 @@ def main():
                                 "message_id": asked.get("message_id")},
                   "a caller that goes away has its message cancelled", json.dumps([asked, cancelled]))
 
+            # A send step hands its payload to the service and returns its answer.
+            stepped = subprocess.Popen(
+                [harness.executable, "workflow", "dispatch", "send.yaml", "--inputs", '{"text":"step"}'],
+                env=harness.environment(),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            frame = next_frame(echo)
+            if frame:
+                answer(result={"echo": "answered " + frame["payload"]["text"]})(frame)
+            output = stepped.communicate(timeout=20)[0]
+            check("answered step" in output, "a send step returns the service's answer", output)
+
             # The service exits as its stdin ends.
             _, output, code = send_to_echo(lambda frame: echo.stdin.close())
             check(code == 5 and "'e2e-echo'" in output,

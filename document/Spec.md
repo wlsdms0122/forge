@@ -437,6 +437,36 @@ The value reads as `Any`, so a parent reads a part of it through a cast. A child
 catch may take. A child the policy refuses, or one that faults or is
 cancelled, fails the parent past any catch.
 
+### `Forge.send`
+
+`send(service: String, payload: Dictionary<String, Any>, timeout: Double?) -> Any`,
+failing `service_failed`, `service_unavailable`, `timeout`. `payload` defaults
+to an empty dictionary.
+
+Hands `payload` to the registered service of that name and returns the object
+the service answers, as it is. Forge carries the two and reads neither: what a
+service takes and gives is its own. The work is the service's, so the step
+holds no step slot while it waits, as `dispatch` holds none for its child.
+The envelope the service reads names this run, as it does for a
+`service.send` (see [API.md](API.md)).
+
+- A service that answers with an error fails the step with `service_failed`,
+  whose message is the service's. So does one that answers with what is not an
+  object, and the message says so.
+- Where no service of that name is registered, or the one that held the
+  payload is gone before it answers, the step fails with
+  `service_unavailable`. Forge does not send the payload again.
+- No answer within `timeout` seconds fails the step with `timeout`, whose
+  details are `seconds`. Left out, the step waits as long as the run does.
+
+A step that ends without the service's answer, its run cancelled or its
+`timeout` over, has the daemon tell the service that no one waits for it.
+
+```yaml
+- let: posted
+  value: { call: { procedure: send, arguments: { service: slack, payload: { dictionary: { text: { ref: reply } } } } } }
+```
+
 ### `Forge.resource`
 
 `resource(content: String, inputs: Dictionary<String, Any>) -> String`.

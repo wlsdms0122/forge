@@ -262,7 +262,8 @@ struct EffectActionTests {
                     capabilities: CapabilitySet(
                         shell: shell ?? MockShell(recorder: recorder),
                         agent: MockAgent(recorder: recorder, reply: agentReply, exitCode: agentExit),
-                        resources: MockResources(files: files)
+                        resources: MockResources(files: files),
+                        services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
                     ),
                     dispatcher: MockDispatcher(recorder: recorder, result: dispatchResult),
                     pool: WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max),

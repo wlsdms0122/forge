@@ -99,10 +99,11 @@ struct ServiceRegisterMethodTests {
     // MARK: - Private
     private func makeRouter(_ authority: TokenAuthority) throws -> RPCRouter {
         let home = try temporary.make()
+        let bus = ServiceBus()
         let service = ServiceNamespace(
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
-            serviceBus: ServiceBus(),
-            workRegistry: WorkRegistry(),
+            serviceBus: bus,
+            messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry()),
             configPath: nil,
             instanceHome: home,
             configSnapshot: ConfigSnapshot(ConfigReport(tomlPath: nil, entries: []))
