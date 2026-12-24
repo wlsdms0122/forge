@@ -308,6 +308,10 @@ def main():
             with open(echo_log) as handle:
                 told = handle.read()
             check("ack refused" in told, "the service is told its ack was refused", told)
+            # The service exits as its stdin ends.
+            _, output, code = send_to_echo(lambda frame: echo.stdin.close())
+            check(code == 5 and "'e2e-echo'" in output,
+                  "a send whose service leaves without answering says so", output)
         finally:
             echo.stdin.close()
             echo.wait(timeout=10)

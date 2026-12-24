@@ -7,7 +7,8 @@
 
 import Foundation
 
-// A message a service answered with an error; the message is the service's.
+// A message a service gave no result for: it answered with an error, whose
+// message this is, or with what is not an object.
 struct ServiceFailed: ForgeError {
     // MARK: - Property
     let message: String

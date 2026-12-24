@@ -78,6 +78,69 @@ struct ServiceBusTests {
         // Then
         #expect(current == nil, "A normal unregister should remove it")
     }
-    
+
+    @Test(
+        "A message fails with ServiceUnavailable as the service that held it leaves or is replaced",
+        arguments: [false, true]
+    )
+    func pendingMessageFailsAsItsServiceLeaves(isReplaced: Bool) async throws {
+        // Given
+        let bus = ServiceBus()
+        let service = StubService()
+        let successor = StubService()
+        let handle = await bus.register(service: "svc", schema: nil, sink: service)
+        let sent = Self.send(to: handle)
+        _ = try await service.messageID()
+
+        // When
+        if isReplaced {
+            _ = await bus.register(service: "svc", schema: nil, sink: successor)
+        } else {
+            await bus.unregister(service: "svc", handle: handle)
+        }
+
+        // Then
+        let error = await #expect(throws: ServiceUnavailable.self) { try await sent.value }
+        #expect(error?.message.contains("'svc'") == true)
+        #expect(successor.frames == [], "the message is not sent again")
+    }
+
+    @Test("A message sent to a registration that is over fails at once", arguments: [false, true])
+    func messageToAnEndedRegistrationFails(isReplaced: Bool) async throws {
+        // Given
+        let bus = ServiceBus()
+        let service = StubService()
+        let handle = await bus.register(service: "svc", schema: nil, sink: service)
+
+        if isReplaced {
+            _ = await bus.register(service: "svc", schema: nil, sink: NoopSink())
+        } else {
+            await bus.unregister(service: "svc", handle: handle)
+        }
+
+        // When
+        let sent = Self.send(to: handle)
+
+        // Then
+        await #expect(throws: ServiceUnavailable.self) { try await sent.value }
+        #expect(service.frames == [])
+    }
+
     // MARK: - Private
+    // A send that is cancelled where nothing else ends it.
+    private static func send(to handle: ServiceHandle) -> Task<JSONValue, any Error> {
+        let send = Task {
+            try await handle.send(
+                envelope: MessageEnvelope(runID: "w", origin: .manual, rootID: nil, nodeID: nil, correlator: nil),
+                payload: [:]
+            )
+        }
+
+        Task {
+            try? await Task.sleep(for: .seconds(10))
+            send.cancel()
+        }
+
+        return send
+    }
 }

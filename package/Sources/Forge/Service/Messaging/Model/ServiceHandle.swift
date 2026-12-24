@@ -15,7 +15,12 @@ actor ServiceHandle {
     private let sink: any EventSink
     
     private var pending: [String: CheckedContinuation<JSONValue, any Error>] = [:]
-    
+    private var isClosed = false
+
+    private var left: ServiceUnavailable {
+        ServiceUnavailable("service '\(service)' left without answering")
+    }
+
     // MARK: - Initializer
     init(service: String, schema: JSONValue?, sink: any EventSink) {
         self.service = service
@@ -29,6 +34,8 @@ actor ServiceHandle {
         payload: JSONValue,
         isAsync: Bool = false
     ) async throws -> JSONValue {
+        guard !isClosed else { throw left }
+
         let messageID = "m-\(UUID().uuidString.prefix(12))"
         
         var envelopeObject: [String: JSONValue] = [
@@ -88,12 +95,18 @@ actor ServiceHandle {
         continuation.resume(throwing: ServiceFailed(message))
     }
     
-    func cancelAll() {
+    // Ends the registration: nothing it still owes an answer waits on, nothing
+    // is sent to it again, and the service behind it is told.
+    func close() async {
+        isClosed = true
+
         for (_, continuation) in pending {
-            continuation.resume(throwing: CancellationError())
+            continuation.resume(throwing: left)
         }
-        
+
         pending.removeAll()
+
+        await sink.close()
     }
     
     // MARK: - Private

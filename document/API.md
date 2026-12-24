@@ -477,6 +477,7 @@ principals (`system:*`, `admin:*`) may register any name.
 It connects and registers once. Any failure (connect refused, register
 rejected, connection lost) exits **1**; the parent treats that as fatal and
 exits, and the supervisor respawns the whole service with a fresh token.
+The last to register a name has it, and the one that had it loses its connection.
 Exits 0 on stdin EOF.
 
 #### `forge service send`
@@ -1085,7 +1086,10 @@ Send a payload to a registered external service.
 
 **params** `{"token","service","payload","async":bool?}`.
 
-**result**: `async=false` gives the service's ack result (service-defined).
+**result**: `async=false` gives the service's ack result (service-defined), and
+fails with `ServiceFailed` where the service answers with an error, and with
+`ServiceUnavailable` where none of the name is registered or it leaves without
+answering.
 `async=true`: `{"service","message_id","status":"dispatched"}`.
 
 ### `service.list`
@@ -1115,7 +1119,9 @@ client → daemon : {"method":"service.ack","params":{...}}                     
 
 The `envelope` carries forge's server-side coordinates:
 `{run_id, origin, root_id?, id?, correlator?}`. The `payload` is
-caller-sent and opaque to forge. Closing the connection unregisters the service.
+caller-sent and opaque to forge. Closing the connection unregisters the service,
+and a call that waits for its answer fails with `ServiceUnavailable`. The last to
+register a name has it: the daemon closes the connection that had it.
 
 ### `service.ack`
 
@@ -1286,7 +1292,8 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |
 | `AgentSessionMissing` | an `agent` step ran outside an `invoke`, where no agent session is open; fix the workflow |
 | `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file |
-| `ServiceFailed` | the service handling a `service.send` answered with an error; the message is the service's |
+| `ServiceFailed` | the service handling a `service.send` answered with an error, whose message this is, or with what is not an object |
+| `ServiceUnavailable` | no service of the name a `service.send` gives is registered, or the one that held the message is gone before it answered |
 | `TokenRejected` | token failed verification; re-issue it and retry once |
 | `UnknownMethod` | the daemon does not know the method name |
 | `PolicyDenied` | the principal may not dispatch/control that workflow (policy/*.yaml); a retry meets the same refusal |
