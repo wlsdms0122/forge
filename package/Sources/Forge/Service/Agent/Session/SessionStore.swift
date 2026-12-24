@@ -91,10 +91,18 @@ actor SessionStore {
         
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
         
+        let data: Data
+
         do {
-            return try JSONDecoder().decode(SessionRecord.self, from: Data(contentsOf: file))
+            data = try Data(contentsOf: file)
         } catch {
             throw SessionStoreError.unreadable(name.rawValue, reason: "\(error)")
+        }
+
+        do {
+            return try JSONDecoder().decode(SessionRecord.self, from: data)
+        } catch {
+            throw SessionStoreError.unrecognized(name.rawValue, reason: "\(error)")
         }
     }
     

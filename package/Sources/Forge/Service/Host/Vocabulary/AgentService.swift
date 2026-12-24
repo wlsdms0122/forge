@@ -186,10 +186,10 @@ struct AgentService: AgentServing {
         )
     }
 
-    // The session a name stands for: the kept one where there is a record, a
-    // new one from this invoke's settings where there is none.
+    // The session a name stands for: the kept one where there is a record of
+    // this version, a new one from this invoke's settings where there is none.
     private func enter(name: SessionName, settings: AgentSessionSettings) async throws -> AgentSession {
-        guard let record = try await sessions.record(name) else {
+        guard let record = try await keptRecord(of: name) else {
             let session = try open(settings)
             let now = ISO8601.string(Date())
 
@@ -240,6 +240,23 @@ struct AgentService: AgentServing {
             due: record.due,
             summary: record.summary
         )
+    }
+
+    // The record kept under the name. One this version does not know does not
+    // say what its session is let do, so no session is taken up from it.
+    private func keptRecord(of name: SessionName) async throws -> SessionRecord? {
+        do {
+            return try await sessions.record(name)
+        } catch let SessionStoreError.unrecognized(_, reason) {
+            await Log.shared.append(
+                "session.unrecognized",
+                LogPayload(["session": name.rawValue, "reason": reason]),
+                level: .warn,
+                category: Self.category
+            )
+
+            return nil
+        }
     }
 
     private func turn(

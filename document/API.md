@@ -1074,6 +1074,9 @@ while no one does (`{"kind":"invoke","run_id"?}` for an `invoke`, `{"kind":"hold
 for a `session.hold`), and `waiting` how many wait behind it.
 
 A record that does not read is left out of the list; `session.show` says why.
+One whose file reads and holds no record of this version, a record without
+`permission` among them, is replaced once a turn finishes in the new
+conversation its name starts (see [Spec.md](./Spec.md), `Forge.invoke`).
 
 ### `session.show`
 
