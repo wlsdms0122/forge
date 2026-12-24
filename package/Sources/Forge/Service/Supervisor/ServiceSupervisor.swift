@@ -260,7 +260,7 @@ actor ServiceSupervisor {
             instance.startedAt = Date()
             instance.state = .running
             
-            writePidFile(name: name, pid: process.processIdentifier, command: spec.command)
+            writePidFile(name: name, pid: process.processIdentifier)
             
             await Log.shared.append(
                 "service.spawn",
@@ -406,12 +406,15 @@ actor ServiceSupervisor {
         directory.appendingPathComponent("\(name).pid")
     }
     
-    private func writePidFile(name: String, pid: Int32, command: [String]) {
+    // A pid is handed out again once its process is gone, so the record tells
+    // its process by when it started too. One already gone leaves none.
+    private func writePidFile(name: String, pid: Int32) {
+        guard let startedAt = Subprocess.startTime(of: pid) else { return }
+
         let info: [String: Any] = [
             "service":    name,
             "pid":        Int(pid),
-            "command":    command,
-            "started_at": ISO8601DateFormatter().string(from: Date()),
+            "started_at": ISO8601.string(startedAt),
         ]
         
         if let data = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]) {
@@ -451,9 +454,10 @@ actor ServiceSupervisor {
                 continue
             }
             
-            let expected = object["command"] as? [String] ?? []
-            
-            guard pidMatchesCommand(pid, expected: expected) else {
+            guard
+                let startedAt = object["started_at"] as? String,
+                Subprocess.startTime(of: pid).map(ISO8601.string) == startedAt
+            else {
                 try? fileManager.removeItem(at: url)
                 
                 await Log.shared.append(
@@ -501,51 +505,6 @@ actor ServiceSupervisor {
                 category: "service"
             )
         }
-    }
-    
-    private func pidMatchesCommand(_ pid: Int32, expected: [String]) -> Bool {
-        guard let head = expected.first else { return true }
-        guard let line = processCommandLine(pid) else { return true }
-        
-        let headNeedle = head.contains("/")
-            ? head
-            : URL(fileURLWithPath: head).lastPathComponent
-        
-        if line.contains(headNeedle) { return true }
-        
-        if head.contains("/") {
-            let resolved = URL(fileURLWithPath: head).resolvingSymlinksInPath().path
-            
-            if resolved != head, line.contains(resolved) { return true }
-        }
-        
-        let tail = expected.dropFirst().joined(separator: " ")
-        
-        if tail.count >= 4, line.contains(tail) { return true }
-        
-        return false
-    }
-    
-    private func processCommandLine(_ pid: Int32) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-o", "command=", "-p", String(pid)]
-        
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
-        
-        process.waitUntilExit()
-        
-        guard let data = try? pipe.fileHandleForReading.readToEnd() else { return nil }
-        
-        return String(data: data, encoding: .utf8)
     }
     
     private func instance(_ name: String) -> Instance {

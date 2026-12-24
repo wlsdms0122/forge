@@ -206,27 +206,24 @@ final class ServiceSupervisorTests {
     @Test("The boot scan reaps leftover orphan processes")
     func bootReapsStaleOrphan() async throws {
         // Given
-        let orphan = Process()
-        orphan.executableURL = URL(fileURLWithPath: "/bin/sh")
-        orphan.arguments = ["-c", "sleep 60"]
-        try orphan.run()
-        let pidFile = temporaryDirectory.appendingPathComponent("ghost.pid")
-        let info = ["svc": "ghost", "pid": Int(orphan.processIdentifier)] as [String: Any]
-        try JSONSerialization.data(withJSONObject: info).write(to: pidFile)
-        let supervisor = makeSupervisor([])
+        // The record a daemon leaves as it dies, met by the one after it.
+        let left = makeSupervisor([longRunning("ghost", autoSpawn: false)])
+        let orphan = try #require(try await left.run("ghost").pid)
+        let directory = temporaryDirectory.appendingPathComponent("next")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let pidFile = directory.appendingPathComponent("ghost.pid")
+        try FileManager.default.copyItem(at: temporaryDirectory.appendingPathComponent("ghost.pid"), to: pidFile)
+        let supervisor = ServiceSupervisor(services: [], directory: directory, tokenAuthority: TokenAuthority())
 
         // When
         await supervisor.boot()
 
         // Then
         #expect(!FileManager.default.fileExists(atPath: pidFile.path), "stale pid file must be removed")
-        let deadline = Date().addingTimeInterval(2)
-        while orphan.isRunning, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        #expect(!orphan.isRunning, "orphan must be reaped on boot")
+        #expect(kill(orphan, 0) != 0, "orphan must be reaped on boot")
+        await left.stopAll()
     }
-    
+
     @Test("If the pid was reused, someone else's process is not touched")
     func bootSkipsPidReusedByAnotherProcess() async throws {
         // Given
@@ -237,9 +234,9 @@ final class ServiceSupervisorTests {
         defer { bystander.terminate() }
         let pidFile = temporaryDirectory.appendingPathComponent("ghost.pid")
         let info: [String: Any] = [
-            "svc": "ghost",
+            "service": "ghost",
             "pid": Int(bystander.processIdentifier),
-            "command": ["/nonexistent/other-binary", "--flag-not-in-argv"],
+            "started_at": "2026-01-01T00:00:00Z",
         ]
         try JSONSerialization.data(withJSONObject: info).write(to: pidFile)
         let supervisor = makeSupervisor([])
@@ -248,10 +245,10 @@ final class ServiceSupervisorTests {
         await supervisor.boot()
 
         // Then
-        #expect(bystander.isRunning, "mismatched process must NOT be killed")
+        #expect(bystander.isRunning, "a process started later than the service must NOT be killed")
         #expect(!FileManager.default.fileExists(atPath: pidFile.path), "stale record must still be removed")
     }
-    
+
     // MARK: - reload
     @Test("A service a later reload declares again runs under control, though the reload that dropped it is not over")
     func overlappingReloadKeepsTheServiceDeclaredAgain() async throws {
