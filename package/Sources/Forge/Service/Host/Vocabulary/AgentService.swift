@@ -18,20 +18,13 @@ struct AgentService: AgentServing {
     
     let executor: AgentExecutor
     let sessions: SessionStore
-    let limits: ForgeConfig.SessionConfig
-    let summaryCompaction: SummaryCompaction
-    
+    let configuration: ConfigSnapshot
+
     // MARK: - Initializer
-    init(
-        executor: AgentExecutor,
-        sessions: SessionStore,
-        limits: ForgeConfig.SessionConfig = ForgeConfig.SessionConfig(),
-        summaryCompaction: SummaryCompaction = SummaryCompaction()
-    ) {
+    init(executor: AgentExecutor, sessions: SessionStore, configuration: ConfigSnapshot) {
         self.executor = executor
         self.sessions = sessions
-        self.limits = limits
-        self.summaryCompaction = summaryCompaction
+        self.configuration = configuration
     }
     
     // MARK: - Public
@@ -50,7 +43,9 @@ struct AgentService: AgentServing {
         
         // A session without a name ends with this invoke, and no other invoke can ask for it.
         guard case let .named(name) = settings.session else {
-            return try await bind(try open(settings), lifecycle: lifecycle, body: body)
+            let session = try open(settings, with: await configuration.invoke)
+
+            return try await bind(session, lifecycle: lifecycle, body: body)
         }
         
         // An invoke around this one already holds the name, so waiting for it
@@ -69,7 +64,8 @@ struct AgentService: AgentServing {
         try await sessions.acquire(name, as: .invoke(runID: WorkflowExecutionState.context?.runID))
         
         do {
-            let session = try await enter(name: name, settings: settings)
+            // Read once the wait is over, so a reload during it is in force here.
+            let session = try await enter(name: name, settings: settings, with: await configuration.invoke)
             let value = try await bind(session, lifecycle: lifecycle, body: body)
             
             await sessions.release(name)
@@ -163,13 +159,16 @@ struct AgentService: AgentServing {
     }
     
     /// A session that ends with its invoke, on the backend the settings name.
-    private func open(_ settings: AgentSessionSettings) throws -> AgentSession {
+    private func open(
+        _ settings: AgentSessionSettings,
+        with configuration: InvokeConfiguration
+    ) throws -> AgentSession {
         let agent = try Self.agent(model: settings.model, permission: settings.permission, settings: settings)
-        let backend = try executor.backends.resolve(provider: agent.provider)
-        
+        let backend = try configuration.backends.resolve(provider: agent.provider)
+
         guard settings.compactMode != .provider || backend is any CompactingBackend else {
             throw AgentValidationError(
-                "invoke: compact_mode is provider, and \(try executor.backends.name(provider: agent.provider))"
+                "invoke: compact_mode is provider, and \(try configuration.backends.name(provider: agent.provider))"
                     + " has no compaction of its own"
             )
         }
@@ -181,6 +180,7 @@ struct AgentService: AgentServing {
             backend: backend,
             compaction: settings.compact,
             compactionMode: settings.compactMode,
+            compactionSettings: configuration.compaction,
             handle: backend.openSession(),
             keeping: .none
         )
@@ -188,14 +188,18 @@ struct AgentService: AgentServing {
     
     /// The session a name stands for: the kept one where there is a record of
     /// this version, a new one from this invoke's settings where there is none.
-    private func enter(name: SessionName, settings: AgentSessionSettings) async throws -> AgentSession {
+    private func enter(
+        name: SessionName,
+        settings: AgentSessionSettings,
+        with configuration: InvokeConfiguration
+    ) async throws -> AgentSession {
         guard let record = try await keptRecord(of: name) else {
-            let session = try open(settings)
+            let session = try open(settings, with: configuration)
             let now = ISO8601.string(Date())
             
             session.keeping = .record(
                 SessionRecord(
-                    provider: try executor.backends.name(provider: session.agent.provider),
+                    provider: try configuration.backends.name(provider: session.agent.provider),
                     handle: try session.backend.record(of: session.handle),
                     model: settings.model,
                     permission: settings.permission,
@@ -214,7 +218,7 @@ struct AgentService: AgentServing {
         
         // A session made without a model still runs on the backend its record
         // names, whatever is registered by now.
-        let backend = try executor.backends.resolve(provider: record.provider)
+        let backend = try configuration.backends.resolve(provider: record.provider)
         let agent = try Self.agent(
             model: record.model ?? record.provider,
             permission: record.permission,
@@ -233,6 +237,7 @@ struct AgentService: AgentServing {
             backend: backend,
             compaction: record.compact,
             compactionMode: record.compactMode,
+            compactionSettings: configuration.compaction,
             handle: opensAnew ? backend.openSession() : try backend.session(from: record.handle),
             keeping: .record(record, name: name, isConfirmed: opensAnew),
             contextTokens: record.contextTokens,
@@ -267,11 +272,12 @@ struct AgentService: AgentServing {
         let invocation = AgentInvocation(
             id: UUID().uuidString,
             agent: session.agent,
-            prompt: session.summary.map { summary in summaryCompaction.opening(prompt, after: summary) } ?? prompt,
+            prompt: session.summary
+                .map { summary in session.compactionSettings.summary.opening(prompt, after: summary) } ?? prompt,
             session: session.handle,
             toolCalls: toolCalls
         )
-        let result = try await logged(in: session) { try await executor.run(invocation) }
+        let result = try await logged(in: session) { try await executor.run(invocation, on: session.backend) }
         
         // The conversation that took the prompt took the summary with it.
         session.summary = nil
@@ -567,18 +573,20 @@ struct AgentService: AgentServing {
         _ session: AgentSession,
         toolCalls: (any ToolCallObserving)?
     ) async throws -> AgentInvocationResult {
+        let compaction = session.compactionSettings.summary
         let result = try await executor.run(
             AgentInvocation(
                 id: UUID().uuidString,
                 agent: session.agent,
-                prompt: summaryCompaction.request,
+                prompt: compaction.request,
                 session: session.handle,
                 isSummaryRequest: true,
                 toolCalls: toolCalls
-            )
+            ),
+            on: session.backend
         )
-        
-        session.summary = try summaryCompaction.summary(in: result.text)
+
+        session.summary = try compaction.summary(in: result.text)
         session.handle = session.backend.openSession()
         
         return AgentInvocationResult(
@@ -619,7 +627,7 @@ struct AgentService: AgentServing {
         
         switch session.compaction {
         case .automatic:
-            limit = limits.contextLimit
+            limit = session.compactionSettings.contextLimit
         
         case .none:
             return nil
@@ -631,7 +639,7 @@ struct AgentService: AgentServing {
         if let limit, size > limit { return .limit }
         
         guard
-            let floor = limits.coldCompactFloor,
+            let floor = session.compactionSettings.coldCompactFloor,
             size > floor,
             let lifetime = session.backend.cacheLifetime,
             let usedAt = session.usedAt,

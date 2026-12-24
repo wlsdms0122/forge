@@ -22,7 +22,7 @@ struct DaemonStatusMethod: Sendable {
     // MARK: - Initializer
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        var config = await configSnapshot.current().fields
+        var config = await configSnapshot.report.fields
         
         if var values = config["values"]?.arrayValue {
             values.append(["key": "socket", "value": .string(socketPath), "source": "instance"])

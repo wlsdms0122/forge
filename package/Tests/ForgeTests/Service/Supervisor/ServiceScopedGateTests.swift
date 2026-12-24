@@ -45,11 +45,11 @@ struct ServiceScopedGateTests {
     func globalRejectsServiceToken() throws {
         let error = try #require(throws: (any Error).self) {
             try ServiceAuthorization.requireGlobal(
-                claims: TokenClaims(principal: "service:jira"), method: "service.reload")
+                claims: TokenClaims(principal: "service:jira"), method: "daemon.reload")
         }
-        
-        #expect(String(describing: error).contains("global service control"), "\(error)")
-        try ServiceAuthorization.requireGlobal(claims: TokenClaims(principal: "system:admin"), method: "service.reload")
+
+        #expect(String(describing: error).contains("its own service alone"), "\(error)")
+        try ServiceAuthorization.requireGlobal(claims: TokenClaims(principal: "system:admin"), method: "daemon.reload")
     }
     
     // MARK: register — cross-service hijack blocked at the method
@@ -171,29 +171,6 @@ struct ServiceScopedGateTests {
         #expect(result["ok"]?.boolValue == true)
     }
     
-    // MARK: global control — reload is *narrower* than named control (review finding: the
-    @Test("Reload is not open to service tokens")
-    func reloadRejectsServiceToken() async throws {
-        // Given
-        let authority = TokenAuthority()
-        let sup = ServiceSupervisor(services: [], directory: FileManager.default.temporaryDirectory,
-            tokenAuthority: authority)
-        let method = ServiceReloadMethod(supervisor: sup,
-            configPath: nil,
-            instanceHome: FileManager.default.temporaryDirectory,
-            configSnapshot: ConfigSnapshot(ConfigReport(tomlPath: nil, entries: [])))
-        let jira = authority.mint(TokenClaims(principal: "service:jira"))
-        do {
-            _ = try await method.handle(RPCRequest(
-                    id: "g", method: "service.reload", params: ["token": .string(jira)]), claims: try #require(authority.verify(jira)))
-
-        // Then
-            Issue.record("global reload with a service token must be rejected")
-        } catch {
-            #expect(String(describing: error).contains("global service control"), "should be a global-gate denial: \(error)")
-        }
-    }
-    
     @Test("Denial wording comes from a single owner across all gates — it does not vary per gate")
     func policyDenialMessageIsUniformAcrossServiceGates() async throws {
         // Given
@@ -209,7 +186,7 @@ struct ServiceScopedGateTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
+                agent: AgentService(backend: StubBackend("noop")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))

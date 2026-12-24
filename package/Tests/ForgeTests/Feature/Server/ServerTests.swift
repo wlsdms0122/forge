@@ -40,6 +40,7 @@ struct ServerTests {
         "token.issue": "token",
         "hook.call": "token",
         "daemon.status": "none",
+        "daemon.reload": "operator",
         "service.send": "token",
         "service.list": "token",
         "service.register": "operator",
@@ -47,8 +48,7 @@ struct ServerTests {
         "service.run": "operator",
         "service.shutdown": "operator",
         "service.restart": "operator",
-        "service.status": "token",
-        "service.reload": "operator"
+        "service.status": "token"
     ]
 
     private let temporary = TemporaryDirectory("server")
@@ -95,6 +95,31 @@ struct ServerTests {
         #expect(refusal?.message.contains("operator action") == true, "\(refusal?.message ?? "")")
     }
 
+    @Test("A reload over the router is what the daemon's status prints from then on")
+    func reloadIsSeenInStatus() async throws {
+        // Given
+        let sut = try makeServer()
+        let token = await sut.tokenAuthority.mint(TokenClaims(principal: "system:admin"))
+        let router = await sut.router
+
+        try "[session]\ncontext_limit = 7000\n".write(
+            to: await sut.instanceHome.appendingPathComponent("config.toml"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        // When
+        _ = try await router.dispatch(RPCRequest(id: "1", method: "daemon.reload", params: ["token": .string(token)]))
+
+        // Then
+        let status = try await router.dispatch(RPCRequest(id: "2", method: "daemon.status", params: [:]))
+        let limit = status["config"]?["values"]?.arrayValue?
+            .first { value in value["key"] == "session.context_limit" }
+
+        #expect(limit?["value"] == "7000")
+        #expect(limit?["source"] == "toml")
+    }
+
     // MARK: - Private
     private struct DiscardingSink: EventSink {
         func emit(_ frame: JSONValue) async {}
@@ -116,7 +141,7 @@ struct ServerTests {
     private func makeServer() throws -> Server {
         let home = try temporary.make()
 
-        return Server(
+        return try Server(
             config: ForgeConfig(
                 stateDirectory: home.appendingPathComponent("state"),
                 logJSONL: home.appendingPathComponent("forge.log.jsonl"),
@@ -125,7 +150,7 @@ struct ServerTests {
             configReport: ConfigReport(tomlPath: nil, entries: []),
             instanceHome: home,
             instance: "test",
-            vocabulary: try ForgeVocabulary.shipped.get()
+            vocabulary: ForgeVocabulary.shipped.get()
         )
     }
 }

@@ -16,21 +16,12 @@ struct ServiceNamespace: Sendable {
     init(
         supervisor: ServiceSupervisor,
         serviceBus: ServiceBus,
-        messenger: ServiceMessenger,
-        configPath: String?,
-        instanceHome: URL,
-        configSnapshot: ConfigSnapshot
+        messenger: ServiceMessenger
     ) {
         let run = ServiceRunMethod(supervisor: supervisor)
         let shutdown = ServiceShutdownMethod(supervisor: supervisor)
         let restart = ServiceRestartMethod(supervisor: supervisor)
         let status = ServiceStatusMethod(supervisor: supervisor, serviceBus: serviceBus)
-        let reload = ServiceReloadMethod(
-            supervisor: supervisor,
-            configPath: configPath,
-            instanceHome: instanceHome,
-            configSnapshot: configSnapshot
-        )
         let send = ServiceSendMethod(messenger: messenger)
         let ack = ServiceAckMethod(serviceBus: serviceBus)
         let list = ServiceListMethod(serviceBus: serviceBus)
@@ -48,9 +39,6 @@ struct ServiceNamespace: Sendable {
             }),
             RPCMethod("service.status", .unary(.token) { request, _ in
                 try await status.handle(request)
-            }),
-            RPCMethod("service.reload", .unary(.operator) { request, claims in
-                try await reload.handle(request, claims: claims)
             }),
             RPCMethod("service.send", .unary(.token) { request, claims in
                 try await send.handle(request, claims: claims)

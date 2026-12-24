@@ -26,6 +26,7 @@ final class AgentSession: @unchecked Sendable {
     let compaction: CompactionPolicy
     // Whose compaction shrinks the conversation.
     let compactionMode: CompactionMode
+    let compactionSettings: CompactionSettings
 
     var handle: any BackendSession
     var keeping: SessionKeeping
@@ -63,6 +64,7 @@ final class AgentSession: @unchecked Sendable {
         backend: any Backend,
         compaction: CompactionPolicy,
         compactionMode: CompactionMode,
+        compactionSettings: CompactionSettings,
         handle: any BackendSession,
         keeping: SessionKeeping,
         contextTokens: Int? = nil,
@@ -74,6 +76,7 @@ final class AgentSession: @unchecked Sendable {
         self.backend = backend
         self.compaction = compaction
         self.compactionMode = compactionMode
+        self.compactionSettings = compactionSettings
         self.handle = handle
         self.keeping = keeping
         self.contextTokens = contextTokens

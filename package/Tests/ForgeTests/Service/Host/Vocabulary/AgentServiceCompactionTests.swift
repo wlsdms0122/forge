@@ -514,10 +514,13 @@ struct AgentServiceCompactionTests {
         coldCompactFloor: Int? = nil
     ) -> AgentService {
         AgentService(
-            executor: AgentExecutor(backend: backend),
+            backend: backend,
             sessions: SessionStore(directory: directory),
-            limits: ForgeConfig.SessionConfig(contextLimit: contextLimit, coldCompactFloor: coldCompactFloor),
-            summaryCompaction: summaryCompaction
+            compaction: CompactionSettings(
+                contextLimit: contextLimit,
+                coldCompactFloor: coldCompactFloor,
+                summary: summaryCompaction
+            )
         )
     }
     

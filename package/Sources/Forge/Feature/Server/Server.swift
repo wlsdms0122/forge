@@ -45,28 +45,18 @@ package actor Server {
         instanceHome: URL,
         instance: String,
         configPath: String? = nil,
-        vocabulary: ForgeVocabulary,
-        summaryCompaction: SummaryCompaction = SummaryCompaction()
-    ) {
+        vocabulary: ForgeVocabulary
+    ) throws {
+        let hookRelay = BackendHookRelay()
+        let configSnapshot = ConfigSnapshot(configReport, invoke: try config.invokeConfiguration(hooks: hookRelay))
+
         self.config = config
-        self.configSnapshot = ConfigSnapshot(configReport)
+        self.configSnapshot = configSnapshot
         self.instanceHome = instanceHome
         self.socketPath = Instance.socket(in: instanceHome)
         self.instance = instance
         self.bootedAt = Date()
         
-        let hookRelay = BackendHookRelay()
-        var byProvider: [String: any Backend] = [:]
-        
-        for provider in config.providers {
-            byProvider[provider.name] = BackendFactory.make(
-                provider.backend,
-                permissions: config.permissions,
-                hooks: hookRelay
-            )
-        }
-        
-        let backends = BackendRegistry(byProvider)
         let jobDirectoryLocal = config.stateDirectory.appendingPathComponent("jobs")
         let jobStoreLocal = JobStore(directory: jobDirectoryLocal)
         
@@ -81,7 +71,6 @@ package actor Server {
         if config.interceptors.logging { errorInterceptors.append(logging) }
         
         let executor = AgentExecutor(
-            backends: backends,
             preInterceptors: preInterceptors,
             postInterceptors: postInterceptors,
             errorInterceptors: errorInterceptors
@@ -127,8 +116,7 @@ package actor Server {
                 agent: AgentService(
                     executor: executor,
                     sessions: sessionStore,
-                    limits: config.session,
-                    summaryCompaction: summaryCompaction
+                    configuration: configSnapshot
                 ),
                 resources: ResourceReader(workingDirectory: workingDirectory),
                 services: messenger
@@ -198,14 +186,20 @@ package actor Server {
         let resource = ResourceNamespace(workingDirectory: workingDirectory)
         let policy = PolicyNamespace(store: policyStoreLocal)
         let token = TokenNamespace(authority: tokenAuthorityLocal)
-        let daemon = DaemonNamespace(status: daemonStatusMethod)
+        let daemon = DaemonNamespace(
+            status: daemonStatusMethod,
+            reload: DaemonReloadMethod(
+                configPath: configPath,
+                instanceHome: instanceHome,
+                hooks: hookRelay,
+                configSnapshot: configSnapshot,
+                supervisor: supervisorLocal
+            )
+        )
         let service = ServiceNamespace(
             supervisor: supervisorLocal,
             serviceBus: serviceBus,
-            messenger: messenger,
-            configPath: configPath,
-            instanceHome: instanceHome,
-            configSnapshot: configSnapshot
+            messenger: messenger
         )
         let router = RPCRouter(
             methods: workflow.methods
@@ -325,14 +319,16 @@ package actor Server {
             configPath: absoluteConfigPath,
             instanceHome: home
         )
-        let server = Server(
+
+        for table in configuration.skipped { FileHandle.standardError.write(Data(table.warning.utf8)) }
+
+        let server = try Server(
             config: configuration,
             configReport: report,
             instanceHome: home,
             instance: Instance.name(instance),
             configPath: absoluteConfigPath,
-            vocabulary: try ForgeVocabulary(),
-            summaryCompaction: try configuration.session.summaryCompaction()
+            vocabulary: ForgeVocabulary()
         )
         
         // A signal that comes during the boot stops the daemon once it is up.

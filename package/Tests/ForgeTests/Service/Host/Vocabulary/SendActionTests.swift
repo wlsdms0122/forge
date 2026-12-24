@@ -366,7 +366,7 @@ struct SendActionTests {
             tokenAuthority: TokenAuthority(),
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: ToolCallingBackend())),
+                agent: AgentService(backend: ToolCallingBackend()),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: messenger
             )

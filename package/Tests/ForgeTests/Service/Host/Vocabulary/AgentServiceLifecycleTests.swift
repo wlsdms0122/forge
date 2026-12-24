@@ -670,9 +670,9 @@ struct AgentServiceLifecycleTests {
         contextLimit: Int? = nil
     ) -> AgentService {
         AgentService(
-            executor: AgentExecutor(backend: backend),
+            backend: backend,
             sessions: SessionStore(directory: directory),
-            limits: ForgeConfig.SessionConfig(contextLimit: contextLimit)
+            compaction: CompactionSettings(contextLimit: contextLimit)
         )
     }
     

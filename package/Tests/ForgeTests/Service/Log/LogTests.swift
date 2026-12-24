@@ -108,7 +108,6 @@ struct LogTests {
         // Given
         let logging = LoggingInterceptor()
         let executor = AgentExecutor(
-            backends: BackendRegistry(["local": OfflineBackend()]),
             preInterceptors: [logging],
             errorInterceptors: [logging])
         let invocation = AgentInvocation(
@@ -119,7 +118,7 @@ struct LogTests {
         // When
         let records = try await LogSinkCapture.capture("log-translated-failure") { capture in
             do {
-                _ = try await executor.run(invocation)
+                _ = try await executor.run(invocation, on: OfflineBackend())
                 Issue.record("backend failure should propagate")
             } catch is BackendUnavailable {}
 

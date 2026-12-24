@@ -211,7 +211,7 @@ struct DispatchStreamTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
+                agent: AgentService(backend: StubBackend("noop")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
@@ -284,7 +284,7 @@ struct DispatchStreamTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("stub"))),
+                agent: AgentService(backend: StubBackend("stub")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
@@ -329,7 +329,7 @@ struct DispatchStreamTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
+                agent: AgentService(backend: StubBackend("noop")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
