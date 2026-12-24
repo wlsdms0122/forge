@@ -50,11 +50,15 @@ enum AgentToolReference {
                     throw AgentValidationError("tool `mcp` takes a pattern string")
                 }
                 
-                guard !pattern.isEmpty else {
-                    throw AgentValidationError("an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got ''")
+                let parts = pattern.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+                
+                guard !parts.contains("") else {
+                    throw AgentValidationError(
+                        "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got '\(pattern)'"
+                    )
                 }
                 
-                guard pattern == "*" || pattern.contains(".") else {
+                guard pattern == "*" || parts.count == 2 else {
                     throw AgentValidationError(
                         "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got '\(pattern)'"
                             + " — a bare server name matches nothing (did you mean '\(pattern).*'?)"

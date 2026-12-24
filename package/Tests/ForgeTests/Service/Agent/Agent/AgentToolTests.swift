@@ -53,7 +53,10 @@ struct AgentToolTests {
     @Test("a tool that is no tool is refused in the tool's words", arguments: [
         (JSONValue.object(["mcp": .string("")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got ''"),
         (.object(["mcp": .string("github")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got 'github'"),
-        (.object(["mcp": .int(1)]), "tool `mcp` takes a pattern string"),
+        (.object(["mcp": .string("github.")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got 'github.'"),
+        (.object(["mcp": .string(".search")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got '.search'"),
+        (.object(["mcp": .string(".")]), "an mcp pattern is '*', '<server>.*' or '<server>.<tool>', got '.'"),
+        (.object(["mcp": .int(1)]),"tool `mcp` takes a pattern string"),
         (.object(["command": .array([])]), "tool `command` takes a pattern string"),
         (.object(["claude_tool": .string("Read")]), "unknown tool 'claude_tool'"),
         (.object([:]), "a tool dictionary has exactly one key, got 0"),
