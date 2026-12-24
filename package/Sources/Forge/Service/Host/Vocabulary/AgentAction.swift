@@ -8,28 +8,28 @@
 import Foundation
 import Warp
 
-// A single prompt turn against the agent session `invoke` opened.
+/// A single prompt turn against the agent session `invoke` opened.
 struct AgentAction: ForgeAction {
     enum Parameters: Int, ParameterSet {
         case prompt
         case attachments
-
+        
         // MARK: - Property
         var declared: Parameter {
             switch self {
             case .prompt:
                 Parameter(name: "prompt", type: .string)
-
+            
             case .attachments:
                 Parameter(name: "attachments", type: .array(.string))
             }
         }
-
+        
         // MARK: - Initializer
         // MARK: - Public
         // MARK: - Private
     }
-
+    
     // MARK: - Property
     static let signature = Signature(
         of: Self.self,
@@ -37,13 +37,13 @@ struct AgentAction: ForgeAction {
         failing: .these([BackendNonzeroExit.type]),
         isolation: .isolated
     )
-
+    
     // MARK: - Initializer
     // MARK: - Public
     func act(_ invocation: Invocation<Self>, in environment: ForgeEnvironment) async throws -> Warp.Value {
         let prompt = ValueBridge.text(invocation[.prompt])
         var attachments: [Attachment] = []
-
+        
         if case let .array(paths) = invocation[.attachments] {
             for path in paths.map(ValueBridge.text) {
                 attachments.append(
@@ -51,7 +51,7 @@ struct AgentAction: ForgeAction {
                 )
             }
         }
-
+        
         return .string(
             try await environment.capabilities.agent.send(
                 prompt: prompt,
@@ -60,6 +60,6 @@ struct AgentAction: ForgeAction {
             )
         )
     }
-
+    
     // MARK: - Private
 }

@@ -5,30 +5,30 @@
 //  Created by JSilver on 11/22/26.
 //
 
+@testable import Forge
 import Foundation
 import Warp
-@testable import Forge
 
 extension AgentServing {
-    // A session whose invoke brings no hook.
+    /// A session whose invoke brings no hook.
     func withSession(
         _ settings: AgentSessionSettings,
         body: @Sendable () async throws -> Warp.Value
     ) async throws -> Warp.Value {
         try await withSession(settings, lifecycle: AgentSessionLifecycle(), body: body)
     }
-
-    // A turn outside any pool of step slots.
+    
+    /// A turn outside any pool of step slots.
     func send(prompt: String, attachments: [Attachment] = []) async throws -> String {
         try await send(prompt: prompt, attachments: attachments, slots: FreeStepSlot())
     }
-
-    // A turn that goes with no file.
+    
+    /// A turn that goes with no file.
     func send(prompt: String, slots: any StepSlotProviding) async throws -> String {
         try await send(prompt: prompt, attachments: [], slots: slots)
     }
-
-    // A compaction outside any pool of step slots.
+    
+    /// A compaction outside any pool of step slots.
     func compact() async throws -> Bool {
         try await compact(slots: FreeStepSlot())
     }

@@ -100,9 +100,9 @@ struct AgentLoopBackendTests {
         do {
             _ = try await backend.invoke(
                 AgentInvocation(id: "failed", agent: agent, prompt: "first", session: session))
-        
+            
         // When
-        
+            
         // Then
             Issue.record("first transport call must fail")
         } catch is BackendUnavailable {}
@@ -124,9 +124,9 @@ struct AgentLoopBackendTests {
         do {
             _ = try await backend.invoke(
                 AgentInvocation(id: "die-mid", agent: agent, prompt: "first", session: session))
-        
+            
         // When
-        
+            
         // Then
             Issue.record("the second transport call should fail")
         } catch is BackendUnavailable {}

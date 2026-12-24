@@ -5,9 +5,9 @@
 //  Created by JSilver on 11/22/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("AgentService Compaction Tests")
 struct AgentServiceCompactionTests {
@@ -442,7 +442,7 @@ struct AgentServiceCompactionTests {
         // Given
         let sut = Self.agent(PlainTranscriptBackend(), try temporary.make("refused"))
         
-        // Then
+        // When / Then
         await #expect(throws: AgentValidationError.self) {
             _ = try await sut.withSession(AgentSessionSettings(compactMode: .provider)) { .null }
         }
@@ -504,6 +504,7 @@ struct AgentServiceCompactionTests {
         #expect(reply == .string(Self.summaryCompaction.opening("three", after: "one,summarize")))
     }
     
+    // MARK: - Public
     // MARK: - Private
     private static let summaryCompaction = SummaryCompaction(request: "summarize")
     
@@ -524,7 +525,7 @@ struct AgentServiceCompactionTests {
         )
     }
     
-    // Moves the session's last use back, as time passing between two invokes does.
+    /// Moves the session's last use back, as time passing between two invokes does.
     private static func age(_ name: SessionName, in directory: URL, by seconds: TimeInterval) async throws {
         let store = SessionStore(directory: directory)
         var record = try #require(try await store.record(name))

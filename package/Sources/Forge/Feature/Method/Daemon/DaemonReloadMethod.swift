@@ -16,7 +16,7 @@ actor DaemonReloadMethod {
     private let supervisor: ServiceSupervisor
     /// The reload that came last; the next one starts once it is over.
     private var last: Task<JSONValue, any Error>?
-
+    
     // MARK: - Initializer
     init(
         configPath: String?,
@@ -31,37 +31,37 @@ actor DaemonReloadMethod {
         self.configSnapshot = configSnapshot
         self.supervisor = supervisor
     }
-
+    
     // MARK: - Public
     /// A task of its own, so a caller that goes away leaves no reload half done.
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
         try ServiceAuthorization.requireGlobal(claims: claims, method: "daemon.reload")
-
+        
         let previous = last
         let reload = Task {
             _ = await previous?.result
-
+            
             return try await self.reload()
         }
-
+        
         last = reload
-
+        
         return try await reload.value
     }
-
+    
     // MARK: - Private
     /// Everything that can refuse the file comes before the first change.
     private func reload() async throws -> JSONValue {
         let (config, report) = try ConfigLoader.loadResolved(configPath: configPath, instanceHome: instanceHome)
         let invoke = try config.invokeConfiguration(hooks: hooks)
-
+        
         let change = await configSnapshot.replace(with: report, invoke: invoke)
         let services = await supervisor.reload(config.services)
-
+        
         // The report prints a part of a service's settings.
         let changed = (services["changed"] ?? []).map { name in "service.\(name)" }
         let applied = Set(change.applied).union(changed).sorted()
-
+        
         return [
             "applied": .array(applied.map(JSONValue.string)),
             "restart": .array(change.restart.map(JSONValue.string)),

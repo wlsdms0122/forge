@@ -5,9 +5,9 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("AsyncDispatch Tests")
 struct AsyncDispatchTests {
@@ -21,15 +21,17 @@ struct AsyncDispatchTests {
         let token = authority.mint(TokenClaims(principal: "system:rpc"))
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
-            "body": [["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "nope"]]]]]],
+            "body": [["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "nope"]]]]]]
         ]
+        
+        // When
         do {
             _ = try await method.handle(RPCRequest(
-                    id: "r-async-denied",
-                    method: "workflow.dispatch",
-                    params: ["token": .string(token), "spec": .object(specJSON), "async": true]
+                id: "r-async-denied",
+                method: "workflow.dispatch",
+                params: ["token": .string(token), "spec": .object(specJSON), "async": true]
             ), claims: try #require(authority.verify(token)))
-
+            
         // Then
             Issue.record("Policy denial should throw immediately even when async")
         } catch {
@@ -45,17 +47,19 @@ struct AsyncDispatchTests {
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
             "body": [
-                ["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "done"]]]]],
+                ["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "done"]]]]]
             ],
             "returns": "Dictionary<String, Any>",
-            "result": ["dictionary": [["v", ["ref": "x"]]]],
+            "result": ["dictionary": [["v", ["ref": "x"]]]]
         ]
+        
+        // When
         let result = try await method.handle(RPCRequest(
-                id: "r-sync",
-                method: "workflow.dispatch",
-                params: ["token": .string(token), "spec": .object(specJSON), "async": false]
+            id: "r-sync",
+            method: "workflow.dispatch",
+            params: ["token": .string(token), "spec": .object(specJSON), "async": false]
         ), claims: try #require(authority.verify(token)))
-
+        
         // Then
         #expect(result["status"]?.stringValue == "ok")
         let output = result["output"]?.objectValue
@@ -68,19 +72,19 @@ struct AsyncDispatchTests {
         let (method, authority) = try makeMethod()
         let token = authority.mint(TokenClaims(principal: "system:rpc"))
         let specJSON: [String: JSONValue] = ["returns": "String?", "result": .null]
-
+        
         // When
         let result = try await method.handle(RPCRequest(
-                id: "r-null",
-                method: "workflow.dispatch",
-                params: ["token": .string(token), "spec": .object(specJSON)]
+            id: "r-null",
+            method: "workflow.dispatch",
+            params: ["token": .string(token), "spec": .object(specJSON)]
         ), claims: try #require(authority.verify(token)))
-
+        
         // Then
         #expect(result["status"]?.stringValue == "ok")
         #expect(result["output"] == .null)
     }
-
+    
     @Test("A failed run answers its error and no output, since it returned nothing")
     func failedRunAnswersNoOutput() async throws {
         // Given
@@ -88,22 +92,22 @@ struct AsyncDispatchTests {
         let token = authority.mint(TokenClaims(principal: "system:rpc"))
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
-            "body": [["let": "boom", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/usr/bin/false"]]]]]],
+            "body": [["let": "boom", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/usr/bin/false"]]]]]]
         ]
-
+        
         // When
         let result = try await method.handle(RPCRequest(
-                id: "r-failed",
-                method: "workflow.dispatch",
-                params: ["token": .string(token), "spec": .object(specJSON)]
+            id: "r-failed",
+            method: "workflow.dispatch",
+            params: ["token": .string(token), "spec": .object(specJSON)]
         ), claims: try #require(authority.verify(token)))
-
+        
         // Then
         #expect(result["status"]?.stringValue == "failed")
         #expect(result["error"] != nil)
         #expect(result["output"] == nil)
     }
-
+    
     @Test("Async dispatch returns immediately with running status")
     func asyncReturnsImmediatelyWithRunningStatus() async throws {
         // Given
@@ -112,17 +116,19 @@ struct AsyncDispatchTests {
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
             "body": [
-                ["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "30"]]]]],
-            ],
+                ["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "30"]]]]]
+            ]
         ]
+        
+        // When
         let startedAt = ContinuousClock.now
         let result = try await method.handle(RPCRequest(
-                id: "r-async",
-                method: "workflow.dispatch",
-                params: ["token": .string(token), "spec": .object(specJSON), "async": true]
+            id: "r-async",
+            method: "workflow.dispatch",
+            params: ["token": .string(token), "spec": .object(specJSON), "async": true]
         ), claims: try #require(authority.verify(token)))
         let elapsed = ContinuousClock.now - startedAt
-
+        
         // Then
         #expect(elapsed < .seconds(15), "async=true should return before the workflow completes")
         #expect(result["status"]?.stringValue == "running")
@@ -131,22 +137,22 @@ struct AsyncDispatchTests {
         #expect(runID != "r-async")
         #expect(await method.runner.pool.cancel(runID: runID))
     }
-
+    
     @Test("A run an async dispatch answered with can be cancelled at once")
     func asyncRunCanBeCancelledAtOnce() async throws {
         // Given
         let (sut, _) = try makeMethod()
-
+        
         for _ in 0..<20 {
             // When
             let result = try await sut.handle(Self.sleepingRequest(), claims: TokenClaims(principal: "system:rpc"))
             let runID = try #require(result["run_id"]?.stringValue)
-
+            
             // Then
             #expect(await sut.runner.pool.cancel(runID: runID), "the run was not in the pool as its id was answered")
         }
     }
-
+    
     @Test("An async dispatch the run cap refuses fails at once")
     func asyncRunCapRefusalThrows() async throws {
         // Given
@@ -158,14 +164,15 @@ struct AsyncDispatchTests {
             origin: .manual,
             principal: "system:rpc"
         )
-
+        
         // When / Then
         await #expect(throws: RunCapExceeded.self) {
             _ = try await sut.handle(Self.sleepingRequest(), claims: TokenClaims(principal: "system:rpc"))
         }
         #expect(await sut.runner.pool.snapshot().map(\.runID) == ["wf-first"])
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
     private static func sleepingRequest() -> RPCRequest {
         RPCRequest(
@@ -182,15 +189,15 @@ struct AsyncDispatchTests {
             ]
         )
     }
-
+    
     private func makeMethod() throws -> (WorkflowDispatchMethod, TokenAuthority) {
         try makeMethod(policy: ["*": ["*"]])
     }
-
+    
     private func makeDeniedMethod() throws -> (WorkflowDispatchMethod, TokenAuthority) {
         try makeMethod(policy: ["system:other": ["*"]])
     }
-
+    
     private func makeMethod(
         policy: [String: [String]],
         maximumActiveRuns: Int = Int.max
@@ -212,7 +219,7 @@ struct AsyncDispatchTests {
             ))
         let method = WorkflowDispatchMethod(runner: runner, workflows: reader,
             workRegistry: WorkRegistry())
-
+        
         return (method, authority)
     }
 }

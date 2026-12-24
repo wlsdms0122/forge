@@ -5,14 +5,18 @@
 //  Created by JSilver on 12/24/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("Server Tests")
 struct ServerTests {
+    private struct DiscardingSink: EventSink {
+        func emit(_ frame: JSONValue) async {}
+    }
+    
     // MARK: - Property
-    // The Auth column of document/API.md, section 4.
+    /// The Auth column of document/API.md, section 4.
     private static let access: [String: String] = [
         "workflow.dispatch": "token",
         "workflow.dispatch_stream": "token",
@@ -50,23 +54,23 @@ struct ServerTests {
         "service.restart": "operator",
         "service.status": "token"
     ]
-
+    
     private let temporary = TemporaryDirectory("server")
-
+    
     // MARK: - Initializer
     // MARK: - Test
     @Test("Every method the daemon answers asks its caller for what the API table says")
     func methodsAskForTheirAccess() async throws {
         // Given
         let sut = try makeServer()
-
+        
         // When
         let methods = await sut.router.methods
-
+        
         // Then
         #expect(methods.mapValues(Self.access) == Self.access)
     }
-
+    
     @Test(
         "A run's token is refused by every operator method",
         arguments: access.filter { row in row.value == "operator" }.keys.sorted()
@@ -81,7 +85,7 @@ struct ServerTests {
             params: ["token": .string(token), "service": "slack", "name": "slack", "message_id": "m-1"]
         )
         let router = await sut.router
-
+        
         // When
         let refusal = await #expect(throws: ProtocolError.self) {
             if let stream = router.streamingHandler(for: method) {
@@ -90,57 +94,54 @@ struct ServerTests {
                 _ = try await router.dispatch(request)
             }
         }
-
+        
         // Then
         #expect(refusal?.message.contains("operator action") == true, "\(refusal?.message ?? "")")
     }
-
+    
     @Test("A reload over the router is what the daemon's status prints from then on")
     func reloadIsSeenInStatus() async throws {
         // Given
         let sut = try makeServer()
         let token = await sut.tokenAuthority.mint(TokenClaims(principal: "system:admin"))
         let router = await sut.router
-
+        
         try "[session]\ncontext_limit = 7000\n".write(
             to: await sut.instanceHome.appendingPathComponent("config.toml"),
             atomically: true,
             encoding: .utf8
         )
-
+        
         // When
         _ = try await router.dispatch(RPCRequest(id: "1", method: "daemon.reload", params: ["token": .string(token)]))
-
+        
         // Then
         let status = try await router.dispatch(RPCRequest(id: "2", method: "daemon.status", params: [:]))
         let limit = status["config"]?["values"]?.arrayValue?
             .first { value in value["key"] == "session.context_limit" }
-
+        
         #expect(limit?["value"] == "7000")
         #expect(limit?["source"] == "toml")
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
-    private struct DiscardingSink: EventSink {
-        func emit(_ frame: JSONValue) async {}
-    }
-
     private static func access(_ method: RPCMethod) -> String {
         switch method.handler {
         case .open:
             return "none"
-
+        
         case .unary(.token, _), .streaming(.token, _):
             return "token"
-
+        
         case .unary(.operator, _), .streaming(.operator, _):
             return "operator"
         }
     }
-
+    
     private func makeServer() throws -> Server {
         let home = try temporary.make()
-
+        
         return try Server(
             config: ForgeConfig(
                 stateDirectory: home.appendingPathComponent("state"),

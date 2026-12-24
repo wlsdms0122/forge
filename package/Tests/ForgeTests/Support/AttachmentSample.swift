@@ -5,8 +5,8 @@
 //  Created by JSilver on 12/25/26.
 //
 
-import Foundation
 @testable import Forge
+import Foundation
 
 /// The first bytes of a file of each kind, as one a program wrote begins.
 enum AttachmentSample {

@@ -14,12 +14,12 @@ struct AgentInvocation: Sendable, Equatable {
     let prompt: String
     let attachments: [Attachment]
     let session: (any BackendSession)?
-    // Whether the prompt asks the conversation for its summary, which is a
-    // reading of what is already there.
+    /// Whether the prompt asks the conversation for its summary, which is a
+    /// reading of what is already there.
     let isSummaryRequest: Bool
-    // Who the backend tells of the turn's tool calls; nil where no one asks.
+    /// Who the backend tells of the turn's tool calls; nil where no one asks.
     let toolCalls: (any ToolCallObserving)?
-
+    
     // MARK: - Initializer
     init(
         id: String,
@@ -38,7 +38,7 @@ struct AgentInvocation: Sendable, Equatable {
         self.isSummaryRequest = isSummaryRequest
         self.toolCalls = toolCalls
     }
-
+    
     // MARK: - Public
     static func == (left: AgentInvocation, right: AgentInvocation) -> Bool {
         left.id == right.id
@@ -46,6 +46,6 @@ struct AgentInvocation: Sendable, Equatable {
             && left.prompt == right.prompt
             && left.attachments == right.attachments
     }
-
+    
     // MARK: - Private
 }

@@ -7,8 +7,8 @@
 
 import Foundation
 
-// One invoke's hold on a session. Turns go through a session one at a time,
-// so nothing guards the state a turn moves.
+/// One invoke's hold on a session. Turns go through a session one at a time,
+/// so nothing guards the state a turn moves.
 final class AgentSession: @unchecked Sendable {
     // MARK: - Property
     // The session the agent turns of the current task speak through.
@@ -19,7 +19,7 @@ final class AgentSession: @unchecked Sendable {
     // a fan-out it is a piece of, or around a turn whose tool it handles. It
     // cannot join them, and waiting for one waits for itself.
     @TaskLocal static var heldByWaitingInvokes: Set<SessionName> = []
-
+    
     let agent: Agent
     let backend: any Backend
     // When the daemon compacts the session an invoke takes up.
@@ -27,7 +27,7 @@ final class AgentSession: @unchecked Sendable {
     // Whose compaction shrinks the conversation.
     let compactionMode: CompactionMode
     let compactionSettings: CompactionSettings
-
+    
     var handle: any BackendSession
     var keeping: SessionKeeping
     // The conversation's size as its last turn ended; nil until a turn reports one.
@@ -45,19 +45,19 @@ final class AgentSession: @unchecked Sendable {
     // What Forge's compaction left of the conversation it replaced; the first
     // turn of the one in its place opens with it.
     var summary: String?
-
+    
     // The name of a kept session; nil for one that ends with its invoke.
     var name: SessionName? {
         guard case let .record(_, name, _) = keeping else { return nil }
-
+        
         return name
     }
-
+    
     // The backend's own compaction, where the session takes it.
     var compactingBackend: (any CompactingBackend)? {
         compactionMode == .builtin ? nil : backend as? any CompactingBackend
     }
-
+    
     // MARK: - Initializer
     init(
         agent: Agent,
@@ -84,16 +84,16 @@ final class AgentSession: @unchecked Sendable {
         self.due = due
         self.summary = summary
     }
-
+    
     // MARK: - Public
-    // Runs work apart from the sessions around it, as a piece of a fan-out
-    // and a tool handler run: no `invoke` is around it, and it knows which
-    // names the task around it holds.
+    /// Runs work apart from the sessions around it, as a piece of a fan-out
+    /// and a tool handler run: no `invoke` is around it, and it knows which
+    /// names the task around it holds.
     static func apart<T: Sendable>(
         _ work: @Sendable () async throws -> T
     ) async throws -> T {
         let around = heldByWaitingInvokes.union(held.keys)
-
+        
         return try await $current.withValue(nil) {
             try await $held.withValue([:]) {
                 try await $heldByWaitingInvokes.withValue(around) {
@@ -102,6 +102,6 @@ final class AgentSession: @unchecked Sendable {
             }
         }
     }
-
+    
     // MARK: - Private
 }

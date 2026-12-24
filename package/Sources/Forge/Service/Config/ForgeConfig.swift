@@ -96,7 +96,7 @@ struct ForgeConfig: Sendable {
     let pool: PoolConfig
     let session: SessionConfig
     let skipped: [SkippedTable]
-
+    
     // MARK: - Initializer
     init(
         stateDirectory: URL,
@@ -132,11 +132,11 @@ struct ForgeConfig: Sendable {
     /// What an invoke takes of these settings.
     func invokeConfiguration(hooks: BackendHookRelay) throws -> InvokeConfiguration {
         var backends: [String: any Backend] = [:]
-
+        
         for provider in providers {
             backends[provider.name] = BackendFactory.make(provider.backend, permissions: permissions, hooks: hooks)
         }
-
+        
         return InvokeConfiguration(
             backends: BackendRegistry(backends),
             compaction: CompactionSettings(
@@ -146,7 +146,7 @@ struct ForgeConfig: Sendable {
             )
         )
     }
-
+    
     static func cwdDefault() -> ForgeConfig {
         let cwd = URL(
             fileURLWithPath: FileManager.default.currentDirectoryPath,

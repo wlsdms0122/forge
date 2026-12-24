@@ -5,11 +5,11 @@
 //  Created by JSilver on 11/22/26.
 //
 
-import Foundation
 @testable import Forge
+import Foundation
 
 extension AgentService {
-    // A live agent with one backend, registered under the provider `claude`.
+    /// A live agent with one backend, registered under the provider `claude`.
     init(
         backend: any Backend,
         sessions: SessionStore? = nil,
@@ -17,8 +17,8 @@ extension AgentService {
     ) {
         self.init(backends: BackendRegistry(["claude": backend]), sessions: sessions, compaction: compaction)
     }
-
-    // Without `sessions` it is over a session directory of its own, for tests that keep no session.
+    
+    /// Without `sessions` it is over a session directory of its own, for tests that keep no session.
     init(
         backends: BackendRegistry,
         sessions: SessionStore? = nil,

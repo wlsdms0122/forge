@@ -154,7 +154,7 @@ struct OpenAICompatibleTransport: ChatTransport {
             else {
                 throw MalformedOutput(
                     "openai-compat: message.tool_calls[\(index)] lacks function/name"
-                        + " — rejecting the whole response (no partial tool execution)"
+                        + ", rejecting the whole response (no partial tool execution)"
                 )
             }
             
@@ -184,12 +184,12 @@ struct OpenAICompatibleTransport: ChatTransport {
         case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
             .networkConnectionLost, .notConnectedToInternet:
             return BackendUnavailable(
-                "openai-compat: unreachable (\(error.errorCode)) — \(error.localizedDescription)"
+                "openai-compat: unreachable (\(error.errorCode)): \(error.localizedDescription)"
             )
         
         default:
             return BackendNonzeroExit(
-                "openai-compat: URLError \(error.errorCode) — \(error.localizedDescription)",
+                "openai-compat: URLError \(error.errorCode): \(error.localizedDescription)",
                 exitCode: Int32(error.errorCode)
             )
         }
@@ -255,7 +255,7 @@ struct OpenAICompatibleTransport: ChatTransport {
     }
     
     // MARK: - Private
-    // A chat completion counts the cache it reads inside `prompt_tokens`.
+    /// A chat completion counts the cache it reads inside `prompt_tokens`.
     private static func usage(_ raw: [String: Any]) -> AgentUsage {
         let details = raw["prompt_tokens_details"] as? [String: Any]
         let cacheRead = (details?["cached_tokens"] as? NSNumber)?.intValue

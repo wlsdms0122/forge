@@ -5,19 +5,19 @@
 //  Created by JSilver on 11/22/26.
 //
 
-import Foundation
 @testable import Forge
+import Foundation
 
-// A backend that keeps each conversation's prompts under the session's id, the
-// way a backend with resumable sessions does. A turn replies with the prompts
-// the conversation has seen so far, joined by a comma, and reports a
-// conversation of `tokensPerPrompt` a prompt. Its own compaction leaves one
-// entry, "…", in place of a conversation's prompts.
+/// A backend that keeps each conversation's prompts under the session's id, the
+/// way a backend with resumable sessions does. A turn replies with the prompts
+/// the conversation has seen so far, joined by a comma, and reports a
+/// conversation of `tokensPerPrompt` a prompt. Its own compaction leaves one
+/// entry, "…", in place of a conversation's prompts.
 final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     final class Session: BackendSession, @unchecked Sendable {
         // MARK: - Property
         let id: String
-        // Whether a turn has gone into the conversation, so the next resumes it.
+        /// Whether a turn has gone into the conversation, so the next resumes it.
         var isEstablished: Bool
         
         // MARK: - Initializer
@@ -151,7 +151,7 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
         return BackendResponse(text: "", durationMs: 1, isCompacted: compacts)
     }
     
-    // Drops every conversation, as a backend whose own storage was cleared.
+    /// Drops every conversation, as a backend whose own storage was cleared.
     func forgetAll() {
         lock.withLock { transcripts = [:] }
     }

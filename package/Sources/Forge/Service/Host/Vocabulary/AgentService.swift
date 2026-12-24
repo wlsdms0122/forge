@@ -19,7 +19,7 @@ struct AgentService: AgentServing {
     let executor: AgentExecutor
     let sessions: SessionStore
     let configuration: ConfigSnapshot
-
+    
     // MARK: - Initializer
     init(executor: AgentExecutor, sessions: SessionStore, configuration: ConfigSnapshot) {
         self.executor = executor
@@ -44,7 +44,7 @@ struct AgentService: AgentServing {
         // A session without a name ends with this invoke, and no other invoke can ask for it.
         guard case let .named(name) = settings.session else {
             let session = try open(settings, with: await configuration.invoke)
-
+            
             return try await bind(session, lifecycle: lifecycle, body: body)
         }
         
@@ -171,7 +171,7 @@ struct AgentService: AgentServing {
     ) throws -> AgentSession {
         let agent = try Self.agent(model: settings.model, permission: settings.permission, settings: settings)
         let backend = try configuration.backends.resolve(provider: agent.provider)
-
+        
         guard settings.compactMode != .provider || backend is any CompactingBackend else {
             throw AgentValidationError(
                 "invoke: compact_mode is provider, and \(try configuration.backends.name(provider: agent.provider))"
@@ -608,7 +608,7 @@ struct AgentService: AgentServing {
             ),
             on: session.backend
         )
-
+        
         session.summary = try compaction.summary(in: result.text)
         session.handle = session.backend.openSession()
         

@@ -7,11 +7,11 @@
 
 import Foundation
 
-// The `daemon.*` methods and what each caller presents.
+/// The `daemon.*` methods and what each caller presents.
 struct DaemonNamespace: Sendable {
     // MARK: - Property
     let methods: [RPCMethod]
-
+    
     // MARK: - Initializer
     init(status: DaemonStatusMethod, reload: DaemonReloadMethod) {
         self.methods = [
@@ -23,7 +23,7 @@ struct DaemonNamespace: Sendable {
             })
         ]
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }
