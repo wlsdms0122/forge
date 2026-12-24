@@ -504,7 +504,7 @@ Modifiers:
 | Field | Notes |
 |-------|-------|
 | `type` | `string` (default) / `int` / `float` / `bool` / `json`, coerced to it |
-| `default` | fallback value when missing. A declared `default` (even `null`) means a missing path does not fail the call; leaving `default` out makes the path mandatory, and a missing one fails the call with `extract_refused` |
+| `default` | fallback value when missing. A declared `default` (even `null`) means a missing path does not fail the call; leaving `default` out makes the path mandatory, and a missing one fails the call with `extract_refused`. A null at the path counts as missing. A `path` reads JSON, and a text that is not JSON fails the call whatever the `default` |
 
 ## A complete workflow
 
