@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct ServiceRestartCommand: ParsableCommand {
     // MARK: - Property

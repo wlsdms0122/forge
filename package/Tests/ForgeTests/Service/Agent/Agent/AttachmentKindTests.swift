@@ -5,9 +5,9 @@
 //  Created by JSilver on 12/25/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("AttachmentKind Tests")
 struct AttachmentKindTests {

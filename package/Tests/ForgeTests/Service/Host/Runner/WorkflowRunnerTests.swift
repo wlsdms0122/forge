@@ -1073,7 +1073,7 @@ struct WorkflowRunnerTests {
         pool: WorkflowPool? = nil
     ) throws -> Harness {
         let directory = try temporary.make("workflows")
-
+        
         for (path, yaml) in sources {
             // A source writing its own procedures is a whole file.
             try (yaml.contains("procedures:") ? yaml : workflowFile(yaml)).write(

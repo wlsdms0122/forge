@@ -49,7 +49,7 @@ package actor Server {
     ) throws {
         let hookRelay = BackendHookRelay()
         let configSnapshot = ConfigSnapshot(configReport, invoke: try config.invokeConfiguration(hooks: hookRelay))
-
+        
         self.config = config
         self.configSnapshot = configSnapshot
         self.instanceHome = instanceHome
@@ -319,9 +319,9 @@ package actor Server {
             configPath: absoluteConfigPath,
             instanceHome: home
         )
-
+        
         for table in configuration.skipped { FileHandle.standardError.write(Data(table.warning.utf8)) }
-
+        
         let server = try Server(
             config: configuration,
             configReport: report,

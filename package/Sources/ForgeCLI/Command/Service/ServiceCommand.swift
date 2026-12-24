@@ -33,7 +33,7 @@ struct ServiceCommand: ParsableCommand {
             ServiceListCommand.self,
             ServiceDescribeCommand.self,
             ServiceRegisterCommand.self,
-            ServiceSendCommand.self,
+            ServiceSendCommand.self
         ]
     )
     

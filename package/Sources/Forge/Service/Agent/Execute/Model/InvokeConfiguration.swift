@@ -13,7 +13,7 @@ struct InvokeConfiguration: Sendable {
     // MARK: - Property
     let backends: BackendRegistry
     let compaction: CompactionSettings
-
+    
     // MARK: - Initializer
     // MARK: - Public
     // MARK: - Private

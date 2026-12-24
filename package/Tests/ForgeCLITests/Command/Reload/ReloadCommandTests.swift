@@ -5,9 +5,9 @@
 //  Created by JSilver on 12/25/26.
 //
 
-import Testing
 @testable import Forge
 @testable import ForgeCLI
+import Testing
 
 @Suite("ReloadCommand Tests")
 struct ReloadCommandTests {
@@ -23,10 +23,10 @@ struct ReloadCommandTests {
             "skipped": [["table": "provider.local", "reason": "'kind' is required"]],
             "services": ["added": ["slack"], "removed": [], "changed": ["a", "b"]]
         ]
-
+        
         // When
         let sut = ReloadCommand.text(of: result)
-
+        
         // Then
         #expect(
             sut == """
@@ -43,7 +43,7 @@ struct ReloadCommandTests {
                 """
         )
     }
-
+    
     @Test("An answer that holds nothing says so")
     func saysThatNothingChanged() {
         // Given
@@ -53,14 +53,14 @@ struct ReloadCommandTests {
             "skipped": [],
             "services": ["added": [], "removed": [], "changed": []]
         ]
-
+        
         // When
         let sut = ReloadCommand.text(of: result)
-
+        
         // Then
         #expect(sut == "nothing changed")
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

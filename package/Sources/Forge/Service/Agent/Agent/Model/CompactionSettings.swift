@@ -17,7 +17,7 @@ struct CompactionSettings: Sendable {
     /// none for its cache.
     let coldCompactFloor: Int?
     let summary: SummaryCompaction
-
+    
     // MARK: - Initializer
     init(
         contextLimit: Int? = nil,
@@ -28,7 +28,7 @@ struct CompactionSettings: Sendable {
         self.coldCompactFloor = coldCompactFloor
         self.summary = summary
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

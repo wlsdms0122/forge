@@ -5,8 +5,8 @@
 //  Created by JSilver on 8/8/26.
 //
 
-import Testing
 @testable import Forge
+import Testing
 
 @Suite("BackendRegistry Tests")
 struct BackendRegistryTests {
@@ -27,26 +27,26 @@ struct BackendRegistryTests {
             "claude": TaggedBackend(tag: "claude"),
             "codex": TaggedBackend(tag: "codex")
         ])
-
+        
         // When
         let claude = try sut.resolve(provider: "claude")
         let codex = try sut.resolve(provider: "codex")
-
+        
         // Then
         #expect(try await claude.invoke(makeInv(provider: "claude")).text == "from:claude")
         #expect(try await codex.invoke(makeInv(provider: "codex")).text == "from:codex")
     }
-
+    
     @Test("unknown providers throw")
     func unknownProviderThrows() throws {
         // Given
         let sut = BackendRegistry(["claude": TaggedBackend(tag: "claude")])
-
+        
         // When
         let error = try #require(throws: BackendNotRegistered.self) {
             try sut.resolve(provider: "unregistered")
         }
-
+        
         // Then
         #expect(error.message.contains("unregistered"), "the message names the missing provider: \(error.message)")
         #expect(error.message.contains("claude"), "the message lists the registered ones: \(error.message)")
@@ -56,13 +56,13 @@ struct BackendRegistryTests {
     func noProviderResolvesSoleBackend() async throws {
         // Given
         let sut = BackendRegistry(["claude": TaggedBackend(tag: "claude")])
-
+        
         // When
         let backend = try sut.resolve(provider: nil)
-
+        
         // Then
         let response = try await backend.invoke(makeInv(provider: "claude"))
-
+        
         #expect(response.text == "from:claude")
     }
     
@@ -73,12 +73,12 @@ struct BackendRegistryTests {
             "claude": TaggedBackend(tag: "claude"),
             "codex": TaggedBackend(tag: "codex")
         ])
-
+        
         // When
         let error = try #require(throws: BackendNotRegistered.self) {
             try sut.resolve(provider: nil)
         }
-
+        
         // Then
         #expect(
             error.message
@@ -87,6 +87,7 @@ struct BackendRegistryTests {
         )
     }
     
+    // MARK: - Public
     // MARK: - Private
     private func makeInv(provider: String) -> AgentInvocation {
         AgentInvocation(

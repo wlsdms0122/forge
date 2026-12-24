@@ -14,7 +14,7 @@ struct ConfigChange: Sendable, Equatable {
     let applied: [String]
     /// The keys whose value is in force once the daemon restarts.
     let restart: [String]
-
+    
     // MARK: - Initializer
     // MARK: - Public
     // MARK: - Private

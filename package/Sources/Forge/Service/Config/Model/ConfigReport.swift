@@ -16,7 +16,7 @@ package struct ConfigReport: Sendable {
         /// Whether the daemon reads the key only as it starts, so a change of
         /// it waits for a restart.
         package let isReadAtStart: Bool
-
+        
         // MARK: - Initializer
         package init(key: String, value: String, source: ConfigSource, isReadAtStart: Bool) {
             self.key = key

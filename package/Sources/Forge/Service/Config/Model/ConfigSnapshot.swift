@@ -12,13 +12,13 @@ actor ConfigSnapshot {
     // MARK: - Property
     private(set) var report: ConfigReport
     private(set) var invoke: InvokeConfiguration
-
+    
     // MARK: - Initializer
     init(_ report: ConfigReport, invoke: InvokeConfiguration) {
         self.report = report
         self.invoke = invoke
     }
-
+    
     // MARK: - Public
     /// Puts a config read again in force. A key read at start alone keeps the
     /// entry it has, so each replacement finds it changed until a restart.
@@ -27,22 +27,22 @@ actor ConfigSnapshot {
         let fresh = Dictionary(uniqueKeysWithValues: read.entries.map { entry in (entry.key, entry) })
         var applied = Set(held.keys).union(fresh.keys).filter { key in held[key]?.value != fresh[key]?.value }
         let restart = applied.filter { key in fresh[key]?.isReadAtStart == true }
-
+        
         applied.subtract(restart)
-
+        
         // The report has the path of the prompt's file, and not its text.
         if invoke.compaction.summary.request != self.invoke.compaction.summary.request {
             applied.insert("session.compaction_prompt")
         }
-
+        
         report = ConfigReport(
             tomlPath: read.tomlPath,
             entries: read.entries.map { entry in entry.isReadAtStart ? held[entry.key] ?? entry : entry }
         )
         self.invoke = invoke
-
+        
         return ConfigChange(applied: applied.sorted(), restart: restart.sorted())
     }
-
+    
     // MARK: - Private
 }

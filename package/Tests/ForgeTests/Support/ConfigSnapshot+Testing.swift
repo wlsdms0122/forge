@@ -8,7 +8,7 @@
 @testable import Forge
 
 extension ConfigSnapshot {
-    // A configuration no invoke opens a session with.
+    /// A configuration no invoke opens a session with.
     init(_ report: ConfigReport) {
         self.init(
             report,

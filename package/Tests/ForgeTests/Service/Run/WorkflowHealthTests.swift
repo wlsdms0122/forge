@@ -5,16 +5,15 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("WorkflowHealth Tests")
 struct WorkflowHealthTests {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
-    // MARK: (1) run cap
     @Test("Refuses at the cap and reports which tree is full")
     func registerRefusesAtCapWithTreeDiagnostics() async throws {
         // Given
@@ -23,10 +22,12 @@ struct WorkflowHealthTests {
             origin: .manual, principal: "t")
         try await pool.register(runID: "r2", workflowName: "loop", rootID: "root-A",
             origin: .manual, principal: "t")
+        
+        // When
         do {
             try await pool.register(runID: "r3", workflowName: "loop", rootID: "root-A",
                 origin: .manual, principal: "t")
-
+            
         // Then
             Issue.record("Should be refused when the cap is reached")
         } catch {
@@ -48,10 +49,10 @@ struct WorkflowHealthTests {
             origin: .manual, principal: "t")
         try await pool.register(runID: "r1", workflowName: "wf", rootID: "r1",
             origin: .manual, principal: "t")
-
+        
         // When
         let health = await pool.health()
-
+        
         // Then
         #expect(health.activeRuns == 1)
         #expect(health.refusedRuns == 0)
@@ -66,10 +67,10 @@ struct WorkflowHealthTests {
         await pool.unregister(runID: "r1")
         try await pool.register(runID: "r2", workflowName: "wf", rootID: "r2",
             origin: .manual, principal: "t")
-
+        
         // When
         let health = await pool.health()
-
+        
         // Then
         #expect(health.activeRuns == 1)
     }
@@ -89,7 +90,7 @@ struct WorkflowHealthTests {
         """#).write(
             to: directory.appendingPathComponent("echo3.yaml"), atomically: true, encoding: .utf8)
         let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
-
+        
         let reader = try WorkflowReader(directory: directory)
         let runner = WorkflowRunner(
             workflows: reader,
@@ -107,11 +108,13 @@ struct WorkflowHealthTests {
         try await pool.register(runID: "occupier", workflowName: "other", rootID: "occupier",
             origin: .manual, principal: "t")
         let workflow = try await reader.workflow(at: "echo3.yaml")
+        
+        // When
         do {
             _ = try await runner.dispatch(
                 workflow, inputs: [:], principal: "cli:t",
                 origin: .rpc, mode: .awaited)
-
+            
         // Then
             Issue.record("Dispatch beyond the run cap should be refused")
         } catch {
@@ -119,7 +122,6 @@ struct WorkflowHealthTests {
         }
     }
     
-    // MARK: (2) health surface
     @Test("The health snapshot aggregates trees and rate together")
     func healthSnapshotAggregatesTreesAndRate() async throws {
         // Given
@@ -130,10 +132,10 @@ struct WorkflowHealthTests {
             origin: .manual, principal: "t")
         try await pool.register(runID: "b1", workflowName: "worker", rootID: "root-B",
             origin: .manual, principal: "t")
-
+        
         // When
         let health = await pool.health()
-
+        
         // Then
         #expect(health.activeRuns == 3)
         #expect(health.dispatchesLast60s == 3)
@@ -149,21 +151,21 @@ struct WorkflowHealthTests {
     @Test("Advisory flags are derived from state")
     func advisoryFlags() {
         // Given
-        typealias H = WorkflowPool.HealthSnapshot
-        let quiet = H(slotsMax: 5, slotsFree: 5, waiters: [], activeRuns: 1, runCap: 256,
+        typealias HealthSnapshot = WorkflowPool.HealthSnapshot
+        let quiet = HealthSnapshot(slotsMax: 5, slotsFree: 5, waiters: [], activeRuns: 1, runCap: 256,
             refusedRuns: 0,
             oldestRuns: [.init(runID: "w", workflowName: "n", state: "running", ageMs: 1000)],
             trees: [.init(rootID: "r", count: 1, names: ["n": 1])],
             dispatchesLast60s: 2, refusedLast60s: 0)
-
-        // Then
+        
+        // When / Then
         #expect(WorkflowHealthMethod.computeFlags(quiet).isEmpty)
-        let pastRefusalsOnly = H(slotsMax: 5, slotsFree: 5, waiters: [], activeRuns: 1, runCap: 256,
+        let pastRefusalsOnly = HealthSnapshot(slotsMax: 5, slotsFree: 5, waiters: [], activeRuns: 1, runCap: 256,
             refusedRuns: 5,
             oldestRuns: [], trees: [],
             dispatchesLast60s: 2, refusedLast60s: 0)
         #expect(WorkflowHealthMethod.computeFlags(pastRefusalsOnly).isEmpty, "Accumulated refusals outside the window alone do not turn on the runs_refused flag")
-        let noisy = H(slotsMax: 5, slotsFree: 0,
+        let noisy = HealthSnapshot(slotsMax: 5, slotsFree: 0,
             waiters: [.init(runID: "w1", waitedMs: 61_000)],
             activeRuns: 20, runCap: 256, refusedRuns: 3,
             oldestRuns: [.init(runID: "w2", workflowName: "n", state: "running", ageMs: 1_900_000)],
@@ -182,7 +184,7 @@ struct WorkflowHealthTests {
     func flagsCoverEveryRow() async throws {
         // Given
         let pool = WorkflowPool(maximumConcurrentSteps: 1)
-
+        
         for root in 0..<6 {
             for run in 0..<WorkflowHealthMethod.Advisory.bigTreeRuns {
                 try await pool.register(
@@ -190,13 +192,13 @@ struct WorkflowHealthTests {
                     origin: .manual, principal: "t")
             }
         }
-
+        
         // When
         let health = await pool.health(now: ContinuousClock.now.advanced(by: .seconds(1_801)))
         let flags = WorkflowHealthMethod.computeFlags(health)
         let result = try await WorkflowHealthMethod(pool: pool).handle(
             RPCRequest(id: "h", method: "workflow.health", params: [:]))
-
+        
         // Then
         let longRuns = flags.filter { flag in flag["kind"] == "long_run" }
         let bigTrees = flags.filter { flag in flag["kind"] == "big_tree" }
@@ -207,17 +209,19 @@ struct WorkflowHealthTests {
         #expect(result["runs"]?["oldest"]?.arrayValue?.count == 5)
         #expect(result["runs"]?["trees"]?.arrayValue?.count == 5)
     }
-
-    @Test("The refusal window clears itself without a restart — the cumulative stat remains")
+    
+    @Test("The refusal window clears itself without a restart, and the cumulative stat remains")
     func runsRefusedWindowSelfClears() async throws {
         // Given
         let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
         try await pool.register(runID: "r1", workflowName: "wf", rootID: "r1",
             origin: .manual, principal: "t")
+        
+        // When
         do {
             try await pool.register(runID: "r2", workflowName: "wf", rootID: "r2",
                 origin: .manual, principal: "t")
-
+            
         // Then
             Issue.record("Should be refused when the cap is reached")
         } catch {
@@ -225,12 +229,13 @@ struct WorkflowHealthTests {
         }
         
         let healthNow = await pool.health()
-        #expect(healthNow.refusedLast60s == 1, "Right after the refusal — inside the window, so the flag's basis is live")
+        #expect(healthNow.refusedLast60s == 1, "Right after the refusal, inside the window, so the flag's basis is live")
         #expect(healthNow.refusedRuns == 1)
         let healthAfterMinute = await pool.health(now: ContinuousClock.now.advanced(by: .seconds(61)))
-        #expect(healthAfterMinute.refusedLast60s == 0, "Outside the window — clears itself without a restart (no latching)")
+        #expect(healthAfterMinute.refusedLast60s == 0, "Outside the window: clears itself without a restart (no latching)")
         #expect(healthAfterMinute.refusedRuns == 1, "The cumulative stat persists")
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

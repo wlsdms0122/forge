@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct ReloadCommand: ParsableCommand {
     // MARK: - Property
@@ -29,36 +29,36 @@ struct ReloadCommand: ParsableCommand {
             was. The daemon's environment is the one it was started with.
             """
     )
-
+    
     @OptionGroup var global: GlobalOptions
-
+    
     @Flag(help: "Emit JSON.")
     var json: Bool = false
-
+    
     // MARK: - Initializer
     // MARK: - Public
     func run() throws {
         let client = Client(global, context: "reload")
         let result = client.call("daemon.reload")
-
+        
         if json {
             result.printJSON()
-
+            
             return
         }
-
+        
         print(Self.text(of: result))
     }
-
+    
     static func text(of result: JSONValue) -> String {
         func strings(_ value: JSONValue?) -> [String] { value?.arrayValue?.compactMap(\.stringValue) ?? [] }
-
+        
         let skipped = (result["skipped"]?.arrayValue ?? []).map { table in
             "\(table["table"]?.stringValue ?? "?"): \(table["reason"]?.stringValue ?? "?")"
         }
         let services = ["added", "removed", "changed"].compactMap { change in
             let names = strings(result["services"]?[change])
-
+            
             return names.isEmpty ? nil : "\(change): \(names.joined(separator: ", "))"
         }
         let sections = [
@@ -70,9 +70,9 @@ struct ReloadCommand: ParsableCommand {
         let lines = sections.flatMap { title, items in
             items.isEmpty ? [] : ["\(title):"] + items.map { item in "  \(item)" }
         }
-
+        
         return lines.isEmpty ? "nothing changed" : lines.joined(separator: "\n")
     }
-
+    
     // MARK: - Private
 }

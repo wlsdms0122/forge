@@ -7,11 +7,11 @@
 
 import Foundation
 
-// The `service.*` methods and what each caller presents.
+/// The `service.*` methods and what each caller presents.
 struct ServiceNamespace: Sendable {
     // MARK: - Property
     let methods: [RPCMethod]
-
+    
     // MARK: - Initializer
     init(
         supervisor: ServiceSupervisor,
@@ -26,7 +26,7 @@ struct ServiceNamespace: Sendable {
         let ack = ServiceAckMethod(serviceBus: serviceBus)
         let list = ServiceListMethod(serviceBus: serviceBus)
         let register = ServiceRegisterMethod(serviceBus: serviceBus)
-
+        
         self.methods = [
             RPCMethod("service.run", .unary(.operator) { request, claims in
                 try await run.handle(request, claims: claims)
@@ -54,7 +54,7 @@ struct ServiceNamespace: Sendable {
             })
         ]
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }
