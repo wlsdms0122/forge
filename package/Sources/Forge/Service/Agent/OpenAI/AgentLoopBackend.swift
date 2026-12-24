@@ -246,7 +246,7 @@ struct AgentLoopBackend: Backend {
                     sequence: sequence,
                     name: call.name,
                     input: call.arguments,
-                    resultPreview: outcome.output,
+                    result: outcome.output,
                     isError: outcome.status != .succeeded
                 )
                 
@@ -258,7 +258,7 @@ struct AgentLoopBackend: Backend {
                     id: call.id,
                     name: call.name,
                     input: call.arguments,
-                    resultPreview: outcome.output,
+                    result: outcome.output,
                     isError: outcome.status != .succeeded,
                     kind: use.kind,
                     command: use.command

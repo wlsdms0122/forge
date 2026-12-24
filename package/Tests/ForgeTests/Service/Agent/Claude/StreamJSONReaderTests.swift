@@ -237,7 +237,7 @@ struct StreamJSONReaderTests {
         #expect(read.startedAt == secondAt)
         #expect(read.completedAt == fourthAt)
         #expect(read.durationMs == 2500)
-        #expect(read.resultPreview == "hello")
+        #expect(read.result == "hello")
         let bash = snapshot.toolEvents[1]
         #expect(bash.name == "Bash")
         #expect(bash.startedAt == secondAt)

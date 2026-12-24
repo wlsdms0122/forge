@@ -81,7 +81,7 @@ struct ToolEventLoopTests {
 
             return AgentInvocationResult(
                 text: decision == .deny(reason: "not here") ? "denied" : "other",
-                toolEvents: [ToolEvent(id: "a", name: "Bash", resultPreview: "not here", isError: true)],
+                toolEvents: [ToolEvent(id: "a", name: "Bash", result: "not here", isError: true)],
                 durationMs: 0
             )
         }
@@ -365,7 +365,7 @@ struct ToolEventLoopTests {
 
             return AgentInvocationResult(
                 text: "",
-                toolEvents: [ToolEvent(id: "a", name: "Bash", input: nil, resultPreview: "refused", isError: true)],
+                toolEvents: [ToolEvent(id: "a", name: "Bash", input: nil, result: "refused", isError: true)],
                 durationMs: 0
             )
         }

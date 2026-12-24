@@ -12,7 +12,7 @@ struct ToolEvent: Sendable, Equatable {
     var id: String?
     var name: String?
     var input: String?
-    var resultPreview: String
+    var result: String
     var isError: Bool
     var startedAt: Date?
     var completedAt: Date?
@@ -34,7 +34,7 @@ struct ToolEvent: Sendable, Equatable {
         id: String? = nil,
         name: String? = nil,
         input: String? = nil,
-        resultPreview: String = "",
+        result: String = "",
         isError: Bool = false,
         startedAt: Date? = nil,
         completedAt: Date? = nil,
@@ -44,7 +44,7 @@ struct ToolEvent: Sendable, Equatable {
         self.id = id
         self.name = name
         self.input = input
-        self.resultPreview = resultPreview
+        self.result = result
         self.isError = isError
         self.startedAt = startedAt
         self.completedAt = completedAt

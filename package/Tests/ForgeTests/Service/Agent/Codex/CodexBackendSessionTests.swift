@@ -89,7 +89,7 @@ struct CodexBackendSessionTests {
         #expect(response.usage?["cache_read_tokens"] == 2)
         #expect(response.toolEvents.count == 2)
         #expect(response.toolEvents.allSatisfy { toolEvent in toolEvent.isError == false })
-        #expect(response.toolEvents.map(\.resultPreview) == ["one", "two"])
+        #expect(response.toolEvents.map(\.result) == ["one", "two"])
         let argv = try String(
             contentsOfFile: directory.appendingPathComponent("argv.txt").path, encoding: .utf8)
         #expect(!argv.contains("--decision-socket"))

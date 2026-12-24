@@ -46,7 +46,7 @@ enum AgentEventLog {
         sequence: Int,
         name: String?,
         input: String?,
-        resultPreview: String,
+        result: String,
         isError: Bool,
         durationMilliseconds: Int? = nil,
         startedAt: Date? = nil,
@@ -60,7 +60,7 @@ enum AgentEventLog {
             "seq": sequence,
             "name": name as Any? ?? NSNull(),
             "input": input as Any? ?? NSNull(),
-            "result_preview": String(resultPreview.prefix(500)),
+            "result_preview": String(result.prefix(500)),
             "is_error": isError
         ]
         

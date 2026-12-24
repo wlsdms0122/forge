@@ -87,7 +87,7 @@ struct LogTests {
                     sequence: 0,
                     name: "Bash",
                     input: "pwd",
-                    resultPreview: "ok",
+                    result: "ok",
                     isError: false,
                     context: context)
             }.value

@@ -252,7 +252,7 @@ struct CodexBackend: Backend {
                 sequence: sequence,
                 name: event.name,
                 input: event.input,
-                resultPreview: event.resultPreview,
+                result: event.result,
                 isError: event.isError,
                 durationMilliseconds: event.durationMs,
                 startedAt: event.startedAt,

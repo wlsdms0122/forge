@@ -147,7 +147,7 @@ struct AgentLoopBackendTests {
         #expect(result.toolEvents.count == 1)
         #expect(result.toolEvents.first?.name == "run_command")
         #expect(!(result.toolEvents.first?.isError ?? true))
-        #expect(result.toolEvents.first?.resultPreview.contains("loop-marker-xyz") ?? false, "tool stdout must be carried in the event")
+        #expect(result.toolEvents.first?.result.contains("loop-marker-xyz") ?? false, "tool stdout must be carried in the event")
         let toolMsg = lastMessages.first { lastMessage in lastMessage.role == .tool }
         #expect(toolMsg != nil)
         #expect(toolMsg?.content.contains("loop-marker-xyz") ?? false)
@@ -191,7 +191,7 @@ struct AgentLoopBackendTests {
         #expect(result.text == "done")
         #expect(result.toolEvents.count == 1)
         #expect(!(result.toolEvents.first?.isError ?? true))
-        #expect(result.toolEvents.first?.resultPreview.contains("bypass-marker-abc") ?? false)
+        #expect(result.toolEvents.first?.result.contains("bypass-marker-abc") ?? false)
     }
     
     @Test("a provider-only model reaches the transport with no model")
@@ -229,7 +229,7 @@ struct AgentLoopBackendTests {
         #expect(result.text == "ok")
         #expect(result.toolEvents.count == 1)
         #expect(result.toolEvents.first?.isError ?? false)
-        #expect(result.toolEvents.first?.resultPreview.contains("denied") ?? false)
+        #expect(result.toolEvents.first?.result.contains("denied") ?? false)
     }
     
     @Test("unknown tool calls are also fed back as errors")
@@ -277,7 +277,7 @@ struct AgentLoopBackendTests {
             print("── agent loop final text: \(result.text)")
             for event in result.toolEvents {
                 print("── tool: name=\(event.name ?? "?") isError=\(event.isError) "
-                    + "input=\(event.input ?? "") result=\(event.resultPreview.prefix(120))")
+                    + "input=\(event.input ?? "") result=\(event.result.prefix(120))")
             }
         } catch {
             print("── agent loop threw (cap or transport error): \(error)")

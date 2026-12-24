@@ -21,7 +21,7 @@ struct ToolCallTests {
             id: "c1",
             name: "Bash",
             input: #"{"command":"ls"}"#,
-            resultPreview: "refused",
+            result: "refused",
             isError: true,
             kind: .command,
             command: "ls"
@@ -48,7 +48,7 @@ struct ToolCallTests {
     @Test("an output past 300 characters is cut there")
     func longOutputIsCut() {
         // When
-        let sut = ToolCall(ToolEvent(id: "c1", name: "tool", resultPreview: String(repeating: "a", count: 301)))
+        let sut = ToolCall(ToolEvent(id: "c1", name: "tool", result: String(repeating: "a", count: 301)))
 
         // Then
         #expect(sut.outcome.output == String(repeating: "a", count: 300))
