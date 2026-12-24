@@ -74,13 +74,16 @@ class Harness:
             time.sleep(0.1)
         raise RuntimeError("daemon never published its bootstrap token")
 
-    def forge(self, *arguments, token=None, expect_success=True):
-        completed = subprocess.run(
+    def call(self, *arguments, token=None):
+        return subprocess.run(
             [self.executable, *arguments],
             env=self.environment(token=token),
             capture_output=True,
             text=True,
         )
+
+    def forge(self, *arguments, token=None, expect_success=True):
+        completed = self.call(*arguments, token=token)
         output = completed.stdout + completed.stderr
         if expect_success and completed.returncode != 0:
             raise RuntimeError(f"forge {' '.join(arguments)} → exit {completed.returncode}: {output}")
@@ -200,6 +203,13 @@ def main():
         # Policy and resource surfaces.
         policy = harness.forge("policy", "list")
         check("cli:parent" in policy, "policy list shows principals", policy)
+        for flags in [[], ["--json"]]:
+            spelled = " ".join(["policy check", *flags])
+            granted = harness.call("policy", "check", "cli:parent.yaml", "child.yaml", *flags)
+            check(granted.returncode == 0, f"{spelled} exits 0 for a call the policy allows", granted.stdout)
+            refused = harness.call("policy", "check", "cli:parent.yaml", "kernel.yaml", *flags)
+            check(refused.returncode == 1, f"{spelled} exits 1 for a call the policy denies", refused.stdout)
+
         resource = harness.forge("resource", "read", "greeting.txt")
         check("${name}" in resource, "resource read returns the raw template", resource)
         outside_read = harness.forge("resource", "read", os.path.join(outside, "kernel.yaml"),
