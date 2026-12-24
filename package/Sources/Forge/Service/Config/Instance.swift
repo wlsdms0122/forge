@@ -44,8 +44,14 @@ package enum Instance {
         instance: String?,
         env: [String: String] = ProcessInfo.processInfo.environment
     ) throws -> String {
-        if let socket = env["FORGE_SOCKET"], !socket.isEmpty { return expand(socket) }
-        
+        if let socket = env["FORGE_SOCKET"], !socket.isEmpty {
+            let path = expand(socket)
+
+            try checkSocketLength(path)
+
+            return path
+        }
+
         return try canonicalSocket(instance: instance, env: env)
     }
     

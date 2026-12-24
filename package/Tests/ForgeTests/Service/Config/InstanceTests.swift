@@ -81,6 +81,20 @@ struct InstanceTests {
         }
     }
     
+    @Test("A FORGE_SOCKET past the socket path length limit is rejected")
+    func environmentSocketTooLongRejected() throws {
+        // Given
+        let env = ["FORGE_SOCKET": "/" + String(repeating: "a", count: 200)]
+
+        // When
+        let refusal = #expect(throws: InstanceError.self) {
+            try Instance.clientSocket(instance: nil, env: env)
+        }
+
+        // Then
+        #expect(refusal?.message.hasPrefix("socket path too long") == true)
+    }
+
     @Test("Without XDG, falls back to under the home directory")
     func configRootFallsBackToHomeWhenNoXDG() throws {
         // Given
