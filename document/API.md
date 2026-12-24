@@ -1192,6 +1192,11 @@ memory: `base64(claims).base64(HMAC-SHA256(claims, seed))`. Claims carry the
 - Revocation by restart: a daemon restart rotates the seed, invalidating
   every outstanding token. A rejected token surfaces as `TokenRejected` (CLI
   exit 6); the holder re-issues and retries.
+- A run's token starts work only while the run lives. Once the run has ended,
+  `workflow.dispatch`, `workflow.dispatch_stream`, `service.send` and every
+  call the dispatch ACL gates (`schedule.create`, `schedule.set_enabled`,
+  `schedule.delete`, `workflow.cancel` of a live run) refuse it with
+  `TokenRejected`. The calls that read, and `job.*`, still take it.
 
 ### Carrying the token
 

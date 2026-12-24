@@ -8,12 +8,17 @@
 import Foundation
 
 enum DispatchAuthorization {
+    // What a caller's token may dispatch. A run's token dispatches while its
+    // run lives, whatever the policy grants its principal.
     static func requireDispatch(
         claims: TokenClaims,
         workflow: String,
         policyStore: PolicyStore,
+        workRegistry: WorkRegistry,
         context: String
     ) async throws {
+        _ = try await workRegistry.requireLiveRecord(runID: claims.runID, context: context)
+
         try await requireDispatch(
             principal: claims.principal,
             workflow: workflow,
@@ -40,14 +45,16 @@ enum DispatchAuthorization {
         runID: String,
         pool: WorkflowPool,
         policyStore: PolicyStore,
+        workRegistry: WorkRegistry,
         context: String
     ) async throws {
         guard let workflow = await pool.workflowName(of: runID) else { return }
-        
+
         try await requireDispatch(
             claims: claims,
             workflow: workflow,
             policyStore: policyStore,
+            workRegistry: workRegistry,
             context: context
         )
     }

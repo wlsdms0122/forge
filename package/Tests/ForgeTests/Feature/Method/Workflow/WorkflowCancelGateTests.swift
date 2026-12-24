@@ -56,6 +56,23 @@ struct WorkflowCancelGateTests {
         #expect(result["cancelled"]?.boolValue == false)
     }
     
+    @Test("The token of a finished run cancels no run")
+    func cancelRefusedForAFinishedRunsToken() async throws {
+        // Given
+        let (sut, _) = try await seed()
+
+        // When
+        let error = await #expect(throws: TokenRejected.self) {
+            try await sut.handle(
+                RPCRequest(id: "x", method: "workflow.cancel", params: ["run_id": "r1"]),
+                claims: TokenClaims(principal: "cli:owner", runID: "wf-gone")
+            )
+        }
+
+        // Then
+        #expect(error?.message.contains("finished run 'wf-gone'") == true)
+    }
+
     // MARK: - Private
     private func seed() async throws -> (WorkflowCancelMethod, TokenAuthority) {
         let pool = WorkflowPool(maximumConcurrentSteps: 1)
@@ -64,7 +81,7 @@ struct WorkflowCancelGateTests {
             origin: .manual, principal: "cli:owner")
         let authority = TokenAuthority()
         let method = WorkflowCancelMethod(
-            pool: pool, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]))
+            pool: pool, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         
         return (method, authority)
     }

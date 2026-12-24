@@ -12,16 +12,19 @@ struct ScheduleCreateMethod: Sendable {
     let store: ScheduleStore
     let workflows: WorkflowReader
     let policyStore: PolicyStore
+    let workRegistry: WorkRegistry
 
     // MARK: - Initializer
     init(
         store: ScheduleStore,
         workflows: WorkflowReader,
-        policyStore: PolicyStore
+        policyStore: PolicyStore,
+        workRegistry: WorkRegistry
     ) {
         self.store = store
         self.workflows = workflows
         self.policyStore = policyStore
+        self.workRegistry = workRegistry
     }
 
     // MARK: - Public
@@ -93,6 +96,7 @@ struct ScheduleCreateMethod: Sendable {
             claims: claims,
             workflow: workflowName,
             policyStore: policyStore,
+            workRegistry: workRegistry,
             context: "schedule.create"
         )
 

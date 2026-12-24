@@ -137,6 +137,7 @@ actor ScheduleStore {
         of id: String,
         claims: TokenClaims,
         policyStore: PolicyStore,
+        workRegistry: WorkRegistry,
         context: String
     ) async throws -> Schedule {
         guard let schedule = await lookup(id) else {
@@ -147,6 +148,7 @@ actor ScheduleStore {
             claims: claims,
             workflow: schedule.workflow,
             policyStore: policyStore,
+            workRegistry: workRegistry,
             context: context
         )
         

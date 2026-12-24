@@ -28,7 +28,7 @@ struct ScheduleControlGateTests {
         let authority = TokenAuthority()
         let (store, id) = try await seedSchedule(directory, authority)
         let del = ScheduleDeleteMethod(
-            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]))
+            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let attacker = authority.mint(TokenClaims(principal: "cli:attacker"))
         do {
             _ = try await del.handle(RPCRequest(id: "d", method: "schedule.delete",
@@ -51,7 +51,7 @@ struct ScheduleControlGateTests {
         let authority = TokenAuthority()
         let (store, id) = try await seedSchedule(directory, authority)
         let del = ScheduleDeleteMethod(
-            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]))
+            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let owner = authority.mint(TokenClaims(principal: "cli:owner"))
         let result = try await del.handle(RPCRequest(id: "d", method: "schedule.delete",
                 params: ["token": .string(owner), "id": .string(id)]), claims: try #require(authority.verify(owner)))
@@ -69,7 +69,7 @@ struct ScheduleControlGateTests {
         let authority = TokenAuthority()
         let (store, id) = try await seedSchedule(directory, authority)
         let toggle = ScheduleSetEnabledMethod(
-            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]))
+            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let attacker = authority.mint(TokenClaims(principal: "cli:attacker"))
         do {
             _ = try await toggle.handle(RPCRequest(id: "t", method: "schedule.set_enabled",
@@ -82,14 +82,54 @@ struct ScheduleControlGateTests {
         }
     }
     
+    @Test("The token of a finished run creates, toggles and deletes no schedule")
+    func finishedRunTokenControlsNothing() async throws {
+        // Given
+        let directory = try temporary.make("finished-run")
+        let authority = TokenAuthority()
+        let policyStore = PolicyStore(seed: ["cli:owner": ["<inline>"]])
+        let (store, id) = try await seedSchedule(directory, authority)
+        let claims = TokenClaims(principal: "cli:owner", runID: "wf-gone")
+        let registry = WorkRegistry()
+        let create = ScheduleCreateMethod(
+            store: store, workflows: try WorkflowReader(directory: nil), policyStore: policyStore, workRegistry: registry)
+        let toggle = ScheduleSetEnabledMethod(store: store, policyStore: policyStore, workRegistry: registry)
+        let delete = ScheduleDeleteMethod(store: store, policyStore: policyStore, workRegistry: registry)
+
+        // When
+        await #expect(throws: TokenRejected.self) {
+            try await create.handle(
+                RPCRequest(id: "c", method: "schedule.create", params: ["spec": .object(inlineSpec), "after": "1s"]),
+                claims: claims
+            )
+        }
+        await #expect(throws: TokenRejected.self) {
+            try await toggle.handle(
+                RPCRequest(id: "t", method: "schedule.set_enabled", params: ["id": .string(id), "enabled": false]),
+                claims: claims
+            )
+        }
+        await #expect(throws: TokenRejected.self) {
+            try await delete.handle(
+                RPCRequest(id: "d", method: "schedule.delete", params: ["id": .string(id)]),
+                claims: claims
+            )
+        }
+
+        // Then
+        let entries = await store.reload().entries
+        #expect(entries.map(\.schedule.id) == [id])
+        #expect(entries.first?.schedule.enabled == true)
+    }
+
     // MARK: - Private
-    
+
     private func seedSchedule(_ directory: URL, _ authority: TokenAuthority) async throws -> (ScheduleStore, String) {
         let store = ScheduleStore(directory: directory, enabledFile: FileManager.default.temporaryDirectory
             .appendingPathComponent("forge-sched-enabled-\(UUID().uuidString.prefix(6)).json"))
         let create = ScheduleCreateMethod(
             store: store, workflows: try WorkflowReader(directory: nil),
-            policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]))
+            policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let ownerToken = authority.mint(TokenClaims(principal: "cli:owner"))
         _ = try await create.handle(RPCRequest(
                 id: "c", method: "schedule.create",
