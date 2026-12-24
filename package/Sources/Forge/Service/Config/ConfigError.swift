@@ -7,8 +7,8 @@
 
 import Foundation
 
-// A config the loader cannot take as written: a named file that is not there,
-// a key it does not read, or a value its key does not take.
+/// A config the loader cannot take as written: a named file that is not there,
+/// a key it does not read, or a value its key does not take.
 struct ConfigError: ForgeError {
     // MARK: - Property
     let message: String

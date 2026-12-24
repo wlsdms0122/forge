@@ -11,10 +11,10 @@ import WarpStandard
 import WarpSyntax
 import WarpYAML
 
-// What Forge lends a workflow: the library document the binary carries,
-// written in the YAML notation over the native verbs, the natives, and the
-// standard vocabulary, with the front end a workflow written over them is
-// read with.
+/// What Forge lends a workflow: the library document the binary carries,
+/// written in the YAML notation over the native verbs, the natives, and the
+/// standard vocabulary, with the front end a workflow written over them is
+/// read with.
 struct ForgeVocabulary: Sendable {
     // MARK: - Property
     // The structs forge's verbs return.
@@ -26,7 +26,7 @@ struct ForgeVocabulary: Sendable {
     static let compactionType: Warp.Name = "Forge.Compaction"
     // Whose compaction shrinks a session's conversation, which `invoke` takes.
     static let compactionModeType: Warp.Name = "Forge.CompactionMode"
-
+    
     // The handlers an `invoke` takes under `on`, and the turn one of them is handed.
     static let eventsType: Warp.Name = "Forge.Events"
     static let turnType: Warp.Name = "Forge.Turn"
@@ -37,7 +37,7 @@ struct ForgeVocabulary: Sendable {
     static let toolDecisionType: Warp.Name = "Forge.ToolDecision"
     static let toolOutcomeType: Warp.Name = "Forge.ToolOutcome"
     static let toolStatusType: Warp.Name = "Forge.ToolStatus"
-
+    
     // The fields of `Forge.Events`: an event's name, and the type of its
     // handler, which an `invoke` may leave out.
     static let eventsFields: [Warp.Name: TypeExpression] = [
@@ -48,25 +48,25 @@ struct ForgeVocabulary: Sendable {
         "tool_start": toolHandler(handed: .named(toolUseType), returns: .optional(.named(toolDecisionType))),
         "tool_end": toolHandler(handed: .named(toolUseType), .named(toolOutcomeType), returns: .null)
     ]
-
+    
     // The modules the front end is handed: the library a workflow writes
     // under `uses:`, and the native verbs the library is written over.
     static let module: WarpYAML.Name = "Forge"
     static let nativeModule: WarpYAML.Name = "Native"
-
+    
     // The library's document, the one a workflow uses.
     let library: Value
-
+    
     // What every link holds beside the workflows: the library, the native
     // verbs under it and the standard vocabulary.
     let linkables: [Module]
-
+    
     // The verbs a workflow writes, the library's procedures.
     let verbs: Set<Warp.Name>
-
+    
     // The one front end forge reads a workflow with, depending on the library.
     let frontend: YAMLFrontend
-
+    
     // MARK: - Initializer
     init() throws {
         // The types are the library's, so a workflow names them, and the
@@ -79,7 +79,7 @@ struct ForgeVocabulary: Sendable {
         let spent = try YAMLFrontend().depending(on: natives).document(from: Library.text)
         let library = try BinaryEncoding().value(from: spent.document)
         let loaded = try Loader().load(library)
-
+        
         self.library = library
         self.linkables = [loaded, try Self.natives()] + Module.standard
         self.verbs = Set(loaded.procedures.keys)
@@ -87,10 +87,10 @@ struct ForgeVocabulary: Sendable {
             on: natives + [.interface(types, module: Self.module), .text(Library.text, module: Self.module)]
         )
     }
-
+    
     // MARK: - Public
-    // The native verbs the library is written over, each with the signature
-    // its action declares.
+    /// The native verbs the library is written over, each with the signature
+    /// its action declares.
     static func natives() throws -> Module {
         try Module(
             types: [
@@ -141,13 +141,13 @@ struct ForgeVocabulary: Sendable {
             ]
         )
     }
-
+    
     // MARK: - Private
     private static func handler(handed parameters: TypeExpression...) -> TypeExpression {
         .optional(.procedure(ProcedureType(parameters: parameters, returns: .null, failing: .anything)))
     }
-
-    // The tool calls of a turn come beside one another, so their handlers are isolated.
+    
+    /// The tool calls of a turn come beside one another, so their handlers are isolated.
     private static func toolHandler(handed parameters: TypeExpression..., returns: TypeExpression) -> TypeExpression {
         .optional(
             .procedure(

@@ -1,5 +1,5 @@
 //
-//  ClaudeBackendArgsTests.swift
+//  ClaudeBackendArgumentsTests.swift
 //  ForgeTests
 //
 //  Created by JSilver on 8/8/26.
@@ -9,8 +9,8 @@
 import Foundation
 import Testing
 
-@Suite("ClaudeBackendArgs Tests")
-struct ClaudeBackendArgsTests {
+@Suite("ClaudeBackendArguments Tests")
+struct ClaudeBackendArgumentsTests {
     // MARK: - Property
     private static let words = ["--tools", "Read,Bash", "--allowedTools", "Bash(git *)", "--anything", "a b"]
     
@@ -110,7 +110,7 @@ struct ClaudeBackendArgsTests {
         session: [String],
         extra: [String] = []
     ) -> [String] {
-        ClaudeBackend.buildArgs(
+        ClaudeBackend.buildArguments(
             configuration: configuration,
             user: "do work",
             outputFormat: "json",

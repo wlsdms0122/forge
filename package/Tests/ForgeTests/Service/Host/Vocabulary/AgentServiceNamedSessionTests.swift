@@ -5,10 +5,10 @@
 //  Created by JSilver on 11/22/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
 import Warp
-@testable import Forge
 
 @Suite("AgentService named session Tests")
 struct AgentServiceNamedSessionTests {
@@ -319,7 +319,7 @@ struct AgentServiceNamedSessionTests {
         let sut = Self.agent(backend, directory)
         let name = try SessionName("narrowed")
         let settings = AgentSessionSettings(permission: "read", session: .named(name))
-
+        
         // The session was held to reading.
         try temporary.write(
             """
@@ -329,18 +329,18 @@ struct AgentServiceNamedSessionTests {
             """,
             to: "unrecognized/narrowed.json"
         )
-
+        
         // When
         let (reply, logged) = try await LogSinkCapture.capture("unrecognized") { capture in
             let reply = try await sut.withSession(settings) { .string(try await sut.send(prompt: "go")) }
-
+            
             return (reply, capture.records(kind: "session.unrecognized"))
         }
-
+        
         // Then
         let record = try #require(try await SessionStore(directory: directory).record(name))
         let told = logged.filter { record in record.payload["session"] == .string("narrowed") }
-
+        
         #expect(reply == .string("go"))
         #expect(backend.invocations.elements.map(\.agent.permission) == ["read"])
         #expect(record.handle["id"] != .string("S-1"))
@@ -349,26 +349,27 @@ struct AgentServiceNamedSessionTests {
         #expect(told.count == 1)
         #expect(told.first?.payload["reason"]?.stringValue?.contains("permission") == true)
     }
-
+    
     @Test("a record whose file does not read refuses the invoke, and is left as it is")
     func unreadableRecordRefusesTheInvoke() async throws {
         // Given
         let directory = try temporary.make("unreadable")
         let sut = Self.agent(TranscriptBackend(), directory)
         let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
-
+        
         // A folder stands where the record would.
         try temporary.make("unreadable/kept.json")
-
+        
         // When
         let refusal = await #expect(throws: SessionStoreError.self) {
             _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "go")) }
         }
-
+        
         // Then
         #expect(refusal?.message.contains("unreadable") == true, "\(refusal?.message ?? "")")
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
     private static func agent(_ backend: any Backend, _ directory: URL) -> AgentService {
         AgentService(executor: AgentExecutor(backend: backend), sessions: SessionStore(directory: directory))

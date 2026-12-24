@@ -5,9 +5,9 @@
 //  Created by JSilver on 12/2/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("AgentSessionLifecycle Tests")
 struct AgentSessionLifecycleTests {
@@ -161,5 +161,6 @@ struct AgentSessionLifecycleTests {
         #expect(sut.onSessionStart == nil)
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

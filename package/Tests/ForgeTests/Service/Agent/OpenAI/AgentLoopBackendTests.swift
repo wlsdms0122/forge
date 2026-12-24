@@ -5,9 +5,9 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("AgentLoopBackend Tests")
 struct AgentLoopBackendTests {
@@ -15,7 +15,10 @@ struct AgentLoopBackendTests {
         private var failed = false
         private(set) var lastMessages: [ChatMessage] = []
         func complete(
-            messages: [ChatMessage], tools: [ToolSpec], model: String?, jsonMode: Bool
+            messages: [ChatMessage],
+            tools: [ToolSpec],
+            model: String?,
+            jsonMode: Bool
         ) async throws -> ChatCompletion {
             lastMessages = messages
             if !failed {
@@ -33,7 +36,10 @@ struct AgentLoopBackendTests {
         private(set) var lastMessages: [ChatMessage] = []
         init(first: ChatCompletion) { self.first = first }
         func complete(
-            messages: [ChatMessage], tools: [ToolSpec], model: String?, jsonMode: Bool
+            messages: [ChatMessage],
+            tools: [ToolSpec],
+            model: String?,
+            jsonMode: Bool
         ) async throws -> ChatCompletion {
             call += 1
             lastMessages = messages
@@ -53,11 +59,11 @@ struct AgentLoopBackendTests {
         // Given
         let transport = StubChatTransport([ChatCompletion(text: "hello")])
         let backend = Self.backend(transport)
-
+        
         // When
         let result = try await backend.invoke(invocation(agent()))
         let callCount = await transport.callCount
-
+        
         // Then
         #expect(result.text == "hello")
         #expect(callCount == 1)
@@ -68,18 +74,18 @@ struct AgentLoopBackendTests {
     func sessionAccumulatesConsecutiveUserTurns() async throws {
         // Given
         let transport = StubChatTransport([
-                ChatCompletion(text: "boot-ack"),
-                ChatCompletion(text: "ok"),
+            ChatCompletion(text: "boot-ack"),
+            ChatCompletion(text: "ok")
         ])
         let backend = Self.backend(transport)
         let agent = agent()
         let session = backend.openSession()
-
+        
         // When
         _ = try await backend.invoke(AgentInvocation(id: "t0", agent: agent, prompt: "turn-zero", session: session))
         _ = try await backend.invoke(AgentInvocation(id: "t1", agent: agent, prompt: "turn-one", session: session))
         let users = await transport.lastMessages.filter { message in message.role == .user }.map { message in message.content }
-
+        
         // Then
         #expect(users == ["turn-zero", "turn-one"], "the session accumulates consecutive agent turns as user messages")
     }
@@ -94,7 +100,9 @@ struct AgentLoopBackendTests {
         do {
             _ = try await backend.invoke(
                 AgentInvocation(id: "failed", agent: agent, prompt: "first", session: session))
-
+            
+        // When
+            
         // Then
             Issue.record("first transport call must fail")
         } catch is BackendUnavailable {}
@@ -116,7 +124,9 @@ struct AgentLoopBackendTests {
         do {
             _ = try await backend.invoke(
                 AgentInvocation(id: "die-mid", agent: agent, prompt: "first", session: session))
-
+            
+        // When
+            
         // Then
             Issue.record("the second transport call should fail")
         } catch is BackendUnavailable {}
@@ -131,16 +141,16 @@ struct AgentLoopBackendTests {
     func runsToolThenReturnsFinal() async throws {
         // Given
         let transport = StubChatTransport([
-                commandCall("echo loop-marker-xyz"),
-                ChatCompletion(text: "done"),
+            commandCall("echo loop-marker-xyz"),
+            ChatCompletion(text: "done")
         ])
         let backend = Self.backend(transport)
-
+        
         // When
         let result = try await backend.invoke(invocation(agent("echo")))
         let callCount = await transport.callCount
         let lastMessages = await transport.lastMessages
-
+        
         // Then
         #expect(result.text == "done")
         #expect(callCount == 2)
@@ -148,24 +158,24 @@ struct AgentLoopBackendTests {
         #expect(result.toolEvents.first?.name == "run_command")
         #expect(!(result.toolEvents.first?.isError ?? true))
         #expect(result.toolEvents.first?.result.contains("loop-marker-xyz") ?? false, "tool stdout must be carried in the event")
-        let toolMsg = lastMessages.first { lastMessage in lastMessage.role == .tool }
-        #expect(toolMsg != nil)
-        #expect(toolMsg?.content.contains("loop-marker-xyz") ?? false)
+        let toolMessage = lastMessages.first { lastMessage in lastMessage.role == .tool }
+        #expect(toolMessage != nil)
+        #expect(toolMessage?.content.contains("loop-marker-xyz") ?? false)
     }
     
     @Test("a permission of every command runs whatever the model asks")
     func permissionOfEveryCommandRunsAny() async throws {
         // Given
         let transport = StubChatTransport([
-                commandCall("echo bypass-marker-abc"),
-                ChatCompletion(text: "done"),
+            commandCall("echo bypass-marker-abc"),
+            ChatCompletion(text: "done")
         ])
         let backend = Self.backend(transport)
         let agent = agent("every")
-
+        
         // When
         let result = try await backend.invoke(invocation(agent))
-
+        
         // Then
         #expect(result.text == "done")
         #expect(result.toolEvents.count == 1)
@@ -179,14 +189,14 @@ struct AgentLoopBackendTests {
         let transport = StubChatTransport([ChatCompletion(text: "ok")])
         let sut = Self.backend(transport)
         let agent = try Agent(model: "local")
-
+        
         // When
         let response = try await sut.invoke(invocation(agent))
-
+        
         // Then
         let callCount = await transport.callCount
         let lastModel = await transport.lastModel
-
+        
         #expect(response.text == "ok")
         #expect(callCount == 1)
         #expect(lastModel == nil)
@@ -196,14 +206,14 @@ struct AgentLoopBackendTests {
     func deniedCommandFedBackAsError() async throws {
         // Given
         let transport = StubChatTransport([
-                commandCall("rm -rf /tmp/should-not-run"),
-                ChatCompletion(text: "ok"),
+            commandCall("rm -rf /tmp/should-not-run"),
+            ChatCompletion(text: "ok")
         ])
         let backend = Self.backend(transport)
-
+        
         // When
         let result = try await backend.invoke(invocation(agent("echo")))
-
+        
         // Then
         #expect(result.text == "ok")
         #expect(result.toolEvents.count == 1)
@@ -215,18 +225,18 @@ struct AgentLoopBackendTests {
     func unknownToolFedBackAsError() async throws {
         // Given
         let transport = StubChatTransport([
-                ChatCompletion(
-                    text: "",
-                    toolCalls: [ChatToolCall(id: "c1", name: "python",
-                            arguments: "{}")],
-                    finishReason: .toolCalls),
-                ChatCompletion(text: "ok"),
+            ChatCompletion(
+                text: "",
+                toolCalls: [ChatToolCall(id: "c1", name: "python",
+                        arguments: "{}")],
+                finishReason: .toolCalls),
+            ChatCompletion(text: "ok")
         ])
         let backend = Self.backend(transport)
-
+        
         // When
         let result = try await backend.invoke(invocation(agent("echo")))
-
+        
         // Then
         #expect(result.text == "ok")
         #expect(result.toolEvents.first?.isError ?? false)
@@ -236,10 +246,11 @@ struct AgentLoopBackendTests {
         "the tool loop runs to completion against a real Ollama",
         .enabled(
             if: ProcessInfo.processInfo.environment["FORGE_LIVE_OLLAMA"] == "1",
-            "live test — runs only when FORGE_LIVE_OLLAMA=1 (requires Ollama)"
+            "live test, runs only when FORGE_LIVE_OLLAMA=1 (requires Ollama)"
         )
     )
     func liveOllamaAgentLoop() async throws {
+        // Given
         let transport = OpenAICompatibleTransport(
             baseURL: URL(string: "http://localhost:11434/v1")!)
         let backend = Self.backend(transport)
@@ -251,6 +262,10 @@ struct AgentLoopBackendTests {
             prompt: "You run executables via the run_command tool. "
             + "Its only argument is a JSON string array field named 'argv'.\n\n"
             + "Use run_command with argv [\"echo\",\"loop-marker-live\"].")
+        
+        // When
+        
+        // Then
         do {
             let result = try await backend.invoke(invocation)
             print("── agent loop final text: \(result.text)")
@@ -267,17 +282,17 @@ struct AgentLoopBackendTests {
     func loopTerminatesOnFirstNoToolResponse() async throws {
         // Given
         let transport = StubChatTransport([
-                commandCall("echo x", id: "c1"),
-                commandCall("echo y", id: "c2"),
-                commandCall("echo z", id: "c3"),
-                ChatCompletion(text: "final"),
+            commandCall("echo x", id: "c1"),
+            commandCall("echo y", id: "c2"),
+            commandCall("echo z", id: "c3"),
+            ChatCompletion(text: "final")
         ])
         let backend = Self.backend(transport)
-
+        
         // When
         let result = try await backend.invoke(invocation(agent("echo")))
         let callCount = await transport.callCount
-
+        
         // Then
         #expect(result.text == "final")
         #expect(callCount == 4)
@@ -290,7 +305,7 @@ struct AgentLoopBackendTests {
         let transport = StubChatTransport([commandCall("echo seen"), ChatCompletion(text: "done")])
         let observer = StubToolCallObserver(decision: .allow)
         let sut = Self.backend(transport)
-
+        
         // When
         _ = try await sut.invoke(
             AgentInvocation(
@@ -300,7 +315,7 @@ struct AgentLoopBackendTests {
                 toolCalls: observer
             )
         )
-
+        
         // Then
         #expect(observer.started.map(\.id) == ["c1"])
         #expect(observer.started.map(\.command) == ["echo seen"])
@@ -318,7 +333,7 @@ struct AgentLoopBackendTests {
         ])
         let observer = StubToolCallObserver()
         let sut = Self.backend(transport)
-
+        
         // When
         let result = try await sut.invoke(
             AgentInvocation(
@@ -328,11 +343,11 @@ struct AgentLoopBackendTests {
                 toolCalls: observer
             )
         )
-
+        
         // Then
         let messages = await transport.lastMessages
         let started = observer.started.map(\.id)
-
+        
         #expect(Set(started).count == 3)
         #expect(started.first == "call_0")
         #expect(observer.ended.map(\.use.id) == started)
@@ -340,14 +355,14 @@ struct AgentLoopBackendTests {
         #expect(messages.flatMap(\.toolCalls).map(\.id) == started)
         #expect(messages.compactMap(\.toolCallID) == started)
     }
-
+    
     @Test("a call the observer denies does not run, and the model reads the reason")
     func deniedCallDoesNotRun() async throws {
         // Given
         let transport = StubChatTransport([commandCall("echo unseen"), ChatCompletion(text: "done")])
         let observer = StubToolCallObserver(decision: .deny(reason: "not here"))
         let sut = Self.backend(transport)
-
+        
         // When
         let result = try await sut.invoke(
             AgentInvocation(
@@ -357,10 +372,10 @@ struct AgentLoopBackendTests {
                 toolCalls: observer
             )
         )
-
+        
         // Then
         let answers = await transport.lastMessages.filter { message in message.role == .tool }.map(\.content)
-
+        
         #expect(answers == ["not here"])
         #expect(result.toolEvents.map(\.isError) == [true])
         #expect(observer.ended.isEmpty)
@@ -372,7 +387,7 @@ struct AgentLoopBackendTests {
         let transport = StubChatTransport([commandCall("echo seen"), ChatCompletion(text: "done")])
         let observer = StubToolCallObserver(decision: .allow)
         let sut = Self.backend(transport)
-
+        
         // When
         _ = try await sut.invoke(
             AgentInvocation(
@@ -382,7 +397,7 @@ struct AgentLoopBackendTests {
                 toolCalls: observer
             )
         )
-
+        
         // Then
         #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "seen\n")])
     }
@@ -393,7 +408,7 @@ struct AgentLoopBackendTests {
         let transport = StubChatTransport([commandCall("echo unseen"), ChatCompletion(text: "done")])
         let observer = StubToolCallObserver()
         let sut = Self.backend(transport)
-
+        
         // When
         _ = try await sut.invoke(
             AgentInvocation(
@@ -403,7 +418,7 @@ struct AgentLoopBackendTests {
                 toolCalls: observer
             )
         )
-
+        
         // Then
         #expect(observer.ended.map(\.outcome.status) == [.failed])
     }
@@ -420,7 +435,7 @@ struct AgentLoopBackendTests {
         let sut = Self.backend(transport)
         let agent = agent("echo")
         let session = sut.openSession()
-
+        
         // When
         await #expect(throws: BackendProtocolViolation.self) {
             try await sut.invoke(
@@ -433,17 +448,18 @@ struct AgentLoopBackendTests {
                 )
             )
         }
-
+        
         _ = try await sut.invoke(AgentInvocation(id: "next", agent: agent, prompt: "again", session: session))
-
+        
         // Then
         let answered = await transport.lastMessages.filter { message in message.role == .tool }.map(\.toolCallID)
-
+        
         #expect(answered == ["c1", "c2"])
     }
     
+    // MARK: - Public
     // MARK: - Private
-    // A backend whose permissions `echo`, `ls` and `every` run what they are named after.
+    /// A backend whose permissions `echo`, `ls` and `every` run what they are named after.
     private static func backend(_ transport: any ChatTransport) -> AgentLoopBackend {
         AgentLoopBackend(
             transport: transport,
@@ -459,24 +475,25 @@ struct AgentLoopBackendTests {
             )
         )
     }
-
+    
     private func agent(_ permission: String? = nil) -> Agent {
         try! Agent(model: "local:m", permission: permission)
     }
     
-    private func invocation(_ p: Agent) -> AgentInvocation {
-        AgentInvocation(id: "t", agent: p, prompt: "go")
+    private func invocation(_ agent: Agent) -> AgentInvocation {
+        AgentInvocation(id: "t", agent: agent, prompt: "go")
     }
     
     private func commandCall(_ command: String, id: String = "c1") -> ChatCompletion {
         let argv = (try? CommandAuthorizationPolicy.tokenize(command)) ?? []
         let data = try! JSONSerialization.data(withJSONObject: ["argv": argv])
+        
         return ChatCompletion(
             text: "",
             toolCalls: [ChatToolCall(
-                    id: id,
-                    name: "run_command",
-                    arguments: String(data: data, encoding: .utf8)!)],
+                id: id,
+                name: "run_command",
+                arguments: String(data: data, encoding: .utf8)!)],
             finishReason: .toolCalls)
     }
 }

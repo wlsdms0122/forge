@@ -5,16 +5,71 @@
 //  Created by JSilver on 8/9/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
 import Warp
-@testable import Forge
 
 @Suite("WorkflowRunner Tests")
 struct WorkflowRunnerTests {
+    private struct Harness {
+        // MARK: - Property
+        let runner: WorkflowRunner
+        let reader: WorkflowReader
+        let eventBus: WorkflowEventBus
+        let pool: WorkflowPool
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        func dispatch(
+            _ workflow: Workflow,
+            inputs: [String: Warp.Value] = [:],
+            runID: String? = nil
+        ) async throws -> WorkflowRunResult {
+            try await runner.dispatch(
+                workflow,
+                inputs: inputs,
+                principal: "cli:\(workflow.path)",
+                origin: .manual,
+                runID: runID,
+                mode: .awaited
+            )
+        }
+        
+        // MARK: - Private
+    }
+    
+    /// A backend whose call ends only by cancellation, which it meets as
+    /// Swift's `CancellationError`.
+    private struct SleepingBackend: Backend {
+        // MARK: - Property
+        // MARK: - Initializer
+        // MARK: - Public
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            try await Task.sleep(for: .seconds(10))
+            
+            return BackendResponse(text: "", usage: nil, toolEvents: [], stdoutLength: 0, durationMs: 1)
+        }
+        
+        // MARK: - Private
+    }
+    
+    /// A backend whose call is cancelled underneath it, as a transport
+    /// reports a cancelled request.
+    private struct CancelledBackend: Backend {
+        // MARK: - Property
+        // MARK: - Initializer
+        // MARK: - Public
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            throw CancellationError()
+        }
+        
+        // MARK: - Private
+    }
+    
     // MARK: - Property
     private let temporary = TemporaryDirectory("spec-runner")
-
+    
     // MARK: - Initializer
     // MARK: - Test
     @Test("runs a procedure and returns a result with the value it returns")
@@ -28,19 +83,19 @@ struct WorkflowRunnerTests {
             """
         ])
         let workflow = try await harness.reader.workflow(at: "hello.yaml")
-
+        
         // When
         let result = try await harness.dispatch(
             workflow,
             inputs: ["msg": .string("there")]
         )
-
+        
         // Then
         #expect(result.failure == nil)
         #expect(result.workflowName == "hello.yaml")
         #expect(result.output == ["text": "hi there"])
     }
-
+    
     @Test(
         "a run's result is the value it returns as JSON, whatever its kind",
         arguments: [
@@ -58,15 +113,15 @@ struct WorkflowRunnerTests {
         // Given
         let harness = try makeRunner(workflows: ["plain.yaml": source])
         let workflow = try await harness.reader.workflow(at: "plain.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         #expect(result.output == expected)
     }
-
+    
     @Test(
         "a run returning a value JSON cannot hold fails, naming what could not be written",
         arguments: [
@@ -84,16 +139,16 @@ struct WorkflowRunnerTests {
         // Given
         let harness = try makeRunner(workflows: ["plain.yaml": source])
         let workflow = try await harness.reader.workflow(at: "plain.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure?.kind == .fault)
         #expect(result.failure?.object.type == "UnwritableValue")
         #expect(result.failure?.object.message == message)
     }
-
+    
     @Test("a shell step runs over the live seam")
     func shellStepRunsThroughLiveSeam() async throws {
         // Given
@@ -108,10 +163,10 @@ struct WorkflowRunnerTests {
             """
         ])
         let workflow = try await harness.reader.workflow(at: "say.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         guard case let .string(out)? = result.output?.objectValue?["out"] else {
@@ -120,7 +175,7 @@ struct WorkflowRunnerTests {
         }
         #expect(out.contains("ok"))
     }
-
+    
     @Test("invoke/agent steps run over the agent seam")
     func agentStepRunsThroughLiveSeam() async throws {
         // Given
@@ -138,15 +193,15 @@ struct WorkflowRunnerTests {
             """
         ])
         let workflow = try await harness.reader.workflow(at: "ask.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         #expect(result.output == ["reply": "echo:hello"])
     }
-
+    
     @Test("a run ending in abort is reported as a work failure")
     func abortedRunMapsToWorkFailure() async throws {
         // Given
@@ -158,16 +213,16 @@ struct WorkflowRunnerTests {
             """
         ])
         let workflow = try await harness.reader.workflow(at: "boom.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure?.kind == .work)
         #expect(result.failure?.object.message.contains("boom reason") == true)
         #expect(result.output == nil)
     }
-
+    
     @Test("a run ending in a failure of the language reports the language's name for it")
     func languageFailureKeepsItsName() async throws {
         // Given
@@ -179,14 +234,14 @@ struct WorkflowRunnerTests {
             """
         ])
         let workflow = try await harness.reader.workflow(at: "boom.yaml")
-
+        
         // When
         let sut = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(sut.failure?.object.type == "aborted")
     }
-
+    
     @Test(
         "inputs that do not fit main fail the run with InputValidationError",
         arguments: [
@@ -209,16 +264,16 @@ struct WorkflowRunnerTests {
             """
         ])
         let workflow = try await harness.reader.workflow(at: "tagged.yaml")
-
+        
         // When
         let sut = try await harness.dispatch(workflow, inputs: inputs)
-
+        
         // Then
         #expect(sut.failure?.kind == .fault)
         #expect(sut.failure?.object.type == "InputValidationError")
         #expect(sut.failure?.object.message.contains(message) == true)
     }
-
+    
     @Test("dispatch runs a child spec under the working directory as a new run and returns the value it returns")
     func dispatchRunsChildSpec() async throws {
         // Given
@@ -241,15 +296,15 @@ struct WorkflowRunnerTests {
             policy: ["cli:parent.yaml": ["parent.yaml", "child.yaml"]]
         )
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         #expect(result.output == "child got hello")
     }
-
+    
     @Test("a child a dispatch step runs is under its parent's root and correlator")
     func dispatchedChildSharesTheRootAndCorrelator() async throws {
         // Given
@@ -278,26 +333,26 @@ struct WorkflowRunnerTests {
                 mode: .awaited
             )
         }
-
+        
         // When
         var child: WorkRecord?
-
+        
         for _ in 0..<40 where child == nil {
             try await Task.sleep(for: .milliseconds(50))
-
+            
             if let info = await harness.pool.snapshot().first(where: { info in info.workflowName == "child.yaml" }) {
                 child = await runner.workRegistry.lookup(runID: info.runID)
             }
         }
-
+        
         _ = try await run.value
-
+        
         // Then
         let sut = try #require(child)
         #expect(sut.rootID == "wf-parent")
         #expect(sut.correlator == "C")
     }
-
+    
     @Test("a dictionary a child returns reaches the parent with its keys as they are, which a cast reads")
     func dispatchHandsAChildDictionaryToACast() async throws {
         // Given
@@ -321,15 +376,15 @@ struct WorkflowRunnerTests {
             policy: ["cli:parent.yaml": ["parent.yaml", "child.yaml"]]
         )
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         #expect(result.output == "child said")
     }
-
+    
     @Test("a struct a child returns reaches the parent as that struct, which a cast reads")
     func dispatchHandsAChildStructAsItself() async throws {
         // Given
@@ -364,14 +419,14 @@ struct WorkflowRunnerTests {
             policy: ["cli:parent.yaml": ["parent.yaml", "child.yaml"]]
         )
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.output == 1)
     }
-
+    
     @Test("a struct a parent hands a child reaches the child as that struct")
     func dispatchHandsAParentStructAsItself() async throws {
         // Given
@@ -410,15 +465,15 @@ struct WorkflowRunnerTests {
             policy: ["cli:parent.yaml": ["parent.yaml", "child.yaml"]]
         )
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         #expect(result.output == 2)
     }
-
+    
     @Test("a child returning a value JSON cannot hold fails, and its parent faults")
     func dispatchOfAnUnwritableChildFaults() async throws {
         // Given
@@ -440,16 +495,16 @@ struct WorkflowRunnerTests {
             policy: ["cli:parent.yaml": ["parent.yaml", "child.yaml"]]
         )
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure?.kind == .fault)
         #expect(result.failure?.object.type == "ChildRunFaulted")
         #expect(result.failure?.object.message.contains("UnwritableValue") == true)
     }
-
+    
     @Test("a child refusing the inputs a parent hands it faults the parent past its catch")
     func dispatchOfUnfitInputsFaults() async throws {
         // Given
@@ -484,16 +539,16 @@ struct WorkflowRunnerTests {
             policy: ["cli:parent.yaml": ["parent.yaml", "child.yaml"]]
         )
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure?.kind == .fault)
         #expect(result.failure?.object.type == "ChildRunFaulted")
         #expect(result.failure?.object.message.contains("InputValidationError") == true)
     }
-
+    
     @Test("when policy blocks it, dispatch fails and is not swallowed even by catch")
     func policyDenialPunchesThroughCatch() async throws {
         // Given
@@ -521,14 +576,14 @@ struct WorkflowRunnerTests {
             policy: ["cli:parent.yaml": ["parent.yaml"]]
         )
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure?.kind == .fault)
     }
-
+    
     @Test("a child's work failure can be swallowed by the parent's catch")
     func childWorkFailureAbsorbedByParentCatch() async throws {
         // Given
@@ -559,16 +614,16 @@ struct WorkflowRunnerTests {
             policy: ["cli:parent.yaml": ["parent.yaml", "boom.yaml"]]
         )
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         #expect(result.output == ["got": "rescued"])
     }
-
-    @Test("run framing events are published — started/completed for parent and child alike")
+    
+    @Test("run framing events are published, started/completed for parent and child alike")
     func runLevelEventsPublishedForParentAndChild() async throws {
         // Given
         let harness = try makeRunner(
@@ -587,10 +642,10 @@ struct WorkflowRunnerTests {
         )
         let (_, stream) = await harness.eventBus.subscribe()
         let workflow = try await harness.reader.workflow(at: "parent.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         var seen: [String] = []
@@ -602,7 +657,7 @@ struct WorkflowRunnerTests {
         #expect(seen.contains("child.yaml:workflowStarted"))
         #expect(seen.contains("child.yaml:workflowCompleted"))
     }
-
+    
     @Test(
         "workflow.completed carries the value the run returned in its output, null included",
         arguments: [
@@ -615,10 +670,10 @@ struct WorkflowRunnerTests {
         let harness = try makeRunner(workflows: ["plain.yaml": source])
         let (_, stream) = await harness.eventBus.subscribe()
         let workflow = try await harness.reader.workflow(at: "plain.yaml")
-
+        
         // When
         _ = try await harness.dispatch(workflow)
-
+        
         // Then
         var completed: WorkflowEvent?
         for await event in stream where event.kind == .workflowCompleted {
@@ -628,7 +683,7 @@ struct WorkflowRunnerTests {
         let sut = try #require(completed)
         #expect(sut.fields["output"] == expected)
     }
-
+    
     @Test(
         "workflow.completed previews the JSON its output holds, null included",
         arguments: [
@@ -642,10 +697,10 @@ struct WorkflowRunnerTests {
         let harness = try makeRunner(workflows: ["plain.yaml": source])
         let (_, stream) = await harness.eventBus.subscribe()
         let workflow = try await harness.reader.workflow(at: "plain.yaml")
-
+        
         // When
         _ = try await harness.dispatch(workflow)
-
+        
         // Then
         var completed: WorkflowEvent?
         for await event in stream where event.kind == .workflowCompleted {
@@ -656,7 +711,7 @@ struct WorkflowRunnerTests {
         #expect(sut.fields["output_preview"] == .string(preview))
         #expect(sut.fields["output_len"] == .int(length))
     }
-
+    
     @Test("parallel pieces do not inherit the outer agent session")
     func parallelChildrenDoNotInheritAgentSession() async throws {
         // Given
@@ -681,14 +736,14 @@ struct WorkflowRunnerTests {
             """
         ])
         let workflow = try await harness.reader.workflow(at: "fan.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
-        // Then — the fan-out severed the session, so the piece's agent turn has none
+        
+        // Then: the fan-out severed the session, so the piece's agent turn has none
         #expect(result.failure?.object.message.contains("no active agent session") == true)
     }
-
+    
     @Test("directly driven runs are also registered in the pool, so cancellation reaches them")
     func directRunRegistersInPoolForCancel() async throws {
         // Given
@@ -708,18 +763,18 @@ struct WorkflowRunnerTests {
                 runID: "wf-cancelme"
             )
         }
-
+        
         // When
         try await Task.sleep(for: .milliseconds(300))
         _ = await harness.pool.cancel(runID: "wf-cancelme")
         let result = try await task.value
-
+        
         // Then
         #expect(result.failure?.kind == .cancelled)
         #expect(result.failure?.object.type == "RunCancelled")
         #expect(ContinuousClock.now - started < .seconds(8))
     }
-
+    
     @Test("a run whose task is cancelled reports RunCancelled")
     func taskCancelledRunReportsRunCancelled() async throws {
         // Given
@@ -748,18 +803,18 @@ struct WorkflowRunnerTests {
                 runID: "wf-task-cancelled"
             )
         }
-
+        
         // When
         try await Task.sleep(for: .milliseconds(300))
         task.cancel()
         let result = try await task.value
-
+        
         // Then
         #expect(result.failure?.kind == .cancelled)
         #expect(result.failure?.object.type == "RunCancelled")
         #expect(ContinuousClock.now - started < .seconds(8))
     }
-
+    
     @Test("an invoke still running past its timeout fails with timeout")
     func invokePastItsTimeoutFails() async throws {
         // Given
@@ -778,15 +833,15 @@ struct WorkflowRunnerTests {
         )
         let workflow = try await harness.reader.workflow(at: "late.yaml")
         let started = ContinuousClock.now
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure?.object.type == "timeout")
         #expect(ContinuousClock.now - started < .seconds(8))
     }
-
+    
     @Test("an invoke's timeout counts its wait for a held session, and it leaves the line")
     func invokeTimeoutCountsTheWaitForAHeldSession() async throws {
         // Given
@@ -808,7 +863,7 @@ struct WorkflowRunnerTests {
             sessions: sessions
         )
         let workflow = try await harness.reader.workflow(at: "waits.yaml")
-
+        
         try await sessions.write(
             SessionRecord(
                 provider: "claude",
@@ -824,18 +879,18 @@ struct WorkflowRunnerTests {
             for: name
         )
         try await sessions.acquire(name, as: .hold(pid: 42, command: "claude"))
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure?.object.type == "timeout")
         #expect(try await sessions.entry(name).waiting == 0)
         #expect(recorder.invocations.elements.isEmpty)
-
+        
         await sessions.release(name)
     }
-
+    
     @Test("a run that meets Swift's CancellationError reports RunCancelled")
     func cancellationErrorReportsRunCancelled() async throws {
         // Given
@@ -856,15 +911,15 @@ struct WorkflowRunnerTests {
             backend: CancelledBackend()
         )
         let workflow = try await harness.reader.workflow(at: "ask.yaml")
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure?.kind == .cancelled)
         #expect(result.failure?.object.type == "RunCancelled")
     }
-
+    
     @Test("for invoke, cwd null means unset, and an empty permission is an author error")
     func invokeNullCwdUnsetAndEmptyPermissionRejects() async throws {
         // Given
@@ -891,19 +946,19 @@ struct WorkflowRunnerTests {
             ],
             backend: recorder
         )
-
+        
         // When
         let nullcwd = try await harness.reader.workflow(at: "nullcwd.yaml")
         let nullResult = try await harness.dispatch(nullcwd)
         let emptypermission = try await harness.reader.workflow(at: "emptypermission.yaml")
         let emptyResult = try await harness.dispatch(emptypermission)
-
-        // Then — null stays "unset" as-is, while an empty string is an explicit rejection
+        
+        // Then: null stays "unset" as-is, while an empty string is an explicit rejection
         #expect(nullResult.failure == nil)
         #expect(recorder.invocations.elements.first?.agent.workingDirectory == nil)
         #expect(emptyResult.failure?.object.message.contains("empty string") == true)
     }
-
+    
     @Test("for invoke, compact takes a case of Forge.Compaction, and a limit of no tokens is an author error")
     func invokeCompactTakesACaseAndRejectsAnEmptyLimit() async throws {
         // Given
@@ -928,16 +983,16 @@ struct WorkflowRunnerTests {
             ],
             backend: AgentRecorder()
         )
-
+        
         // When
         let limit = try await harness.dispatch(try await harness.reader.workflow(at: "limit.yaml"))
         let nothing = try await harness.dispatch(try await harness.reader.workflow(at: "nothing.yaml"))
-
+        
         // Then
         #expect(limit.failure == nil)
         #expect(nothing.failure?.object.message.contains("above 0 tokens") == true)
     }
-
+    
     @Test("a run whose body has started is running, though it waits for its first slot")
     func aStartedRunIsRunningWithoutASlot() async throws {
         // Given
@@ -957,24 +1012,24 @@ struct WorkflowRunnerTests {
             pool: pool
         )
         let workflow = try await sut.reader.workflow(at: "waits.yaml")
-
+        
         // When
         let run = Task { try await sut.dispatch(workflow, runID: "waiter") }
-
+        
         for _ in 0..<500 where await pool.queuedWaiters == 0 {
             try await Task.sleep(for: .milliseconds(10))
         }
-
+        
         let info = await pool.snapshot().first { info in info.runID == "waiter" }
         await pool.releaseStepSlot(runID: "holder")
         _ = try await run.value
-
+        
         // Then
         #expect(info?.state == .running)
         #expect(info?.startedAt != nil)
         #expect(info?.heldSlots == 0)
     }
-
+    
     @Test("the step slot cap serializes concurrent shell execution")
     func stepSlotsSerializeShells() async throws {
         // Given
@@ -996,10 +1051,10 @@ struct WorkflowRunnerTests {
         )
         let workflow = try await harness.reader.workflow(at: "fanshell.yaml")
         let started = ContinuousClock.now
-
+        
         // When
         let result = try await harness.dispatch(workflow)
-
+        
         // Then
         #expect(result.failure == nil)
         #expect(
@@ -1007,63 +1062,9 @@ struct WorkflowRunnerTests {
             "with one slot, the two shells must run serially"
         )
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
-    // A backend whose call ends only by cancellation, which it meets as
-    // Swift's `CancellationError`.
-    private struct SleepingBackend: Backend {
-        // MARK: - Property
-        // MARK: - Initializer
-        // MARK: - Public
-        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-            try await Task.sleep(for: .seconds(10))
-
-            return BackendResponse(text: "", usage: nil, toolEvents: [], stdoutLength: 0, durationMs: 1)
-        }
-
-        // MARK: - Private
-    }
-
-    // A backend whose call is cancelled underneath it, as a transport
-    // reports a cancelled request.
-    private struct CancelledBackend: Backend {
-        // MARK: - Property
-        // MARK: - Initializer
-        // MARK: - Public
-        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-            throw CancellationError()
-        }
-
-        // MARK: - Private
-    }
-
-    private struct Harness {
-        // MARK: - Property
-        let runner: WorkflowRunner
-        let reader: WorkflowReader
-        let eventBus: WorkflowEventBus
-        let pool: WorkflowPool
-
-        // MARK: - Initializer
-        // MARK: - Public
-        func dispatch(
-            _ workflow: Workflow,
-            inputs: [String: Warp.Value] = [:],
-            runID: String? = nil
-        ) async throws -> WorkflowRunResult {
-            try await runner.dispatch(
-                workflow,
-                inputs: inputs,
-                principal: "cli:\(workflow.path)",
-                origin: .manual,
-                runID: runID,
-                mode: .awaited
-            )
-        }
-
-        // MARK: - Private
-    }
-
     private func makeRunner(
         workflows sources: [String: String],
         policy: [String: [String]] = ["*": ["*"]],
@@ -1073,7 +1074,7 @@ struct WorkflowRunnerTests {
     ) throws -> Harness {
         let directory = try temporary.make("workflows")
         let executor = AgentExecutor(backend: backend ?? EchoBackend())
-
+        
         for (path, yaml) in sources {
             // A source writing its own procedures is a whole file.
             try (yaml.contains("procedures:") ? yaml : workflowFile(yaml)).write(
@@ -1082,7 +1083,7 @@ struct WorkflowRunnerTests {
                 encoding: .utf8
             )
         }
-
+        
         let reader = try WorkflowReader(directory: directory)
         let eventBus = WorkflowEventBus()
         let poolLocal = pool
@@ -1102,7 +1103,7 @@ struct WorkflowRunnerTests {
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             )
         )
-
+        
         return Harness(runner: runner, reader: reader, eventBus: eventBus, pool: poolLocal)
     }
 }

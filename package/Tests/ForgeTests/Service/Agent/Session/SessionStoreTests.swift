@@ -5,9 +5,9 @@
 //  Created by JSilver on 11/22/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("SessionStore Tests")
 struct SessionStoreTests {
@@ -68,7 +68,11 @@ struct SessionStoreTests {
         arguments: ["", "/lead", "trail/", "a//b", "../up", ".hidden", "a/.b", "sp ace", "a\\b", "café", "a.json/b", "a.json", "a.JSON/b"]
     )
     func unsafeNameIsRefused(name: String) {
-        // When / Then
+        // Given
+        
+        // When
+        
+        // Then
         #expect(throws: SessionStoreError.self) {
             _ = try SessionName(name)
         }
@@ -116,7 +120,9 @@ struct SessionStoreTests {
         try await sut.write(Self.record(turns: 1), for: try SessionName("kept"))
         try await sut.acquire(try SessionName("kept"), as: .invoke(runID: nil))
         
-        // When / Then
+        // When
+        
+        // Then
         await #expect(throws: SessionStoreError.self) { try await sut.delete(try SessionName("kept")) }
         await #expect(throws: SessionStoreError.self) { try await sut.delete(try SessionName("absent")) }
         
@@ -128,6 +134,11 @@ struct SessionStoreTests {
     
     @Test("spellings that differ only in case are one name")
     func spellingsDifferingInCaseAreOneName() throws {
+        // Given
+        
+        // When
+        
+        // Then
         #expect(try SessionName("Slack/C1") == SessionName("slack/c1"))
         #expect(try SessionName("Slack/C1").rawValue == "slack/c1")
     }
@@ -265,46 +276,46 @@ struct SessionStoreTests {
         let sut = SessionStore(directory: directory)
         let name = try SessionName("kept")
         let record = Self.record(turns: 1, permission: nil)
-
+        
         // When
         try await sut.write(record, for: name)
-
+        
         // Then
         let written = try JSONDecoder().decode(
             [String: JSONValue].self,
             from: Data(contentsOf: directory.appendingPathComponent("kept.json"))
         )
-
+        
         #expect(written["permission"] == .null)
         #expect(try await sut.record(name) == record)
         #expect(try await sut.entry(name).json()["permission"] == .null)
     }
-
+    
     @Test("a record that does not hold a permission does not read, and says so where it is shown")
     func recordWithoutAPermissionDoesNotRead() async throws {
         // Given
         let sut = SessionStore(directory: try temporary.make("no-permission"))
         let name = try SessionName("kept")
-
+        
         try temporary.write(Self.unpermitted, to: "no-permission/kept.json")
-
+        
         // When
         let refusal = await #expect(throws: SessionStoreError.self) { try await sut.entry(name) }
-
+        
         // Then
         #expect(refusal?.message.contains("permission") == true, "\(refusal?.message ?? "")")
         #expect(await sut.all().isEmpty)
     }
-
+    
     // MARK: - Public
     // MARK: - Private
-    // A session held to reading, its record without the key `permission`.
+    /// A session held to reading, its record without the key `permission`.
     private static let unpermitted = """
         {"provider":"claude","handle":{"session_id":"S-1","turn_index":1},"allowed":["files.read"],
          "permission_mode":"safe","created_at":"2026-11-20T09:00:00Z","used_at":"2026-11-20T09:00:00Z","turns":1,
          "compact":"auto","compactions":0,"needs_session_start":false,"needs_context_start":false}
         """
-
+    
     private static func record(
         turns: Int,
         usedAt: String = "2026-11-22T09:05:00Z",

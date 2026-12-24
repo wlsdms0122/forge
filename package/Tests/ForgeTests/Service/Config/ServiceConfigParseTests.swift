@@ -5,12 +5,15 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("ServiceConfigParse Tests")
 struct ServiceConfigParseTests {
+    // MARK: - Property
+    // MARK: - Initializer
+    // MARK: - Test
     @Test("[service.*] blocks are read as service definitions")
     func parseServiceBlocks() throws {
         // Given
@@ -39,7 +42,9 @@ struct ServiceConfigParseTests {
         """.write(to: toml, atomically: true, encoding: .utf8)
         let directory = URL(fileURLWithPath: temporaryDirectory.path, isDirectory: true)
         let config = try ConfigLoader.build(file: try ConfigLoader.parse(toml), tomlDirectory: directory, instanceHome: temporaryDirectory, environment: [:])
-
+        
+        // When
+        
         // Then
         #expect(config.services.count == 3)
         let slack = try #require(config.services.first { service in service.name == "slack" })
@@ -58,7 +63,7 @@ struct ServiceConfigParseTests {
     }
     
     @Test("A relative command path resolves against the directory containing the toml")
-    func relativeCommandPathResolvesAgainstTomlDir() throws {
+    func relativeCommandPathResolvesAgainstTheTOML() throws {
         // Given
         let temporaryDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
         .appendingPathComponent("forge-svc-toml-\(UUID().uuidString)")
@@ -71,7 +76,9 @@ struct ServiceConfigParseTests {
         """.write(to: toml, atomically: true, encoding: .utf8)
         let directory = URL(fileURLWithPath: temporaryDirectory.path, isDirectory: true)
         let config = try ConfigLoader.build(file: try ConfigLoader.parse(toml), tomlDirectory: directory, instanceHome: temporaryDirectory, environment: [:])
-
+        
+        // When
+        
         // Then
         let service = try #require(config.services.first)
         #expect(service.command[0] == temporaryDirectory.deletingLastPathComponent().appendingPathComponent("venv/bin/python").path, "path-like relative command must anchor to the toml dir, not the service cwd")
@@ -90,11 +97,14 @@ struct ServiceConfigParseTests {
         [service.broken]
         working_directory = "./svc"
         """.write(to: toml, atomically: true, encoding: .utf8)
-
+        
         // When
         let config = try ConfigLoader.loadResolved(configPath: toml.path, instanceHome: temporaryDirectory).config
-
+        
         // Then
         #expect(config.services.isEmpty)
     }
+    
+    // MARK: - Public
+    // MARK: - Private
 }

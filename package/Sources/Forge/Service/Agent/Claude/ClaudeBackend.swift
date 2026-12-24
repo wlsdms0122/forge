@@ -14,7 +14,7 @@ struct ClaudeBackend: CompactingBackend {
     static let ownOptions: Set<String> = [
         "-p", "--print", "--model", "--output-format", "--session-id", "--resume", "--settings"
     ]
-
+    
     // What claude writes to stderr when `--resume` names a conversation it does not have.
     private static let missingConversation = "No conversation found with session ID"
     
@@ -69,7 +69,7 @@ struct ClaudeBackend: CompactingBackend {
         return String(detail.prefix(300))
     }
     
-    static func buildArgs(
+    static func buildArguments(
         configuration: ClaudeAgentConfiguration,
         user: String,
         outputFormat: String,
@@ -195,9 +195,9 @@ struct ClaudeBackend: CompactingBackend {
     }
     
     // MARK: - Private
-    // One claude process over the session's conversation, and what it wrote.
-    // A turn outside a session runs in a conversation of its own. Its tools
-    // run between Forge's hooks where someone observes them.
+    /// One claude process over the session's conversation, and what it wrote.
+    /// A turn outside a session runs in a conversation of its own. Its tools
+    /// run between Forge's hooks where someone observes them.
     private func run(
         _ prompt: String,
         in session: ClaudeSession?,
@@ -233,7 +233,7 @@ struct ClaudeBackend: CompactingBackend {
         let sessionID = session?.sessionID ?? UUID().uuidString
         let index = session?.turnIndex ?? 0
         let established = session?.established ?? false
-        let arguments = Self.buildArgs(
+        let arguments = Self.buildArguments(
             configuration: configuration,
             user: prompt,
             outputFormat: "stream-json",

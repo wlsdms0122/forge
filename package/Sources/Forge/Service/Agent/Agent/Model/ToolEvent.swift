@@ -16,17 +16,17 @@ struct ToolEvent: Sendable, Equatable {
     var isError: Bool
     var startedAt: Date?
     var completedAt: Date?
-    // The command line, where the call runs one.
+    /// The command line, where the call runs one.
     var command: String?
-    // A `tool_start` handler denied the call.
+    /// A `tool_start` handler denied the call.
     var isDenied = false
-
+    
     var durationMs: Int? {
         guard let startedAt, let completedAt else { return nil }
-
+        
         return Int((completedAt.timeIntervalSince(startedAt) * 1000).rounded())
     }
-
+    
     // MARK: - Initializer
     init(
         id: String? = nil,
@@ -47,7 +47,7 @@ struct ToolEvent: Sendable, Equatable {
         self.completedAt = completedAt
         self.command = command
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

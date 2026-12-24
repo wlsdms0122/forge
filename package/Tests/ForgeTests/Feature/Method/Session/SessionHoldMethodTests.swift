@@ -5,9 +5,9 @@
 //  Created by JSilver on 12/9/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("SessionHoldMethod Tests")
 struct SessionHoldMethodTests {
@@ -111,30 +111,31 @@ struct SessionHoldMethodTests {
         let name = try SessionName("kept")
         let (frames, continuation) = AsyncStream.makeStream(of: JSONValue.self)
         let start = Date()
-
+        
         var record = Self.record()
         record.usedAt = "2000-01-01T00:00:00Z"
         record.contextTokens = 120_000
         try await store.write(record, for: name)
-
+        
         let hold = Task { try await sut.handle(Self.request(name: "kept"), sink: StreamSink(continuation: continuation)) }
-
+        
         var iterator = frames.makeAsyncIterator()
         _ = try #require(await iterator.next())
-
+        
         // When
         hold.cancel()
         _ = try? await hold.value
-
+        
         // Then
         let kept = try #require(try await store.record(name))
         let usedAt = try #require(ISO8601.parse(kept.usedAt))
-
+        
         #expect(usedAt.timeIntervalSince(start) > -1)
         #expect(kept.contextTokens == 120_000)
         #expect(await store.expire(before: start.addingTimeInterval(-60)).isEmpty)
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
     private static func request(name: String) -> RPCRequest {
         RPCRequest(

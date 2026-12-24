@@ -9,11 +9,11 @@ import Foundation
 
 struct AgentLoopBackend: Backend {
     // MARK: - Property
-    // Where a session's record holds the conversation itself.
+    /// Where a session's record holds the conversation itself.
     static let messagesKey = "messages"
-
+    
     private static let commandToolName = "run_command"
-    // What answers a call the turn failed before.
+    /// What answers a call the turn failed before.
     private static let notRun = "not run: the turn failed before this call"
     
     let transport: any ChatTransport
@@ -51,10 +51,10 @@ struct AgentLoopBackend: Backend {
         }
         
         switch commandAuthorization.authorize(argv: argv) {
-        case .denied(let reason):
-            return ToolOutcome(status: .failed, output: "command denied — \(reason)")
+        case let .denied(reason):
+            return ToolOutcome(status: .failed, output: "command denied: \(reason)")
         
-        case .allowed(let argv):
+        case let .allowed(argv):
             do {
                 let toolEnvironment = SubprocessEnv.merge(
                     baseline: SubprocessEnv.forgeBinEnv(),
@@ -103,7 +103,7 @@ struct AgentLoopBackend: Backend {
         AgentLoopSession()
     }
     
-    // The conversation is the message list, so the record holds all of it.
+    /// The conversation is the message list, so the record holds all of it.
     func record(of session: any BackendSession) throws -> JSONValue {
         guard let session = session as? AgentLoopSession else {
             throw BackendSessionNotKept("the session is not one this backend opened")
@@ -183,7 +183,7 @@ struct AgentLoopBackend: Backend {
                 
                 throw IncompleteCompletion(
                     "agent turn did not complete (finish_reason:"
-                        + " \(completion.finishReason.rawValue ?? "-")) — the answer is a"
+                        + " \(completion.finishReason.rawValue ?? "-")): the answer is a"
                         + " fragment, not a result; for `length` raise the token budget or"
                         + " shorten the prompt"
                 )
@@ -279,10 +279,10 @@ struct AgentLoopBackend: Backend {
     }
     
     // MARK: - Private
-    // One call between the turn's observer's two ends, where there is one:
-    // how the call ended, and what failed the turn at it. A call the observer
-    // denies or fails at does not run, and one it allows runs whether the
-    // session's permission lets it or not.
+    /// One call between the turn's observer's two ends, where there is one:
+    /// how the call ended, and what failed the turn at it. A call the observer
+    /// denies or fails at does not run, and one it allows runs whether the
+    /// session's permission lets it or not.
     private static func run(
         _ call: ChatToolCall,
         as use: ToolUse,
@@ -334,8 +334,8 @@ struct AgentLoopBackend: Backend {
         (error as? any ForgeError)?.message ?? String(describing: error)
     }
     
-    // What the round's request held and what it answered are the conversation
-    // as the turn ends. An endpoint that does not count the request reports no size.
+    /// What the round's request held and what it answered are the conversation
+    /// as the turn ends. An endpoint that does not count the request reports no size.
     private static func contextTokens(after usage: AgentUsage) -> Int? {
         guard let inputTokens = usage.inputTokens else { return nil }
         

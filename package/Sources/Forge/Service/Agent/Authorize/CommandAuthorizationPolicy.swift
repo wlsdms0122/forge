@@ -42,12 +42,12 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
     init(allowed: [CommandPattern]?) {
         self.allowedPatterns = allowed
     }
-
-    // `*` alone is every command.
+    
+    /// `*` alone is every command.
     init(patterns: [String]) throws {
         self.init(allowed: patterns == ["*"] ? nil : try patterns.map { pattern in try CommandPattern(pattern) })
     }
-
+    
     // MARK: - Public
     static func tokenize(_ command: String) throws -> [String] {
         try tokenizeDetailed(command).map(\.text)
@@ -159,16 +159,16 @@ struct CommandAuthorizationPolicy: Sendable, Equatable {
         }
         
         switch Self.delegatedArguments(argv) {
-        case .arguments(let delegatedArguments):
+        case let .arguments(delegatedArguments):
             switch authorize(argv: delegatedArguments) {
             case .allowed:
                 return .allowed(argv: argv)
             
-            case .denied(let reason):
+            case let .denied(reason):
                 return .denied(reason: reason)
             }
         
-        case .invalid(let reason):
+        case let .invalid(reason):
             return .denied(reason: reason)
         
         case .notDelegated:

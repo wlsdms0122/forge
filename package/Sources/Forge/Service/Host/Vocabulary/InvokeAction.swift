@@ -8,15 +8,15 @@
 import Foundation
 import Warp
 
-// The agent session envelope. It resolves the session
-// settings (model, permission, cwd, ...) at its boundary, opens the ambient
-// session through the environment, and runs its steps inside; `agent` steps only make
-// sense in here.
+/// The agent session envelope. It resolves the session
+/// settings (model, permission, cwd, ...) at its boundary, opens the ambient
+/// session through the environment, and runs its steps inside; `agent` steps only make
+/// sense in here.
 struct InvokeAction: ForgeAction {
     enum Parameters: Int, ParameterSet {
         case model
         case permission
-        case envExtra
+        case environment
         case cwd
         case session
         case on
@@ -24,37 +24,37 @@ struct InvokeAction: ForgeAction {
         case compactMode
         case timeout
         case body
-
+        
         // MARK: - Property
         var declared: Parameter {
             switch self {
             case .model:
                 Parameter(name: "model", type: .optional(.string))
-
+            
             case .permission:
                 Parameter(name: "permission", type: .optional(.string))
-
-            case .envExtra:
+            
+            case .environment:
                 Parameter(name: "env_extra", type: .dictionary(key: .string, value: .string))
-
+            
             case .cwd:
                 Parameter(name: "cwd", type: .optional(.string))
-
+            
             case .session:
                 Parameter(name: "session", type: .optional(.named(ForgeVocabulary.sessionType)))
-
+            
             case .on:
                 Parameter(name: "on", type: .optional(.named(ForgeVocabulary.eventsType)))
-
+            
             case .compact:
                 Parameter(name: "compact", type: .named(ForgeVocabulary.compactionType))
-
+            
             case .compactMode:
                 Parameter(name: "compact_mode", type: .named(ForgeVocabulary.compactionModeType))
-
+            
             case .timeout:
                 Parameter(name: "timeout", type: .optional(.double))
-
+            
             case .body:
                 Parameter(
                     name: "body",
@@ -62,18 +62,18 @@ struct InvokeAction: ForgeAction {
                 )
             }
         }
-
+        
         // MARK: - Initializer
         // MARK: - Public
         // MARK: - Private
     }
-
+    
     // MARK: - Property
-    // What the body returns, which is what the session returns.
+    /// What the body returns, which is what the session returns.
     static let result = TypeExpression.parameter(name: "Result")
-
+    
     static let signature = Signature(of: Self.self, returns: result, failing: .anything, isolation: .isolated)
-
+    
     // MARK: - Initializer
     // MARK: - Public
     func act(_ invocation: Invocation<Self>, in environment: ForgeEnvironment) async throws -> Warp.Value {
@@ -82,66 +82,66 @@ struct InvokeAction: ForgeAction {
         guard case let .procedure(body) = invocation[.body] else {
             throw RunRefused("invoke has no body")
         }
-
+        
         let settings = AgentSessionSettings(
             model: invocation.string(.model),
             permission: try Self.nonEmpty(invocation.string(.permission), field: "permission"),
             cwd: try Self.nonEmpty(invocation.string(.cwd), field: "cwd"),
-            envExtra: try ValueBridge.strings(invocation[.envExtra]),
+            environment: try ValueBridge.strings(invocation[.environment]),
             session: try Self.session(invocation[.session]),
             compact: try Self.compaction(invocation[.compact]),
             compactMode: try Self.compactionMode(invocation[.compactMode])
         )
-
+        
         let lifecycle = Self.lifecycle(of: invocation)
-
+        
         return try await Deadline(seconds: ValueBridge.number(invocation[.timeout])).run {
             try await environment.capabilities.agent.withSession(settings, lifecycle: lifecycle) {
                 try await invocation.call(body)
             }
         }
     }
-
+    
     // MARK: - Private
-    // The handlers `on` holds, each under its event's name.
+    /// The handlers `on` holds, each under its event's name.
     private static func lifecycle(of invocation: Invocation<Self>) -> AgentSessionLifecycle {
         guard case let .struct(events) = invocation[.on] else { return AgentSessionLifecycle() }
-
+        
         var onSessionStart: AgentSessionLifecycle.Handler?
         var onContextStart: AgentSessionLifecycle.Handler?
         var onTurnStart: AgentSessionLifecycle.TurnStartHandler?
         var onTurnEnd: AgentSessionLifecycle.TurnEndHandler?
         var onToolStart: AgentSessionLifecycle.ToolStartHandler?
         var onToolEnd: AgentSessionLifecycle.ToolEndHandler?
-
+        
         if let handler = closure(events["session_start"]) {
             onSessionStart = { _ = try await invocation.call(handler) }
         }
-
+        
         if let handler = closure(events["context_start"]) {
             onContextStart = { _ = try await invocation.call(handler) }
         }
-
+        
         if let handler = closure(events["turn_start"]) {
             onTurnStart = { prompt in _ = try await invocation.call(handler, handing: [.string(prompt)]) }
         }
-
+        
         if let handler = closure(events["turn_end"]) {
             onTurnEnd = { turn in _ = try await invocation.call(handler, handing: [try turn.value]) }
         }
-
+        
         if let handler = closure(events["tool_start"]) {
             onToolStart = { use in
                 try toolDecision(try await invocation.call(handler, handing: [try use.value]))
             }
         }
-
+        
         if let handler = closure(events["tool_end"]) {
             onToolEnd = { use, outcome in
                 _ = try await invocation.call(handler, handing: [try use.value, try outcome.value])
             }
         }
-
+        
         return AgentSessionLifecycle(
             onSessionStart: onSessionStart,
             onContextStart: onContextStart,
@@ -151,64 +151,64 @@ struct InvokeAction: ForgeAction {
             onToolEnd: onToolEnd
         )
     }
-
+    
     private static func closure(_ value: Warp.Value?) -> Closure? {
         guard case let .procedure(closure)? = value else { return nil }
-
+        
         return closure
     }
-
-    // null is no decision on the call.
+    
+    /// null is no decision on the call.
     private static func toolDecision(_ value: Warp.Value) throws -> ToolDecision? {
         guard case let .struct(decision) = value else { return nil }
-
+        
         // A value of an enum carries its case's spelling.
         let allow: Warp.Name = "Forge.ToolDecision.allow"
-
+        
         if decision.name == allow { return .allow }
-
+        
         guard case let .string(reason)? = decision.values.first else {
             throw RunRefused("invoke: tool_start returned no case of \(ForgeVocabulary.toolDecisionType)")
         }
-
+        
         return .deny(reason: reason)
     }
-
-    // null is a session of the invoke's own.
+    
+    /// null is a session of the invoke's own.
     private static func session(_ value: Warp.Value) throws -> SessionSelection? {
         guard case let .struct(session) = value else { return nil }
-
+        
         // A value of an enum carries its case's spelling.
         let shared: Warp.Name = "Forge.Session.shared"
-
+        
         if session.name == shared { return .shared }
-
+        
         guard case let .string(name)? = session.values.first else {
             throw RunRefused("invoke: session is no case of \(ForgeVocabulary.sessionType)")
         }
-
+        
         return .named(try SessionName(name))
     }
-
+    
     private static func compaction(_ value: Warp.Value) throws -> CompactionPolicy {
         guard case let .struct(compaction) = value else {
             throw RunRefused("invoke: compact is no case of \(ForgeVocabulary.compactionType)")
         }
-
+        
         // A value of an enum carries its case's spelling.
         let auto: Warp.Name = "Forge.Compaction.auto"
         let none: Warp.Name = "Forge.Compaction.none"
-
+        
         if compaction.name == auto { return .automatic }
         if compaction.name == none { return .none }
-
+        
         guard case let .int(tokens)? = compaction.values.first, tokens > 0 else {
             throw RunRefused("invoke: compact's limit must be above 0 tokens")
         }
-
+        
         return .limit(tokens)
     }
-
+    
     private static func compactionMode(_ value: Warp.Value) throws -> CompactionMode {
         // A value of an enum carries its case's spelling, whose last part is the case.
         guard
@@ -218,20 +218,20 @@ struct InvokeAction: ForgeAction {
         else {
             throw RunRefused("invoke: compact_mode is no case of \(ForgeVocabulary.compactionModeType)")
         }
-
+        
         return mode
     }
-
-    // null means "unset" and stays nil; an empty string is an author mistake, not
-    // a quiet fallback into what unset means.
+    
+    /// null means "unset" and stays nil; an empty string is an author mistake, not
+    /// a quiet fallback into what unset means.
     private static func nonEmpty(_ string: String?, field: String) throws -> String? {
         guard string != "" else {
             throw RunRefused(
                 "invoke: \(field) must be a non-empty string, or omitted/null to"
-                    + " mean \"unset\" — got an empty string"
+                    + " mean \"unset\"; got an empty string"
             )
         }
-
+        
         return string
     }
 }

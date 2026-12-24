@@ -14,9 +14,9 @@ struct Agent: Sendable, Equatable {
     let permission: String?
     let workingDirectory: String?
     let environment: [String: String]
-
+    
     var provider: String? { model?.provider }
-
+    
     // MARK: - Initializer
     init(
         model: String?,
@@ -29,7 +29,7 @@ struct Agent: Sendable, Equatable {
         self.workingDirectory = workingDirectory
         self.environment = environment
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

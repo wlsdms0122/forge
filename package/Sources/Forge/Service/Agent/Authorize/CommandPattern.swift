@@ -5,7 +5,7 @@
 //  Created by JSilver on 8/8/26.
 //
 
-struct CommandPattern: Sendable, Equatable, CustomStringConvertible {
+struct CommandPattern: Sendable, Equatable, Codable, CustomStringConvertible {
     struct ValidationError: ForgeError {
         // MARK: - Property
         let message: String
@@ -55,7 +55,7 @@ struct CommandPattern: Sendable, Equatable, CustomStringConvertible {
         guard !detailed.contains(where: { token in token.text == "*" && token.quoted }) else {
             throw ValidationError(
                 message: "command pattern cannot declare a quoted '*'"
-                    + " — a literal-asterisk argument is indistinguishable from the trailing"
+                    + "; a literal-asterisk argument is indistinguishable from the trailing"
                     + " wildcard in this pattern grammar"
             )
         }
@@ -63,7 +63,15 @@ struct CommandPattern: Sendable, Equatable, CustomStringConvertible {
         try self.init(tokens: detailed.map(\.text))
     }
     
+    init(from decoder: Decoder) throws {
+        try self.init(tokens: [String](from: decoder))
+    }
+    
     // MARK: - Public
+    func encode(to encoder: Encoder) throws {
+        try tokens.encode(to: encoder)
+    }
+    
     func matches(_ arguments: [String]) -> Bool {
         let fixed = fixedTokens
         
@@ -79,14 +87,4 @@ struct CommandPattern: Sendable, Equatable, CustomStringConvertible {
     }
     
     // MARK: - Private
-}
-
-extension CommandPattern: Codable {
-    init(from decoder: Decoder) throws {
-        try self.init(tokens: [String](from: decoder))
-    }
-    
-    func encode(to encoder: Encoder) throws {
-        try tokens.encode(to: encoder)
-    }
 }

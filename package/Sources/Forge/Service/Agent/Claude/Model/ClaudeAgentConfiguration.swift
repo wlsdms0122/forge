@@ -13,7 +13,7 @@ struct ClaudeAgentConfiguration: Sendable, Equatable {
     let workingDirectory: String?
     let environment: [String: String]
     let permissionArguments: [String]
-
+    
     // MARK: - Initializer
     // MARK: - Public
     // MARK: - Private

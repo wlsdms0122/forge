@@ -25,10 +25,10 @@ struct CodexBackend: Backend {
     }
     
     // MARK: - Public
-    // The option or the config key an argument spells, where this backend writes it itself.
+    /// The option or the config key an argument spells, where this backend writes it itself.
     static func ownOption(_ argument: String) -> String? {
         if ownOptions.contains(argument) { return argument }
-
+        
         // A config override is `<key>=<value>`, its key a path of tables.
         guard
             let key = argument.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).first,
@@ -38,10 +38,10 @@ struct CodexBackend: Backend {
         else {
             return nil
         }
-
+        
         return String(key)
     }
-
+    
     static func validateSuccessfulProtocol(_ result: CodexEventStreamResult) throws {
         guard result.malformedLineCount == 0 else {
             throw BackendProtocolViolation(

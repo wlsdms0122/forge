@@ -7,8 +7,8 @@
 
 import Foundation
 
-// What the daemon keeps of a named session between invokes. The conversation
-// itself is the backend's; `handle` is how the backend finds it again.
+/// What the daemon keeps of a named session between invokes. The conversation
+/// itself is the backend's; `handle` is how the backend finds it again.
 struct SessionRecord: Sendable, Equatable, Codable {
     enum CodingKeys: String, CodingKey {
         case provider
@@ -35,23 +35,23 @@ struct SessionRecord: Sendable, Equatable, Codable {
     let createdAt: String
     var usedAt: String
     var turns: Int
-    // The conversation's size as its last turn ended; nil until a turn reports one.
+    /// The conversation's size as its last turn ended; nil until a turn reports one.
     var contextTokens: Int?
-    // When the daemon compacts the session an invoke takes up.
+    /// When the daemon compacts the session an invoke takes up.
     let compact: CompactionPolicy
-    // Whose compaction shrinks the conversation.
+    /// Whose compaction shrinks the conversation.
     let compactMode: CompactionMode
-    // How many times the daemon has compacted the conversation.
+    /// How many times the daemon has compacted the conversation.
     var compactions: Int
-    // Whether the session started and no invoke's `session_start` handler has run since.
+    /// Whether the session started and no invoke's `session_start` handler has run since.
     var needsSessionStart: Bool
-    // Whether the conversation holds no context a `context_start` handler built.
+    /// Whether the conversation holds no context a `context_start` handler built.
     var needsContextStart: Bool
-    // What Forge's compaction left of the conversation it replaced, until a
-    // turn of the one in its place has opened with it.
+    /// What Forge's compaction left of the conversation it replaced, until a
+    /// turn of the one in its place has opened with it.
     var summary: String?
     
-    // The events no invoke's hook has run for yet.
+    /// The events no invoke's hook has run for yet.
     var due: Set<AgentSessionEvent> {
         get {
             var due: Set<AgentSessionEvent> = []
@@ -125,7 +125,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
     // MARK: - Public
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-
+        
         try container.encode(provider, forKey: .provider)
         try container.encode(handle, forKey: .handle)
         try container.encodeIfPresent(model, forKey: .model)
@@ -141,8 +141,8 @@ struct SessionRecord: Sendable, Equatable, Codable {
         try container.encode(needsContextStart, forKey: .needsContextStart)
         try container.encodeIfPresent(summary, forKey: .summary)
     }
-
-    // The record of the same session starting a new conversation.
+    
+    /// The record of the same session starting a new conversation.
     func restarted(handle: JSONValue, at time: String) -> SessionRecord {
         SessionRecord(
             provider: provider,

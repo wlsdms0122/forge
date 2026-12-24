@@ -9,7 +9,7 @@ import Foundation
 import Warp
 
 extension ToolUse {
-    // The `Forge.ToolUse` a tool handler is handed.
+    /// The `Forge.ToolUse` a tool handler is handed.
     var value: Warp.Value {
         get throws {
             let input: Value = try ValueBridge.value(input)
@@ -19,7 +19,7 @@ extension ToolUse {
                 (name: "input", value: input),
                 (name: "command", value: command.map { command in .string(command) } ?? .null)
             ]
-
+            
             return try Value.holding(fields, named: ForgeVocabulary.toolUseType)
         }
     }

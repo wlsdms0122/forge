@@ -256,7 +256,7 @@ def main():
         # failure-as-value catch contract.
         host = harness.forge("workflow", "dispatch", "host.yaml")
         check("shell:e2e" in host, "shell step answers", host)
-        check("hello, e2e — from a resource file" in host, "resource content renders", host)
+        check("hello, e2e, from a resource file" in host, "resource content renders", host)
         check("stamp:e2e" in host, "a located resource script runs", host)
         check("rescued(7): warned" in host, "a catch reads the failure payload", host)
 

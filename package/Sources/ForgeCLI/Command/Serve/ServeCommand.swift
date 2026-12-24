@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct ServeCommand: AsyncParsableCommand {
     // MARK: - Property

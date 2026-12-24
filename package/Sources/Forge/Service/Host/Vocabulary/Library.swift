@@ -7,8 +7,8 @@
 
 import Foundation
 
-// The texts of `lib/Forge.yaml`, `lib/Forge.interface.warpt` and
-// `lib/Native.interface.warpt`, as they stand in the repository.
+/// The texts of `lib/Forge.yaml`, `lib/Forge.interface.warpt` and
+/// `lib/Native.interface.warpt`, as they stand in the repository.
 enum Library {
     static let text = """
         # Forge's grammar: the verbs a workflow writes, each over the native verb
@@ -180,7 +180,7 @@ enum Library {
             returns: Forge.Origin
             result: { call: { procedure: Forge.Native.origin } }
         """
-
+    
     static let typeInterface = """
         (interface "0.1")
         
@@ -243,7 +243,7 @@ enum Library {
           (field text String)
           (field tools (array Forge.ToolCall)))
         """
-
+    
     static let nativeInterface = """
         (interface "0.1")
         

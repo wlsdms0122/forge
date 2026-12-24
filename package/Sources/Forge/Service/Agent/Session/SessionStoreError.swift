@@ -15,6 +15,7 @@ enum SessionStoreError: ForgeError {
     case unrecognized(String, reason: String)
     case held(String)
     
+    // MARK: - Property
     var message: String {
         switch self {
         case let .invalidName(name):
@@ -37,4 +38,8 @@ enum SessionStoreError: ForgeError {
             "session is held: \(name)"
         }
     }
+    
+    // MARK: - Initializer
+    // MARK: - Public
+    // MARK: - Private
 }

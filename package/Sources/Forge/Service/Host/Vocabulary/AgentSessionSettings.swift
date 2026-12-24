@@ -12,18 +12,18 @@ struct AgentSessionSettings: Sendable {
     let model: String?
     let permission: String?
     let cwd: String?
-    let envExtra: [String: String]
+    let environment: [String: String]
     // nil for a session of the invoke's own, which ends with it.
     let session: SessionSelection?
     let compact: CompactionPolicy
     let compactMode: CompactionMode
-
+    
     // MARK: - Initializer
     init(
         model: String? = nil,
         permission: String? = nil,
         cwd: String? = nil,
-        envExtra: [String: String] = [:],
+        environment: [String: String] = [:],
         session: SessionSelection? = nil,
         compact: CompactionPolicy = .automatic,
         compactMode: CompactionMode = .automatic
@@ -31,12 +31,12 @@ struct AgentSessionSettings: Sendable {
         self.model = model
         self.permission = permission
         self.cwd = cwd
-        self.envExtra = envExtra
+        self.environment = environment
         self.session = session
         self.compact = compact
         self.compactMode = compactMode
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }
