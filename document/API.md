@@ -406,7 +406,7 @@ when a turn finishes, so a session no turn finished in is not kept.
 | Command | RPC | Notes |
 |---------|-----|-------|
 | `forge session list [--json]` | `session.list` | every kept session, by name |
-| `forge session show <name> [--json]` | `session.show` | one session in full |
+| `forge session show <name> [--json]` | `session.show` | one session: its settings, the backend's handle and its line |
 | `forge session delete <name> [--json]` | `session.delete` | drop the record; the name starts a new conversation next time |
 | `forge session hold <name> [-- <command...>]` | `session.hold` | hold the session while the command runs, or until interrupted; invokes that name it wait behind |
 
@@ -1007,11 +1007,14 @@ ticket, unlinks it from its parent's children and clears its own children's
 ```json
 {"sessions":[{"name","provider","handle","model"?,"allowed"?,"permission_mode"?,
               "created_at","used_at","turns","context_tokens"?,"compact","compact_mode","compactions",
-              "needs_session_start","needs_context_start","summary"?,"holder"?,"waiting"}]}
+              "needs_session_start","needs_context_start","holder"?,"waiting"}]}
 ```
 
 Sorted by name; a name is in lowercase, whatever case the `invoke` spelled it in. `handle` is what the backend wrote to find the conversation
-again (`claude`: `{"session_id","turn_index","established"}`). `model`, `allowed` and
+again (`claude`: `{"session_id","turn_index","established"}`). What was said in a
+session is not in its row: an OpenAI-compatible backend's `handle` comes
+without the messages the record holds, and a summary of Forge's compaction that
+waits for its turn is left out. `model`, `allowed` and
 `permission_mode` are the session's settings as its first `invoke` gave them,
 absent where it gave none. `turns` counts the turns finished since the
 conversation started. `context_tokens` is the conversation's size as the last
@@ -1024,9 +1027,7 @@ and `compactions` how many times the conversation was compacted, by the
 daemon or by a turn. `needs_session_start` is whether the
 session started and no `invoke`'s `session_start` handler has run since, and
 `needs_context_start` whether the conversation holds no context an
-`context_start` handler built: the session started or was compacted since one ran. `summary` is what
-Forge's compaction left of the conversation it replaced, present until a turn
-has opened the new one with it. `holder` is who holds the session now, absent
+`context_start` handler built: the session started or was compacted since one ran. `holder` is who holds the session now, absent
 while no one does (`{"kind":"invoke","run_id"?}` for an `invoke`, `{"kind":"hold","pid","command"}`
 for a `session.hold`), and `waiting` how many wait behind it.
 

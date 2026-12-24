@@ -9,6 +9,9 @@ import Foundation
 
 struct AgentLoopBackend: Backend {
     // MARK: - Property
+    // Where a session's record holds the conversation itself.
+    static let messagesKey = "messages"
+
     private static let commandToolName = "run_command"
     // What answers a call the turn failed before.
     private static let notRun = "not run: the turn failed before this call"
@@ -104,11 +107,11 @@ struct AgentLoopBackend: Backend {
             throw BackendSessionNotKept("the session is not one this backend opened")
         }
         
-        return ["messages": try JSONValue(encoding: session.messages)]
+        return .object([Self.messagesKey: try JSONValue(encoding: session.messages)])
     }
     
     func session(from record: JSONValue) throws -> any BackendSession {
-        guard let messages: [ChatMessage] = try? record["messages"]?.decoded() else {
+        guard let messages: [ChatMessage] = try? record[Self.messagesKey]?.decoded() else {
             throw BackendSessionNotKept("the record does not hold a conversation's messages")
         }
         

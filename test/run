@@ -431,9 +431,12 @@ def main():
         # Forge's own compaction, on a backend that has one of its own.
         summarized = harness.forge("workflow", "dispatch", "summarize.yaml")
         shown = harness.forge("session", "show", "e2e/summarized", "--json").replace(" ", "")
+        with open(os.path.join(harness.home, "state", "sessions", "e2e", "summarized.json")) as file:
+            summary = json.load(file).get("summary")
         check("true" in summarized and '"compact_mode":"builtin"' in shown and '"compactions":1' in shown
-              and '"summary":"' in shown,
+              and summary,
               "a session made with compact mode builtin is compacted into a summary", summarized + shown)
+        check('"summary"' not in shown, "session show leaves the summary out", shown)
         harness.forge("session", "delete", "e2e/summarized")
 
         # Lifecycle: a session and its context start before its first turn,
