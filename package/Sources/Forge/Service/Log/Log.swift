@@ -10,7 +10,7 @@ import Foundation
 actor Log {
     // MARK: - Property
     static let shared = Log()
-    static let subsystem = "im.toss.jineun.bot.forge"
+    static let subsystem = "forge"
     
     private static let _processName: String = {
         let executablePath = CommandLine.arguments.first ?? ""
