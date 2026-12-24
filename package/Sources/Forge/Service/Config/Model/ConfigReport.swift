@@ -13,12 +13,16 @@ package struct ConfigReport: Sendable {
         package let key: String
         package let value: String
         package let source: ConfigSource
+        /// Whether the daemon reads the key only as it starts, so a change of
+        /// it waits for a restart.
+        package let isReadAtStart: Bool
         
         // MARK: - Initializer
-        package init(key: String, value: String, source: ConfigSource) {
+        package init(key: String, value: String, source: ConfigSource, isReadAtStart: Bool) {
             self.key = key
             self.value = value
             self.source = source
+            self.isReadAtStart = isReadAtStart
         }
         
         // MARK: - Public

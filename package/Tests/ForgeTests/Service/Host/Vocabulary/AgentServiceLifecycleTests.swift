@@ -5,10 +5,10 @@
 //  Created by JSilver on 11/22/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
 import Warp
-@testable import Forge
 
 @Suite("AgentService Lifecycle Tests")
 struct AgentServiceLifecycleTests {
@@ -336,7 +336,7 @@ struct AgentServiceLifecycleTests {
         // Given
         let sut = Self.agent(TranscriptBackend(), try temporary.make("context-fails"))
         let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
-
+        
         await #expect(throws: CancellationError.self) {
             _ = try await sut.withSession(
                 settings,
@@ -348,16 +348,16 @@ struct AgentServiceLifecycleTests {
                 .string(try await sut.send(prompt: "never"))
             }
         }
-
+        
         // When
         let reply = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
             .string(try await sut.send(prompt: "one"))
         }
-
+        
         // Then
         #expect(reply == .string("greet,boot,one"))
     }
-
+    
     @Test("a new session starts once, before its context does")
     func newSessionStartsOnceBeforeItsContext() async throws {
         // Given
@@ -429,22 +429,22 @@ struct AgentServiceLifecycleTests {
         let name = try SessionName("kept")
         let settings = AgentSessionSettings(session: .named(name))
         let greet = AgentSessionLifecycle(onSessionStart: { _ = try await sut.send(prompt: "greet") })
-
+        
         _ = try await sut.withSession(settings, lifecycle: greet) { .string(try await sut.send(prompt: "one")) }
         backend.forgetAll()
-
+        
         // When
         let reply = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
             .string(try await sut.send(prompt: "two"))
         }
-
+        
         // Then
         let record = try #require(try await SessionStore(directory: directory).record(name))
-
+        
         #expect(reply == .string("greet,boot,two"))
         #expect(record.due.isEmpty)
     }
-
+    
     @Test("a session an invoke without a session start handler used stays in need of one")
     func sessionWithoutASessionStartHandlerStaysInNeedOfOne() async throws {
         // Given
@@ -663,6 +663,7 @@ struct AgentServiceLifecycleTests {
         ])
     }
     
+    // MARK: - Public
     // MARK: - Private
     private static func agent(
         _ backend: any Backend,
@@ -670,13 +671,13 @@ struct AgentServiceLifecycleTests {
         contextLimit: Int? = nil
     ) -> AgentService {
         AgentService(
-            executor: AgentExecutor(backend: backend),
+            backend: backend,
             sessions: SessionStore(directory: directory),
-            limits: ForgeConfig.SessionConfig(contextLimit: contextLimit)
+            compaction: CompactionSettings(contextLimit: contextLimit)
         )
     }
     
-    // A lifecycle whose session start and context start are one turn each.
+    /// A lifecycle whose session start and context start are one turn each.
     private static func greetAndBoot(_ agent: AgentService) -> AgentSessionLifecycle {
         AgentSessionLifecycle(
             onSessionStart: { _ = try await agent.send(prompt: "greet") },
@@ -684,7 +685,7 @@ struct AgentServiceLifecycleTests {
         )
     }
     
-    // A lifecycle whose context start is one turn.
+    /// A lifecycle whose context start is one turn.
     private static func boot(_ agent: AgentService) -> AgentSessionLifecycle {
         AgentSessionLifecycle(onContextStart: { _ = try await agent.send(prompt: "boot") })
     }

@@ -9,34 +9,31 @@ import Foundation
 
 struct AgentExecutor: Sendable {
     // MARK: - Property
-    let backends: BackendRegistry
     let preInterceptors: [any PreInterceptor]
     let postInterceptors: [any PostInterceptor]
     let errorInterceptors: [any ErrorInterceptor]
     
     // MARK: - Initializer
     init(
-        backends: BackendRegistry,
         preInterceptors: [any PreInterceptor] = [],
         postInterceptors: [any PostInterceptor] = [],
         errorInterceptors: [any ErrorInterceptor] = []
     ) {
-        self.backends = backends
         self.preInterceptors = preInterceptors
         self.postInterceptors = postInterceptors
         self.errorInterceptors = errorInterceptors
     }
     
     // MARK: - Public
-    func run(_ invocation: AgentInvocation) async throws -> AgentInvocationResult {
+    func run(_ invocation: AgentInvocation, on backend: any Backend) async throws -> AgentInvocationResult {
         let started = ContinuousClock.now
-        let response = try await respond(to: invocation)
+        let response = try await respond(to: invocation, on: backend)
         
         return AgentInvocationResult(response, durationMs: (ContinuousClock.now - started).milliseconds)
     }
     
-    // Compacts the session's conversation with the backend's own compaction.
-    // The turns the compaction takes are invocations like any other.
+    /// Compacts the session's conversation with the backend's own compaction.
+    /// The turns the compaction takes are invocations like any other.
     func compact(
         _ session: any BackendSession,
         agent: Agent,
@@ -52,7 +49,8 @@ struct AgentExecutor: Sendable {
                     prompt: prompt,
                     session: session,
                     toolCalls: toolCalls
-                )
+                ),
+                on: backend
             )
         }
         
@@ -60,7 +58,7 @@ struct AgentExecutor: Sendable {
     }
     
     // MARK: - Private
-    private func respond(to original: AgentInvocation) async throws -> BackendResponse {
+    private func respond(to original: AgentInvocation, on backend: any Backend) async throws -> BackendResponse {
         var invocation = original
         
         do {
@@ -68,7 +66,6 @@ struct AgentExecutor: Sendable {
                 invocation = try await interceptor.before(invocation)
             }
             
-            let backend = try backends.resolve(provider: invocation.agent.provider)
             let response = try await backend.invoke(invocation)
             
             for interceptor in postInterceptors {
@@ -84,7 +81,7 @@ struct AgentExecutor: Sendable {
                 case .propagate:
                     continue
                 
-                case .substitute(let response):
+                case let .substitute(response):
                     for postInterceptor in postInterceptors {
                         await postInterceptor.after(invocation, response)
                     }

@@ -5,9 +5,9 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 
 @Suite("LogContextRun Tests")
@@ -17,11 +17,11 @@ struct LogContextRunTests {
     // MARK: - Test
     @Test("A top-level run uses its own id as the trace root")
     func adoptRunTopLevelRootsAtRunID() async {
-        // Given
+        // Given / When
         let adopted = await LogContext.adoptRun(runID: "wf-abc", parentRootID: nil, parentNodeID: nil) {
             [LogContext.rootID, LogContext.nodeID, LogContext.parentNodeID]
         }
-
+        
         // Then
         #expect(adopted[0] == "wf-abc", "root_id(rootID) == runID")
         #expect(adopted[1] == "wf-abc", "node id(nodeID) == runID")
@@ -30,11 +30,11 @@ struct LogContextRunTests {
     
     @Test("A nested run inherits the root but keeps its own span")
     func adoptRunNestedInheritsRootKeepsOwnSpan() async {
-        // Given
+        // Given / When
         let adopted = await LogContext.adoptRun(runID: "wf-child", parentRootID: "wf-root", parentNodeID: "wf-parent") {
             [LogContext.rootID, LogContext.nodeID, LogContext.parentNodeID]
         }
-
+        
         // Then
         #expect(adopted[0] == "wf-root", "root_id keeps the parent tree root")
         #expect(adopted[1] == "wf-child", "node id is this run's runID")
@@ -64,13 +64,15 @@ struct LogContextRunTests {
             tokenAuthority: TokenAuthority(),
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
+                agent: AgentService(backend: StubBackend("noop")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             )
         )
         let (_, stream) = await bus.subscribe()
         let workflow = try await reader.workflow(at: "echo.yaml")
+        
+        // When
         let result = try await runner.dispatch(
             workflow, inputs: [:], principal: "cli:test", origin: .rpc,
             mode: .awaited
@@ -80,11 +82,12 @@ struct LogContextRunTests {
             started = ev
             break
         }
-
+        
         // Then
         #expect(started?.runID == result.runID)
         #expect(started?.rootID == result.runID, "top-level run: root_id(trace_id) == run_id")
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

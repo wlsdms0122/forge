@@ -5,25 +5,25 @@
 //  Created by JSilver on 12/24/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("ServiceRegisterMethod Tests")
 struct ServiceRegisterMethodTests {
-    // Sends to the service, if its name is up, while the acknowledgement is
-    // still being written.
+    /// Sends to the service, if its name is up, while the acknowledgement is
+    /// still being written.
     private actor EagerSenderSink: EventSink {
         // MARK: - Property
         private(set) var frames: [JSONValue] = []
-
+        
         private let bus: ServiceBus
-
+        
         // MARK: - Initializer
         init(bus: ServiceBus) {
             self.bus = bus
         }
-
+        
         // MARK: - Public
         func emit(_ frame: JSONValue) async {
             if frame["result"] != nil, let handle = await bus.handle(service: "svc") {
@@ -33,16 +33,16 @@ struct ServiceRegisterMethodTests {
                     isAsync: true
                 )
             }
-
+            
             frames.append(frame)
         }
-
+        
         // MARK: - Private
     }
-
+    
     // MARK: - Property
     private let temporary = TemporaryDirectory("register")
-
+    
     // MARK: - Initializer
     // MARK: - Test
     @Test("The acknowledgement is the first line, whatever is sent to the name meanwhile")
@@ -51,7 +51,7 @@ struct ServiceRegisterMethodTests {
         let bus = ServiceBus()
         let sut = ServiceRegisterMethod(serviceBus: bus)
         let sink = EagerSenderSink(bus: bus)
-
+        
         // When
         let registration = Task {
             try await sut.handle(
@@ -63,11 +63,11 @@ struct ServiceRegisterMethodTests {
         while await bus.handle(service: "svc") == nil { try await Task.sleep(for: .milliseconds(5)) }
         while await sink.frames.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         registration.cancel()
-
+        
         // Then
         #expect(await sink.frames.first?["id"]?.stringValue == "r")
     }
-
+    
     @Test("A registration that takes a name ends the connection that held it")
     func takingANameEndsTheConnectionThatHeldIt() async throws {
         // Given
@@ -79,23 +79,24 @@ struct ServiceRegisterMethodTests {
         first.send(register)
         guard case .line = try await first.read() else {
             Issue.record("the first registration was not acknowledged")
-
+            
             return
         }
-
+        
         // When
         second.send(register)
-
+        
         // Then
         guard case .line = try await second.read() else {
             Issue.record("the second registration was not acknowledged")
-
+            
             return
         }
         #expect(try await first.read() == .ended)
         #expect(try await second.read(within: .milliseconds(200)) == .nothing)
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
     private func makeRouter(_ authority: TokenAuthority) throws -> RPCRouter {
         let home = try temporary.make()
@@ -103,12 +104,9 @@ struct ServiceRegisterMethodTests {
         let service = ServiceNamespace(
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
             serviceBus: bus,
-            messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry()),
-            configPath: nil,
-            instanceHome: home,
-            configSnapshot: ConfigSnapshot(ConfigReport(tomlPath: nil, entries: []))
+            messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry())
         )
-
+        
         return RPCRouter(methods: service.methods, authority: authority)
     }
 }

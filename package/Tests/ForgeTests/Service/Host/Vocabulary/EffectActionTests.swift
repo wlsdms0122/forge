@@ -18,6 +18,7 @@ struct EffectActionTests {
         private(set) var shellRuns: [[String]] = []
         private(set) var shellSteps: [String?] = []
         private(set) var prompts: [String] = []
+        private(set) var attachments: [[Forge.Attachment]] = []
         private(set) var sessions: [AgentSessionSettings] = []
         private(set) var dispatches: [(path: String, inputs: [String: Warp.Value])] = []
         private(set) var decisions: [ToolDecision?] = []
@@ -29,8 +30,9 @@ struct EffectActionTests {
             shellSteps.append(step)
         }
         
-        func recordPrompt(_ prompt: String) {
+        func recordPrompt(_ prompt: String, attachments: [Forge.Attachment]) {
             prompts.append(prompt)
+            self.attachments.append(attachments)
         }
         
         func recordSession(_ settings: AgentSessionSettings) {
@@ -134,7 +136,11 @@ struct EffectActionTests {
             false
         }
         
-        func send(prompt: String, slots: any StepSlotProviding) async throws -> String {
+        func send(
+            prompt: String,
+            attachments: [Forge.Attachment],
+            slots: any StepSlotProviding
+        ) async throws -> String {
             guard Self.sessionOpen else {
                 throw RunRefused("agent step has no active session: run it inside invoke")
             }
@@ -142,7 +148,7 @@ struct EffectActionTests {
             let lifecycle = Self.isHandling ? AgentSessionLifecycle() : Self.lifecycle
             
             try await Self.$isHandling.withValue(true) { try await lifecycle.onTurnStart?(prompt) }
-            await recorder.recordPrompt(prompt)
+            await recorder.recordPrompt(prompt, attachments: attachments)
             
             if lifecycle.hasToolHandler { try await callTool(prompt, lifecycle: lifecycle) }
             
@@ -224,6 +230,10 @@ struct EffectActionTests {
             }
             
             return body
+        }
+        
+        func data(_ relative: String) async throws -> Data {
+            Data(try await read(relative).utf8)
         }
         
         func locate(_ relative: String) async throws -> String {
@@ -510,6 +520,62 @@ struct EffectActionTests {
         #expect(returned == .string("sure!"))
         #expect(await harness.recorder.prompts == ["tell me about specs"])
         #expect(await harness.recorder.sessions.first?.model == "claude:opus")
+    }
+    
+    @Test("agent reads the files its attachments name, in order, and hands the turn what they hold")
+    func agentReadsItsAttachments() async throws {
+        // Given
+        let harness = Harness()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - let: first
+                      value: { agent: hello }
+                  result: { call: { procedure: agent, arguments: { attachments: [b.pdf, a.gif], prompt: look } } }
+        """)
+        let sut = try harness.executor(files: ["a.gif": "GIF89a", "b.pdf": "%PDF-1.4"])
+        
+        // When
+        _ = try await sut.run(spec)
+        
+        // Then
+        let attachments = await harness.recorder.attachments
+        
+        #expect(await harness.recorder.prompts == ["hello", "look"])
+        #expect(attachments.map { turn in turn.map(\.path) } == [[], ["b.pdf", "a.gif"]])
+        #expect(attachments.last?.map(\.kind) == [.pdf, .gif])
+        #expect(attachments.last?.first?.data == Data("%PDF-1.4".utf8))
+    }
+    
+    @Test("an attachment that is not there fails the step with ResourceError before the turn")
+    func missingAttachmentFailsTheStep() async throws {
+        // Given
+        let harness = Harness()
+        let spec = try harness.frontend.workflow("""
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result: { call: { procedure: agent, arguments: { prompt: look, attachments: [a.gif, gone.png] } } }
+        """)
+        let sut = try harness.executor(files: ["a.gif": "GIF89a"])
+        
+        // When / Then
+        await #expect(throws: ResourceError.self) { _ = try await sut.run(spec) }
+        #expect(await harness.recorder.prompts.isEmpty)
     }
     
     @Test("invoke's arguments written by name in another order reach the session in the verb's order, and those left out are its defaults or null")

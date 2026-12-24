@@ -95,6 +95,7 @@ struct ForgeConfig: Sendable {
     let interceptors: InterceptorToggles
     let pool: PoolConfig
     let session: SessionConfig
+    let skipped: [SkippedTable]
     
     // MARK: - Initializer
     init(
@@ -109,7 +110,8 @@ struct ForgeConfig: Sendable {
         services: [ServiceConfig] = [],
         interceptors: InterceptorToggles = InterceptorToggles(),
         pool: PoolConfig = PoolConfig(),
-        session: SessionConfig = SessionConfig()
+        session: SessionConfig = SessionConfig(),
+        skipped: [SkippedTable] = []
     ) {
         self.stateDirectory = stateDirectory
         self.logJSONL = logJSONL
@@ -123,9 +125,28 @@ struct ForgeConfig: Sendable {
         self.interceptors = interceptors
         self.pool = pool
         self.session = session
+        self.skipped = skipped
     }
     
     // MARK: - Public
+    /// What an invoke takes of these settings.
+    func invokeConfiguration(hooks: BackendHookRelay) throws -> InvokeConfiguration {
+        var backends: [String: any Backend] = [:]
+        
+        for provider in providers {
+            backends[provider.name] = BackendFactory.make(provider.backend, permissions: permissions, hooks: hooks)
+        }
+        
+        return InvokeConfiguration(
+            backends: BackendRegistry(backends),
+            compaction: CompactionSettings(
+                contextLimit: session.contextLimit,
+                coldCompactFloor: session.coldCompactFloor,
+                summary: try session.summaryCompaction()
+            )
+        )
+    }
+    
     static func cwdDefault() -> ForgeConfig {
         let cwd = URL(
             fileURLWithPath: FileManager.default.currentDirectoryPath,

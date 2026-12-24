@@ -1073,7 +1073,6 @@ struct WorkflowRunnerTests {
         pool: WorkflowPool? = nil
     ) throws -> Harness {
         let directory = try temporary.make("workflows")
-        let executor = AgentExecutor(backend: backend ?? EchoBackend())
         
         for (path, yaml) in sources {
             // A source writing its own procedures is a whole file.
@@ -1097,8 +1096,7 @@ struct WorkflowRunnerTests {
             tokenAuthority: TokenAuthority(),
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: sessions.map { sessions in AgentService(executor: executor, sessions: sessions) }
-                    ?? AgentService(executor: executor),
+                agent: AgentService(backend: backend ?? EchoBackend(), sessions: sessions),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             )

@@ -5,9 +5,9 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("ServiceScopedGate Tests")
 struct ServiceScopedGateTests {
@@ -18,14 +18,15 @@ struct ServiceScopedGateTests {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
-    // MARK: authorization unit — policy layer (ServiceAuthorization), claims already verified
     @Test("Acting as its own service is allowed")
     func actingAsAcceptsMatchingService() throws {
+        // Given / When / Then
         try ServiceAuthorization.requireActingAs("slack", claims: TokenClaims(principal: "service:slack"), method: "m")
     }
     
     @Test("Acting as another service is rejected")
     func actingAsRejectsMismatchedService() throws {
+        // Given / When / Then
         let error = try #require(throws: (any Error).self) {
             try ServiceAuthorization.requireActingAs(
                 "slack", claims: TokenClaims(principal: "service:jira"), method: "m")
@@ -36,6 +37,7 @@ struct ServiceScopedGateTests {
     
     @Test("An operator can act as any service")
     func actingAsAllowsOperatorAnyService() throws {
+        // Given / When / Then
         for principal in ["system:admin", "system:runner", "admin:jineun"] {
             try ServiceAuthorization.requireActingAs("slack", claims: TokenClaims(principal: principal), method: "m")
         }
@@ -43,16 +45,16 @@ struct ServiceScopedGateTests {
     
     @Test("Global control is not possible with a service token")
     func globalRejectsServiceToken() throws {
+        // Given / When / Then
         let error = try #require(throws: (any Error).self) {
             try ServiceAuthorization.requireGlobal(
-                claims: TokenClaims(principal: "service:jira"), method: "service.reload")
+                claims: TokenClaims(principal: "service:jira"), method: "daemon.reload")
         }
         
-        #expect(String(describing: error).contains("global service control"), "\(error)")
-        try ServiceAuthorization.requireGlobal(claims: TokenClaims(principal: "system:admin"), method: "service.reload")
+        #expect(String(describing: error).contains("its own service alone"), "\(error)")
+        try ServiceAuthorization.requireGlobal(claims: TokenClaims(principal: "system:admin"), method: "daemon.reload")
     }
     
-    // MARK: register — cross-service hijack blocked at the method
     @Test("Cannot register with another service's token")
     func registerRejectsCrossServiceToken() async throws {
         // Given
@@ -67,6 +69,8 @@ struct ServiceScopedGateTests {
         }
         
         let box = ErrorBox()
+        
+        // When
         let task = Task {
             do {
                 try await method.handle(
@@ -80,7 +84,7 @@ struct ServiceScopedGateTests {
         for _ in 0..<100 {
             if await !bus.listing().isEmpty { break }
             if let error = await box.error {
-
+                
         // Then
                 #expect(String(describing: error).contains("service:jira"), "should be a service-scope denial: \(error)")
                 rejected = true
@@ -90,7 +94,7 @@ struct ServiceScopedGateTests {
         }
         task.cancel()
         let listing = await bus.listing()
-        #expect(rejected && listing.isEmpty, "slack registration with a service:jira token must be rejected before reaching the bus — listing=\(listing.map(\.0))")
+        #expect(rejected && listing.isEmpty, "slack registration with a service:jira token must be rejected before reaching the bus, listing=\(listing.map(\.0))")
     }
     
     @Test("Registration succeeds with its own service token")
@@ -100,6 +104,8 @@ struct ServiceScopedGateTests {
         let bus = ServiceBus()
         let method = ServiceRegisterMethod(serviceBus: bus)
         let slack = authority.mint(TokenClaims(principal: "service:slack"))
+        
+        // When
         let task = Task {
             try await method.handle(
                 RPCRequest(id: "r", method: "service.register",
@@ -109,27 +115,31 @@ struct ServiceScopedGateTests {
         
         var registered = false
         for _ in 0..<100 {
-            if await !bus.listing().isEmpty { registered = true; break }
+            if await !bus.listing().isEmpty {
+                registered = true
+                break
+            }
             try await Task.sleep(for: .milliseconds(10))
         }
         task.cancel()
-
+        
         // Then
         #expect(registered, "registering under its own name should pass")
     }
     
-    // MARK: ack — forged cross-service delivery blocked
     @Test("Cannot ack with another service's token")
     func ackRejectsCrossServiceToken() async throws {
         // Given
         let authority = TokenAuthority()
         let ack = ServiceAckMethod(serviceBus: ServiceBus())
         let jira = authority.mint(TokenClaims(principal: "service:jira"))
+        
+        // When
         do {
             _ = try await ack.handle(RPCRequest(
-                    id: "a", method: "service.ack",
-                    params: ["token": .string(jira), "service": "slack", "message_id": "m1", "result": [:]]), claims: try #require(authority.verify(jira)))
-
+                id: "a", method: "service.ack",
+                params: ["token": .string(jira), "service": "slack", "message_id": "m1", "result": [:]]), claims: try #require(authority.verify(jira)))
+            
         // Then
             Issue.record("slack ack with a service:jira token must be rejected")
         } catch {
@@ -137,7 +147,6 @@ struct ServiceScopedGateTests {
         }
     }
     
-    // MARK: named service control — same act-as binding (review finding: the invariant's
     @Test("Cannot shut down with another service's token")
     func shutdownRejectsCrossServiceToken() async throws {
         // Given
@@ -146,10 +155,12 @@ struct ServiceScopedGateTests {
             tokenAuthority: authority)
         let method = ServiceShutdownMethod(supervisor: sup)
         let jira = authority.mint(TokenClaims(principal: "service:jira"))
+        
+        // When
         do {
             _ = try await method.handle(RPCRequest(
-                    id: "s", method: "service.shutdown", params: ["token": .string(jira), "name": "slack"]), claims: try #require(authority.verify(jira)))
-
+                id: "s", method: "service.shutdown", params: ["token": .string(jira), "name": "slack"]), claims: try #require(authority.verify(jira)))
+            
         // Then
             Issue.record("slack shutdown with a service:jira token must be rejected")
         } catch {
@@ -163,38 +174,17 @@ struct ServiceScopedGateTests {
         let authority = TokenAuthority()
         let ack = ServiceAckMethod(serviceBus: ServiceBus())
         let slack = authority.mint(TokenClaims(principal: "service:slack"))
+        
+        // When
         let result = try await ack.handle(RPCRequest(
-                id: "a", method: "service.ack",
-                params: ["token": .string(slack), "service": "slack", "message_id": "m1", "result": [:]]), claims: try #require(authority.verify(slack)))
-
+            id: "a", method: "service.ack",
+            params: ["token": .string(slack), "service": "slack", "message_id": "m1", "result": [:]]), claims: try #require(authority.verify(slack)))
+        
         // Then
         #expect(result["ok"]?.boolValue == true)
     }
     
-    // MARK: global control — reload is *narrower* than named control (review finding: the
-    @Test("Reload is not open to service tokens")
-    func reloadRejectsServiceToken() async throws {
-        // Given
-        let authority = TokenAuthority()
-        let sup = ServiceSupervisor(services: [], directory: FileManager.default.temporaryDirectory,
-            tokenAuthority: authority)
-        let method = ServiceReloadMethod(supervisor: sup,
-            configPath: nil,
-            instanceHome: FileManager.default.temporaryDirectory,
-            configSnapshot: ConfigSnapshot(ConfigReport(tomlPath: nil, entries: [])))
-        let jira = authority.mint(TokenClaims(principal: "service:jira"))
-        do {
-            _ = try await method.handle(RPCRequest(
-                    id: "g", method: "service.reload", params: ["token": .string(jira)]), claims: try #require(authority.verify(jira)))
-
-        // Then
-            Issue.record("global reload with a service token must be rejected")
-        } catch {
-            #expect(String(describing: error).contains("global service control"), "should be a global-gate denial: \(error)")
-        }
-    }
-    
-    @Test("Denial wording comes from a single owner across all gates — it does not vary per gate")
+    @Test("Denial wording comes from a single owner across all gates: it does not vary per gate")
     func policyDenialMessageIsUniformAcrossServiceGates() async throws {
         // Given
         let reader = try WorkflowReader(directory: nil)
@@ -209,7 +199,7 @@ struct ServiceScopedGateTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
+                agent: AgentService(backend: StubBackend("noop")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
@@ -222,18 +212,20 @@ struct ServiceScopedGateTests {
             "body": [["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "n"]]]]]]
         ]
         var messages: [String] = []
+        
+        // When
         do {
             _ = try await dispatchMethod.handle(RPCRequest(
-                    id: "r-async", method: "workflow.dispatch",
-                    params: ["token": .string(token), "spec": .object(spec), "async": true]), claims: try #require(authority.verify(token)))
-
+                id: "r-async", method: "workflow.dispatch",
+                params: ["token": .string(token), "spec": .object(spec), "async": true]), claims: try #require(authority.verify(token)))
+            
         // Then
             Issue.record("async gate should deny")
         } catch let denial as PolicyDenied { messages.append(denial.message) }
         do {
             try await streamMethod.handle(RPCRequest(
-                    id: "r-stream", method: "workflow.dispatch_stream",
-                    params: ["token": .string(token), "spec": .object(spec)]), claims: try #require(authority.verify(token)), sink: CollectingSink())
+                id: "r-stream", method: "workflow.dispatch_stream",
+                params: ["token": .string(token), "spec": .object(spec)]), claims: try #require(authority.verify(token)), sink: CollectingSink())
             Issue.record("stream gate should deny")
         } catch let denial as PolicyDenied { messages.append(denial.message) }
         #expect(messages.count == 2)
@@ -241,5 +233,6 @@ struct ServiceScopedGateTests {
         #expect(!messages[0].contains("refused"), "the drifted '— refused' tail was removed during convergence")
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct ServiceRestartCommand: ParsableCommand {
     // MARK: - Property
@@ -16,8 +16,7 @@ struct ServiceRestartCommand: ParsableCommand {
         abstract: "Stop and start a managed service.",
         discussion: """
             The restarted process picks up the current `[service.<name>]`
-            spec, so a restart after `forge service reload` applies config
-            changes.
+            spec, so a restart after `forge reload` applies config changes.
             """
     )
     

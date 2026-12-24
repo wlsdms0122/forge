@@ -81,7 +81,7 @@ struct AgentServiceNamedSessionTests {
         let directory = try temporary.make("turns")
         let backend = TranscriptBackend()
         let store = SessionStore(directory: directory)
-        let sut = AgentService(executor: AgentExecutor(backend: backend), sessions: store)
+        let sut = AgentService(backend: backend, sessions: store)
         let settings = AgentSessionSettings(session: .named(try SessionName("shared")))
         let (entered, enteredSignal) = AsyncStream<Void>.makeStream()
         let (leave, leaveSignal) = AsyncStream<Void>.makeStream()
@@ -216,7 +216,7 @@ struct AgentServiceNamedSessionTests {
     func fanOutPieceCannotEnterASessionHeldAroundIt() async throws {
         // Given
         let store = SessionStore(directory: try temporary.make("fanout"))
-        let sut = AgentService(executor: AgentExecutor(backend: TranscriptBackend()), sessions: store)
+        let sut = AgentService(backend: TranscriptBackend(), sessions: store)
         let settings = AgentSessionSettings(session: .named(try SessionName("outer")))
         // When / Then
         await #expect(throws: RunRefused.self) {
@@ -243,7 +243,7 @@ struct AgentServiceNamedSessionTests {
         
         // When
         let sut = AgentService(
-            executor: AgentExecutor(backends: BackendRegistry(["claude": backend, "codex": StubBackend()])),
+            backends: BackendRegistry(["claude": backend, "codex": StubBackend()]),
             sessions: SessionStore(directory: directory)
         )
         let reply = try await sut.withSession(settings) { .string(try await sut.send(prompt: "two")) }
@@ -275,7 +275,7 @@ struct AgentServiceNamedSessionTests {
         // Given
         let store = SessionStore(directory: try temporary.make("notkept"))
         let recorder = AgentRecorder()
-        let sut = AgentService(executor: AgentExecutor(backend: recorder), sessions: store)
+        let sut = AgentService(backend: recorder, sessions: store)
         
         // When
         await #expect(throws: BackendSessionNotKept.self) {
@@ -372,6 +372,6 @@ struct AgentServiceNamedSessionTests {
     // MARK: - Public
     // MARK: - Private
     private static func agent(_ backend: any Backend, _ directory: URL) -> AgentService {
-        AgentService(executor: AgentExecutor(backend: backend), sessions: SessionStore(directory: directory))
+        AgentService(backend: backend, sessions: SessionStore(directory: directory))
     }
 }

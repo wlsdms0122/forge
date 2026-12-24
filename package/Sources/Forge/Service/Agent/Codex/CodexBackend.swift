@@ -10,7 +10,7 @@ import Foundation
 struct CodexBackend: Backend {
     // MARK: - Property
     // The options, and the tables of codex's config, this backend writes itself.
-    private static let ownOptions: Set<String> = ["--model", "--json"]
+    private static let ownOptions: Set<String> = ["--model", "--json", "--image", "-i"]
     private static let ownTables: Set<Substring> = ["hooks", "shell_environment_policy"]
     // What codex says of a resume whose thread it has no record of.
     private static let missingThread = "no rollout found for thread id"
@@ -74,10 +74,17 @@ struct CodexBackend: Backend {
         }
     }
     
-    static func arguments(agentArguments: [String], resume threadIdentifier: String?) -> [String] {
+    static func arguments(
+        agentArguments: [String],
+        images: [String] = [],
+        resume threadIdentifier: String?
+    ) -> [String] {
         var arguments = ["exec"]
         
         if threadIdentifier != nil { arguments.append("resume") }
+        
+        // `--image` takes every word up to the next option, so one stands after it.
+        arguments += images.flatMap { path in ["--image", path] }
         
         arguments += ["--json", "--skip-git-repo-check"]
         arguments += agentArguments
@@ -98,6 +105,8 @@ struct CodexBackend: Backend {
     }
     
     func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
+    
+    func validate(_ attachments: [Attachment]) throws { try BackendKind.codexCLI.validate(attachments) }
     
     func openSession() -> any BackendSession { CodexSession() }
     
@@ -137,8 +146,19 @@ struct CodexBackend: Backend {
         
         try Task.checkCancellation()
         
+        let images = invocation.attachments.isEmpty
+            ? nil
+            : try CodexImageDirectory(holding: invocation.attachments)
+        
+        defer { images?.remove() }
+        
         guard let toolCalls = invocation.toolCalls, let hooks else {
-            return try await run(invocation, configuration: native, agentArguments: agentArguments)
+            return try await run(
+                invocation,
+                configuration: native,
+                agentArguments: agentArguments,
+                images: images?.paths ?? []
+            )
         }
         
         let terminator = SubprocessTerminator()
@@ -158,6 +178,7 @@ struct CodexBackend: Backend {
             invocation,
             configuration: native,
             agentArguments: agentArguments + hookArguments,
+            images: images?.paths ?? [],
             hook: hook,
             terminator: terminator
         )
@@ -170,13 +191,14 @@ struct CodexBackend: Backend {
         _ invocation: AgentInvocation,
         configuration native: CodexAgentConfiguration,
         agentArguments: [String],
+        images: [String],
         hook: CodexToolHook? = nil,
         terminator: SubprocessTerminator? = nil
     ) async throws -> BackendResponse {
         let session = invocation.session as? CodexSession
         let baseIndex = session?.turnIndex ?? 0
         let resumed = session?.threadIdentifier
-        let arguments = Self.arguments(agentArguments: agentArguments, resume: resumed)
+        let arguments = Self.arguments(agentArguments: agentArguments, images: images, resume: resumed)
         let modelLabel = invocation.agent.model?.displayName
         let eventLogContext = AgentEventLogContext.current
         let reader = CodexEventStream.Reader()

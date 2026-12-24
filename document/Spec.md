@@ -43,7 +43,7 @@ The verbs are the procedures of Forge's library, a document in the front end's n
   value: { agent: hello }
 ```
 
-A verb with one argument may be written as a mapping of its name to the argument, as `agent` is above. A closure handed to a verb takes from the verb what its signature leaves out, so `invoke`'s body writes only what it returns and its statements. Every verb may run beside another in a fan-out.
+A verb may be written as a mapping of its name to its first argument where every other one is optional, as `agent` is above, and those are left out. A closure handed to a verb takes from the verb what its signature leaves out, so `invoke`'s body writes only what it returns and its statements. Every verb may run beside another in a fan-out.
 
 Under each verb is the native procedure the daemon implements, `Forge.Native.<verb>`, which takes every argument by position, defaults settled. The natives and the structs they return, `Forge.Run` and `Forge.Origin`, are the module `Native`, declared in `lib/Native.interface.warpt`. A workflow writes the library's verbs. One that names a native or one of those structs writes `uses: [Forge, Native]`, and a verb's short name then names two procedures, so the verb is written in full, `Forge.shell`.
 
@@ -72,7 +72,7 @@ Opens an agent session with these settings and calls `body` inside it; what the 
 `session` is the session the body speaks through, a `Forge.Session`. Left out, it is one of the `invoke`'s own, which ends with it. `{ case: shared }` is the session of an enclosing `invoke` where there is one: the `invoke` joins it, and none of its settings are read. Where there is none it is one of the `invoke`'s own. `{ case: { named: { name: <name> } } }` is the session of that name, kept past the `invoke`. A name is path components of `[A-Za-z0-9._-]`, none starting with a dot, ending in `.json` or longer than 250 characters, joined by `/` (`slack/C123/1700000000.000100`), and whoever knows a name may use it.
 
 - Where no session of that name is kept, the `invoke` makes one from its own settings. Where one is, the `invoke` continues its conversation, in this run or another, before or after a daemon restart, and the workflow does not tell the two apart.
-- `model`, `permission`, `compact` and `compact_mode` are the session's: a kept session runs with the ones it was made with, and a later `invoke`'s are not read. What a session keeps of its permission is the name, and each `invoke` takes the meaning from the configuration its daemon read as it started, so a name that says nothing any more is refused. `cwd` and `env_extra` are each `invoke`'s own.
+- `model`, `permission`, `compact` and `compact_mode` are the session's: a kept session runs with the ones it was made with, and a later `invoke`'s are not read. What a session keeps of its permission is the name, and each `invoke` takes the meaning from the configuration its daemon has in force as the `invoke` opens the session (see [API.md](API.md), *Reloading the config*), so a name that says nothing any more is refused. `cwd` and `env_extra` are each `invoke`'s own.
 - One `invoke` holds a session at a time, for its whole body. Another that names it waits in the order it came, holding no step slot, and its `timeout` counts the wait. An `invoke` inside a body that already holds the name joins it, and none of its settings are read, as with `shared`. A piece of a fan-out inherits no session, so pieces that name one session take it in turn. A piece that names a session an `invoke` around the fan-out holds is refused: that `invoke` waits for the piece.
 - Spellings that differ only in case are one name, kept in lowercase.
 - A record this version of the daemon does not know, one that does not say its permission among them, is taken for none: the `invoke` makes the session from its own settings, and the daemon logs `session.unrecognized`.
@@ -148,9 +148,24 @@ The two are the backend's hooks, and a handler of one runs apart from the sessio
 
 ### `Forge.agent`
 
-`agent(prompt: String) -> String`, failing `nonzero_exit`.
+`agent(prompt: String, attachments: Array<String>) -> String`, failing `nonzero_exit`. `attachments` defaults to an empty array.
 
 One prompt turn in the session the enclosing `invoke` opened, holding a step slot. The value is the turn's last answer: a `claude` turn that answers while work it left in the background runs answers again once that is over. Outside a session it is refused. A piece of a fan-out speaks to no session it did not open. A turn its backend refuses (a nonzero exit of the agent's CLI, an HTTP error below 500) fails with `nonzero_exit`, whose details are `exit_code`, `stderr` and `stdout`.
+
+`attachments` are the files the prompt goes with, each named as a resource is: by an absolute path, or by one under the working directory. Forge reads them once, as the step begins, and hands the backend what they hold, so the agent needs no permission to read them. What a file is Forge tells from its first bytes and not from its name. A file that is not there fails the step with `ResourceError`, and one of a kind the backend does not take with `BackendAttachmentUnsupported`, before any handler of the turn is called.
+
+| | `claude-cli` | `codex-cli` | `openai-compat` |
+|---|---|---|---|
+| PNG, JPEG, GIF, WebP | yes | yes | yes, where the model reads images |
+| TIFF | yes | yes | no |
+| HEIC, BMP, PDF | yes | no | no |
+
+A file of text is no attachment: `resource` reads it into the prompt. What comes of a file of a kind the backend takes that it or its model cannot read is the backend's. The handlers of the turn's events are handed the prompt alone. `codex` takes a file by its path, so Forge writes what it read to a file of its own for the turn, and the model is told that path. A summary Forge's compaction makes is text, so the attachments before it are not in the conversation it opens. An OpenAI-compatible backend keeps the conversation in the session's record, its attachments with it, and sends them again and writes them again every turn, so without a `context_limit` such a session keeps growing.
+
+```yaml
+- let: seen
+  value: { call: { procedure: agent, arguments: { prompt: What is wrong in this screen?, attachments: [shot/login.png] } } }
+```
 
 ### `Forge.compact`
 

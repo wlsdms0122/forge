@@ -48,7 +48,7 @@ An *instance* is one named daemon, with its own socket, config and state. Severa
 
 ### Config resolution (`serve` only)
 
-The daemon reads one config file, and clients never read config. The file is the `--config` path when one is given, and `<instanceHome>/config.toml` otherwise. Each key then resolves in this order:
+The daemon reads one config file, as it starts and at each `forge reload`, and clients never read config. The file is the `--config` path when one is given, and `<instanceHome>/config.toml` otherwise. Each key then resolves in this order:
 
 ```
 the file read  >  FORGE_* env vars  >  built-in defaults
@@ -60,7 +60,7 @@ An env var fills only a key the file leaves unset (or, for a `[pool]` or `[sessi
 
 Every key is optional and has a built-in default, so a minimal toml declares only what differs from the defaults and the managed services. A relative path written in the toml resolves against the toml's directory; unspecified directories and logs default under `instanceHome`. The state dir is instance-owned (`<instanceHome>/state`) and not configurable, like the socket.
 
-Every value the file writes is read or refused. A key outside the table below, a value of another type than its key takes, or an empty path, fails `serve` and `service reload` with a `ConfigError` that names the table, e.g. `config [directory]: unknown key 'root'; known keys: policy, working`. A provider's keys besides `kind` are its settings, string values, and a setting its kind does not read skips the provider as a missing one does.
+Every value the file writes is read or refused. A key outside the table below, a value of another type than its key takes, or an empty path, fails `serve` and `forge reload` with a `ConfigError` that names the table, e.g. `config [directory]: unknown key 'root'; known keys: policy, working`. A provider's keys besides `kind` are its settings, string values, and a setting its kind does not read skips the provider as a missing one does. `serve` warns of a skipped table on stderr, and `forge reload` answers with it.
 
 | Table / key | Default | Meaning |
 |---|---|---|
@@ -73,13 +73,23 @@ Every value the file writes is read or refused. A key outside the table below, a
 | `[session]` `context_limit` | none: the daemon compacts at no size | the conversation size, in tokens, past which a kept session is compacted as an `invoke` takes it up |
 | `[session]` `cold_compact_floor` | none: an expired cache compacts nothing | the size past which a kept session is compacted as an `invoke` takes it up once the backend's cache of it has expired |
 | `[session]` `retention_days` | `7` | how long a session no `invoke` uses is kept; the daemon drops older ones as it starts and every hour, logging `session.expired`, and a dropped name starts a new conversation |
-| `[session]` `compaction_prompt` | the one the binary ships | a file holding the prompt Forge's own compaction asks a conversation for its summary with; a relative path resolves against the toml's directory, and a file that does not read or holds nothing stops `serve` as it starts |
-| `[provider.<name>]` `kind` (+ settings) | one `claude` (claude-cli) | backend instances. `kind` = `claude-cli` \| `codex-cli` \| `openai-compat`. CLI kinds accept `executable` (default: the CLI's name on `PATH`); `openai-compat` requires `endpoint`, the base URL, and an Agent reference without a model leaves the choice to the endpoint. A provider without a known `kind` or a required setting, or with a setting its kind does not read, is skipped with a warning on stderr. Declaring any drops the built-in claude default, so list it explicitly alongside others. API keys via `FORGE_PROVIDER_<NAME>_API_KEY` env only. |
+| `[session]` `compaction_prompt` | the one the binary ships | a file holding the prompt Forge's own compaction asks a conversation for its summary with; a relative path resolves against the toml's directory, and a file that does not read or holds nothing fails `serve` and `forge reload` with a `ConfigError` |
+| `[provider.<name>]` `kind` (+ settings) | one `claude` (claude-cli) | backend instances. `kind` = `claude-cli` \| `codex-cli` \| `openai-compat`. CLI kinds accept `executable` (default: the CLI's name on `PATH`); `openai-compat` requires `endpoint`, the base URL, and an Agent reference without a model leaves the choice to the endpoint. A provider without a known `kind` or a required setting, or with a setting its kind does not read, is skipped. Declaring any drops the built-in claude default, so list it explicitly alongside others. API keys via `FORGE_PROVIDER_<NAME>_API_KEY` env only. |
 | `[permission.<name>]` `claude-cli` / `codex-cli` / `openai-compat` | the names `read`, `write` and `full` (see *Permissions*) | what a permission of that name is on a backend of that `kind`, an array of strings in the backend's own words. |
-| `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. No wait before a restart is longer than the maximum, the first included. A block without `command` is skipped with a warning on stderr. See CONFIG SCHEMA in `forge serve --help` |
+| `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. No wait before a restart is longer than the maximum, the first included. A block without `command` is skipped. See CONFIG SCHEMA in `forge serve --help` |
 | `[interceptors]` `logging` | `true` | log each agent invocation (request, response, error) to the forge log |
 
-The socket is not a config key; it lives at `<instanceHome>/forged.sock` (see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's effective config + every key's source: `toml`, `environment (<VAR>)`, `default`, or `instance` for what the instance alone decides (the socket and the state dir).
+The socket is not a config key; it lives at `<instanceHome>/forged.sock` (see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's effective config + every key's source: `toml`, `environment (<VAR>)`, `default`, or `instance` for what the instance alone decides (the socket and the state dir). A key the file has changed and the daemon reads only as it starts is printed with the value in force.
+
+### Reloading the config
+
+`forge reload` re-reads the daemon's `config.toml` and puts in force what an `invoke` and the service supervisor take from it: `[provider.*]`, `[permission.*]`, `[service.*]`, and of `[session]` `context_limit`, `cold_compact_floor` and `compaction_prompt`. A file `serve` would refuse is refused with the same `ConfigError`, and everything stays as it was. The rest, `[directory]`, `[log]`, `[pool]`, `[interceptors]` and `[session] retention_days`, is read as the daemon starts, and the answer names each of those the file has changed as waiting for a restart.
+
+An `invoke` takes the configuration as it opens its session, a named one once its wait for the name is over, and keeps it to its end: its backend, what its permission means, and the sizes and the prompt it is compacted with. A reload changes nothing for an `invoke` that has opened its session, and stops no run and no service that the file still declares.
+
+A service the file no longer declares is stopped, and one it adds is started where `auto_spawn` is on. One whose settings changed runs on as it is and takes them as it next starts. A table that is skipped declares nothing.
+
+An environment variable is the daemon's own, `FORGE_PROVIDER_<NAME>_API_KEY` included, and a reload reads the ones the daemon was started with.
 
 ### Permissions
 
@@ -104,11 +114,11 @@ Three names ship with the binary:
 
 A table of a shipped name replaces the kinds it writes and leaves the others. `forge status` prints every name, kind and value as `permission.<name>.<kind>`.
 
-An option Forge writes itself is refused with a `ConfigError` that names the permission, the kind and the option: for `claude-cli` `-p`, `--print`, `--model`, `--output-format`, `--session-id`, `--resume` and `--settings`, and for `codex-cli` `--model`, `--json` and a config key under `hooks` or `shell_environment_policy`. Another spelling the CLI takes for one of them is not looked for.
+An option Forge writes itself is refused with a `ConfigError` that names the permission, the kind and the option: for `claude-cli` `-p`, `--print`, `--model`, `--input-format`, `--output-format`, `--session-id`, `--resume` and `--settings`, and for `codex-cli` `--model`, `--json`, `--image`, `-i` and a config key under `hooks` or `shell_environment_policy`. Another spelling the CLI takes for one of them is not looked for.
 
 Where an `invoke` on a `codex-cli` backend brings a `tool_start` or a `tool_end` handler, Forge first asks `codex app-server`, with the permission's arguments, whether it would run the hooks. `app-server` takes `-c`, `--enable`, `--disable`, `--sandbox` and `--dangerously-bypass-approvals-and-sandbox`, and refuses options of `codex exec` alone, such as `--profile`, `--ephemeral`, `--ignore-user-config` and `--ignore-rules`. A turn under a permission that holds one of those, or `--cd`, whose folder `app-server` does not follow, fails with `BackendHookUnsupported`. Without a tool handler nothing is asked, and any option of `codex exec` may stand.
 
-The daemon uses the permissions it read as it started; `service reload` leaves them as they are.
+An `invoke` takes what its permission means as it opens its session, and keeps it to its end (see *Reloading the config*).
 
 ### Environment variables
 
@@ -392,7 +402,7 @@ forge service send <name> --payload <json> [--async] [--json]
 
 #### Managed-service control
 
-Control the child processes forge itself spawns/supervises (`[service.<name>]` entries in `config.toml`). `run`, `shutdown`, `restart` and `reload` are the operator surface: a `cli:*` workflow-subprocess token is rejected, and a `service:<name>` token may only act on its own name and may not use `reload` (global control). `status` takes any token.
+Control the child processes forge itself spawns/supervises (`[service.<name>]` entries in `config.toml`). `run`, `shutdown` and `restart` are the operator surface: a `cli:*` workflow-subprocess token is rejected, and a `service:<name>` token may only act on its own name. `status` takes any token. `forge reload` applies a change of the entries.
 
 | Command | RPC | Notes |
 |---------|-----|-------|
@@ -400,7 +410,6 @@ Control the child processes forge itself spawns/supervises (`[service.<name>]` e
 | `forge service shutdown <name> [--json]` | `service.shutdown` | stop a managed service |
 | `forge service restart <name> [--json]` | `service.restart` | stop and start |
 | `forge service status [--json]` | `service.status` | supervision state of every managed service |
-| `forge service reload [--json]` | `service.reload` | re-read `config.toml`'s `[service.*]` tables and apply the diff |
 
 ### `forge status`
 
@@ -409,6 +418,16 @@ Print the daemon's identity (instance, version, socket, pid, uptime), its effect
 ```
 forge status [--json]
 ```
+
+### `forge reload`
+
+Re-read the daemon's `config.toml` and put in force what a running daemon can take (see *Reloading the config*). RPC: `daemon.reload`.
+
+```
+forge reload [--json]
+```
+
+Prints the keys now in force with a new value, those that wait for a restart, the tables the daemon skipped and why, and the services added, removed and changed; `nothing changed` where there is none of these. A key is spelled as `forge status` prints it.
 
 ### `forge policy`
 
@@ -505,6 +524,7 @@ Auth column: `token` means a valid bearer token is required in `params.token`; `
 | `token.issue` | token | no | `token issue` |
 | `hook.call` | token | no | `hook` |
 | `daemon.status` | none | no | `status` |
+| `daemon.reload` | operator | no | `reload` |
 | `service.send` | token | no | `service send` |
 | `service.list` | token | no | `service list` / `service describe` |
 | `service.register` | operator | **yes** | `service register` |
@@ -513,7 +533,6 @@ Auth column: `token` means a valid bearer token is required in `params.token`; `
 | `service.shutdown` | operator | no | `service shutdown` |
 | `service.restart` | operator | no | `service restart` |
 | `service.status` | token | no | `service status` |
-| `service.reload` | operator | no | `service reload` |
 
 ### `workflow.dispatch`
 
@@ -777,6 +796,21 @@ Requires a presented token and mints under attenuation: only `system:admin` / `a
 
 `hook` is the name the daemon gave one agent process's hooks, and `payload` the hook's input as the backend wrote it. The daemon runs the tool handlers of the `invoke` the process runs for and answers with what the hook process writes and exits with. A name no process waits under fails with `BackendHookUnknown`.
 
+### `daemon.reload`
+
+Re-read the daemon's `config.toml` and put in force what a running daemon can take (section 1, *Reloading the config*). A `service:*` token is refused as a `cli:*` one is. A file the daemon refuses fails with `ConfigError` and changes nothing. Reloads run one at a time, in the order they came.
+
+**params** `{"token"}`. **result**
+
+```json
+{"applied":["permission.review.claude-cli","service.slack"],
+ "restart":["pool.maximum_active_runs"],
+ "skipped":[{"table":"provider.local","reason":"openai-compat requires 'endpoint', the base URL"}],
+ "services":{"added":["slack"],"removed":[],"changed":[]}}
+```
+
+`applied` and `restart` hold keys of `daemon.status`, sorted: `applied` the ones whose value this reload changed, one that is gone included, and `restart` the ones whose value in the file is not the one in force, at every reload until the daemon restarts. A service is in `applied` where any of its settings changed, and `session.compaction_prompt` where the text of its file did. `skipped` holds the tables that declare nothing: a provider the daemon cannot build and a service without a `command`.
+
 ### `service.send`
 
 Send a payload to a registered external service.
@@ -826,12 +860,6 @@ Start / stop / restart a managed service (a `[service.<name>]` entry in `config.
 
 **params** `{"token"}` (any authenticated token). **result** `{"services":[{...status record...,"registered":bool}]}`, one row per managed service; `registered` is whether a live service of that name is currently registered on the service bus.
 
-### `service.reload`
-
-Re-read the daemon's `config.toml`, apply the `[service.*]` diff (removed services are stopped, added `auto_spawn` ones started), and refresh the config snapshot. Global service control: rejected for both `cli:*` and `service:*` tokens.
-
-**params** `{"token"}`. **result** `{"reloaded":true,"added":[...],"removed":[...],"changed":[...]}`.
-
 ---
 
 ## 5. Authentication
@@ -870,7 +898,7 @@ Issuable principals: `system:runner`, `system:admin`, `admin:*`, each stated exp
 | Principal | Origin |
 |-----------|--------|
 | `cli:<path>` | workflow subprocess (daemon mints at spawn) |
-| `service:<name>` | managed service subprocess (supervisor mints at spawn; never issuable over RPC). Bound to its own name on named service surfaces (service.register/ack/run/shutdown/restart) and rejected on global service control (service.reload) |
+| `service:<name>` | managed service subprocess (supervisor mints at spawn; never issuable over RPC). Bound to its own name on named service surfaces (service.register/ack/run/shutdown/restart) and refused on daemon.reload |
 | `system:runner` | a runner process that dispatches workflows; issued over `token.issue` by an admin |
 | `system:admin` | admin route (manual triggers); the daemon's boot token |
 | `system:schedule:<id>` | the daemon's internal scheduler (repeating + one-shot fires) |
@@ -913,7 +941,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 
 | Type | Meaning |
 |------|---------|
-| `ConfigError` | the `--config` file is not there, or `config.toml` is not TOML, has a key the loader does not read, a value of another type than its key takes, an empty path, or a permission that holds an option Forge writes itself or a command pattern that does not parse (`service.reload`; `serve` exits with it). Fix the file; a retry meets the same refusal |
+| `ConfigError` | the `--config` file is not there, or `config.toml` is not TOML, has a key the loader does not read, a value of another type than its key takes, an empty path, a compaction prompt whose file does not read or holds nothing, or a permission that holds an option Forge writes itself or a command pattern that does not parse (`daemon.reload`; `serve` exits with it). Fix the file; a retry meets the same refusal |
 | `BackendTimeout` | a backend call exceeded its timeout; a retry candidate |
 | `BackendNonzeroExit` | a backend exited non-zero (also carries `exit_code`, `stderr`, `stdout`); a `catch` reads it as `nonzero_exit` |
 | `BackendUnavailable` | a backend could not be reached (e.g. an OpenAI-compatible endpoint refused or errored) |
@@ -930,6 +958,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendSessionLost` | a backend no longer has the conversation a session names. An `invoke` does not surface it: taking up a kept session, the name starts a new conversation and the daemon logs `session.lost`; later in the body the turn fails with the backend's `BackendNonzeroExit` |
 | `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |
 | `BackendHookUnsupported` | an `invoke` brings a tool handler its backend's hooks do not carry: `codex` would not run Forge's hooks under the turn's settings, or a `tool_start` returned `allow` to a `codex` call; the message says which |
+| `BackendAttachmentUnsupported` | an `agent` step's `attachments` hold a file of a kind its backend does not take; the message says the file, its kind and what the backend takes. Hand the file in a kind it takes, or use a backend that takes it |
 | `AgentSessionMissing` | an `agent` step ran outside an `invoke`, where no agent session is open; fix the workflow |
 | `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file |
 | `ServiceFailed` | the service handling a `service.send` or a `send` step answered with an error, whose message this is, or with what is not an object; a `catch` reads it as `service_failed` |

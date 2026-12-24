@@ -14,24 +14,24 @@ struct ChatMessage: Sendable, Equatable, Codable {
         case assistant
         case tool
     }
-
+    
     enum CodingKeys: String, CodingKey {
         case role
         case content
         case toolCalls = "tool_calls"
         case toolCallID = "tool_call_id"
     }
-
+    
     // MARK: - Property
     let role: Role
-    let content: String
+    let content: ChatContent
     let toolCalls: [ChatToolCall]
     let toolCallID: String?
-
+    
     // MARK: - Initializer
     init(
         role: Role,
-        content: String,
+        content: ChatContent,
         toolCalls: [ChatToolCall] = [],
         toolCallID: String? = nil
     ) {
@@ -40,7 +40,16 @@ struct ChatMessage: Sendable, Equatable, Codable {
         self.toolCalls = toolCalls
         self.toolCallID = toolCallID
     }
-
+    
+    init(
+        role: Role,
+        content: String,
+        toolCalls: [ChatToolCall] = [],
+        toolCallID: String? = nil
+    ) {
+        self.init(role: role, content: .text(content), toolCalls: toolCalls, toolCallID: toolCallID)
+    }
+    
     // MARK: - Public
     // MARK: - Private
 }

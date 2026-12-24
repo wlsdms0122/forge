@@ -84,7 +84,7 @@ struct AgentLoopBackendTests {
         // When
         _ = try await backend.invoke(AgentInvocation(id: "t0", agent: agent, prompt: "turn-zero", session: session))
         _ = try await backend.invoke(AgentInvocation(id: "t1", agent: agent, prompt: "turn-one", session: session))
-        let users = await transport.lastMessages.filter { message in message.role == .user }.map { message in message.content }
+        let users = await transport.lastMessages.filter { message in message.role == .user }.map { message in message.content.plainText }
         
         // Then
         #expect(users == ["turn-zero", "turn-one"], "the session accumulates consecutive agent turns as user messages")
@@ -109,7 +109,7 @@ struct AgentLoopBackendTests {
         _ = try await backend.invoke(
             AgentInvocation(id: "retry", agent: agent, prompt: "second", session: session))
         let users = await transport.lastMessages
-        .filter { message in message.role == .user }.map { message in message.content }
+        .filter { message in message.role == .user }.map { message in message.content.plainText }
         #expect(users == ["first", "second"])
     }
     
@@ -133,7 +133,7 @@ struct AgentLoopBackendTests {
         _ = try? await backend.invoke(
             AgentInvocation(id: "retry", agent: agent, prompt: "second", session: session))
         let seen = await transport.lastMessages
-        #expect(seen.contains { message in message.role == .tool && message.content.contains("kept-evidence") }, "if executed tool results vanish from the session, the next turn's model is unaware of its own bash side effects")
+        #expect(seen.contains { message in message.role == .tool && message.content.plainText?.contains("kept-evidence") == true }, "if executed tool results vanish from the session, the next turn's model is unaware of its own bash side effects")
         #expect(seen.contains { message in message.role == .assistant && !(message.toolCalls ?? []).isEmpty }, "the assistant tool_calls turn must be preserved too")
     }
     
@@ -160,7 +160,7 @@ struct AgentLoopBackendTests {
         #expect(result.toolEvents.first?.result.contains("loop-marker-xyz") ?? false, "tool stdout must be carried in the event")
         let toolMessage = lastMessages.first { lastMessage in lastMessage.role == .tool }
         #expect(toolMessage != nil)
-        #expect(toolMessage?.content.contains("loop-marker-xyz") ?? false)
+        #expect(toolMessage?.content.plainText?.contains("loop-marker-xyz") ?? false)
     }
     
     @Test("a permission of every command runs whatever the model asks")
@@ -374,7 +374,7 @@ struct AgentLoopBackendTests {
         )
         
         // Then
-        let answers = await transport.lastMessages.filter { message in message.role == .tool }.map(\.content)
+        let answers = await transport.lastMessages.filter { message in message.role == .tool }.map(\.content.plainText)
         
         #expect(answers == ["not here"])
         #expect(result.toolEvents.map(\.isError) == [true])

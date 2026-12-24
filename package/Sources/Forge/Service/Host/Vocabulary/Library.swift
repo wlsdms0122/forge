@@ -93,13 +93,15 @@ enum Library {
             description: One prompt turn in the session the enclosing invoke opened, holding a step slot, and the reply.
             access: public
             isolated: true
-            parameters: [ prompt: String ]
+            parameters:
+              - prompt: { type: String, hint: "what the turn asks" }
+              - attachments: { type: Array<String>, default: [], hint: "the files the prompt goes with, images and PDFs as the backend takes them: each an absolute path, or one under the working directory" }
             returns: String
             failing: [nonzero_exit]
             result:
               call:
                 procedure: Forge.Native.agent
-                arguments: [ { ref: prompt } ]
+                arguments: [ { ref: prompt }, { ref: attachments } ]
         
           compact:
             description: Compacts the conversation of the session the enclosing invoke opened, holding a step slot, whatever the session's own compact says. False where the session has had no turn to compact.
@@ -250,6 +252,7 @@ enum Library {
         (procedure Forge.Native.agent
           (isolated)
           (parameter prompt (type String))
+          (parameter attachments (type (array String)))
           (returns String)
           (failing nonzero_exit))
         

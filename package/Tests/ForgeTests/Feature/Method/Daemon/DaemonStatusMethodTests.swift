@@ -5,28 +5,29 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("DaemonStatusMethod Tests")
 struct DaemonStatusMethodTests {
     // MARK: - Property
     private let temporary = TemporaryDirectory("status")
-
+    
     // MARK: - Initializer
     // MARK: - Test
     @Test("reports all three axes together: daemon, config, and runtime")
     func reportsDaemonConfigAndRuntime() async throws {
         // Given
-        let home = try temporary.make("ok"); defer { try? FileManager.default.removeItem(at: home) }
+        let home = try temporary.make("ok")
+        defer { try? FileManager.default.removeItem(at: home) }
         let socket = home.appendingPathComponent("forged.sock").path
         let (method, authority) = try makeMethod(home, socket: socket)
         let token = authority.mint(TokenClaims(principal: "system:admin"))
-
+        
         // When
         let result = try await method.handle(request(["token": .string(token)]))
-
+        
         // Then
         let daemon = try #require(result["daemon"]?.objectValue)
         #expect(daemon["instance"]?.stringValue == "test")
@@ -47,18 +48,26 @@ struct DaemonStatusMethodTests {
     @Test("status queries stay open even without a token")
     func worksWithoutToken() async throws {
         // Given
-        let home = try temporary.make("notok"); defer { try? FileManager.default.removeItem(at: home) }
+        let home = try temporary.make("notok")
+        defer { try? FileManager.default.removeItem(at: home) }
         let (method, authority) = try makeMethod(home, socket: home.appendingPathComponent("forged.sock").path)
-        let router = RPCRouter(methods: DaemonNamespace(status: method).methods, authority: authority)
-
+        let reload = DaemonReloadMethod(
+            configPath: nil,
+            instanceHome: home,
+            hooks: BackendHookRelay(),
+            configSnapshot: method.configSnapshot,
+            supervisor: method.supervisor
+        )
+        let router = RPCRouter(methods: DaemonNamespace(status: method, reload: reload).methods, authority: authority)
+        
         // When
         let result = try await router.dispatch(request([:]))
-
+        
         // Then
         #expect(result["daemon"] != nil, "daemon section returned even without a token")
     }
     
-    @Test("answers with the boot snapshot — values do not evaporate even if the toml is broken at response time")
+    @Test("answers with the boot snapshot: values do not evaporate even if the toml is broken at response time")
     func reportsBootSnapshotNotDisk() async throws {
         // Given
         let home = try temporary.make("snapshot-home")
@@ -76,19 +85,20 @@ struct DaemonStatusMethodTests {
             jobStore: JobStore(directory: nil),
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
             serviceBus: ServiceBus())
-
+        
         // When
         try "not [valid toml".write(to: configURL, atomically: true, encoding: .utf8)
         let output = try await method.handle(request([:]))
-
+        
         // Then
         let config = try #require(output["config"]?.objectValue)
         let values = try #require(config["values"]?.arrayValue)
         let pool = try #require(
             values.first { value in (value["key"]?.stringValue) == "pool.maximum_concurrent_steps" })
-        #expect(pool["value"]?.stringValue == "7", "must be the boot snapshot value — re-parsing from disk would lose it to the corrupted toml")
+        #expect(pool["value"]?.stringValue == "7", "must be the boot snapshot value, since re-parsing from disk would lose it to the corrupted toml")
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
     
     private func makeMethod(_ home: URL, socket: String) throws -> (DaemonStatusMethod, TokenAuthority) {
@@ -106,7 +116,7 @@ struct DaemonStatusMethodTests {
         return (method, authority)
     }
     
-    private func request(_ params: [String: JSONValue]) -> RPCRequest {
-        RPCRequest(id: "r-\(UUID().uuidString.prefix(6))", method: "daemon.status", params: params)
+    private func request(_ parameters: [String: JSONValue]) -> RPCRequest {
+        RPCRequest(id: "r-\(UUID().uuidString.prefix(6))", method: "daemon.status", params: parameters)
     }
 }

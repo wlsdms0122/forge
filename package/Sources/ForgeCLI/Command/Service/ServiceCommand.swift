@@ -20,7 +20,7 @@ struct ServiceCommand: ParsableCommand {
             daemon (auto_spawn or `run`), monitored, and restarted with
             backoff when they crash.
 
-            CONTROL    run / shutdown / restart / status / reload
+            CONTROL    run / shutdown / restart / status
             INSPECT    list / describe  (registered services' schemas)
             CALL       send             (hand a payload to a service)
             INTERNAL   register         (the bridge a spawned service runs)
@@ -30,11 +30,10 @@ struct ServiceCommand: ParsableCommand {
             ServiceShutdownCommand.self,
             ServiceRestartCommand.self,
             ServiceStatusCommand.self,
-            ServiceReloadCommand.self,
             ServiceListCommand.self,
             ServiceDescribeCommand.self,
             ServiceRegisterCommand.self,
-            ServiceSendCommand.self,
+            ServiceSendCommand.self
         ]
     )
     

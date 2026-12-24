@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct ServiceRunCommand: ParsableCommand {
     // MARK: - Property
@@ -19,7 +19,7 @@ struct ServiceRunCommand: ParsableCommand {
             Idempotent: running services are left alone. A service that hit
             its crash loop limit (state `failed`) is given a fresh start.
             Only services declared in `[service.<name>]` can be run; for a
-            new entry, edit the toml and `forge service reload` first.
+            new entry, edit the toml and `forge reload` first.
             """
     )
     

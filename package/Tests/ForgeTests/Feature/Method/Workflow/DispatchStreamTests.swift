@@ -5,9 +5,9 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("DispatchStream Tests")
 struct DispatchStreamTests {
@@ -16,7 +16,7 @@ struct DispatchStreamTests {
         func emit(_ frame: JSONValue) async { collected.append(frame) }
         func snapshot() -> [JSONValue] { collected }
     }
-
+    
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
@@ -30,18 +30,20 @@ struct DispatchStreamTests {
             "failing": ["nonzero_exit", "timeout"],
             "body": [
                 ["let": "one", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "a"]]]]],
-                ["let": "two", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "b"]]]]],
+                ["let": "two", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "b"]]]]]
             ],
             "returns": "Dictionary<String, Any>",
-            "result": ["dictionary": [["v", ["ref": "two"]]]],
+            "result": ["dictionary": [["v", ["ref": "two"]]]]
         ]
+        
+        // When
         try await method.handle(RPCRequest(
-                id: "r-stream",
-                method: "workflow.dispatch_stream",
-                params: ["token": .string(token), "spec": .object(specJSON)]
-            ), claims: try #require(authority.verify(token)), sink: sink)
+            id: "r-stream",
+            method: "workflow.dispatch_stream",
+            params: ["token": .string(token), "spec": .object(specJSON)]
+        ), claims: try #require(authority.verify(token)), sink: sink)
         let lines = await sink.snapshot()
-
+        
         // Then
         #expect(lines.count >= 3, "At least 3 lines: ack + events + terminal")
         let ack = lines[0]
@@ -54,7 +56,7 @@ struct DispatchStreamTests {
             #expect(error["kind"]?.stringValue == "workflow.event")
             #expect(error["run_id"]?.stringValue == runID)
         }
-
+        
         let eventKinds = events.compactMap { event in event["event"]?.stringValue }
         #expect(eventKinds.contains("workflow.started"))
         #expect(eventKinds.contains("step.started"))
@@ -70,7 +72,7 @@ struct DispatchStreamTests {
         #expect(result["run_id"]?.stringValue == runID)
         #expect((result["output"]?.objectValue)?["v"] != nil)
     }
-
+    
     @Test("Policy denial throws before the ack")
     func policyDenialThrowsBeforeAck() async throws {
         // Given
@@ -79,25 +81,27 @@ struct DispatchStreamTests {
         let sink = CollectingSink()
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
-            "body": [["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "nope"]]]]]],
+            "body": [["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "nope"]]]]]]
         ]
+        
+        // When
         do {
             try await method.handle(RPCRequest(
-                    id: "r-denied",
-                    method: "workflow.dispatch_stream",
-                    params: ["token": .string(token), "spec": .object(specJSON)]
-                ), claims: try #require(authority.verify(token)), sink: sink)
-
+                id: "r-denied",
+                method: "workflow.dispatch_stream",
+                params: ["token": .string(token), "spec": .object(specJSON)]
+            ), claims: try #require(authority.verify(token)), sink: sink)
+            
         // Then
             Issue.record("Policy denial should throw")
         } catch {
             #expect(String(describing: error).contains("not allowed"))
         }
-
+        
         let lines = await sink.snapshot()
         #expect(lines.isEmpty, "No stream lines should be emitted on denial: \(lines)")
     }
-
+    
     @Test("Filters out foreign-node events even under the same root")
     func sameRootForeignNodeEventsFiltered() async throws {
         // Given
@@ -106,35 +110,40 @@ struct DispatchStreamTests {
         let sink = CollectingSink()
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
-            "body": [["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "0.3"]]]]]],
+            "body": [["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "0.3"]]]]]]
         ]
+        
+        // When
         let handleTask = Task {
             try await method.handle(RPCRequest(
-                    id: "r-subtree",
-                    method: "workflow.dispatch_stream",
-                    params: ["token": .string(token), "spec": .object(specJSON)]
-                ), claims: try #require(authority.verify(token)), sink: sink)
+                id: "r-subtree",
+                method: "workflow.dispatch_stream",
+                params: ["token": .string(token), "spec": .object(specJSON)]
+            ), claims: try #require(authority.verify(token)), sink: sink)
         }
-
+        
         var runID: String?
         for _ in 0..<100 {
             if let ack = (await sink.snapshot()).first,
             let payload = ack["result"]?.objectValue,
-            let identifier = payload["run_id"]?.stringValue { runID = identifier; break }
+            let identifier = payload["run_id"]?.stringValue {
+                runID = identifier
+                break
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-
+        
         // Then
         let rootID = try #require(runID)
         await bus.publish(WorkflowEvent(
-                kind: .stepStarted, runID: "intruder-run", workflowName: "intruder",
-                stepID: "evil", rootID: rootID, parentRunID: "someone-elses-run"))
+            kind: .stepStarted, runID: "intruder-run", workflowName: "intruder",
+            stepID: "evil", rootID: rootID, parentRunID: "someone-elses-run"))
         await bus.publish(WorkflowEvent(
-                kind: .workflowStarted, runID: "child-run", workflowName: "child",
-                rootID: rootID, parentRunID: rootID))
+            kind: .workflowStarted, runID: "child-run", workflowName: "child",
+            rootID: rootID, parentRunID: rootID))
         await bus.publish(WorkflowEvent(
-                kind: .stepStarted, runID: "grandchild-run", workflowName: "grandchild",
-                stepID: "gs", rootID: rootID, parentRunID: "child-run"))
+            kind: .stepStarted, runID: "grandchild-run", workflowName: "grandchild",
+            stepID: "gs", rootID: rootID, parentRunID: "child-run"))
         try await handleTask.value
         let lines = await sink.snapshot()
         let leaked = lines.filter { line in (line["run_id"]?.stringValue) == "intruder-run" }
@@ -145,7 +154,7 @@ struct DispatchStreamTests {
         let ownKinds = lines.compactMap { line in line["event"]?.stringValue }
         #expect(ownKinds.contains("workflow.completed"), "The run's own events should flow through: \(ownKinds)")
     }
-
+    
     @Test("Unawaited runs are computed from the async edge")
     func unawaitedComputedFromAsyncEdge() async throws {
         // Given
@@ -154,47 +163,52 @@ struct DispatchStreamTests {
         let sink = CollectingSink()
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
-            "body": [["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "0.3"]]]]]],
+            "body": [["let": "slow", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/sleep", "0.3"]]]]]]
         ]
+        
+        // When
         let handleTask = Task {
             try await method.handle(RPCRequest(
-                    id: "r-detached",
-                    method: "workflow.dispatch_stream",
-                    params: ["token": .string(token), "spec": .object(specJSON)]
-                ), claims: try #require(authority.verify(token)), sink: sink)
+                id: "r-detached",
+                method: "workflow.dispatch_stream",
+                params: ["token": .string(token), "spec": .object(specJSON)]
+            ), claims: try #require(authority.verify(token)), sink: sink)
         }
-
+        
         var runID: String?
         for _ in 0..<100 {
             if let ack = (await sink.snapshot()).first,
             let payload = ack["result"]?.objectValue,
-            let identifier = payload["run_id"]?.stringValue { runID = identifier; break }
+            let identifier = payload["run_id"]?.stringValue {
+                runID = identifier
+                break
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-
+        
         // Then
         let rootID = try #require(runID)
         await bus.publish(WorkflowEvent(
-                kind: .workflowStarted, runID: "job-run", workflowName: "worker",
-                rootID: rootID, parentRunID: rootID, asyncDispatch: true))
+            kind: .workflowStarted, runID: "job-run", workflowName: "worker",
+            rootID: rootID, parentRunID: rootID, asyncDispatch: true))
         await bus.publish(WorkflowEvent(
-                kind: .stepStarted, runID: "job-child", workflowName: "bot-invoke",
-                stepID: "boot", rootID: rootID, parentRunID: "job-run"))
+            kind: .stepStarted, runID: "job-child", workflowName: "bot-invoke",
+            stepID: "boot", rootID: rootID, parentRunID: "job-run"))
         await bus.publish(WorkflowEvent(
-                kind: .workflowStarted, runID: "sync-child", workflowName: "capture",
-                rootID: rootID, parentRunID: rootID))
+            kind: .workflowStarted, runID: "sync-child", workflowName: "capture",
+            rootID: rootID, parentRunID: rootID))
         try await handleTask.value
         let lines = await sink.snapshot()
         func unawaitedFlag(_ id: String) -> Bool? {
             lines.first { line in (line["run_id"]?.stringValue) == id }?["unawaited"]?.boolValue
         }
-        #expect(lines.first { line in (line["run_id"]?.stringValue) == "job-run" } != nil, "Unawaited children are still in the lineage subtree — the relay does not filter them")
+        #expect(lines.first { line in (line["run_id"]?.stringValue) == "job-run" } != nil, "Unawaited children are still in the lineage subtree, and the relay does not filter them")
         #expect(unawaitedFlag("job-run") == true, "Run that crossed an async edge")
         #expect(unawaitedFlag("job-child") == true, "The root does not wait for sync grandchildren below it either")
-        #expect(unawaitedFlag("sync-child") == nil, "The root waits for sync children — no flag")
+        #expect(unawaitedFlag("sync-child") == nil, "The root waits for sync children, so no flag")
         #expect(unawaitedFlag(rootID) == nil, "The root itself is not unawaited")
     }
-
+    
     @Test("Async dispatch marks the run as async")
     func asyncDispatchMarksRunAsync() async throws {
         // Given
@@ -211,7 +225,7 @@ struct DispatchStreamTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
+                agent: AgentService(backend: StubBackend("noop")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
@@ -221,23 +235,28 @@ struct DispatchStreamTests {
         let token = authority.mint(TokenClaims(principal: "system:rpc"))
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
-            "body": [["let": "one", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "a"]]]]]],
+            "body": [["let": "one", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "a"]]]]]]
         ]
+        
+        // When
         let ack = try await dispatchMethod.handle(RPCRequest(
-                id: "r-async", method: "workflow.dispatch",
-                params: ["token": .string(token), "spec": .object(specJSON), "async": true]
+            id: "r-async", method: "workflow.dispatch",
+            params: ["token": .string(token), "spec": .object(specJSON), "async": true]
         ), claims: try #require(authority.verify(token)))
-
+        
         // Then
         #expect(ack["status"]?.stringValue == "running")
         var sawCompleted = false
         for await event in stream {
             #expect(event.asyncDispatch, "Events from an async run should carry that fact: \(event.kind)")
-            if event.kind == .workflowCompleted { sawCompleted = true; break }
+            if event.kind == .workflowCompleted {
+                sawCompleted = true
+                break
+            }
         }
         #expect(sawCompleted)
     }
-
+    
     @Test("A failed run emits a failed terminal event")
     func failedRunEmitsFailedTerminal() async throws {
         // Given
@@ -246,15 +265,17 @@ struct DispatchStreamTests {
         let sink = CollectingSink()
         let specJSON: [String: JSONValue] = [
             "failing": ["nonzero_exit", "timeout"],
-            "body": [["let": "boom", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/usr/bin/false"]]]]]],
+            "body": [["let": "boom", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/usr/bin/false"]]]]]]
         ]
+        
+        // When
         try await method.handle(RPCRequest(
-                id: "r-fail",
-                method: "workflow.dispatch_stream",
-                params: ["token": .string(token), "spec": .object(specJSON)]
-            ), claims: try #require(authority.verify(token)), sink: sink)
+            id: "r-fail",
+            method: "workflow.dispatch_stream",
+            params: ["token": .string(token), "spec": .object(specJSON)]
+        ), claims: try #require(authority.verify(token)), sink: sink)
         let lines = await sink.snapshot()
-
+        
         // Then
         let terminal = try #require(lines.last)
         #expect(terminal["kind"]?.stringValue == "workflow.result")
@@ -264,7 +285,7 @@ struct DispatchStreamTests {
         let eventKinds = lines.dropFirst().dropLast().compactMap { line in line["event"]?.stringValue }
         #expect(eventKinds.contains("step.failed") || eventKinds.contains("workflow.failed"), "Failure events should be carried on the stream: \(eventKinds)")
     }
-
+    
     @Test("The terminal event preserves the failure type instead of flattening it")
     func streamTerminalPreservesFailureType() async throws {
         // Given
@@ -284,7 +305,7 @@ struct DispatchStreamTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("stub"))),
+                agent: AgentService(backend: StubBackend("stub")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
@@ -293,15 +314,17 @@ struct DispatchStreamTests {
         let method = WorkflowDispatchStreamMethod(dispatchMethod: dispatchMethod, eventBus: bus)
         let token = authority.mint(TokenClaims(principal: "system:rpc"))
         let sink = CollectingSink()
+        
+        // When
         try await method.handle(RPCRequest(
-                id: "r-cap",
-                method: "workflow.dispatch_stream",
-                params: ["token": .string(token),
-                    "spec": ["failing": ["nonzero_exit", "timeout"],
-            "body": [["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "hi"]]]]]]]]
-            ), claims: try #require(authority.verify(token)), sink: sink)
+            id: "r-cap",
+            method: "workflow.dispatch_stream",
+            params: ["token": .string(token),
+                "spec": ["failing": ["nonzero_exit", "timeout"],
+        "body": [["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "hi"]]]]]]]]
+        ), claims: try #require(authority.verify(token)), sink: sink)
         let lines = await sink.snapshot()
-
+        
         // Then
         let terminal = try #require(lines.last)
         #expect(terminal["kind"]?.stringValue == "workflow.result")
@@ -310,12 +333,12 @@ struct DispatchStreamTests {
         let error = try #require(result["error"]?.objectValue)
         #expect(error["type"]?.stringValue == "RunCapExceeded", "The terminal carries the actual failure type: \(error)")
     }
-
+    
+    // MARK: - Public
     // MARK: - Private
-    private func makeMethod(policySeed: [String: [String]] = ["*": ["*"]]) throws
-    -> (WorkflowDispatchStreamMethod, TokenAuthority, WorkflowEventBus)
-
-    {
+    private func makeMethod(
+        policySeed: [String: [String]] = ["*": ["*"]]
+    ) throws -> (WorkflowDispatchStreamMethod, TokenAuthority, WorkflowEventBus) {
         let reader = try WorkflowReader(directory: nil)
         let bus = WorkflowEventBus()
         let authority = TokenAuthority()
@@ -329,14 +352,14 @@ struct DispatchStreamTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(executor: AgentExecutor(backend: StubBackend("noop"))),
+                agent: AgentService(backend: StubBackend("noop")),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
         let dispatchMethod = WorkflowDispatchMethod(runner: runner, workflows: reader,
             workRegistry: registry)
         let method = WorkflowDispatchStreamMethod(dispatchMethod: dispatchMethod, eventBus: bus)
-
+        
         return (method, authority, bus)
     }
 }

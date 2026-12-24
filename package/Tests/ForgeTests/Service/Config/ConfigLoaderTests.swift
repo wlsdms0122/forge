@@ -208,6 +208,9 @@ struct ConfigLoaderTests {
         
         // Then
         #expect(configuration.providers == [ProviderConfig(name: "claude", backend: .claudeCLI(executable: "claude"))])
+        #expect(configuration.skipped.map(\.warning) == [
+            "forge: [provider.local]: openai-compat requires 'endpoint', the base URL; skipped\n"
+        ])
     }
     
     @Test("the provider API key comes from its environment variable")
