@@ -345,6 +345,11 @@ until it is deleted. Fire-state lives in a daemon-owned ledger
 recording it *before* dispatch gives at-most-once (no re-fire if the daemon
 dies mid-fire).
 
+Deleting a schedule removes its trigger, and disabling it holds the trigger
+back: either way it fires no more, and what it has already fired, running or
+waiting under `queue`, runs to its end. Stopping a run is `workflow cancel`'s
+job.
+
 Schedules are daemon state: one file each under `state_directory/schedule/`,
 written by `create` and removed by `delete`, and a schedule's id is where its
 file sits there, without the extension. `set_enabled` records in the
@@ -911,7 +916,8 @@ one-shot; `workflow` is the sigil `<inline>` when created with `spec`).
 ### `schedule.delete`
 
 Deletes a schedule by id. Gated by the dispatch ACL on the schedule's target
-workflow.
+workflow. It fires no more, and what it has fired, running or queued, runs to
+its end.
 
 **params** `{"token","id"}`. **result** `{"id","deleted":true}`.
 

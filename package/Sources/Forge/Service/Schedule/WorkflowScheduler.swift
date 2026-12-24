@@ -12,7 +12,7 @@ actor WorkflowScheduler {
         // MARK: - Property
         let task: Task<Void, Never>
         let token: UInt64
-        
+
         // MARK: - Initializer
         // MARK: - Public
         // MARK: - Private
@@ -176,11 +176,6 @@ actor WorkflowScheduler {
         nextFire = nextFire.filter { element in declared.contains(element.key) }
         seenTrigger = seenTrigger.filter { element in declared.contains(element.key) }
         
-        for id in running.keys where !declared.contains(id) {
-            running[id]?.task.cancel()
-            running.removeValue(forKey: id)
-        }
-        
         do {
             try await ledger.prune(liveIDs: declared)
         } catch {
@@ -237,7 +232,7 @@ actor WorkflowScheduler {
         let token = nextRunToken()
         let task = Task { [weak self, runner] in
             if let priorTask { _ = await priorTask.value }
-            
+
             await Self.dispatchScheduled(
                 target: target,
                 inputs: schedule.inputs ?? [:],
@@ -246,10 +241,10 @@ actor WorkflowScheduler {
             )
             await self?.finishRun(id: schedule.id, token: token)
         }
-        
+
         running[schedule.id] = RunHandle(task: task, token: token)
     }
-    
+
     private func finishRun(id: String, token: UInt64) {
         if running[id]?.token == token { running.removeValue(forKey: id) }
     }

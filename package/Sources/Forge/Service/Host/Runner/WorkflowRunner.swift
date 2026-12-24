@@ -244,9 +244,9 @@ actor WorkflowRunner {
                 durationMs: duration
             )
         } catch {
-            // A run's task cancelled (a schedule dropped, the daemon stopping,
-            // a client gone) is a cancelled run, whichever child of the
-            // cancel signal's group throws first. An argument refused with no
+            // A run's task cancelled (a later fire replacing it, the daemon
+            // stopping, a client gone) is a cancelled run, whichever child of
+            // the cancel signal's group throws first. An argument refused with no
             // trace was refused at the entry, before any statement ran: the
             // inputs the caller handed do not fit `main`.
             let error: any Error = switch error {
