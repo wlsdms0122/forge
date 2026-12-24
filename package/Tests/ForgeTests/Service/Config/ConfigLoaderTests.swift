@@ -308,6 +308,45 @@ struct ConfigLoaderTests {
         #expect(refusal?.message.hasPrefix("config \(url.path): ") == true, "\(refusal?.message ?? "")")
     }
 
+    @Test("A file that is not UTF-8 is refused as config")
+    func aFileThatIsNotUTF8IsRefused() throws {
+        // Given
+        let url = try temporary.file("latin.toml")
+        try Data([0x23, 0x20, 0xE9, 0x0A]).write(to: url)
+
+        // When
+        let refusal = #expect(throws: ConfigError.self) { try ConfigLoader.parse(url) }
+
+        // Then
+        #expect(refusal?.message.hasPrefix("config \(url.path): ") == true, "\(refusal?.message ?? "")")
+    }
+
+    @Test(
+        "A path written as nothing is refused, not read as the default",
+        arguments: [
+            ("[directory]\nworking = \"\"", "config [directory]: 'working' is an empty path"),
+            ("[directory]\npolicy = \"\"", "config [directory]: 'policy' is an empty path"),
+            ("[log]\njsonl = \"\"", "config [log]: 'jsonl' is an empty path"),
+            ("[log]\nerror = \"\"", "config [log]: 'error' is an empty path"),
+            ("[session]\ncompaction_prompt = \"\"", "config [session]: 'compaction_prompt' is an empty path"),
+            (
+                "[service.bot]\ncommand = [\"a\"]\nworking_directory = \"\"",
+                "config [service.bot]: 'working_directory' is an empty path"
+            ),
+            ("[service.bot]\ncommand = [\"a\"]\nlog_file = \"\"", "config [service.bot]: 'log_file' is an empty path")
+        ]
+    )
+    func anEmptyPathIsRefused(toml: String, message: String) throws {
+        // Given
+        let url = try writeTOML(toml, in: try temporary.make("empty"))
+
+        // When
+        let refusal = #expect(throws: ConfigError.self) { try ConfigLoader.parse(url) }
+
+        // Then
+        #expect(refusal?.message == message)
+    }
+
     @Test("A config path named with no file behind it is refused")
     func aNamedConfigPathWithNoFileIsRefused() throws {
         // Given
@@ -317,7 +356,7 @@ struct ConfigLoaderTests {
 
         // When
         let refusal = #expect(throws: ConfigError.self) {
-            try ConfigLoader.load(configPath: path, instanceHome: directory)
+            _ = try ConfigLoader.loadResolved(configPath: path, instanceHome: directory)
         }
 
         // Then

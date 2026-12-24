@@ -9,4 +9,6 @@ import Foundation
 
 protocol EventSink: Sendable {
     func emit(_ frame: JSONValue) async
+    // Ends the stream for whoever reads it.
+    func close() async
 }

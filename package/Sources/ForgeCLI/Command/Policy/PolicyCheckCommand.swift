@@ -39,19 +39,17 @@ struct PolicyCheckCommand: ParsableCommand {
     func run() throws {
         let client = Client(global, context: "policy check")
         let result = client.call("policy.check", ["principal": .string(principal), "workflow": .string(workflow)])
-        
+        let allowed = result["allowed"]?.boolValue ?? false
+
         if json {
             result.printJSON()
-            
-            return
+        } else {
+            let principal = result["principal"]?.stringValue ?? principal
+            let workflow = result["workflow"]?.stringValue ?? workflow
+
+            print("\(principal) → \(workflow): \(allowed ? "allowed" : "denied")")
         }
-        
-        let allowed = result["allowed"]?.boolValue ?? false
-        let principal = result["principal"]?.stringValue ?? principal
-        let workflow = result["workflow"]?.stringValue ?? workflow
-        
-        print("\(principal) → \(workflow): \(allowed ? "allowed" : "denied")")
-        
+
         if !allowed { Self.exit(withError: ExitCode(1)) }
     }
     

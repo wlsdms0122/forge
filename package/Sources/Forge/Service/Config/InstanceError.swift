@@ -18,7 +18,7 @@ enum InstanceError: ForgeError {
 
         case .socketPathTooLong(let path, let limit):
             return "socket path too long (\(path.utf8.count) ≥ \(limit) bytes): \(path); "
-                + "use a shorter instance name or XDG_CONFIG_HOME"
+                + "use a shorter instance name, XDG_CONFIG_HOME or FORGE_SOCKET"
         }
     }
 }

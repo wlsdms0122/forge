@@ -62,27 +62,18 @@ actor WorkingDirectory {
 
     // Every file `readInside` reads.
     func all() -> [Entry] {
+        // Paths come back relative to the directory, so one reached through a
+        // link lists its files the same.
         guard
-            let base = directory,
-            let enumerator = FileManager.default.enumerator(
-                at: base,
-                includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
-                options: [.skipsPackageDescendants]
-            )
+            let base = directory?.resolvingSymlinksInPath(),
+            let enumerator = FileManager.default.enumerator(atPath: base.path)
         else {
             return []
         }
 
-        let basePath = base.path
         var entries: [Entry] = []
 
-        for case let url as URL in enumerator {
-            let full = url.standardizedFileURL.path
-
-            guard full.hasPrefix(basePath + "/") else { continue }
-
-            let relativePath = String(full.dropFirst(basePath.count + 1))
-
+        while let relativePath = enumerator.nextObject() as? String {
             guard
                 let file = try? fileInside(at: relativePath),
                 let values = try? file.resolvingSymlinksInPath().resourceValues(

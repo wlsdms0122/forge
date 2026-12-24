@@ -48,10 +48,11 @@ struct DaemonStatusMethodTests {
     func worksWithoutToken() async throws {
         // Given
         let home = try temporary.make("notok"); defer { try? FileManager.default.removeItem(at: home) }
-        let (method, _) = try makeMethod(home, socket: home.appendingPathComponent("forged.sock").path)
+        let (method, authority) = try makeMethod(home, socket: home.appendingPathComponent("forged.sock").path)
+        let router = RPCRouter(methods: DaemonNamespace(status: method).methods, authority: authority)
 
         // When
-        let result = try await method.handle(request([:]))
+        let result = try await router.dispatch(request([:]))
 
         // Then
         #expect(result["daemon"] != nil, "daemon section returned even without a token")

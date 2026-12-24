@@ -22,13 +22,11 @@ struct RPCRequest: Sendable {
 
     // MARK: - Public
     static func decode(_ data: Data) throws -> RPCRequest {
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let request = object(in: data) else {
             throw ProtocolError("malformed JSON line")
         }
 
-        let request = try JSONValue(jsonObject: object)
-
-        guard let id = request["id"]?.stringValue, !id.isEmpty else {
+        guard let id = id(in: data) else {
             throw ProtocolError("missing or empty 'id'")
         }
 
@@ -41,5 +39,17 @@ struct RPCRequest: Sendable {
         return RPCRequest(id: id, method: method, params: params)
     }
 
+    // The id a line carries, whether or not the rest of it is a request.
+    static func id(in data: Data) -> String? {
+        guard let id = object(in: data)?["id"]?.stringValue, !id.isEmpty else { return nil }
+
+        return id
+    }
+
     // MARK: - Private
+    private static func object(in data: Data) -> JSONValue? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+
+        return try? JSONValue(jsonObject: object)
+    }
 }

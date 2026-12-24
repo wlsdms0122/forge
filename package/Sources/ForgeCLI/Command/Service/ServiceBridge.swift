@@ -52,6 +52,8 @@ final class ServiceBridge: @unchecked Sendable {
             if let object = try? JSONDecoder().decode(JSONValue.self, from: frame),
                 object["kind"]?.stringValue == "service.message" {
                 FileHandle.standardOutput.write(line: String(decoding: frame, as: UTF8.self))
+            } else if case .err(let type, let message) = RPC.parseFrame(frame) {
+                FileHandle.standardError.write(line: "forge service: ack refused: \(type): \(message)")
             }
         }
         

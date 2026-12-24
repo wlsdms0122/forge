@@ -30,5 +30,9 @@ struct ConnectionSink: EventSink {
         await connection.send(data + Data([0x0a]))
     }
 
+    func close() async {
+        await connection.close()
+    }
+
     // MARK: - Private
 }

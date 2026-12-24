@@ -82,7 +82,7 @@ directories and logs default under `instanceHome`. The state dir is
 instance-owned (`<instanceHome>/state`) and not configurable, like the socket.
 
 Every value the file writes is read or refused. A key outside the table below,
-or a value of another type than its key takes, fails `serve` and
+a value of another type than its key takes, or an empty path, fails `serve` and
 `service reload` with a `ConfigError` that names the table, e.g.
 `config [directory]: unknown key 'root'; known keys: policy, working`. A
 provider's keys besides `kind` are its settings, string values, and a setting
@@ -101,18 +101,19 @@ its kind does not read skips the provider as a missing one does.
 | `[session]` `retention_days` | `7` | how long a session no `invoke` uses is kept; the daemon drops older ones as it starts and every hour, logging `session.expired`, and a dropped name starts a new conversation |
 | `[session]` `compaction_prompt` | the one the binary ships | a file holding the prompt Forge's own compaction asks a conversation for its summary with; a relative path resolves against the toml's directory, and a file that does not read or holds nothing stops `serve` as it starts |
 | `[provider.<name>]` `kind` (+ settings) | one `claude` (claude-cli) | backend instances. `kind` = `claude-cli` \| `codex-cli` \| `openai-compat`. CLI kinds accept `executable` (default: the CLI's name on `PATH`); `openai-compat` requires `endpoint`, the base URL, and an Agent reference without a model leaves the choice to the endpoint. A provider without a known `kind` or a required setting, or with a setting its kind does not read, is skipped with a warning on stderr. Declaring any drops the built-in claude default, so list it explicitly alongside others. API keys via `FORGE_PROVIDER_<NAME>_API_KEY` env only. |
-| `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. A block without `command` is skipped with a warning on stderr. See CONFIG SCHEMA in `forge serve --help` |
+| `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. No wait before a restart is longer than the maximum, the first included. A block without `command` is skipped with a warning on stderr. See CONFIG SCHEMA in `forge serve --help` |
 | `[interceptors]` `logging` | `true` | log each agent invocation (request, response, error) to the forge log |
 
 The socket is not a config key; it lives at `<instanceHome>/forged.sock`
 (see *Socket discovery*). Run `forge status` (or `--json`) to print the daemon's
-effective config + every key's source (`toml`/`env`/`default`).
+effective config + every key's source: `toml`, `environment (<VAR>)`, `default`,
+or `instance` for what the instance alone decides (the socket and the state dir).
 
 ### Environment variables
 
 | Var | Meaning |
 |-----|---------|
-| `FORGE_BIN` | path to the `forge` binary: set by the daemon for its shell, agent and service subprocesses, with the binary's directory put first on their `PATH`; read by consumers to find the binary |
+| `FORGE_BIN` | path to the `forge` binary: set by the daemon for its shell, agent and service subprocesses, with the binary's directory put first on their `PATH`, except that a `PATH` in the `env` of a `shell` or an `invoke` stands as it is written; read by consumers to find the binary |
 | `FORGE_INSTANCE` | instance name when `--instance` is omitted; selects the daemon socket |
 | `FORGE_SOCKET` | exact socket path; overrides instance. Injected into spawned subprocesses |
 | `FORGE_STATE` | daemon state dir injected into subprocesses for `$FORGE_STATE/scratch/…` artifacts (not socket discovery) |
@@ -173,10 +174,13 @@ forge serve [--instance <name>] [--config <config>]
 ```
 
 `--instance` picks where to bind (`<instanceHome>/forged.sock`); `--config` only
-locates the daemon's settings/data. Under `<instanceHome>`: `forged.sock` (RPC socket) and
-`runtime.json` (self-record: pid, instance, socket, resolved paths; written on
-boot, deleted on clean shutdown). Refuses to start if a live daemon already holds
-the socket. Signals `SIGINT`/`SIGTERM` → graceful shutdown.
+locates the daemon's settings/data. Under `<instanceHome>`: `forged.sock` (RPC socket),
+`forged.lock` (held by the instance's one daemon while it lives; the file itself
+stays) and `runtime.json` (self-record: pid, instance, socket, resolved paths; written on
+boot, deleted on clean shutdown). Refuses to start if a live daemon of the
+instance already runs. Signals `SIGINT`/`SIGTERM` → graceful shutdown: runs are
+cancelled first, then the managed services stop. A signal that comes while the
+daemon boots stops it once it is up.
 
 ### `forge workflow`
 
@@ -352,6 +356,9 @@ enabled while the ledger holds its id against the workflow it fires.
 | `forge schedule enable <id> [--json]` | `schedule.set_enabled` | `enabled=true` |
 | `forge schedule disable <id> [--json]` | `schedule.set_enabled` | `enabled=false` |
 
+`schedule list` names each schedule file that did not load, and why, on stderr;
+with `--json` they are the result's `failures`.
+
 ### `forge job`
 
 Create and track work tickets (jobs) agents coordinate through. A job is a
@@ -417,7 +424,7 @@ forge resource read <path> [--max-bytes N] [--json]
 | Option | Meaning |
 |--------|---------|
 | `<path>` | Path relative to the working directory. An absolute path, a `..` part, a hidden part and a link leading out are rejected by the daemon |
-| `--max-bytes` | Truncation cap, default 64 KiB. Bytes beyond are dropped (a `... (truncated)` marker is appended) and `truncated=true` |
+| `--max-bytes` | Truncation cap, a positive number, default 64 KiB. Bytes beyond are dropped (a `... (truncated)` marker is appended) and `truncated=true` |
 
 Plain output: body. JSON: `{ "path", "body", "size", "truncated" }`.
 
@@ -472,10 +479,12 @@ principals (`system:*`, `admin:*`) may register any name.
 |--------|---------|
 | stdout | one JSON line per incoming `service.message` frame |
 | stdin | one JSON line per ack: `{"message_id":"...","result":{...}}` or `{"message_id":"...","error":{...}}` |
+| stderr | the registration, each ack line dropped or refused, and what it exits for |
 
 It connects and registers once. Any failure (connect refused, register
 rejected, connection lost) exits **1**; the parent treats that as fatal and
 exits, and the supervisor respawns the whole service with a fresh token.
+The last to register a name has it, and the one that had it loses its connection.
 Exits 0 on stdin EOF.
 
 #### `forge service send`
@@ -509,7 +518,7 @@ operator surface: a `cli:*` workflow-subprocess token is rejected, and a
 ### `forge status`
 
 Print the daemon's identity (instance, version, socket, pid, uptime), its effective
-`ForgeConfig` with each value's source (toml / env / default), and runtime counts
+`ForgeConfig` with each value's source (section 1), and runtime counts
 (schedules, jobs, services). RPC: `daemon.status` (token-free). If the
 socket is dead, falls back to reading `runtime.json` for a "not running / crashed"
 diagnostic.
@@ -528,6 +537,8 @@ Inspect the ACL policy that gates `workflow dispatch`.
 | `forge policy check <principal> <workflow> [--json]` | `policy.check` |
 
 `policy check` exits 1 (in addition to printing) when the call is denied.
+`policy list` names each policy file that did not load, and why, on stderr; with
+`--json` they are the result's `failures`.
 
 ### `forge token issue`
 
@@ -585,6 +596,10 @@ Response on error:
 ```json
 {"id": "<client-id>", "error": {"type": "<ErrorType>", "message": "<text>"}}
 ```
+
+A line that is no request (not a JSON object, or without a string `id` or
+`method`) is answered with a `ProtocolError` under the `id` it carries, or
+`"id": null` where it carries none that reads.
 
 **Streaming methods** (`service.register`, `workflow.dispatch_stream`, `session.hold`)
 keep the connection open and emit multiple lines: first an ack envelope, then a
@@ -684,9 +699,10 @@ nothing and has no `output`: its `status` and `error` say why. A
 {"run_id":"...","path":"...","status":"running"}
 ```
 
-`running` acknowledges acceptance, not completion. The policy gate is
-evaluated before the call returns: a denied principal gets the error
-synchronously, never a `running`. A background failure after acceptance is
+`running` acknowledges acceptance, not completion. The policy gate and the run
+cap are evaluated before the call returns: a denied principal, or a run past the
+cap, gets the error synchronously, never a `running`, and a `workflow.cancel` of
+the `run_id` finds the run. A background failure after acceptance is
 recorded as a `dispatch.failed` event (error level) in the forge log.
 
 ### `workflow.dispatch_stream`
@@ -1038,7 +1054,7 @@ hidden part and a link leading out are rejected by the daemon; oversize bodies a
 |-------|-----|-------|
 | `token` | ✅ | any authenticated token |
 | `path` | ✅ | relative to the working directory |
-| `maximum_bytes` | no | truncation cap; default 64 KiB |
+| `maximum_bytes` | no | truncation cap, a positive integer; default 64 KiB |
 
 **result** `{"path","body","size","truncated"}`. `size` is the full
 (untruncated) byte count; a truncated `body` ends with a `... (truncated)`
@@ -1080,7 +1096,10 @@ Send a payload to a registered external service.
 
 **params** `{"token","service","payload","async":bool?}`.
 
-**result**: `async=false` gives the service's ack result (service-defined).
+**result**: `async=false` gives the service's ack result (service-defined), and
+fails with `ServiceFailed` where the service answers with an error, and with
+`ServiceUnavailable` where none of the name is registered or it leaves without
+answering.
 `async=true`: `{"service","message_id","status":"dispatched"}`.
 
 ### `service.list`
@@ -1110,16 +1129,20 @@ client → daemon : {"method":"service.ack","params":{...}}                     
 
 The `envelope` carries forge's server-side coordinates:
 `{run_id, origin, root_id?, id?, correlator?}`. The `payload` is
-caller-sent and opaque to forge. Closing the connection unregisters the service.
+caller-sent and opaque to forge. Closing the connection unregisters the service,
+and a call that waits for its answer fails with `ServiceUnavailable`. The last to
+register a name has it: the daemon closes the connection that had it.
 
 ### `service.ack`
 
 Acknowledge a processed `service.message`.
 
-**params** `{"token","service","message_id","result":object?}`, or `"error"`
-instead of `"result"`. **result** `{"ok":true}`. Same principal↔service
-binding as register: a `service:<name>` token cannot deliver results for
-another service.
+**params** `{"token","service","message_id","result":object?}`, or `"error"`,
+an object whose `message` says what failed, instead of `"result"`. **result**
+`{"ok":true}`. A `result` or an `error` that is not an object is refused with
+`ProtocolError`, and the message it answers fails with `ServiceFailed`. Same
+principal↔service binding as register: a `service:<name>` token cannot deliver
+results for another service.
 
 ### `service.run` / `service.shutdown` / `service.restart`
 
@@ -1261,7 +1284,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 
 | Type | Meaning |
 |------|---------|
-| `ConfigError` | the `--config` file is not there, or `config.toml` is not TOML, has a key the loader does not read, or a value of another type than its key takes (`service.reload`; `serve` exits with it). Fix the file; a retry meets the same refusal |
+| `ConfigError` | the `--config` file is not there, or `config.toml` is not TOML, has a key the loader does not read, a value of another type than its key takes, or an empty path (`service.reload`; `serve` exits with it). Fix the file; a retry meets the same refusal |
 | `BackendTimeout` | a backend call exceeded its timeout; a retry candidate |
 | `BackendNonzeroExit` | a backend exited non-zero (also carries `exit_code`, `stderr`, `stdout`); a `catch` reads it as `nonzero_exit` |
 | `BackendUnavailable` | a backend could not be reached (e.g. an OpenAI-compatible endpoint refused or errored) |
@@ -1279,7 +1302,8 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendHookUnknown` | `hook.call` named a hook no agent process waits under: the turn it ran in is over |
 | `AgentSessionMissing` | an `agent` step ran outside an `invoke`, where no agent session is open; fix the workflow |
 | `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file |
-| `ServiceFailed` | the service handling a `service.send` answered with an error; the message is the service's |
+| `ServiceFailed` | the service handling a `service.send` answered with an error, whose message this is, or with what is not an object |
+| `ServiceUnavailable` | no service of the name a `service.send` gives is registered, or the one that held the message is gone before it answered |
 | `TokenRejected` | token failed verification; re-issue it and retry once |
 | `UnknownMethod` | the daemon does not know the method name |
 | `PolicyDenied` | the principal may not dispatch/control that workflow (policy/*.yaml); a retry meets the same refusal |

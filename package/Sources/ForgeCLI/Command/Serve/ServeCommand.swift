@@ -27,7 +27,7 @@ struct ServeCommand: AsyncParsableCommand {
                 --instance > FORGE_INSTANCE > "default". The socket is determined
                 purely by the instance: NOT a config key, not overridable; config
                 (`--config`) only locates the daemon's settings/data. Refuses to
-                start if a live daemon already holds the socket.
+                start if a live daemon of the instance already runs.
 
             CONFIG PRECEDENCE (serve only; clients never read config)
                 One file is read: the --config file, or else
@@ -82,6 +82,7 @@ struct ServeCommand: AsyncParsableCommand {
 
             FILES
                 <instanceHome>/forged.sock      Unix socket (RPC entry).
+                <instanceHome>/forged.lock      held by the instance's one daemon.
                 <instanceHome>/runtime.json     self-record (pid, instance, socket,
                                                resolved paths). Written on boot,
                                                deleted on clean shutdown: a

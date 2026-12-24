@@ -107,19 +107,6 @@ enum ConfigLoader {
         return FileManager.default.fileExists(atPath: candidate.path) ? candidate : nil
     }
     
-    static func load(configPath: String? = nil, instanceHome: URL) throws -> ForgeConfig {
-        let environment = ProcessInfo.processInfo.environment
-        let tomlURL = try resolveConfigPath(configPath, instanceHome: instanceHome)
-        let fromFile = try tomlURL.map { url in try parse(url) } ?? PartialConfig()
-        
-        return build(
-            file: fromFile,
-            tomlDirectory: tomlURL?.deletingLastPathComponent(),
-            instanceHome: instanceHome,
-            environment: environment
-        )
-    }
-    
     static func loadWithSources(
         configPath: String? = nil,
         instanceHome: URL,
@@ -335,11 +322,10 @@ enum ConfigLoader {
     }
     
     static func parse(_ url: URL) throws -> PartialConfig {
-        let raw = try String(contentsOf: url, encoding: .utf8)
         let file: ConfigTable
-        
+
         do {
-            file = ConfigTable(try TOMLTable(string: raw))
+            file = ConfigTable(try TOMLTable(string: String(contentsOf: url, encoding: .utf8)))
         } catch {
             throw ConfigError("config \(url.path): \(error)")
         }
@@ -351,15 +337,15 @@ enum ConfigLoader {
         if let directory = try file.table("directory") {
             try directory.admit(["working", "policy"])
             
-            partial.workingDirectory = try directory.string("working")
-            partial.policyDirectory = try directory.string("policy")
+            partial.workingDirectory = try directory.path("working")
+            partial.policyDirectory = try directory.path("policy")
         }
         
         if let log = try file.table("log") {
             try log.admit(["jsonl", "error", "maximum_bytes"])
             
-            partial.logJSONL = try log.string("jsonl")
-            partial.errorLog = try log.string("error")
+            partial.logJSONL = try log.path("jsonl")
+            partial.errorLog = try log.path("error")
             partial.logMaximumBytes = try log.int("maximum_bytes")
         }
         
@@ -382,7 +368,7 @@ enum ConfigLoader {
             partial.session.contextLimit = try session.int("context_limit")
             partial.session.coldCompactFloor = try session.int("cold_compact_floor")
             partial.session.retentionDays = try session.int("retention_days")
-            partial.session.compactionPrompt = try session.string("compaction_prompt")
+            partial.session.compactionPrompt = try session.path("compaction_prompt")
         }
         
         if let providers = try file.table("provider") {
@@ -579,9 +565,9 @@ enum ConfigLoader {
         var service = PartialService(name: name)
         
         service.command = try block.strings("command") ?? []
-        service.workingDirectory = try block.string("working_directory")
+        service.workingDirectory = try block.path("working_directory")
         service.autoSpawn = try block.bool("auto_spawn")
-        service.logFile = try block.string("log_file")
+        service.logFile = try block.path("log_file")
         service.backoffInitialMilliseconds = try block.int("restart_backoff_initial_milliseconds")
         service.backoffMaximumMilliseconds = try block.int("restart_backoff_maximum_milliseconds")
         service.crashLoopLimit = try block.int("restart_crash_loop_limit")
@@ -658,7 +644,7 @@ enum ConfigLoader {
         environment: [String: String],
         environmentName: String
     ) -> ConfigSource {
-        if let toml, !toml.isEmpty { return .toml }
+        if toml != nil { return .toml }
         if let value = environment[environmentName], !value.isEmpty { return .environment(environmentName) }
         
         return .builtin

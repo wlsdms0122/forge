@@ -35,7 +35,7 @@ struct ServiceSendMethod: Sendable {
         )
 
         guard let handle = await serviceBus.handle(service: service) else {
-            throw ProtocolError("service.send: no service '\(service)' is registered")
+            throw ServiceUnavailable("no service '\(service)' is registered")
         }
 
         let envelope = MessageEnvelope(

@@ -16,18 +16,17 @@ actor ServiceBus {
     }
     
     // MARK: - Public
+    // The last to register a name has it: the registration before it is ended.
     func register(
         service: String,
         schema: JSONValue?,
         sink: any EventSink
     ) async -> ServiceHandle {
-        if let existing = handles[service] {
-            await existing.cancelAll()
-        }
-        
         let handle = ServiceHandle(service: service, schema: schema, sink: sink)
-        handles[service] = handle
-        
+        let existing = handles.updateValue(handle, forKey: service)
+
+        await existing?.close()
+
         return handle
     }
     
@@ -36,7 +35,7 @@ actor ServiceBus {
         
         handles.removeValue(forKey: service)
         
-        await handle.cancelAll()
+        await handle.close()
     }
     
     func handle(service: String) -> ServiceHandle? {
