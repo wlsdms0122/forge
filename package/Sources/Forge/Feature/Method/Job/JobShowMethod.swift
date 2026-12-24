@@ -24,10 +24,7 @@ struct JobShowMethod: Sendable {
             throw ProtocolError("job.show: 'id' (string) required")
         }
 
-
-        guard let job = await store.lookup(id) else {
-            throw ProtocolError("job not found: \(id)")
-        }
+        let job = try await store.requireJob(id)
 
         await store.recordTouch(
             id: id,

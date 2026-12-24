@@ -18,6 +18,8 @@ actor WorkflowReader {
     private struct Entry {
         // MARK: - Property
         let workflow: Workflow
+        // The file the path leads to through any link, and when it changed.
+        let target: URL
         let mtime: Date
         let image: Image
 
@@ -55,16 +57,18 @@ actor WorkflowReader {
             throw WorkflowNotFound("workflow not found: \(path)")
         }
 
-        let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        // `resourceValues` reads a link's own values.
+        let target = url.resolvingSymlinksInPath()
+        let mtime = (try? target.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             ?? .distantPast
 
-        if let entry = built[path], entry.mtime == mtime { return entry.workflow }
+        if let entry = built[path], entry.target == target, entry.mtime == mtime { return entry.workflow }
 
         do {
             let text = try String(contentsOf: url, encoding: .utf8)
             let read = try await builder.workflow(at: path, text: text)
 
-            built[path] = Entry(workflow: read.workflow, mtime: mtime, image: read.image)
+            built[path] = Entry(workflow: read.workflow, target: target, mtime: mtime, image: read.image)
 
             return read.workflow
         } catch {

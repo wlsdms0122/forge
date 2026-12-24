@@ -217,7 +217,9 @@ forge workflow dispatch [<path>] [--spec <spec>] [--inputs <json>]
 | `--stream` | stream the run's progress as JSONL (mutually exclusive with `--async`) |
 
 Without `--async`, the command blocks until the workflow completes and
-returns the full result. With `--async`, it returns immediately with
+returns the full result. The run belongs to that wait: if the command's
+connection drops before the result, as when it is interrupted, the run is
+cancelled. With `--async`, it returns immediately with
 `{run_id, path, status:"running"}`; the run continues in the background
 and is observable in the forge log.
 
@@ -335,18 +337,30 @@ so the caller never computes wall-clock time itself and a reload never slides
 the fire time.
 
 Repeating triggers (`--every`/`--at`) fire until the schedule is deleted.
+Their first slot counts from the schedule's creation, the modification time
+of its file, and each later one from the slot before it. Slots that pass
+while the daemon is down fire once, together, when it is back. Slots that
+pass while the schedule is disabled do not fire: enabled again, it counts from
+that moment, and a one-shot whose time has passed stays listed and never
+fires.
 One-shot triggers (`--once`/`--after`) fire exactly once, and the daemon removes a spent one
-once it has fired, unless that fire was denied: a denied one-shot stays listed
-until it is deleted. Fire-state lives in a daemon-owned ledger
+once it has fired, unless that fire was denied or its outcome is unknown: such a
+one-shot stays listed until it is deleted. Fire-state lives in a daemon-owned ledger
 (`state_directory/fire-ledger.json`), separate from the declaration:
 recording it *before* dispatch gives at-most-once (no re-fire if the daemon
 dies mid-fire).
+
+Deleting a schedule removes its trigger, and disabling it holds the trigger
+back: either way it fires no more, and what it has already fired, running or
+waiting under `queue`, runs to its end. Stopping a run is `workflow cancel`'s
+job.
 
 Schedules are daemon state: one file each under `state_directory/schedule/`,
 written by `create` and removed by `delete`, and a schedule's id is where its
 file sits there, without the extension. `set_enabled` records in the
 daemon-owned ledger (`state_directory/schedule-enabled.json`); a schedule is
-enabled while the ledger holds its id against the workflow it fires.
+enabled while the ledger holds its id against the workflow it fires, with the
+moment it was enabled where that was not its creation.
 
 | Command | RPC | Notes |
 |---------|-----|-------|
@@ -784,8 +798,10 @@ workflow → WorkflowNotFound `workflow not found: <path>`.
  "maximum_concurrent_steps":N,"free_slots":N,"queued_waiters":N}
 ```
 
-`state` ∈ `queued|running|cancelling`. Times are epoch seconds. `started_at`
-is omitted while queued.
+`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts
+and `running` from then on, also while a step of it waits for a slot, which
+`queued_waiters` counts. Times are epoch seconds. `started_at` is omitted while
+queued.
 
 ### `workflow.health`
 
@@ -805,7 +821,8 @@ One-shot pool health snapshot with advisory flags.
 `flags` are threshold-derived advisories: `long_wait` (a waiter queued ≥60s),
 `long_run` (a run alive ≥30min), `big_tree` (≥16 runs under one root),
 `high_rate` (≥30 dispatches in 60s), `runs_refused` (any refusal in 60s).
-Each flag carries the fields of the row that tripped it.
+Each flag carries the fields of the row that tripped it. `oldest` and `trees`
+list the first five, and the flags cover every run and tree.
 
 ### `workflow.cancel`
 
@@ -830,27 +847,31 @@ cancel its runs either.
 `{"at":"09:20","days":["mon",…]?,"timezone":"Asia/Seoul"}`, or
 `{"once":"2026-06-20 09:00:00","timezone":"Asia/Seoul"}`. All schedules appear
 (repeating and one-shot). `next_fire_at` is a UTC ISO8601 display estimate
-(absent for a spent one-shot). `last_attempt_at` is the last consumed fire
+(absent for a one-shot that is spent, or whose time passed while it was
+disabled). `last_attempt_at` is the last consumed fire
 slot, from the ledger. It is an attempt, recorded before dispatch for
 at-most-once, so it advances even when the fire could not launch.
 `last_outcome` is that slot's disposition: `launched` (the scheduler committed
 the slot to the run chain; the run's start is the `schedule.fired` log event
-with its run_id, and its success or failure is in the run's own record; a
-dispatch that refuses the run when it is admitted, at the run cap or during
-shutdown, logs `schedule.denied` with `stage: dispatch` and that run_id),
+with its run_id, and its success or failure is in the run's own record),
 `denied` (the fire could not start a run, with a machine-readable `reason`:
 `workflow_missing`, `workflow_invalid` or `spec_decode` when its target could
-not be resolved, `policy_denied` when the policy refuses its principal), or
+not be resolved, `policy_denied` when the policy refuses its principal, and
+for a one-shot `run_cap_exceeded` or `daemon_shutting_down` when its run was
+refused as it was admitted), or
 `skipped` (the concurrency policy dropped it, a normal disposition and not a
-failure). `last_outcome: "unknown"` means the disposition cannot be known (a
+failure). A repeating fire is `launched` before its run is admitted, since it
+may wait behind an earlier run; one refused then, at the run cap or during
+shutdown, stays `launched` and logs `schedule.denied` with `stage: dispatch`
+and the run_id. `last_outcome: "unknown"` means the disposition cannot be known (a
 ledger entry from before an upgrade, or a crash between attempt and close); it
 is reported as a value so it stays distinct from a clean close. The field is
 absent only while an attempt is in flight. `last_attempt_at` is the wall-clock
 moment of the attempt (the phase anchor slot is internal, and after downtime
 catch-up the two differ). `spent` (one-shot only) is true when its slot was
 consumed and it will not fire again. An attempt consumes the slot even if it
-was denied, and a denied one-shot is not removed: it stays listed with its
-flag until it is deleted. `flags` follows the `workflow.health` advisory
+was denied, and a one-shot whose outcome is `denied` or `unknown` is not
+removed: it stays listed, a denied one with its flag, until it is deleted. `flags` follows the `workflow.health` advisory
 conventions: `schedule_denied` marks a schedule while its latest slot's
 outcome is `denied`. `failures` lists the schedule files left out, each with
 its refusal, a part of a directory the scan could not see among them at path
@@ -908,7 +929,8 @@ one-shot; `workflow` is the sigil `<inline>` when created with `spec`).
 ### `schedule.delete`
 
 Deletes a schedule by id. Gated by the dispatch ACL on the schedule's target
-workflow.
+workflow. It fires no more, and what it has fired, running or queued, runs to
+its end.
 
 **params** `{"token","id"}`. **result** `{"id","deleted":true}`.
 
@@ -936,7 +958,8 @@ Create a work ticket.
 
 **params** `{"token","id"}`. **result** `{"job":{...}}`: the full ticket
 (title, status, brief, refs, plan, comments, events, children, created/updated
-stamps) plus derived `open` (an opening event with no terminal yet) and, when
+stamps) plus derived `open` (an opening event with no terminal yet, other than
+the calling run's own, in `job.list` too) and, when
 the ticket has children, `children_detail` (`[{"id","title","status"?}]`, or
 `{"id","missing":true}` for a dangling link). When called by a live run's
 token, the daemon records the attachment as a touch event. Unknown id →
@@ -965,7 +988,7 @@ several runs may update one ticket concurrently).
 
 **params** `{"token","id"}` plus any of: `note` (append a comment), `brief`
 (set/replace), `ref` + `ref_note`? (append a reference pointer), `item` (int
-plan-item id) + `item_status`? + `item_desc`? (an existing item keeps what is not given), `status`
+plan-item id) + `item_status`? + `item_desc`? (an existing item keeps what is not given, and a new one needs its `item_desc`), `status`
 (set the overall status). When called by a live run's token, the daemon
 records the attachment as a touch event.
 
@@ -974,7 +997,8 @@ records the attachment as a touch event.
 ### `job.delete`
 
 **params** `{"token","id"}`. **result** `{"id","deleted":true}`. Removes the
-ticket and unlinks it from its parent's children.
+ticket, unlinks it from its parent's children and clears its own children's
+`parent_job`. The tickets it edits so are stamped with the caller.
 
 ### `session.list`
 
@@ -1192,6 +1216,11 @@ memory: `base64(claims).base64(HMAC-SHA256(claims, seed))`. Claims carry the
 - Revocation by restart: a daemon restart rotates the seed, invalidating
   every outstanding token. A rejected token surfaces as `TokenRejected` (CLI
   exit 6); the holder re-issues and retries.
+- A run's token starts work only while the run lives. Once the run has ended,
+  `workflow.dispatch`, `workflow.dispatch_stream`, `service.send` and every
+  call the dispatch ACL gates (`schedule.create`, `schedule.set_enabled`,
+  `schedule.delete`, `workflow.cancel` of a live run) refuse it with
+  `TokenRejected`. The calls that read, and `job.*`, still take it.
 
 ### Carrying the token
 
@@ -1294,7 +1323,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendNotRegistered` | an `invoke` names a provider no backend is registered for, or names none while there is not exactly one backend |
 | `WorkflowNotFound` | no file at that path (`workflow.dispatch`, `workflow.describe`, `schedule.create`, a `dispatch` step) |
 | `ProtocolError` | the request's envelope or payload is malformed, or an id it names is invalid, taken or missing |
-| `JobStoreError` | a job file is missing or unreadable |
+| `JobStoreError` | a job's file is there and does not read |
 | `AgentValidationError` | an `invoke`'s agent cannot be built: its model, tools or `permission_mode`, or a combination its provider cannot run; fix the workflow |
 | `SessionStoreError` | a session name is not path components of `[A-Za-z0-9._-]` (none starting with a dot or ending in `.json`), no session is kept under it, its record does not read, or it is held (`session.delete`) |
 | `BackendSessionNotKept` | an `invoke` names a `session` on a backend that does not keep one past the `invoke`; drop the name or use a backend that does |
@@ -1312,7 +1341,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `OutputDeclarationError` | an `extract` step's `outputs` is no extractor declaration (a dictionary that is no extractor, the key `_raw`, a path or a regex that does not parse); fix the spec |
 | `DaemonShuttingDown` | the daemon is draining for shutdown: it starts no new run (`workflow.dispatch`, a schedule's fire) and no service (`service.run`, `service.restart`) |
 | `RunCapExceeded` | the run cap is saturated (backpressure); a later retry can succeed |
-| `RunCancelled` | the run was cancelled (`workflow.cancel`, or the daemon shutting down) |
+| `RunCancelled` | the run was cancelled (`workflow.cancel`, the connection of a `workflow.dispatch` that waits for it dropping, a later fire of a `replace` schedule, or the daemon shutting down) |
 | `InputValidationError` | a run's inputs do not fit what its `main` declares: a name it does not declare, nothing for a parameter that is not Optional, or a value of another type. The run fails before any statement runs; a `dispatch` step whose child refuses its inputs faults, with `ChildRunFaulted`, past any `catch` |
 | `InternalError` | a failure neither Forge nor the language names (an error of the system); the message is its text |
 | `ChildRunFailed` | a `dispatch` step's child run completed as failed; the message carries the child's error type, and a `catch` reads it as `child_run_failed` |

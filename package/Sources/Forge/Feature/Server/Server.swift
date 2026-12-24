@@ -183,7 +183,8 @@ package actor Server {
             store: scheduleStore,
             ledger: fireLedger,
             workflows: workflowsLocal,
-            policyStore: policyStoreLocal
+            policyStore: policyStoreLocal,
+            workRegistry: workRegistryLocal
         )
         let job = JobNamespace(store: jobStoreLocal, workRegistry: workRegistryLocal)
         let session = SessionNamespace(store: sessionStore)

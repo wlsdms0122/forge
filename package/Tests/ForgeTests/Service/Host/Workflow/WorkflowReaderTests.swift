@@ -172,6 +172,46 @@ struct WorkflowReaderTests {
         #expect(reread.contract.returns == "Int")
     }
 
+    @Test("A workflow behind a link is built again when its file changes, and when the link leads elsewhere")
+    func aLinkedFileIsBuiltAgainWhenItsFileChanges() async throws {
+        // Given
+        let directory = try temporary.make("wf-linked")
+        let targets = try temporary.make("wf-linked-target")
+        let link = directory.appendingPathComponent("linked.yaml")
+        let mtime = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        try writeWorkflow("returns: Int\nresult: 1\n", named: "first", in: targets)
+        try writeWorkflow("returns: Int\nresult: 3\n", named: "second", in: targets)
+        try FileManager.default.createSymbolicLink(
+            at: link,
+            withDestinationURL: targets.appendingPathComponent("first.yaml")
+        )
+        let sut = try WorkflowReader(directory: directory)
+        let written = try await run(sut, at: "linked.yaml")
+
+        // When
+        try writeWorkflow("returns: Int\nresult: 2\n", named: "first", in: targets)
+
+        for name in ["first.yaml", "second.yaml"] {
+            try FileManager.default.setAttributes(
+                [.modificationDate: mtime],
+                ofItemAtPath: targets.appendingPathComponent(name).path
+            )
+        }
+
+        let edited = try await run(sut, at: "linked.yaml")
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createSymbolicLink(
+            at: link,
+            withDestinationURL: targets.appendingPathComponent("second.yaml")
+        )
+        let relinked = try await run(sut, at: "linked.yaml")
+
+        // Then
+        #expect(written == .int(1))
+        #expect(edited == .int(2))
+        #expect(relinked == .int(3))
+    }
+
     @Test("Files of one basename in different folders each declare main and each read at its own path")
     func filesOfOneBasenameInDifferentFoldersEachResolve() async throws {
         // Given
@@ -226,6 +266,29 @@ struct WorkflowReaderTests {
 
         // Then
         #expect(answer == .int(42))
+    }
+
+    @Test("A JSON integer is a Double where the input's declared name stands for one")
+    func aJSONIntegerFitsAnAliasOfDouble() async throws {
+        // Given
+        let directory = try temporary.make("wf-alias")
+        try write("""
+        types:
+          Ratio: Double
+        procedures:
+          main:
+            access: public
+            parameters: [ ratios: "Array<Ratio>", count: Int ]
+            returns: Int
+            result: { ref: count }
+        """, named: "aliased", in: directory)
+        let sut = try await WorkflowReader(directory: directory).workflow(at: "aliased.yaml")
+
+        // When
+        let inputs = try sut.inputs(["ratios": [.int(1)], "count": .int(1), "other": .int(1)])
+
+        // Then
+        #expect(inputs == ["ratios": .array([.double(1)]), "count": .int(1), "other": .int(1)])
     }
 
     // MARK: - Absence

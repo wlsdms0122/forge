@@ -106,6 +106,65 @@ struct PolicyStoreTests {
         let allowsBAfter = await allows(store, "cli:x", "b"); #expect(allowsBAfter)
     }
     
+    @Test("A grant taken out of the file a link leads to is taken away")
+    func editBehindALinkIsRead() async throws {
+        // Given
+        let directory = try temporary.make("linked")
+        let target = try temporary.make("linked-target").appendingPathComponent("p.yaml")
+        try "\"cli:x\": [a, b]\n".write(to: target, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            at: directory.appendingPathComponent("p.yaml"),
+            withDestinationURL: target
+        )
+        let sut = PolicyStore(directory: directory)
+        let before = await allows(sut, "cli:x", "b")
+
+        // When
+        try "\"cli:x\": [a]\n".write(to: target, atomically: true, encoding: .utf8)
+        let after = await allows(sut, "cli:x", "b")
+
+        // Then
+        #expect(before)
+        #expect(!after)
+        #expect(await allows(sut, "cli:x", "a"))
+    }
+
+    @Test(
+        "A link led to another file is read again, whatever the two files' times",
+        arguments: ["\"cli:x\": [a]\n", ": [broken"]
+    )
+    func aLinkLedElsewhereIsRead(first: String) async throws {
+        // Given
+        let directory = try temporary.make("relinked")
+        let targets = try temporary.make("relinked-target")
+        let link = directory.appendingPathComponent("p.yaml")
+        let old = targets.appendingPathComponent("old.yaml")
+        let new = targets.appendingPathComponent("new.yaml")
+        try first.write(to: old, atomically: true, encoding: .utf8)
+        try "\"cli:x\": [b]\n".write(to: new, atomically: true, encoding: .utf8)
+
+        for file in [old, new] {
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceReferenceDate: 800_000_000)],
+                ofItemAtPath: file.path
+            )
+        }
+
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: old)
+        let sut = PolicyStore(directory: directory)
+        let before = await allows(sut, "cli:x", "b")
+
+        // When
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: new)
+        let after = await allows(sut, "cli:x", "b")
+
+        // Then
+        #expect(!before)
+        #expect(after)
+        #expect(await !allows(sut, "cli:x", "a"))
+    }
+
     @Test("Without a policy directory, nothing is allowed")
     func noDirectoryAllowsNothing() async throws {
         let store = PolicyStore(directory: nil)

@@ -25,6 +25,13 @@ struct JobUpdateMethod: Sendable {
         }
 
         let by = claims.id
+        let current = try await store.requireJob(id)
+        let itemDescription = request.params["item_desc"]?.stringValue
+
+        if let item = request.params["item"]?.intValue, itemDescription?.isEmpty ?? true,
+            !current.plan.items.contains(where: { existing in existing.id == item }) {
+            throw ProtocolError("job.update: plan item \(item) is new and needs an 'item_desc'")
+        }
 
         await store.recordTouch(
             id: id,
@@ -50,17 +57,14 @@ struct JobUpdateMethod: Sendable {
         if let item = request.params["item"]?.intValue {
             let status = request.params["item_status"]?.stringValue
                 .flatMap { value in value.isEmpty ? nil : value }
-            let desc = request.params["item_desc"]?.stringValue
-            try await store.setPlanItem(id: id, by: by, item: item, desc: desc, status: status)
+            try await store.setPlanItem(id: id, by: by, item: item, desc: itemDescription, status: status)
         }
 
         if let status = request.params["status"]?.stringValue, !status.isEmpty {
             try await store.setStatus(id: id, by: by, status)
         }
 
-        guard let job = await store.lookup(id) else {
-            throw ProtocolError("job not found: \(id)")
-        }
+        let job = try await store.requireJob(id)
 
         var result: [String: JSONValue] = ["id": .string(id)]
 

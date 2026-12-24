@@ -31,7 +31,7 @@ struct CreatePolicyGateTests {
         let method = ScheduleCreateMethod(
             store: ScheduleStore(directory: directory, enabledFile: FileManager.default.temporaryDirectory.appendingPathComponent("forge-sched-enabled-\(UUID().uuidString.prefix(6)).json")),
             workflows: try WorkflowReader(directory: nil),
-            policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]))
+            policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
         let result = try await method.handle(RPCRequest(
                 id: "q1", method: "schedule.create",
@@ -51,7 +51,7 @@ struct CreatePolicyGateTests {
         let method = ScheduleCreateMethod(
             store: store,
             workflows: try WorkflowReader(directory: nil),
-            policyStore: PolicyStore(seed: ["cli:response": ["worker"]]))
+            policyStore: PolicyStore(seed: ["cli:response": ["worker"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:<inline>"))
         do {
             _ = try await method.handle(RPCRequest(
@@ -79,7 +79,7 @@ struct CreatePolicyGateTests {
         let method = ScheduleCreateMethod(
             store: store,
             workflows: try WorkflowReader(directory: nil),
-            policyStore: PolicyStore(seed: ["system:*": ["*"]]))
+            policyStore: PolicyStore(seed: ["system:*": ["*"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
         do {
             _ = try await method.handle(RPCRequest(
@@ -105,7 +105,7 @@ struct CreatePolicyGateTests {
         let method = ScheduleCreateMethod(
             store: ScheduleStore(directory: directory, enabledFile: FileManager.default.temporaryDirectory.appendingPathComponent("forge-sched-enabled-\(UUID().uuidString.prefix(6)).json")),
             workflows: try WorkflowReader(directory: nil),
-            policyStore: PolicyStore(seed: ["cli:*": ["<inline>"]]))
+            policyStore: PolicyStore(seed: ["cli:*": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
         let result = try await method.handle(RPCRequest(
                 id: "q4", method: "schedule.create",

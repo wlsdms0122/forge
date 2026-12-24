@@ -202,6 +202,39 @@ struct WorkflowDispatchTests {
         }
     }
 
+    // MARK: - inputs
+    @Test(
+        "A JSON integer is the Double its input declares, and an Int where it declares none",
+        arguments: [
+            ("Double", .int(1), .double(1)),
+            ("Double?", .int(1), .double(1)),
+            ("Double?", .null, .null),
+            ("Array<Double>", [.int(1), .double(2.5)], [.double(1), .double(2.5)]),
+            ("Dictionary<String, Double>", ["a": .int(1)], ["a": .double(1)]),
+            ("Int", .int(1), .int(1)),
+            ("Any", .int(1), .int(1))
+        ] as [(JSONValue, JSONValue, JSONValue)]
+    )
+    func jsonIntegerFitsADoubleInput(type: JSONValue, input: JSONValue, expected: JSONValue) async throws {
+        // Given
+        let (sut, _, _) = try await makeMethod(policy: ["*": ["*"]])
+        let spec: [String: JSONValue] = [
+            "parameters": [["ratio": type]],
+            "returns": type,
+            "result": ["ref": "ratio"]
+        ]
+
+        // When
+        let result = try await sut.handle(
+            request(["spec": .object(spec), "inputs": ["ratio": input]]),
+            claims: TokenClaims(principal: "cli:test")
+        )
+
+        // Then
+        #expect(result["error"] == nil)
+        #expect(result["output"] == expected)
+    }
+
     // MARK: - path
     @Test("A path under the working directory dispatches as-is")
     func pathUnderTheRootDispatches() async throws {
@@ -262,16 +295,31 @@ struct WorkflowDispatchTests {
                 rootID: "trace-xyz",
                 nodeID: "span-1",
                 correlator: "corr-1",
-                parameters: nil
+                parameters: ["who": "parent"]
         ))
         let token = authority.mint(TokenClaims(principal: "cli:parent", runID: "wf-parent"))
+        let own: [String: JSONValue] = [
+            "path": "echo.yaml",
+            "root": ["root_id": "forged", "parent_id": "forged"],
+            "correlator": "forged",
+            "origin": ["kind": "forged"],
+            "parameters": ["who": "forged"]
+        ]
 
         // When
+        let prepared = try await method.prepare(request(own), claims: try #require(authority.verify(token)))
         let result = try await method.handle(request(["token": .string(token), "path": "echo.yaml"]), claims: try #require(authority.verify(token)))
 
         // Then
         #expect(result["status"]?.stringValue == "ok")
         #expect(result["path"]?.stringValue == "echo.yaml")
+        #expect(prepared.rootID == "trace-xyz")
+        #expect(prepared.parentNodeID == "span-1")
+        #expect(prepared.parentRunID == "wf-parent")
+        #expect(prepared.correlator == "corr-1")
+        #expect(prepared.parameters == ["who": "parent"])
+        #expect(prepared.origin.kind == "workflow")
+        #expect(prepared.origin.id == "wf-parent")
     }
 
     @Test("A token of a finished run is rejected")

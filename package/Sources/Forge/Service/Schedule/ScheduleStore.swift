@@ -12,7 +12,12 @@ actor ScheduleStore {
     struct Entry: Sendable {
         // MARK: - Property
         let schedule: Schedule
+        // When the schedule was created: `create` writes its file, and the
+        // daemon writes it no more.
         let mtime: Date
+        // When it was last enabled, or nil where it has been since its
+        // creation or is not.
+        let enabledAt: Date?
         let path: URL
         let source: String
         
@@ -54,7 +59,7 @@ actor ScheduleStore {
     
     private var files: SpecDirectory<Entry>
     private var cache: [String: Entry] = [:]
-    private var enabledIDs: [String: String]
+    private var enabledIDs: [String: Enablement]
     private var enabledFailure: LoadFailure?
     private var failureCache: [String: LoadFailure] = [:]
     private var scanFailures: [LoadFailure] = []
@@ -137,6 +142,7 @@ actor ScheduleStore {
         of id: String,
         claims: TokenClaims,
         policyStore: PolicyStore,
+        workRegistry: WorkRegistry,
         context: String
     ) async throws -> Schedule {
         guard let schedule = await lookup(id) else {
@@ -147,6 +153,7 @@ actor ScheduleStore {
             claims: claims,
             workflow: schedule.workflow,
             policyStore: policyStore,
+            workRegistry: workRegistry,
             context: context
         )
         
@@ -157,12 +164,13 @@ actor ScheduleStore {
         let entry = try await requireLive(id)
         try requireIdentity(entry, id: id, authorizedWorkflow: authorizedWorkflow)
         
+        let workflow = entry.schedule.workflow
+
+        guard enabledIDs[id]?.workflow != (enabled ? workflow : nil) else { return }
+
         var next = enabledIDs
-        
-        if enabled { next[id] = entry.schedule.workflow } else { next.removeValue(forKey: id) }
-        
-        guard next != enabledIDs else { return }
-        
+        next[id] = enabled ? Enablement(workflow: workflow, enabledAt: Date()) : nil
+
         try persistEnabled(next)
     }
     
@@ -192,7 +200,7 @@ actor ScheduleStore {
         
         if schedule.enabled {
             var next = enabledIDs
-            next[schedule.id] = schedule.workflow
+            next[schedule.id] = Enablement(workflow: schedule.workflow, enabledAt: nil)
             
             do {
                 try persistEnabled(next)
@@ -252,6 +260,7 @@ actor ScheduleStore {
         return Entry(
             schedule: schedule,
             mtime: file.mtime,
+            enabledAt: nil,
             path: file.file.url,
             source: source
         )
@@ -302,19 +311,24 @@ actor ScheduleStore {
     }
     
     private func effective(_ entry: Entry) -> Entry {
-        let isEnabled = enabledIDs[entry.schedule.id] == entry.schedule.workflow
-        
-        guard entry.schedule.enabled != isEnabled else { return entry }
-        
+        // A schedule reads as disabled from its file.
+        guard
+            let enablement = enabledIDs[entry.schedule.id],
+                enablement.workflow == entry.schedule.workflow
+        else {
+            return entry
+        }
+
         return Entry(
-            schedule: entry.schedule.withEnabled(isEnabled),
+            schedule: entry.schedule.withEnabled(true),
             mtime: entry.mtime,
+            enabledAt: enablement.enabledAt,
             path: entry.path,
             source: entry.source
         )
     }
     
-    private func persistEnabled(_ next: [String: String]) throws {
+    private func persistEnabled(_ next: [String: Enablement]) throws {
         try Self.writeEnabled(next, to: enabledFile)
         enabledIDs = next
         enabledFailure = nil
@@ -389,9 +403,9 @@ actor ScheduleStore {
         }
     }
     
-    private static func writeEnabled(_ ids: [String: String], to path: URL) throws {
+    private static func writeEnabled(_ ids: [String: Enablement], to path: URL) throws {
         let data = try JSONSerialization.data(
-            withJSONObject: ids,
+            withJSONObject: ids.mapValues(\.json),
             options: [.sortedKeys, .prettyPrinted]
         )
         
@@ -402,7 +416,7 @@ actor ScheduleStore {
         try data.write(to: path, options: .atomic)
     }
     
-    private static func loadEnabled(_ path: URL) -> ([String: String], LoadFailure?) {
+    private static func loadEnabled(_ path: URL) -> ([String: Enablement], LoadFailure?) {
         let data: Data
         
         do {
@@ -413,7 +427,10 @@ actor ScheduleStore {
             return ([:], surfaceLedgerFailure(path, "unreadable: \(error)", quarantining: nil))
         }
         
-        guard let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] else {
+        let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let ids = raw?.compactMapValues(Enablement.init(json:))
+
+        guard let ids, ids.count == raw?.count else {
             let quarantine = path.deletingLastPathComponent().appendingPathComponent(
                 path.lastPathComponent + ".corrupt-\(UInt64(Date().timeIntervalSince1970))"
             )
@@ -421,12 +438,12 @@ actor ScheduleStore {
             
             return ([:], surfaceLedgerFailure(
                 path,
-                "unparseable: expected a JSON {id: workflow} object",
+                "unparseable: expected a JSON {id: {workflow, enabled_at}} object",
                 quarantining: moved ? quarantine.lastPathComponent : nil
             ))
         }
         
-        return (raw, nil)
+        return (ids, nil)
     }
     
     private static func surfaceLedgerFailure(

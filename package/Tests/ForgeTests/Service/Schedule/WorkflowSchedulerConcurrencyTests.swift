@@ -139,6 +139,40 @@ struct WorkflowSchedulerConcurrencyTests {
         #expect(fixture.read(marker) == "SE", "a replace fire that fails resolution must not cancel the prior run (S=cancelled, SSE-like=re-fired)")
     }
 
+    @Test(
+        "A schedule deleted or disabled fires no more, and what it fired runs to its end, running or queued",
+        arguments: [true, false], [1, 3]
+    )
+    func whatFiredOutlivesItsSchedule(deletes: Bool, fires: Int) async throws {
+        // Given
+        let marker = try fixture.marker("outlives")
+        let workflow = fixture.markerWorkflow(path: "wfd.yaml", marker: marker, tag: "S", sleep: 2.6, endTag: "E")
+        let sut = try await fixture.scheduler(
+            workflows: [workflow],
+            scheduleYAML: ["d": "id: d\nworkflow: wfd.yaml\nevery: 1s\n"])
+        await sut.tickOnce()
+
+        for _ in 0..<fires {
+            try await Task.sleep(for: .milliseconds(1_100))
+            await sut.tickOnce()
+        }
+
+        // When
+        if deletes {
+            try await sut.store.delete(id: "d")
+        } else {
+            try await sut.store.setEnabled(id: "d", enabled: false, authorizedWorkflow: "wfd.yaml")
+        }
+
+        for _ in 0..<(3 * fires + 1) {
+            await sut.tickOnce()
+            try await Task.sleep(for: .milliseconds(1_100))
+        }
+
+        // Then
+        #expect(fixture.read(marker) == String(repeating: "SE", count: fires))
+    }
+
     @Test("After a stall, missed slots are not fired in a burst")
     func everyDoesNotBurstAfterStall() async throws {
         // Given

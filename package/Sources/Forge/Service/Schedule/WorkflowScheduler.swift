@@ -12,12 +12,23 @@ actor WorkflowScheduler {
         // MARK: - Property
         let task: Task<Void, Never>
         let token: UInt64
-        
+
         // MARK: - Initializer
         // MARK: - Public
         // MARK: - Private
     }
     
+    // What a schedule's slots are counted by: another one counts them anew.
+    private struct SlotBasis: Equatable {
+        // MARK: - Property
+        let trigger: Trigger
+        let enabledAt: Date?
+
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+
     // MARK: - Property
     static let pendingCloseGraceSeconds: TimeInterval = 60
     
@@ -28,7 +39,7 @@ actor WorkflowScheduler {
     let tickIntervalSeconds: Int
     
     private var nextFire: [String: Date] = [:]
-    private var seenTrigger: [String: Trigger] = [:]
+    private var seenBasis: [String: SlotBasis] = [:]
     private var running: [String: RunHandle] = [:]
     private var runCounter: UInt64 = 0
     private var tickerTask: Task<Void, Never>?
@@ -52,15 +63,19 @@ actor WorkflowScheduler {
     func start() async {
         await stop()
         
-        let interval = tickIntervalSeconds
-        
+        var pause = Duration.seconds(tickIntervalSeconds)
+
         tickerTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(interval))
-                
+                try? await Task.sleep(for: pause)
+
                 if Task.isCancelled { return }
-                
+
                 await self?.tick()
+
+                guard let next = await self?.pauseBeforeNextTick() else { return }
+
+                pause = next
             }
         }
     }
@@ -79,6 +94,19 @@ actor WorkflowScheduler {
     }
     
     // MARK: - Private
+    // Until the next slot is due, or the tick interval where none is sooner.
+    // A slot already due is one the last tick could not fire or that came due
+    // as it ran, tried again a second on.
+    private func pauseBeforeNextTick() -> Duration {
+        let interval = Double(tickIntervalSeconds)
+
+        guard let due = nextFire.values.min() else { return .seconds(interval) }
+
+        let wait = due.timeIntervalSinceNow
+
+        return .seconds(min(wait > 0 ? wait : 1, interval))
+    }
+
     private func tick() async {
         let snapshot = await store.tickSnapshot()
         let entries = snapshot.entries
@@ -90,16 +118,19 @@ actor WorkflowScheduler {
             
             if !schedule.enabled {
                 nextFire.removeValue(forKey: schedule.id)
-                seenTrigger.removeValue(forKey: schedule.id)
+                seenBasis.removeValue(forKey: schedule.id)
                 
                 continue
             }
             
-            if seenTrigger[schedule.id] != schedule.trigger {
-                seenTrigger[schedule.id] = schedule.trigger
+            let basis = SlotBasis(trigger: schedule.trigger, enabledAt: entry.enabledAt)
+
+            if seenBasis[schedule.id] != basis {
+                seenBasis[schedule.id] = basis
                 nextFire[schedule.id] = schedule.trigger.nextFire(
                     after: ledgerMap[schedule.id]?.attemptedSlot,
-                    now: now
+                    created: entry.mtime,
+                    enabledAt: entry.enabledAt
                 )
             }
             
@@ -113,8 +144,16 @@ actor WorkflowScheduler {
                         "forge: schedule '\(schedule.id)' attempt (recorded \(ISO8601.string(record.recordedAt))) never closed — a fire path leaked the observability contract; collecting\n".utf8))
                 }
                 
-                if case .closed(.denied) = record.state, schedule.trigger.isOneShot { continue }
-                
+                // Only a one-shot known to have fired is spent for certain. The
+                // others stay for their owner to see.
+                switch record.state {
+                case .closed(.denied), .unknown:
+                    continue
+
+                case .pending, .closed(.launched), .closed(.skipped):
+                    break
+                }
+
                 do {
                     try await store.delete(id: schedule.id)
                     try await ledger.clear(id: schedule.id)
@@ -174,12 +213,7 @@ actor WorkflowScheduler {
         
         let declared = snapshot.declaredIDs
         nextFire = nextFire.filter { element in declared.contains(element.key) }
-        seenTrigger = seenTrigger.filter { element in declared.contains(element.key) }
-        
-        for id in running.keys where !declared.contains(id) {
-            running[id]?.task.cancel()
-            running.removeValue(forKey: id)
-        }
+        seenBasis = seenBasis.filter { element in declared.contains(element.key) }
         
         do {
             try await ledger.prune(liveIDs: declared)
@@ -237,7 +271,7 @@ actor WorkflowScheduler {
         let token = nextRunToken()
         let task = Task { [weak self, runner] in
             if let priorTask { _ = await priorTask.value }
-            
+
             await Self.dispatchScheduled(
                 target: target,
                 inputs: schedule.inputs ?? [:],
@@ -246,10 +280,10 @@ actor WorkflowScheduler {
             )
             await self?.finishRun(id: schedule.id, token: token)
         }
-        
+
         running[schedule.id] = RunHandle(task: task, token: token)
     }
-    
+
     private func finishRun(id: String, token: UInt64) {
         if running[id]?.token == token { running.removeValue(forKey: id) }
     }
@@ -288,13 +322,19 @@ actor WorkflowScheduler {
                 return
             }
             
-            await ledgerLocal.close(id: schedule.id, .launched)
-            await Self.dispatchScheduled(
+            // A one-shot has no later slot, so its slot closes by whether the
+            // run was admitted.
+            let refusal = await Self.dispatchScheduled(
                 target: target,
                 inputs: schedule.inputs ?? [:],
                 id: schedule.id,
-                runner: runnerLocal
+                runner: runnerLocal,
+                onAdmission: { await ledgerLocal.close(id: schedule.id, .launched) }
             )
+
+            if let refusal {
+                await ledgerLocal.close(id: schedule.id, .denied(reason: Self.reason(of: refusal)))
+            }
         }
     }
     
@@ -365,12 +405,26 @@ actor WorkflowScheduler {
         await ledger.close(id: scheduleID, .denied(reason: reason))
     }
     
+    // The reason a refusal at the dispatch door closes a slot with.
+    private static func reason(of refusal: any Error) -> String {
+        switch refusal {
+        case is RunCapExceeded: "run_cap_exceeded"
+        case is DaemonShuttingDown: "daemon_shutting_down"
+        case is PolicyDenied: "policy_denied"
+        default: "dispatch_refused"
+        }
+    }
+
+    // Runs the fire to its end, or answers the refusal of a run that was
+    // never admitted.
+    @discardableResult
     private static func dispatchScheduled(
         target: Workflow,
         inputs: [String: JSONValue],
         id: String,
-        runner: WorkflowRunner
-    ) async {
+        runner: WorkflowRunner,
+        onAdmission: @Sendable () async -> Void = {}
+    ) async -> (any Error)? {
         let principal = firePrincipal(id)
         let runID = WorkflowRunner.newRunID()
     
@@ -389,12 +443,15 @@ actor WorkflowScheduler {
         do {
             _ = try await runner.dispatch(
                 target,
-                inputs: try inputs.mapValues(ValueBridge.value),
+                inputs: try target.inputs(inputs),
                 principal: principal,
                 origin: .schedule(id),
                 runID: runID,
-                mode: .awaited
+                mode: .awaited,
+                onAdmission: onAdmission
             )
+
+            return nil
         } catch {
             await Log.shared.append(
                 "schedule.denied",
@@ -409,6 +466,8 @@ actor WorkflowScheduler {
                 level: .error,
                 category: "schedule"
             )
+
+            return error
         }
     }
 }

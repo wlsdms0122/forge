@@ -26,7 +26,7 @@ struct ScheduleCreateTests {
         let method = ScheduleCreateMethod(
             store: ScheduleStore(directory: directory, enabledFile: directory.appendingPathComponent("enabled.json")),
             workflows: reader,
-            policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]))
+            policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
         let badSpec: [String: JSONValue] = [
             "body": [["let": "x", "value": ["format": 5]]],

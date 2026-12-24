@@ -11,11 +11,13 @@ struct WorkflowCancelMethod: Sendable {
     // MARK: - Property
     let pool: WorkflowPool
     let policyStore: PolicyStore
+    let workRegistry: WorkRegistry
 
     // MARK: - Initializer
-    init(pool: WorkflowPool, policyStore: PolicyStore) {
+    init(pool: WorkflowPool, policyStore: PolicyStore, workRegistry: WorkRegistry) {
         self.pool = pool
         self.policyStore = policyStore
+        self.workRegistry = workRegistry
     }
 
     // MARK: - Public
@@ -29,6 +31,7 @@ struct WorkflowCancelMethod: Sendable {
             runID: id,
             pool: pool,
             policyStore: policyStore,
+            workRegistry: workRegistry,
             context: "workflow.cancel"
         )
 
