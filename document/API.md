@@ -173,10 +173,13 @@ forge serve [--instance <name>] [--config <config>]
 ```
 
 `--instance` picks where to bind (`<instanceHome>/forged.sock`); `--config` only
-locates the daemon's settings/data. Under `<instanceHome>`: `forged.sock` (RPC socket) and
-`runtime.json` (self-record: pid, instance, socket, resolved paths; written on
-boot, deleted on clean shutdown). Refuses to start if a live daemon already holds
-the socket. Signals `SIGINT`/`SIGTERM` → graceful shutdown.
+locates the daemon's settings/data. Under `<instanceHome>`: `forged.sock` (RPC socket),
+`forged.lock` (held by the instance's one daemon while it lives; the file itself
+stays) and `runtime.json` (self-record: pid, instance, socket, resolved paths; written on
+boot, deleted on clean shutdown). Refuses to start if a live daemon of the
+instance already runs. Signals `SIGINT`/`SIGTERM` → graceful shutdown: runs are
+cancelled first, then the managed services stop. A signal that comes while the
+daemon boots stops it once it is up.
 
 ### `forge workflow`
 

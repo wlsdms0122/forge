@@ -149,6 +149,10 @@ class Harness:
         self.boot()
         return answers
 
+    def log_records(self):
+        with open(os.path.join(self.home, "log", "forge.log.jsonl")) as handle:
+            return [json.loads(line) for line in handle if line.strip()]
+
     def tear_down(self):
         self.stop()
         shutil.rmtree(self.root, ignore_errors=True)
@@ -448,6 +452,25 @@ def main():
         check(("slots" in health) or ("runs" in health), "workflow health answers", health)
         active = harness.forge("workflow", "active")
         check("running" not in active, "no run left behind", active)
+
+        # Shutdown: a run waiting on a managed service is cancelled, not
+        # failed by the service stopping under it.
+        harness.forge("workflow", "dispatch", "wait.yaml", "--async")
+        waiting = False
+        for _ in range(50):
+            waiting = any(record["kind"] == "step.started" and "wait.yaml" in json.dumps(record)
+                          for record in harness.log_records())
+            if waiting:
+                break
+            time.sleep(0.1)
+        check(waiting, "a run waits on a managed service")
+        time.sleep(1)
+        harness.restart()
+        ended = [json.dumps(record) for record in harness.log_records()
+                 if record["kind"] == "workflow.failed" and "wait.yaml" in json.dumps(record)]
+        check(len(ended) == 1 and "RunCancelled" in ended[0],
+              "a run the shutdown meets ends cancelled", "\n".join(ended))
+
         # One daemon per instance, and one that outlives its launcher.
         check(harness.second_daemon_exit() == 1, "a second daemon of the instance refuses to start")
         os.remove(os.path.join(harness.home, "forged.sock"))

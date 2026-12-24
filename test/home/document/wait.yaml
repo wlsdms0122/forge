@@ -1,0 +1,14 @@
+# A run that waits on a managed service that never answers.
+uses: [Forge]
+procedures:
+  main:
+    access: public
+    returns: String
+    failing: [nonzero_exit, timeout]
+    body:
+      - let: answer
+        value:
+          call:
+            procedure: shell
+            arguments: { command: [ /bin/sh, -c, "exec \"$FORGE_BIN\" service send mute --payload '{}'" ] }
+    result: { ref: answer }

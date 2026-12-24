@@ -60,9 +60,14 @@ actor ServiceSupervisor {
         }
     }
     
-    func stopAll() async {
+    // Starts no service from here on; those that run stay up.
+    func beginShutdown() {
         shuttingDown = true
-        
+    }
+
+    func stopAll() async {
+        beginShutdown()
+
         for instance in instances.values {
             instance.desiredRunning = false
             instance.loop?.cancel()

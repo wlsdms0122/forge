@@ -283,7 +283,7 @@ package actor Server {
             category: "runtime"
         )
         await workflowPool.beginShutdown()
-        await serviceSupervisor.stopAll()
+        await serviceSupervisor.beginShutdown()
         await workflowScheduler.stop()
         await sessionSweeper.stop()
         
@@ -294,9 +294,12 @@ package actor Server {
                 "forge: shutdown drain grace expired with \(leftover.count) run(s) still live: \(leftover.map(\.runID).joined(separator: ", "))\n".utf8))
         }
         
+        // A run may wait on a service, and one the shutdown meets ends
+        // cancelled, so the services go once the runs are over.
+        await serviceSupervisor.stopAll()
         await workflowLogger.stop()
         await acceptLoop.stop()
-        
+
         deleteRuntimeInfo()
         instanceLock = nil
     }
