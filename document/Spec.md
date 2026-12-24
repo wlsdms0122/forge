@@ -152,6 +152,10 @@ with `AgentValidationError`. `cwd` and `permission_mode` left out are
 unset; an empty string is refused. An `invoke` still running after
 `timeout` seconds fails with `timeout`.
 
+Under `bypass` no call asks for permission, so a `command` pattern there
+narrows nothing: every command runs where the list has a `command`, and none
+where it has not.
+
 `session` is the session the body speaks through, a `Forge.Session`. Left
 out, it is one of the `invoke`'s own, which ends with it.
 `{ case: shared }` is the session of an enclosing `invoke` where there is
