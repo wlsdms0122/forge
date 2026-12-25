@@ -11,7 +11,8 @@ import Foundation
 /// yet, and the process's hold on its step slot. The backend tells it of each
 /// call, and it hands the call to whoever runs the handlers and waits for
 /// their answer. While a call waits for a handler the process holds no slot,
-/// so a step of the handler can take it.
+/// so a step of the handler can take it. It holds what the end handlers
+/// returned for the agent until an answer to the backend carries it.
 actor ToolCallLedger: ToolCallObserving {
     enum Phase: Sendable {
         /// The call waits for its start handler.
@@ -38,7 +39,24 @@ actor ToolCallLedger: ToolCallObserving {
         // MARK: - Private
     }
     
+    /// A text for the agent, and the call it was returned at.
+    struct Addition: Sendable {
+        // MARK: - Property
+        let use: ToolUse
+        let context: AddedContext
+        var isHandedOver = false
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
     // MARK: - Property
+    // The most one answer adds, in UTF-16 units. claude puts a longer text in
+    // a file its agent may not read, and shows the start of it.
+    private static let additionLimit = 10_000
+    private static let additionSeparator = "\n\n"
+    
     // The events in the order the backend told of them, over once the ledger is closed.
     nonisolated let requests: AsyncStream<Request>
     
@@ -46,6 +64,9 @@ actor ToolCallLedger: ToolCallObserving {
     private(set) var failure: (any Error)?
     
     private let slots: any StepSlotProviding
+    // The process runs a turn. What the agent of a compaction reads is no part
+    // of the conversation it leaves.
+    private let isTurn: Bool
     private let input: AsyncStream<Request>.Continuation
     private var open: [(use: ToolUse, phase: Phase)] = []
     private var replies: [Int: CheckedContinuation<ToolDecision?, any Error>] = [:]
@@ -56,6 +77,7 @@ actor ToolCallLedger: ToolCallObserving {
     private var ended: Set<String> = []
     // The calls a start handler denied.
     private(set) var denied: Set<String> = []
+    private var additions: [Addition] = []
     private var isTaking = true
     private var isClosed = false
     private var isHoldingSlot = true
@@ -66,10 +88,11 @@ actor ToolCallLedger: ToolCallObserving {
     
     // MARK: - Initializer
     /// The process already holds a slot of `slots`.
-    init(slots: any StepSlotProviding) {
+    init(slots: any StepSlotProviding, isTurn: Bool) {
         let (requests, input) = AsyncStream<Request>.makeStream()
         
         self.slots = slots
+        self.isTurn = isTurn
         self.requests = requests
         self.input = input
     }
@@ -108,6 +131,31 @@ actor ToolCallLedger: ToolCallObserving {
         try await toolDidEnd(call.use, outcome: outcome)
     }
     
+    /// The answer to a subagent's call is read by that subagent, so it carries
+    /// what was returned at the call alone. One to the turn's own agent carries
+    /// what still waits from its earlier calls too, as much as fits.
+    func takeContext(endedBy use: ToolUse) -> String? {
+        guard isTurn else { return nil }
+        
+        var taken: [String] = []
+        var room = Self.additionLimit
+        
+        for index in additions.indices where !additions[index].isHandedOver {
+            let addition = additions[index]
+            let isForReader = use.isSubagents ? addition.use.id == use.id : !addition.use.isSubagents
+            let length = addition.context.text.utf16.count
+            
+            guard isForReader, length <= Self.additionLimit else { continue }
+            guard length <= room else { break }
+            
+            additions[index].isHandedOver = true
+            room -= length + Self.additionSeparator.utf16.count
+            taken.append(addition.context.text)
+        }
+        
+        return taken.isEmpty ? nil : taken.joined(separator: Self.additionSeparator)
+    }
+    
     // MARK: - Public
     /// The call moved on: the tool runs, or, with no phase, the call is over.
     func advance(_ id: String, to phase: Phase?) async throws {
@@ -125,6 +173,17 @@ actor ToolCallLedger: ToolCallObserving {
     
     func deny(_ id: String) {
         denied.insert(id)
+    }
+    
+    func add(_ context: AddedContext, at use: ToolUse) {
+        additions.append(Addition(use: use, context: context))
+    }
+    
+    /// What no agent is known to have read as the process is over: what no
+    /// answer carried, and all of it where the turn failed, whose agent may
+    /// have stopped before the request that would have read it.
+    func unread(isFailed: Bool) -> [Addition] {
+        additions.filter { addition in isFailed || !addition.isHandedOver }
     }
     
     /// Whether the request still waits for the handler the caller is about to run.

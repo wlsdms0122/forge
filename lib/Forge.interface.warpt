@@ -13,7 +13,7 @@
 (struct Forge.Events
   (field context_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
   (field session_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
-  (field tool_end (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns Null))))
+  (field tool_end (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns (optional String)))))
   (field tool_start (optional (procedure (isolated) (parameters Forge.ToolUse) (failing (anything)) (returns (optional Forge.ToolDecision)))))
   (field turn_end (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null))))
   (field turn_start (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
@@ -58,4 +58,5 @@
   (field failed Bool)
   (field prompt String)
   (field text String)
-  (field tools (array Forge.ToolCall)))
+  (field tools (array Forge.ToolCall))
+  (field unread (array String)))

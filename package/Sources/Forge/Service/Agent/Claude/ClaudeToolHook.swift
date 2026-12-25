@@ -58,12 +58,13 @@ struct ClaudeToolHook: Sendable {
             return await start(use)
         
         case "PostToolUse":
-            return await end(use, outcome: ToolOutcome(output: Self.output(payload["tool_response"] ?? .null)))
+            return await end(use, outcome: ToolOutcome(output: Self.output(payload["tool_response"] ?? .null)), at: event)
         
         case "PostToolUseFailure":
             return await end(
                 use,
-                outcome: ToolOutcome(status: .failed, output: payload["error"]?.stringValue ?? "")
+                outcome: ToolOutcome(status: .failed, output: payload["error"]?.stringValue ?? ""),
+                at: event
             )
         
         default:
@@ -82,7 +83,15 @@ struct ClaudeToolHook: Sendable {
                 return BackendHookReply(json: ["hookSpecificOutput": Self.decision("allow", reason: nil)])
             
             case let .deny(reason):
-                return BackendHookReply(json: ["hookSpecificOutput": Self.decision("deny", reason: reason)])
+                return BackendHookReply(
+                    json: [
+                        "hookSpecificOutput": Self.decision(
+                            "deny",
+                            reason: reason,
+                            context: await toolCalls.takeContext(endedBy: use)
+                        )
+                    ]
+                )
             }
         } catch {
             let message = Self.message(of: error)
@@ -98,23 +107,28 @@ struct ClaudeToolHook: Sendable {
         }
     }
     
-    private func end(_ use: ToolUse, outcome: ToolOutcome) async -> BackendHookReply {
+    private func end(_ use: ToolUse, outcome: ToolOutcome, at event: String) async -> BackendHookReply {
         do {
             try await toolCalls.toolDidEnd(use, outcome: outcome)
             
-            return BackendHookReply()
+            guard let context = await toolCalls.takeContext(endedBy: use) else { return BackendHookReply() }
+            
+            return BackendHookReply(
+                json: ["hookSpecificOutput": ["hookEventName": .string(event), "additionalContext": .string(context)]]
+            )
         } catch {
             return BackendHookReply(json: ["continue": false, "stopReason": .string(Self.message(of: error))])
         }
     }
     
-    private static func decision(_ decision: String, reason: String?) -> JSONValue {
+    private static func decision(_ decision: String, reason: String?, context: String? = nil) -> JSONValue {
         var output: [String: JSONValue] = [
             "hookEventName": "PreToolUse",
             "permissionDecision": .string(decision)
         ]
         
         if let reason { output["permissionDecisionReason"] = .string(reason) }
+        if let context { output["additionalContext"] = .string(context) }
         
         return .object(output)
     }

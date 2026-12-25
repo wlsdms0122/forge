@@ -45,6 +45,9 @@ final class AgentSession: @unchecked Sendable {
     // What Forge's compaction left of the conversation it replaced; the first
     // turn of the one in its place opens with it.
     var summary: String?
+    // What `tool_end` handlers returned and no agent is known to have read,
+    // since the last `turn_end`.
+    var unread: [AddedContext] = []
     
     // The name of a kept session; nil for one that ends with its invoke.
     var name: SessionName? {
@@ -101,6 +104,13 @@ final class AgentSession: @unchecked Sendable {
                 }
             }
         }
+    }
+    
+    /// The unread, for the `turn_end` that is handed them.
+    func takeUnread() -> [AddedContext] {
+        defer { unread = [] }
+        
+        return unread
     }
     
     // MARK: - Private

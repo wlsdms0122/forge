@@ -17,14 +17,27 @@ struct ToolEventLoop: Sendable {
     
     let lifecycle: AgentSessionLifecycle
     let slots: any StepSlotProviding
+    /// Handed what the end handlers returned and no agent is known to have
+    /// read, once the process is over.
+    let onUnread: @Sendable ([AddedContext]) async -> Void
     
     // MARK: - Initializer
+    init(
+        lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding,
+        onUnread: @escaping @Sendable ([AddedContext]) async -> Void = { _ in }
+    ) {
+        self.lifecycle = lifecycle
+        self.slots = slots
+        self.onUnread = onUnread
+    }
+    
     // MARK: - Public
     /// A process that runs no step's turn, as a compaction's does not.
     func run(
         _ process: @escaping @Sendable ((any ToolCallObserving)?) async throws -> AgentInvocationResult
     ) async throws -> AgentInvocationResult {
-        try await hold { ledger in try await process(ledger) }
+        try await hold(isTurn: false) { ledger in try await process(ledger) }
     }
     
     /// The process of a turn. `onEvent` is handed what the process tells of the
@@ -37,7 +50,7 @@ struct ToolEventLoop: Sendable {
             @escaping AgentInvocation.EventHandler
         ) async throws -> AgentInvocationResult
     ) async throws -> AgentInvocationResult {
-        try await hold { ledger in
+        try await hold(isTurn: true) { ledger in
             let (events, input) = AsyncStream<AgentTurnEvent>.makeStream()
             // Apart from the turn's own task, whose cancellation would drop
             // what the turn told before it. The backend tells of a denied call
@@ -62,6 +75,7 @@ struct ToolEventLoop: Sendable {
     
     // MARK: - Private
     private func hold(
+        isTurn: Bool,
         _ process: @escaping @Sendable (ToolCallLedger?) async throws -> AgentInvocationResult
     ) async throws -> AgentInvocationResult {
         guard lifecycle.hasToolHandler else {
@@ -70,7 +84,31 @@ struct ToolEventLoop: Sendable {
         
         try await slots.acquireStepSlot()
         
-        let ledger = ToolCallLedger(slots: slots)
+        let ledger = ToolCallLedger(slots: slots, isTurn: isTurn)
+        let result: Result<AgentInvocationResult, any Error>
+        var isFailed = false
+        
+        do {
+            result = .success(try await drive(process, in: ledger))
+        } catch {
+            result = .failure(error)
+            isFailed = true
+        }
+        
+        let unread = await ledger.unread(isFailed: isFailed)
+        
+        for addition in unread { await Self.log(addition) }
+        
+        if !unread.isEmpty { await onUnread(unread.map(\.context)) }
+        
+        return try result.get()
+    }
+    
+    /// The process, with the handlers of its calls beside it until each ran.
+    private func drive(
+        _ process: @escaping @Sendable (ToolCallLedger?) async throws -> AgentInvocationResult,
+        in ledger: ToolCallLedger
+    ) async throws -> AgentInvocationResult {
         // Neither a handler nor the process is cancelled for the other's
         // failure: a call that started has its end handler run to the end.
         let result = await withTaskGroup(of: Result<AgentInvocationResult, any Error>?.self) { group in
@@ -114,7 +152,7 @@ struct ToolEventLoop: Sendable {
         // The handlers of what is left run as any other, with no slot held for them.
         for use in await ledger.close() {
             do {
-                try await end(use, outcome: Self.outcome(of: use, in: result))
+                try await end(use, outcome: Self.outcome(of: use, in: result), in: ledger)
             } catch {
                 if failure == nil, late == nil, case .success = result {
                     late = error
@@ -175,7 +213,7 @@ struct ToolEventLoop: Sendable {
     /// first failure a handler's failure is only logged.
     private func conclude(_ use: ToolUse, outcome: ToolOutcome, in ledger: ToolCallLedger) async {
         do {
-            try await end(use, outcome: outcome)
+            try await end(use, outcome: outcome, in: ledger)
         } catch {
             if await !ledger.fail(error) { await Self.log(error, of: "tool_end") }
         }
@@ -191,10 +229,12 @@ struct ToolEventLoop: Sendable {
         return try await AgentSession.apart { try await onToolStart(use) }
     }
     
-    private func end(_ use: ToolUse, outcome: ToolOutcome) async throws {
+    private func end(_ use: ToolUse, outcome: ToolOutcome, in ledger: ToolCallLedger) async throws {
         guard let onToolEnd = lifecycle.onToolEnd else { return }
         
-        try await AgentSession.apart { try await onToolEnd(use, outcome) }
+        try await AgentSession.apart {
+            try await onToolEnd(use, outcome) { context in await ledger.add(context, at: use) }
+        }
     }
     
     /// How a call the backend never told the end of ended: what the process's
@@ -218,6 +258,22 @@ struct ToolEventLoop: Sendable {
             "session.handler_failed",
             LogPayload(["event": event, "message": message(of: error)]),
             level: .error,
+            category: category
+        )
+    }
+    
+    private static func log(_ unread: ToolCallLedger.Addition) async {
+        let preview = ValuePreview(.string(unread.context.text))
+        
+        await Log.shared.append(
+            "session.context_unread",
+            LogPayload([
+                "tool_id": unread.use.id,
+                "tool": unread.use.name,
+                "text_preview": preview.text,
+                "text_len": preview.length
+            ]),
+            level: .warn,
             category: category
         )
     }

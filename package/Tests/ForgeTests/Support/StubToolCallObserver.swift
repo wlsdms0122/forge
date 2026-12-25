@@ -10,7 +10,8 @@ import Foundation
 
 /// Answers every call's start with `decision`, or fails with `failure` at the
 /// start, or leaves that out, and at the end, denies the calls `denying` names,
-/// and keeps what it was told.
+/// adds to the answer that ends a call what `adding` has for it, once, and
+/// keeps what it was told.
 final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
     // MARK: - Property
     private let decision: ToolDecision?
@@ -18,6 +19,7 @@ final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
     private let failsAtStart: Bool
     private let denying: [String: String]
     private let lock = NSLock()
+    private var adding: [String: String]
     private var startedCalls: [ToolUse] = []
     private var endedCalls: [(use: ToolUse, outcome: ToolOutcome)] = []
     
@@ -29,12 +31,14 @@ final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
         decision: ToolDecision? = nil,
         failure: (any Error)? = nil,
         failsAtStart: Bool = true,
-        denying: [String: String] = [:]
+        denying: [String: String] = [:],
+        adding: [String: String] = [:]
     ) {
         self.decision = decision
         self.failure = failure
         self.failsAtStart = failsAtStart
         self.denying = denying
+        self.adding = adding
     }
     
     // MARK: - Lifecycle
@@ -58,6 +62,10 @@ final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
         lock.withLock { endedCalls.append((use: use, outcome: outcome)) }
         
         if let failure { throw failure }
+    }
+    
+    func takeContext(endedBy use: ToolUse) async -> String? {
+        lock.withLock { adding.removeValue(forKey: use.id) }
     }
     
     // MARK: - Public

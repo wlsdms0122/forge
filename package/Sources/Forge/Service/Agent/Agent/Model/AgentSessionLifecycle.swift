@@ -14,7 +14,13 @@ struct AgentSessionLifecycle: Sendable {
     typealias TurnStartHandler = @Sendable (String) async throws -> Void
     typealias TurnEndHandler = @Sendable (AgentTurn) async throws -> Void
     typealias ToolStartHandler = @Sendable (ToolUse) async throws -> ToolDecision?
-    typealias ToolEndHandler = @Sendable (ToolUse, ToolOutcome) async throws -> Void
+    /// `add` takes what the handler has for the agent that made the call.
+    typealias ToolEndHandler = @Sendable (
+        _ use: ToolUse,
+        _ outcome: ToolOutcome,
+        _ add: @escaping AddedContextHandler
+    ) async throws -> Void
+    typealias AddedContextHandler = @Sendable (AddedContext) async -> Void
     typealias DroppedFailureHandler = @Sendable (_ event: String, _ error: any Error) async -> Void
     
     // MARK: - Property
@@ -130,8 +136,11 @@ struct AgentSessionLifecycle: Sendable {
         guard let first else { return second }
         guard let second else { return first }
         
-        return { use, outcome in
-            try await ending({ try await first(use, outcome) }, then: { try await second(use, outcome) }) { error in
+        return { use, outcome, add in
+            try await ending(
+                { try await first(use, outcome, add) },
+                then: { try await second(use, outcome, add) }
+            ) { error in
                 await onDroppedFailure("tool_end", error)
             }
         }

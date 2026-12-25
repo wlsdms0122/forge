@@ -89,9 +89,7 @@ actor CodexToolHook {
             )
         
         case "PostToolUse":
-            await end(id, response: payload["tool_response"] ?? .null)
-            
-            return BackendHookReply()
+            return await end(id, response: payload["tool_response"] ?? .null)
         
         default:
             return BackendHookReply(output: "forge: no hook of Forge's runs at \(event)", exitCode: 2)
@@ -124,16 +122,16 @@ actor CodexToolHook {
     }
     
     // MARK: - Private
-    private static func denial(_ reason: String) -> BackendHookReply {
-        BackendHookReply(
-            json: [
-                "hookSpecificOutput": [
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "deny",
-                    "permissionDecisionReason": .string(reason)
-                ]
-            ]
-        )
+    private static func denial(_ reason: String, context: String? = nil) -> BackendHookReply {
+        var output: [String: JSONValue] = [
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": .string(reason)
+        ]
+        
+        if let context { output["additionalContext"] = .string(context) }
+        
+        return BackendHookReply(json: ["hookSpecificOutput": .object(output)])
     }
     
     private static func message(of error: any Error) -> String {
@@ -159,7 +157,7 @@ actor CodexToolHook {
             case let .deny(reason):
                 close(index, ToolOutcome(status: .denied, output: reason))
                 
-                return Self.denial(reason)
+                return Self.denial(reason, context: await toolCalls.takeContext(endedBy: use))
             
             case .allow:
                 let refusal = BackendHookUnsupported(
@@ -183,8 +181,10 @@ actor CodexToolHook {
     
     /// Of the calls that failed codex runs an end hook for a command alone,
     /// whose end the rollout already has.
-    private func end(_ id: String, response: JSONValue) async {
-        guard let index = calls.firstIndex(where: { call in call.use.id == id && call.outcome == nil }) else { return }
+    private func end(_ id: String, response: JSONValue) async -> BackendHookReply {
+        guard let index = calls.firstIndex(where: { call in call.use.id == id && call.outcome == nil }) else {
+            return BackendHookReply()
+        }
         
         rollouts[calls[index].rollout]?.read()
         
@@ -194,6 +194,14 @@ actor CodexToolHook {
                 status: record(of: calls[index])?.outcome?.status ?? .succeeded,
                 output: response.stringValue ?? (try? response.text()) ?? ""
             )
+        )
+        
+        guard failure == nil, let context = await toolCalls.takeContext(endedBy: calls[index].use) else {
+            return BackendHookReply()
+        }
+        
+        return BackendHookReply(
+            json: ["hookSpecificOutput": ["hookEventName": "PostToolUse", "additionalContext": .string(context)]]
         )
     }
     

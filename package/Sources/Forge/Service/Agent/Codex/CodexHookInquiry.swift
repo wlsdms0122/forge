@@ -48,7 +48,10 @@ struct CodexHookInquiry {
     
     // MARK: - Private
     private static func declaration(of command: String, at event: String) -> String {
-        let handler = "{type=\"command\",command=\(CodexTranslator.tomlString(command)),timeout=\(timeoutSeconds),onFailure=\"block\"}"
+        // Forge holds what its hooks add to a length of its own, and past
+        // codex's an agent reads a part of the text.
+        let handler = "{type=\"command\",command=\(CodexTranslator.tomlString(command)),timeout=\(timeoutSeconds)"
+            + ",onFailure=\"block\",additionalContextLimit=0}"
         
         return "hooks.\(event)=[{matcher=\"*\",hooks=[\(handler)]}]"
     }

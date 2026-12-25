@@ -148,6 +148,38 @@ struct ClaudeToolHookTests {
         )
     }
     
+    @Test("what a call's end adds is the hook's context, under the event it answers", arguments: ["PostToolUse", "PostToolUseFailure"])
+    func contextGoesWithTheEnd(event: String) async throws {
+        // Given
+        let sut = ClaudeToolHook(toolCalls: StubToolCallObserver(adding: ["toolu_1": "a word"]))
+        
+        // When
+        let reply = await sut.answer(Self.payload(event, tool: "Bash", input: ["command": "ls"]))
+        
+        // Then
+        #expect(try Self.json(reply.output) == ["hookSpecificOutput": [
+            "hookEventName": .string(event), "additionalContext": "a word"
+        ]])
+        #expect(reply.exitCode == 0)
+    }
+    
+    @Test("what a denied call's end adds goes with the denial")
+    func contextGoesWithTheDenial() async throws {
+        // Given
+        let sut = ClaudeToolHook(
+            toolCalls: StubToolCallObserver(decision: .deny(reason: "not here"), adding: ["toolu_1": "a word"])
+        )
+        
+        // When
+        let reply = await sut.answer(Self.payload("PreToolUse", tool: "Bash", input: ["command": "ls"]))
+        
+        // Then
+        #expect(try Self.json(reply.output) == ["hookSpecificOutput": [
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": "not here", "additionalContext": "a word"
+        ]])
+    }
+    
     @Test("a tool's failure tells the observer of a failed end with the error")
     func failureCarriesTheError() async throws {
         // Given

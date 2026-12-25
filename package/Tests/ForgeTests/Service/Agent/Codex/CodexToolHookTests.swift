@@ -125,6 +125,33 @@ struct CodexToolHookTests {
         #expect(await sut.failure == nil)
     }
     
+    @Test("what a call's end adds is the hook's context, and a denied call's goes with the denial")
+    func contextGoesWithTheAnswerThatEndsTheCall() async throws {
+        // Given
+        let thread = try CodexHookFixture()
+        defer { thread.remove() }
+        let observer = StubToolCallObserver(denying: ["c1": "not here"], adding: ["c1": "one", "c2": "two"])
+        let sut = CodexToolHook(toolCalls: observer, terminator: SubprocessTerminator())
+        
+        // When
+        let denied = await sut.answer(thread.start("c1"))
+        let started = await sut.answer(thread.start("c2"))
+        let ended = await sut.answer(thread.end("c2"))
+        
+        // Then
+        #expect(
+            denied == BackendHookReply(
+                output: #"{"hookSpecificOutput":{"additionalContext":"one","hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"not here"}}"#
+            )
+        )
+        #expect(started == BackendHookReply())
+        #expect(
+            ended == BackendHookReply(
+                output: #"{"hookSpecificOutput":{"additionalContext":"two","hookEventName":"PostToolUse"}}"#
+            )
+        )
+    }
+    
     @Test("an allow, which codex has no answer for, denies the tool, ends the call and fails the turn")
     func allowFailsTheTurn() async throws {
         // Given

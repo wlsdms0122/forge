@@ -77,7 +77,7 @@ struct CodexBackendHookTests {
         let turn = try #require(try codex.calls().first?.arguments)
         let questions = try codex.questions()
         let name = try Self.hookName(in: turn)
-        let handler = #"[{matcher="*",hooks=[{type="command",command="'/a folder/forge' hook \#(name)",timeout=86400,onFailure="block"}]}]"#
+        let handler = #"[{matcher="*",hooks=[{type="command",command="'/a folder/forge' hook \#(name)",timeout=86400,onFailure="block",additionalContextLimit=0}]}]"#
         let state = #"hooks.state={"/<session-flags>/config.toml:pre_tool_use:0:0"={trusted_hash="sha256:pre"},"/<session-flags>/config.toml:post_tool_use:0:0"={trusted_hash="sha256:post"}}"#
         
         #expect(turn.contains("hooks.PreToolUse=\(handler)"), "\(turn)")

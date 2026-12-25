@@ -384,7 +384,12 @@ struct AgentService: AgentServing {
             )
         } catch {
             if let onTurnEnd = lifecycle.onTurnEnd {
-                let turn = AgentTurn(prompt: prompt, isFailed: true, text: Self.message(of: error))
+                let turn = AgentTurn(
+                    prompt: prompt,
+                    isFailed: true,
+                    text: Self.message(of: error),
+                    unread: session.takeUnread()
+                )
                 
                 // The step fails as the turn did, whatever its handler does.
                 do {
@@ -402,13 +407,24 @@ struct AgentService: AgentServing {
                 prompt: prompt,
                 isFailed: false,
                 text: result.text,
-                tools: result.toolEvents.map { event in ToolCall(event) }
+                tools: result.toolEvents.map { event in ToolCall(event) },
+                unread: session.takeUnread()
             )
             
             try await handlingTurn(of: session) { try await onTurnEnd(turn) }
         }
         
         return result
+    }
+    
+    /// The loop an agent process of the session runs in. What goes unread in
+    /// it waits in the session for the next `turn_end`.
+    private static func loop(
+        over session: AgentSession,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) -> ToolEventLoop {
+        ToolEventLoop(lifecycle: lifecycle, slots: slots) { unread in session.unread += unread }
     }
     
     private func handlingTurn(
@@ -503,7 +519,7 @@ struct AgentService: AgentServing {
         slots: any StepSlotProviding,
         onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
     ) async throws -> AgentInvocationResult {
-        let loop = ToolEventLoop(lifecycle: lifecycle, slots: slots)
+        let loop = Self.loop(over: session, with: lifecycle, slots: slots)
         let result = try await loop.run(telling: onEvent) { toolCalls, onEvent in
             try await turn(prompt, attachments: attachments, in: session, toolCalls: toolCalls, onEvent: onEvent)
         }
@@ -585,7 +601,7 @@ struct AgentService: AgentServing {
         with lifecycle: AgentSessionLifecycle,
         slots: any StepSlotProviding
     ) async throws {
-        let result = try await ToolEventLoop(lifecycle: lifecycle, slots: slots).run { toolCalls in
+        let result = try await Self.loop(over: session, with: lifecycle, slots: slots).run { toolCalls in
             try await logged(in: session) {
                 guard let backend = session.compactingBackend else {
                     return try await summarize(session, toolCalls: toolCalls)

@@ -434,6 +434,31 @@ struct AgentLoopBackendTests {
         #expect(observer.ended.isEmpty)
     }
     
+    @Test("what the ends of a round's calls add is one message after the calls' answers, which says it is not the user's")
+    func additionsComeAfterTheAnswersOfTheRound() async throws {
+        // Given
+        let first = commandCall("echo one")
+        let second = ChatToolCall(id: "c2", name: "run_command", arguments: #"{"argv":["echo","two"]}"#)
+        let transport = StubChatTransport([
+            ChatCompletion(text: "", toolCalls: first.toolCalls + [second], finishReason: .toolCalls),
+            ChatCompletion(text: "done")
+        ])
+        let observer = StubToolCallObserver(denying: ["c1": "not here"], adding: ["c1": "a word", "c2": "another"])
+        let sut = Self.backend(transport)
+        
+        // When
+        _ = try await sut.invoke(AgentInvocation(id: "t", agent: agent("echo"), prompt: "go", toolCalls: observer))
+        
+        // Then
+        let messages = await transport.lastMessages
+        
+        #expect(messages.map(\.role) == [.user, .assistant, .tool, .tool, .user])
+        #expect(
+            messages.last?.content.plainText
+                == "The workflow that runs this turn added this. The user did not write it.\n\na word\n\nanother"
+        )
+    }
+    
     @Test("a call the observer allows runs though the session's permission leaves it out")
     func allowedCallRunsOutsideThePatterns() async throws {
         // Given

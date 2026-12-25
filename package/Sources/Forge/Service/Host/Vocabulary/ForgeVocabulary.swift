@@ -46,7 +46,7 @@ struct ForgeVocabulary: Sendable {
         "turn_start": handler(handed: .string),
         "turn_end": handler(handed: .named(turnType)),
         "tool_start": toolHandler(handed: .named(toolUseType), returns: .optional(.named(toolDecisionType))),
-        "tool_end": toolHandler(handed: .named(toolUseType), .named(toolOutcomeType), returns: .null)
+        "tool_end": toolHandler(handed: .named(toolUseType), .named(toolOutcomeType), returns: .optional(.string))
     ]
     
     // The modules the front end is handed: the library a workflow writes
@@ -101,7 +101,13 @@ struct ForgeVocabulary: Sendable {
                 compactionModeType: .enum(["auto": [:], "builtin": [:], "provider": [:]]),
                 eventsType: .struct(eventsFields),
                 turnType: .struct(
-                    ["prompt": .string, "failed": .bool, "text": .string, "tools": .array(.named(toolCallType))]
+                    [
+                        "prompt": .string,
+                        "failed": .bool,
+                        "text": .string,
+                        "tools": .array(.named(toolCallType)),
+                        "unread": .array(.string)
+                    ]
                 ),
                 toolCallType: .struct(["use": .named(toolUseType), "outcome": .named(toolOutcomeType)]),
                 toolUseType: .struct(

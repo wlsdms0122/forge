@@ -22,6 +22,7 @@ struct EffectActionTests {
         private(set) var sessions: [AgentSessionSettings] = []
         private(set) var dispatches: [(path: String, inputs: [String: Warp.Value])] = []
         private(set) var decisions: [ToolDecision?] = []
+        private(set) var additions: [String] = []
         
         // MARK: - Initializer
         // MARK: - Public
@@ -45,6 +46,10 @@ struct EffectActionTests {
         
         func recordDecision(_ decision: ToolDecision?) {
             decisions.append(decision)
+        }
+        
+        func recordAddition(_ text: String) {
+            additions.append(text)
         }
         
         // MARK: - Private
@@ -194,7 +199,11 @@ struct EffectActionTests {
             
             await recorder.recordDecision(decision)
             
-            try await Self.$isHandling.withValue(true) { try await lifecycle.onToolEnd?(use, outcome) }
+            let recorder = recorder
+            
+            try await Self.$isHandling.withValue(true) {
+                try await lifecycle.onToolEnd?(use, outcome) { context in await recorder.recordAddition(context.text) }
+            }
         }
     }
     
@@ -698,6 +707,7 @@ struct EffectActionTests {
                                 procedure: shell
                                 arguments:
                                   command: [ note, { ref: use.id }, { ref: use.name }, { ref: status }, { ref: outcome.output } ]
+                        result: null
               body: { closure: { returns: String, result: { agent: ls } } }
         """)
         let sut = try harness.executor()
@@ -708,6 +718,44 @@ struct EffectActionTests {
         // Then
         #expect(await harness.recorder.decisions == [.deny(reason: "no Bash here")])
         #expect(await harness.recorder.shellRuns == [["note", "call-1", "Bash", "denied", "no Bash here"]])
+    }
+    
+    @Test("the text a tool_end handler returns is for the agent, and null or an empty one says nothing", arguments: [
+        (#"{ format: "after ${name}", with: { name: { ref: use.name } } }"#, ["after Bash"]),
+        ("null", []),
+        (#""""#, [])
+    ])
+    func toolEndReturnIsForTheAgent(returned: String, expected: [String]) async throws {
+        // Given
+        let harness = Harness()
+        let spec = try harness.frontend.workflow(Self.ending("result: \(returned)"))
+        let sut = try harness.executor()
+        
+        // When
+        _ = try await sut.run(spec)
+        
+        // Then
+        #expect(await harness.recorder.additions == expected)
+    }
+    
+    @Test("a tool_end handler that writes no value is refused as the workflow is built")
+    func toolEndWithoutAValueIsRefused() async throws {
+        // Given
+        let harness = Harness()
+        let sut = try harness.executor()
+        
+        // When
+        let refusal = await #expect(throws: (any Error).self) {
+            _ = try await sut.run(
+                try harness.frontend.workflow(
+                    Self.ending("body: [ { let: a, value: { call: { procedure: shell, arguments: { command: [ note ] } } } } ]")
+                )
+            )
+        }
+        
+        // Then
+        #expect(String(describing: refusal).contains("returns nothing"), "\(String(describing: refusal))")
+        #expect(await harness.recorder.shellRuns.isEmpty)
     }
     
     @Test(
@@ -1375,4 +1423,24 @@ struct EffectActionTests {
     
     // MARK: - Public
     // MARK: - Private
+    /// A turn whose `tool_end` handler is a closure of this body.
+    private static func ending(_ handler: String) -> String {
+        """
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_end:
+                      closure:
+                        parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                        \(handler)
+              body: { closure: { returns: String, result: { agent: ls } } }
+        """
+    }
 }
