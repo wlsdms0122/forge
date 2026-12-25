@@ -58,7 +58,7 @@ struct CreatePolicyGateTests {
                     id: "q2", method: "schedule.create",
                     params: ["token": .string(token), "spec": .object(inlineSpec), "after": "1h"]), claims: try #require(authority.verify(token)))
 
-        // Then
+            // Then
             Issue.record("Registration by a principal absent from the policy should be rejected")
         } catch {
             #expect(String(describing: error).contains("not allowed"), "Rejection reason should be a policy denial: \(error)")
@@ -86,7 +86,7 @@ struct CreatePolicyGateTests {
                     id: "q3", method: "schedule.create",
                     params: ["token": .string(token), "spec": .object(inlineSpec), "every": "1h"]), claims: try #require(authority.verify(token)))
 
-        // Then
+            // Then
             Issue.record("Registration by a principal absent from the policy should be rejected")
         } catch {
             #expect(String(describing: error).contains("not allowed"), "Rejection reason should be a policy denial: \(error)")

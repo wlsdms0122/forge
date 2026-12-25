@@ -85,7 +85,7 @@ struct ServiceScopedGateTests {
             if await !bus.listing().isEmpty { break }
             if let error = await box.error {
                 
-        // Then
+                // Then
                 #expect(String(describing: error).contains("service:jira"), "should be a service-scope denial: \(error)")
                 rejected = true
                 break
@@ -140,7 +140,7 @@ struct ServiceScopedGateTests {
                 id: "a", method: "service.ack",
                 params: ["token": .string(jira), "service": "slack", "message_id": "m1", "result": [:]]), claims: try #require(authority.verify(jira)))
             
-        // Then
+            // Then
             Issue.record("slack ack with a service:jira token must be rejected")
         } catch {
             #expect(String(describing: error).contains("service:jira"), "should be a service-scope denial: \(error)")
@@ -161,7 +161,7 @@ struct ServiceScopedGateTests {
             _ = try await method.handle(RPCRequest(
                 id: "s", method: "service.shutdown", params: ["token": .string(jira), "name": "slack"]), claims: try #require(authority.verify(jira)))
             
-        // Then
+            // Then
             Issue.record("slack shutdown with a service:jira token must be rejected")
         } catch {
             #expect(String(describing: error).contains("service:jira"), "should be a service-scope denial: \(error)")
@@ -219,7 +219,7 @@ struct ServiceScopedGateTests {
                 id: "r-async", method: "workflow.dispatch",
                 params: ["token": .string(token), "spec": .object(spec), "async": true]), claims: try #require(authority.verify(token)))
             
-        // Then
+            // Then
             Issue.record("async gate should deny")
         } catch let denial as PolicyDenied { messages.append(denial.message) }
         do {

@@ -23,10 +23,10 @@ struct AgentLoopTruncationTests {
         let backend = AgentLoopBackend(transport: transport)
         do {
             
-        // When
+            // When
             let response = try await backend.invoke(try invocation())
             
-        // Then
+            // Then
             Issue.record("a truncated turn was promoted to the final answer: '\(response.text)'")
         } catch is IncompleteCompletion {
         } catch {
@@ -43,10 +43,10 @@ struct AgentLoopTruncationTests {
         let backend = AgentLoopBackend(transport: transport)
         do {
             
-        // When
+            // When
             _ = try await backend.invoke(try invocation())
             
-        // Then
+            // Then
             Issue.record("a turn cut off by content_filter succeeded")
         } catch is IncompleteCompletion {
         } catch {
@@ -68,10 +68,10 @@ struct AgentLoopTruncationTests {
         let backend = AgentLoopBackend(transport: transport)
         do {
             
-        // When
+            // When
             _ = try await backend.invoke(try invocation())
             
-        // Then
+            // Then
             Issue.record("a truncated tool_calls turn was executed")
         } catch is IncompleteCompletion {
             let calls = await transport.callCount

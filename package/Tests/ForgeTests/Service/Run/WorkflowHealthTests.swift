@@ -28,7 +28,7 @@ struct WorkflowHealthTests {
             try await pool.register(runID: "r3", workflowName: "loop", rootID: "root-A",
                 origin: .manual, principal: "t")
             
-        // Then
+            // Then
             Issue.record("Should be refused when the cap is reached")
         } catch {
             let message = "\(error)"
@@ -115,7 +115,7 @@ struct WorkflowHealthTests {
                 workflow, inputs: [:], principal: "cli:t",
                 origin: .rpc, mode: .awaited)
             
-        // Then
+            // Then
             Issue.record("Dispatch beyond the run cap should be refused")
         } catch {
             #expect("\(error)".contains("active run cap"), "\(error)")
@@ -222,7 +222,7 @@ struct WorkflowHealthTests {
             try await pool.register(runID: "r2", workflowName: "wf", rootID: "r2",
                 origin: .manual, principal: "t")
             
-        // Then
+            // Then
             Issue.record("Should be refused when the cap is reached")
         } catch {
             #expect(error is RunCapExceeded, "\(error)")

@@ -116,7 +116,7 @@ struct WorkflowDispatchTests {
         do {
             _ = try await method.handle(request(["token": .string(token), "spec": .object(anonSpec)]), claims: try #require(authority.verify(token)))
             
-        // Then
+            // Then
             Issue.record("Should be rejected without an <inline> policy")
         } catch let error as PolicyDenied {
             #expect(error.message.contains(Workflow.inlineSigil), "The denial reason should include the sigil: \(error.message)")
@@ -149,7 +149,7 @@ struct WorkflowDispatchTests {
         do {
             _ = try await method.handle(request(["token": .string(token), "spec": .object(badSpec)]), claims: try #require(authority.verify(token)))
             
-        // Then
+            // Then
             Issue.record("A malformed spec should be rejected")
         } catch let error as ProtocolError {
             #expect(error.message.contains("body[0]"), "JSON path notation: \(error.message)")
@@ -195,7 +195,7 @@ struct WorkflowDispatchTests {
         do {
             _ = try await method.handle(request(["token": .string(token), "spec": .object(badSpec)]), claims: try #require(authority.verify(token)))
             
-        // Then
+            // Then
             Issue.record("A spec containing an undeclared ref should be rejected at dispatch")
         } catch let error as ProtocolError {
             #expect(error.message.contains("malformed 'spec'"), "Validation failure message: \(error.message)")
@@ -275,7 +275,7 @@ struct WorkflowDispatchTests {
         do {
             _ = try await method.handle(request(["token": .string(token)]), claims: try #require(authority.verify(token)))
             
-        // Then
+            // Then
             Issue.record("Should be rejected when neither path nor spec is present")
         } catch is ProtocolError {
         }
@@ -352,7 +352,7 @@ struct WorkflowDispatchTests {
             _ = try await method.handle(RPCRequest(id: "r1", method: "workflow.dispatch",
                     params: ["token": .string(stale), "path": "echo2.yaml"]), claims: try #require(authority.verify(stale)))
             
-        // Then
+            // Then
             Issue.record("A stale run token should be rejected")
         } catch {
             #expect("\(error)".contains("finished run"), "\(error)")

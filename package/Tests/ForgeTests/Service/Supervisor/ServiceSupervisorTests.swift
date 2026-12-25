@@ -90,10 +90,10 @@ final class ServiceSupervisorTests {
         let supervisor = makeSupervisor([])
         do {
 
-        // When
+            // When
             _ = try await supervisor.run("ghost")
 
-        // Then
+            // Then
             Issue.record("expected ProtocolError")
         } catch is ProtocolError {
         }

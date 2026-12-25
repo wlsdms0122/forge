@@ -59,7 +59,7 @@ struct InstanceTests {
         // Given
         for bad in ["..", ".", "a/b", "x..y/../z"] {
 
-        // Then
+            // Then
             #expect(throws: (any Error).self, "instance '\(bad)' must be rejected") { try Instance.home(instance: bad, env: [:]) }
         }
     }
