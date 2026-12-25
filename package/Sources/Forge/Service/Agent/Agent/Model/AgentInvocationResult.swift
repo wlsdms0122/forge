@@ -47,17 +47,22 @@ struct AgentInvocationResult: Sendable, Equatable {
     }
 
     // MARK: - Public
-    // The result with the calls of these names marked as denied.
-    func denying(_ calls: Set<String>) -> AgentInvocationResult {
-        guard !calls.isEmpty else { return self }
+    // The result with the calls of these names marked as denied, and what the
+    // agent was handed at the end of each, by the call's name.
+    func denying(_ calls: Set<String>, adding contexts: [String: String]) -> AgentInvocationResult {
+        guard !calls.isEmpty || !contexts.isEmpty else { return self }
 
         return AgentInvocationResult(
             text: text,
             usage: usage,
             toolEvents: toolEvents.map { event in
+                guard let id = event.id else { return event }
+
                 var event = event
 
-                if let id = event.id, calls.contains(id) { event.isDenied = true }
+                if calls.contains(id) { event.isDenied = true }
+
+                event.addedContext = contexts[id]
 
                 return event
             },

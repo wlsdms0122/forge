@@ -350,6 +350,9 @@ struct AgentLoopBackendTests {
             
             case let .toolEnded(use, outcome):
                 "end \(use.id) \(outcome.status)"
+            
+            case let .contextAdded(use, text):
+                "added \(use.id) \(text)"
             }
         }
         

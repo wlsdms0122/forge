@@ -43,15 +43,19 @@ struct ToolCallTests {
         #expect(sut.outcome == ToolOutcome(status: .denied, output: "refused"))
     }
     
-    @Test("an output past 300 characters is cut there")
-    func longOutputIsCut() {
+    @Test("an output and an added context past 300 characters are cut there")
+    func longTextsAreCut() {
         // Given
+        var event = ToolEvent(id: "c1", name: "tool", result: String(repeating: "a", count: 301))
+        
+        event.addedContext = String(repeating: "b", count: 301)
         
         // When
-        let sut = ToolCall(ToolEvent(id: "c1", name: "tool", result: String(repeating: "a", count: 301)))
+        let sut = ToolCall(event)
         
         // Then
         #expect(sut.outcome.output == String(repeating: "a", count: 300))
+        #expect(sut.addedContext == String(repeating: "b", count: 300))
     }
     
     @Test("an input that is not JSON is kept as its text")

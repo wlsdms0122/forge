@@ -217,6 +217,7 @@ enum Library {
           (case shared))
         
         (struct Forge.ToolCall
+          (field added_context (optional String))
           (field outcome Forge.ToolOutcome)
           (field use Forge.ToolUse))
         

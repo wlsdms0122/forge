@@ -90,6 +90,16 @@ struct EventBridge: Sendable {
                 tool: ["id": .string(use.id), "name": .string(use.name)],
                 status: outcome.status.rawValue
             ))
+        
+        case let .contextAdded(use, text):
+            await publish(WorkflowEvent(
+                kind: .agentContextAdded,
+                runID: runID,
+                workflowName: workflowName,
+                stepID: step,
+                text: text,
+                tool: ["id": .string(use.id), "name": .string(use.name)]
+            ))
         }
     }
     

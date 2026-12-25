@@ -57,6 +57,16 @@ actor ToolCallLedger: ToolCallObserving {
     private static let additionLimit = 10_000
     private static let additionSeparator = "\n\n"
     
+    // What the agent was handed of what was returned at each call, by the backend's name for it.
+    var handedOver: [String: String] {
+        Dictionary(
+            additions
+                .filter(\.isHandedOver)
+                .map { addition in (addition.use.id, addition.context.text) },
+            uniquingKeysWith: { first, second in first + Self.additionSeparator + second }
+        )
+    }
+    
     // The events in the order the backend told of them, over once the ledger is closed.
     nonisolated let requests: AsyncStream<Request>
     
@@ -64,9 +74,9 @@ actor ToolCallLedger: ToolCallObserving {
     private(set) var failure: (any Error)?
     
     private let slots: any StepSlotProviding
-    // The process runs a turn. What the agent of a compaction reads is no part
-    // of the conversation it leaves.
-    private let isTurn: Bool
+    // Takes the events of the turn the process runs; nil where it runs none.
+    // What the agent of a compaction reads is no part of the conversation it leaves.
+    private let tell: (@Sendable (AgentTurnEvent) -> Void)?
     private let input: AsyncStream<Request>.Continuation
     private var open: [(use: ToolUse, phase: Phase)] = []
     private var replies: [Int: CheckedContinuation<ToolDecision?, any Error>] = [:]
@@ -88,11 +98,11 @@ actor ToolCallLedger: ToolCallObserving {
     
     // MARK: - Initializer
     /// The process already holds a slot of `slots`.
-    init(slots: any StepSlotProviding, isTurn: Bool) {
+    init(slots: any StepSlotProviding, telling tell: (@Sendable (AgentTurnEvent) -> Void)?) {
         let (requests, input) = AsyncStream<Request>.makeStream()
         
         self.slots = slots
-        self.isTurn = isTurn
+        self.tell = tell
         self.requests = requests
         self.input = input
     }
@@ -135,7 +145,7 @@ actor ToolCallLedger: ToolCallObserving {
     /// what was returned at the call alone. One to the turn's own agent carries
     /// what still waits from its earlier calls too, as much as fits.
     func takeContext(endedBy use: ToolUse) -> String? {
-        guard isTurn else { return nil }
+        guard let tell else { return nil }
         
         var taken: [String] = []
         var room = Self.additionLimit
@@ -151,6 +161,7 @@ actor ToolCallLedger: ToolCallObserving {
             additions[index].isHandedOver = true
             room -= length + Self.additionSeparator.utf16.count
             taken.append(addition.context.text)
+            tell(.contextAdded(addition.use, addition.context.text))
         }
         
         return taken.isEmpty ? nil : taken.joined(separator: Self.additionSeparator)

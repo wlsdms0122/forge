@@ -617,6 +617,47 @@ struct ToolEventLoopTests {
         #expect(unread.elements == ["for the first"])
     }
     
+    @Test("a text is told as it is handed over and stands in the turn's record at the call it was returned at, an unread one in neither")
+    func handedTextIsToldAndRecorded() async throws {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, add in
+                for text in ["first of \(use.id)", "second of \(use.id)"] {
+                    await add(AddedContext(invoke: UUID(), text: text))
+                }
+            }),
+            slots: FreeStepSlot()
+        )
+        
+        // When
+        let result = try await sut.run(
+            telling: { event in events.append(event) },
+            { toolCalls, onEvent in
+                for id in ["a", "b", "c"] { _ = try await toolCalls?.toolWillStart(Self.use(id)) }
+                
+                try await toolCalls?.toolDidEnd(id: "a", outcome: ToolOutcome(output: ""))
+                try await toolCalls?.toolDidEnd(Self.use("b"), outcome: ToolOutcome(output: ""))
+                _ = await toolCalls?.takeContext(endedBy: Self.use("b"))
+                onEvent(.message("done"))
+                
+                return AgentInvocationResult(
+                    text: "done",
+                    toolEvents: ["a", "b", "c"].map { id in ToolEvent(id: id, name: "Bash") },
+                    durationMs: 0
+                )
+            }
+        )
+        
+        // Then
+        #expect(events.elements == [
+            .contextAdded(Self.use("a"), "first of a"), .contextAdded(Self.use("a"), "second of a"),
+            .contextAdded(Self.use("b"), "first of b"), .contextAdded(Self.use("b"), "second of b"),
+            .message("done")
+        ])
+        #expect(result.toolEvents.map(\.addedContext) == ["first of a\n\nsecond of a", "first of b\n\nsecond of b", nil])
+    }
+    
     @Test("a text returned as the process is over is unread")
     func textReturnedAsTheProcessIsOverIsUnread() async throws {
         // Given

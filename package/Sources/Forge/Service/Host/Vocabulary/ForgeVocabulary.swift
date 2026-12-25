@@ -109,7 +109,13 @@ struct ForgeVocabulary: Sendable {
                         "unread": .array(.string)
                     ]
                 ),
-                toolCallType: .struct(["use": .named(toolUseType), "outcome": .named(toolOutcomeType)]),
+                toolCallType: .struct(
+                    [
+                        "use": .named(toolUseType),
+                        "outcome": .named(toolOutcomeType),
+                        "added_context": .optional(.string)
+                    ]
+                ),
                 toolUseType: .struct(
                     [
                         "id": .string,

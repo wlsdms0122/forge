@@ -92,7 +92,7 @@ struct WorkflowLoggerTests {
         #expect(record.payload["inputs"] == nil)
     }
     
-    @Test("a turn's message is logged by its preview and length, and its tool calls are not logged again")
+    @Test("a turn's message and a text it was handed are logged by preview and length, and its tool calls are not logged again")
     func messageIsLoggedCutAndToolCallsAreNot() async throws {
         // Given
         let text = String(repeating: "x", count: 2500)
@@ -122,6 +122,14 @@ struct WorkflowLoggerTests {
                 tool: tool,
                 status: "succeeded"
             ),
+            WorkflowEvent(
+                kind: .agentContextAdded,
+                runID: "wf-turn",
+                workflowName: "router",
+                stepID: "reply",
+                text: text,
+                tool: tool
+            ),
             WorkflowEvent(kind: .workflowCompleted, runID: "wf-turn", workflowName: "router")
         ]
         let sut = WorkflowLogger(bus: bus)
@@ -132,20 +140,24 @@ struct WorkflowLoggerTests {
             
             for event in events { await bus.publish(event) }
             
-            let records = try await capture.records(runID: "wf-turn", awaiting: 2)
+            let records = try await capture.records(runID: "wf-turn", awaiting: 3)
             await sut.stop()
             
             return records
         }
         
         // Then
-        #expect(records.map(\.kind) == ["agent.message", "workflow.completed"])
-        let record = try #require(records.first)
-        #expect(record.category == "agent")
-        #expect(record.payload["step"] == .string("reply"))
-        #expect(record.payload["text_preview"] == .string(String(text.prefix(2000))))
-        #expect(record.payload["text_len"] == .int(2500))
-        #expect(record.payload["text"] == nil)
+        #expect(records.map(\.kind) == ["agent.message", "agent.context_added", "workflow.completed"])
+        
+        for record in records.prefix(2) {
+            #expect(record.category == "agent")
+            #expect(record.payload["step"] == .string("reply"))
+            #expect(record.payload["text_preview"] == .string(String(text.prefix(2000))))
+            #expect(record.payload["text_len"] == .int(2500))
+            #expect(record.payload["text"] == nil)
+        }
+        
+        #expect(records.dropFirst().first?.payload["tool"] == .object(tool))
     }
     
     @Test("Events published after stop() no longer flow into the log")

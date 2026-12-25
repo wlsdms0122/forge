@@ -37,12 +37,12 @@ struct ToolEventLoop: Sendable {
     func run(
         _ process: @escaping @Sendable ((any ToolCallObserving)?) async throws -> AgentInvocationResult
     ) async throws -> AgentInvocationResult {
-        try await hold(isTurn: false) { ledger in try await process(ledger) }
+        try await hold(telling: nil) { ledger in try await process(ledger) }
     }
     
     /// The process of a turn. `onEvent` is handed what the process tells of the
-    /// turn, one event at a time in the order told, and all of it before this
-    /// returns or throws.
+    /// turn and what its agent is handed, one event at a time in the order
+    /// told, and all of it before this returns or throws.
     func run(
         telling onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void,
         _ process: @escaping @Sendable (
@@ -50,8 +50,9 @@ struct ToolEventLoop: Sendable {
             @escaping AgentInvocation.EventHandler
         ) async throws -> AgentInvocationResult
     ) async throws -> AgentInvocationResult {
-        try await hold(isTurn: true) { ledger in
-            let (events, input) = AsyncStream<AgentTurnEvent>.makeStream()
+        let (events, input) = AsyncStream<AgentTurnEvent>.makeStream()
+        
+        return try await hold(telling: { event in input.yield(event) }) { ledger in
             // Apart from the turn's own task, whose cancellation would drop
             // what the turn told before it. The backend tells of a denied call
             // as one that failed.
@@ -75,7 +76,7 @@ struct ToolEventLoop: Sendable {
     
     // MARK: - Private
     private func hold(
-        isTurn: Bool,
+        telling tell: (@Sendable (AgentTurnEvent) -> Void)?,
         _ process: @escaping @Sendable (ToolCallLedger?) async throws -> AgentInvocationResult
     ) async throws -> AgentInvocationResult {
         guard lifecycle.hasToolHandler else {
@@ -84,7 +85,7 @@ struct ToolEventLoop: Sendable {
         
         try await slots.acquireStepSlot()
         
-        let ledger = ToolCallLedger(slots: slots, isTurn: isTurn)
+        let ledger = ToolCallLedger(slots: slots, telling: tell)
         let result: Result<AgentInvocationResult, any Error>
         var isFailed = false
         
@@ -165,7 +166,7 @@ struct ToolEventLoop: Sendable {
         if let failure { throw failure }
         
         // The backend's record shows a denied call as one that failed.
-        let value = try result.get().denying(await ledger.denied)
+        let value = try result.get().denying(await ledger.denied, adding: await ledger.handedOver)
         
         if let late { throw late }
         

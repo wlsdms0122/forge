@@ -14,7 +14,8 @@ extension ToolCall {
         get throws {
             let fields: [(name: Name, value: Value)] = [
                 (name: "use", value: try use.value),
-                (name: "outcome", value: try outcome.value)
+                (name: "outcome", value: try outcome.value),
+                (name: "added_context", value: addedContext.map { context in .string(context) } ?? .null)
             ]
 
             return try Value.holding(fields, named: ForgeVocabulary.toolCallType)
