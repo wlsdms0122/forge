@@ -83,9 +83,11 @@ The socket is not a config key; it lives at `<instanceHome>/forged.sock` (see *S
 
 ### Reloading the config
 
-`forge reload` re-reads the daemon's `config.toml` and puts in force what an `invoke` and the service supervisor take from it: `[provider.*]`, `[permission.*]`, `[service.*]`, and of `[session]` `context_limit`, `cold_compact_floor` and `compaction_prompt`. A file `serve` would refuse is refused with the same `ConfigError`, and everything stays as it was. The rest, `[directory]`, `[log]`, `[pool]`, `[interceptors]` and `[session] retention_days`, is read as the daemon starts, and the answer names each of those the file has changed as waiting for a restart.
+`forge reload` re-reads the daemon's `config.toml` and puts in force what an `invoke`, the workflow pool and the service supervisor take from it: `[provider.*]`, `[permission.*]`, `[pool]`, `[service.*]`, and of `[session]` `context_limit`, `cold_compact_floor` and `compaction_prompt`. A file `serve` would refuse is refused with the same `ConfigError`, and everything stays as it was. The rest, `[directory]`, `[log]`, `[interceptors]` and `[session] retention_days`, is read as the daemon starts, and the answer names each of those the file has changed as waiting for a restart.
 
-An `invoke` takes the configuration as it opens its session, a named one once its wait for the name is over, and keeps it to its end: its backend, what its permission means, and the sizes and the prompt it is compacted with. A reload changes nothing for an `invoke` that has opened its session, and stops no run and no service that the file still declares.
+An `invoke` takes the configuration as it opens its session, a named one once its wait for the name is over, and keeps it to its end: its backend, what its permission means, and the sizes and the prompt it is compacted with. A reload changes none of these for an `invoke` that has opened its session, and stops no run and no service that the file still declares.
+
+A `maximum_concurrent_steps` that goes up starts the steps that wait for a slot, in the order they came, as many as there is room for. One that goes down stops no step: those that run keep their slots, and a step that comes waits until fewer slots are held than the cap. `maximum_active_runs` holds the runs registered from then on, and a run registered before it stays.
 
 A service the file no longer declares is stopped, and one it adds is started where `auto_spawn` is on. One whose settings changed runs on as it is and takes them as it next starts. A table that is skipped declares nothing.
 
@@ -615,7 +617,7 @@ On `codex` the calls are told by its hooks where the `invoke` brings a tool hand
  "maximum_concurrent_steps":N,"free_slots":N,"queued_waiters":N}
 ```
 
-`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. Times are epoch seconds. `started_at` is omitted while queued.
+`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. `maximum_concurrent_steps` is the cap in force, and `free_slots` is 0 while the steps that run hold as many slots or more, as after a reload that lowered it. Times are epoch seconds. `started_at` is omitted while queued.
 
 ### `workflow.health`
 
@@ -632,7 +634,7 @@ One-shot pool health snapshot with advisory flags.
  "flags":[{"kind":"...","class":"saturation|anomaly", ...}]}
 ```
 
-`flags` are threshold-derived advisories: `long_wait` (a waiter queued ≥60s), `long_run` (a run alive ≥30min), `big_tree` (≥16 runs under one root), `high_rate` (≥30 dispatches in 60s), `runs_refused` (any refusal in 60s). Each flag carries the fields of the row that tripped it. `oldest` and `trees` list the first five, and the flags cover every run and tree.
+`max` and `cap` are the `[pool]` caps in force, and `free` is 0 while the steps that run hold `max` slots or more. `flags` are threshold-derived advisories: `long_wait` (a waiter queued ≥60s), `long_run` (a run alive ≥30min), `big_tree` (≥16 runs under one root), `high_rate` (≥30 dispatches in 60s), `runs_refused` (any refusal in 60s). Each flag carries the fields of the row that tripped it. `oldest` and `trees` list the first five, and the flags cover every run and tree.
 
 ### `workflow.cancel`
 
@@ -814,7 +816,7 @@ Re-read the daemon's `config.toml` and put in force what a running daemon can ta
 
 ```json
 {"applied":["permission.review.claude-cli","service.slack"],
- "restart":["pool.maximum_active_runs"],
+ "restart":["session.retention_days"],
  "skipped":[{"table":"provider.local","reason":"openai-compat requires 'endpoint', the base URL"}],
  "services":{"added":["slack"],"removed":[],"changed":[]}}
 ```
