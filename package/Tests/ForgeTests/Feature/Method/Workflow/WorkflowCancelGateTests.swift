@@ -23,7 +23,7 @@ struct WorkflowCancelGateTests {
                     id: "x", method: "workflow.cancel",
                     params: ["token": .string(attacker), "run_id": "r1"]), claims: try #require(authority.verify(attacker)))
 
-        // Then
+            // Then
             Issue.record("Run-control by an out-of-scope principal should be rejected")
         } catch {
             #expect(String(describing: error).contains("not allowed"), "Should be a policy denial: \(error)")

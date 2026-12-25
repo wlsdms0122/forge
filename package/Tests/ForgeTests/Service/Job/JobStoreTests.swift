@@ -28,10 +28,10 @@ struct JobStoreTests {
         let store = JobStore(directory: directory)
         do {
 
-        // When
+            // When
             try await store.create(makeJob("wounded"))
 
-        // Then
+            // Then
             Issue.record("create with the same id as a broken ticket file must throw")
         } catch {  }
         #expect(try String(contentsOf: file, encoding: .utf8) == brokenJSON, "the broken ticket file must not be clobbered by create")

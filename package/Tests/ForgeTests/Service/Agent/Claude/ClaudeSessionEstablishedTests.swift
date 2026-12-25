@@ -29,10 +29,10 @@ struct ClaudeSessionEstablishedTests {
         let session = ClaudeSession(sessionID: "UUID-EST-1")
         do {
             
-        // When
+            // When
             _ = try await backend.invoke(AgentInvocation(id: "t0", agent: agent, prompt: "go", session: session))
             
-        // Then
+            // Then
             Issue.record("turn 0 should have thrown on nonzero exit")
         } catch is BackendNonzeroExit {
         }

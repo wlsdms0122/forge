@@ -47,13 +47,19 @@ actor CodexToolHook {
     
     private let toolCalls: any ToolCallObserving
     private let terminator: SubprocessTerminator
+    private let onEvent: AgentInvocation.EventHandler?
     private var calls: [Call] = []
     private var rollouts: [String: CodexRolloutReader] = [:]
     
     // MARK: - Initializer
-    init(toolCalls: any ToolCallObserving, terminator: SubprocessTerminator) {
+    init(
+        toolCalls: any ToolCallObserving,
+        terminator: SubprocessTerminator,
+        onEvent: AgentInvocation.EventHandler? = nil
+    ) {
         self.toolCalls = toolCalls
         self.terminator = terminator
+        self.onEvent = onEvent
     }
     
     // MARK: - Public
@@ -97,6 +103,7 @@ actor CodexToolHook {
                 ?? ToolOutcome(status: .failed, output: record?.answer ?? "codex has no record of the call's end")
             
             calls[index].outcome = outcome
+            onEvent?(.toolEnded(calls[index].use, outcome))
             
             do {
                 try await toolCalls.toolDidEnd(id: calls[index].use.id, outcome: outcome)
@@ -134,6 +141,7 @@ actor CodexToolHook {
         let index = calls.count
         
         calls.append(Call(use: use, rollout: rollout))
+        onEvent?(.toolStarted(use))
         
         do {
             switch try await toolCalls.toolWillStart(use) {
@@ -194,6 +202,7 @@ actor CodexToolHook {
     private func close(_ index: Int, _ outcome: ToolOutcome) {
         calls[index].outcome = outcome
         calls[index].completedAt = Date()
+        onEvent?(.toolEnded(calls[index].use, outcome))
     }
     
     /// The first failure is the turn's, and ends the process.

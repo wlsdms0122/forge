@@ -139,7 +139,8 @@ struct EffectActionTests {
         func send(
             prompt: String,
             attachments: [Forge.Attachment],
-            slots: any StepSlotProviding
+            slots: any StepSlotProviding,
+            onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
         ) async throws -> String {
             guard Self.sessionOpen else {
                 throw RunRefused("agent step has no active session: run it inside invoke")

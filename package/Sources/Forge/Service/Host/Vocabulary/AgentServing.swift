@@ -24,11 +24,13 @@ protocol AgentServing: Sendable {
     /// One turn of the current session. An attachment its backend does not take
     /// refuses it before anything of the turn runs. Each agent process the turn
     /// runs holds a step slot of `slots`; a handler the turn calls for runs
-    /// holding none, since its own steps take theirs.
+    /// holding none, since its own steps take theirs. `onEvent` is handed what
+    /// happens in the turn as it happens, and none of it after this returns.
     func send(
         prompt: String,
         attachments: [Attachment],
-        slots: any StepSlotProviding
+        slots: any StepSlotProviding,
+        onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
     ) async throws -> String
     
     /// Compacts the current session's conversation, holding a step slot of

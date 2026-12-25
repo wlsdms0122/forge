@@ -162,7 +162,7 @@ struct CodexBackend: Backend {
         }
         
         let terminator = SubprocessTerminator()
-        let hook = CodexToolHook(toolCalls: toolCalls, terminator: terminator)
+        let hook = CodexToolHook(toolCalls: toolCalls, terminator: terminator, onEvent: invocation.onEvent)
         let name = hooks.register { payload in await hook.answer(payload) }
         
         defer { hooks.remove(name) }
@@ -201,7 +201,7 @@ struct CodexBackend: Backend {
         let arguments = Self.arguments(agentArguments: agentArguments, images: images, resume: resumed)
         let modelLabel = invocation.agent.model?.displayName
         let eventLogContext = AgentEventLogContext.current
-        let reader = CodexEventStream.Reader()
+        let reader = CodexEventStream.Reader(tellsHookedCalls: hook == nil, onEvent: invocation.onEvent)
         let started = ContinuousClock.now
         let result: SubprocessResult
         

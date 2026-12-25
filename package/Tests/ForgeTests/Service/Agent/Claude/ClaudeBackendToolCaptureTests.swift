@@ -55,6 +55,30 @@ struct ClaudeBackendToolCaptureTests {
         #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "hi")])
     }
     
+    @Test("a turn is told the same whether or not its calls are observed", arguments: [true, false])
+    func turnIsToldObservedOrNot(isObserved: Bool) async throws {
+        // Given
+        let executable = try makeFakeClaude()
+        defer { try? FileManager.default.removeItem(at: executable.deletingLastPathComponent()) }
+        let events = OrderedCollector<AgentTurnEvent>()
+        let use = ToolUse(id: "tu1", name: "bash", input: ["command": "echo hi"])
+        let sut = ClaudeBackend(executable: executable.path, hooks: BackendHookRelay())
+        
+        // When
+        _ = try await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: try Agent(model: "claude:sonnet"),
+                prompt: "go",
+                toolCalls: isObserved ? StubToolCallObserver() : nil,
+                onEvent: { event in events.append(event) }
+            )
+        )
+        
+        // Then
+        #expect(events.elements == [.toolStarted(use), .toolEnded(use, ToolOutcome(output: "hi")), .message("done")])
+    }
+    
     @Test("a refusal longer than a turn's record shows reaches the observer whole")
     func longRefusalReachesTheObserverWhole() async throws {
         // Given

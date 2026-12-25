@@ -44,13 +44,16 @@ actor WorkflowLogger {
     
     // MARK: - Private
     private func write(_ event: WorkflowEvent) async {
+        // The log has a turn's tool calls as `agent.tool`.
+        guard event.kind != .agentToolStarted, event.kind != .agentToolEnded else { return }
+        
         var payload = event.fields.mapValues(\.jsonObject)
         
         for envelopeOwned in ["event", "ts", "root_id", "node_id", "parent_node_id", "parameters"] {
             payload.removeValue(forKey: envelopeOwned)
         }
         
-        for fullValue in ["output", "inputs"] {
+        for fullValue in ["output", "inputs", "text"] {
             payload.removeValue(forKey: fullValue)
         }
         
@@ -59,6 +62,9 @@ actor WorkflowLogger {
         switch event.kind.rawValue {
         case let kind where kind.hasPrefix("step."):
             category = "workflow.step"
+        
+        case let kind where kind.hasPrefix("agent."):
+            category = "agent"
         
         default:
             category = "workflow"

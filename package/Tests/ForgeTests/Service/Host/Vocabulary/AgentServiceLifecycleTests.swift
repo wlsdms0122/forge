@@ -677,7 +677,6 @@ struct AgentServiceLifecycleTests {
         )
     }
     
-    /// A lifecycle whose session start and context start are one turn each.
     private static func greetAndBoot(_ agent: AgentService) -> AgentSessionLifecycle {
         AgentSessionLifecycle(
             onSessionStart: { _ = try await agent.send(prompt: "greet") },
@@ -685,7 +684,6 @@ struct AgentServiceLifecycleTests {
         )
     }
     
-    /// A lifecycle whose context start is one turn.
     private static func boot(_ agent: AgentService) -> AgentSessionLifecycle {
         AgentSessionLifecycle(onContextStart: { _ = try await agent.send(prompt: "boot") })
     }

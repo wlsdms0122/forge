@@ -34,7 +34,7 @@ struct ScheduleControlGateTests {
             _ = try await del.handle(RPCRequest(id: "d", method: "schedule.delete",
                     params: ["token": .string(attacker), "id": .string(id)]), claims: try #require(authority.verify(attacker)))
 
-        // Then
+            // Then
             Issue.record("Delete by an out-of-scope principal should be rejected")
         } catch {
             #expect(String(describing: error).contains("not allowed"), "Should be a policy denial: \(error)")
@@ -75,7 +75,7 @@ struct ScheduleControlGateTests {
             _ = try await toggle.handle(RPCRequest(id: "t", method: "schedule.set_enabled",
                     params: ["token": .string(attacker), "id": .string(id), "enabled": false]), claims: try #require(authority.verify(attacker)))
 
-        // Then
+            // Then
             Issue.record("Toggle by an out-of-scope principal should be rejected")
         } catch {
             #expect(String(describing: error).contains("not allowed"), "Should be a policy denial: \(error)")

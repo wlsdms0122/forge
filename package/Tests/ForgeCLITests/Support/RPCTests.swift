@@ -23,7 +23,7 @@ struct RPCTests {
         frame.append(contentsOf: Data(#""}}"#.utf8))
         guard case .err(let type, let message) = RPC.parseFrame(frame) else {
 
-        // Then
+            // Then
             Issue.record("a corrupted frame must not be laundered into .ok")
             
             return

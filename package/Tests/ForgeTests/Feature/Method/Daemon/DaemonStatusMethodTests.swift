@@ -56,6 +56,7 @@ struct DaemonStatusMethodTests {
             instanceHome: home,
             hooks: BackendHookRelay(),
             configSnapshot: method.configSnapshot,
+            pool: WorkflowPool(maximumConcurrentSteps: 1),
             supervisor: method.supervisor
         )
         let router = RPCRouter(methods: DaemonNamespace(status: method, reload: reload).methods, authority: authority)

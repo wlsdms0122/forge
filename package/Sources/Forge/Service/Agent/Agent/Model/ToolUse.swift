@@ -32,6 +32,21 @@ struct ToolUse: Sendable, Equatable {
         self.command = command
     }
     
+    /// What a turn's record holds of the start of one of its calls. A record
+    /// without the backend's name for the call has none to tell it by.
+    init(_ event: ToolEvent) {
+        let input = event.input.flatMap { input in
+            try? JSONDecoder().decode(JSONValue.self, from: Data(input.utf8))
+        }
+        
+        self.init(
+            id: event.id ?? "",
+            name: event.name ?? "",
+            input: input ?? event.input.map { input in .string(input) } ?? .null,
+            command: event.command
+        )
+    }
+    
     // MARK: - Public
     // MARK: - Private
 }

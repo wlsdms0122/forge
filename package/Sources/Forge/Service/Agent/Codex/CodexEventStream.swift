@@ -9,11 +9,11 @@ import Foundation
 
 enum CodexEventStream {
     final class Reader: @unchecked Sendable {
-        typealias CompletedToolHandler = @Sendable (_ sequence: Int, _ event: ToolEvent) -> Void
-        
         // MARK: - Property
         private let lock = NSLock()
-        private let completedToolHandler: CompletedToolHandler?
+        // Whether the calls codex runs its hooks for are told of from here too.
+        private let tellsHookedCalls: Bool
+        private let onEvent: AgentInvocation.EventHandler?
         
         private var threadIdentifier: String?
         private var finalText = ""
@@ -25,11 +25,12 @@ enum CodexEventStream {
         private var sawTurnCompleted = false
         private var malformedLineCount = 0
         private var indexByIdentifier: [String: Int] = [:]
-        private var emittedIdentifiers = Set<String>()
+        private var endedIdentifiers = Set<String>()
         
         // MARK: - Initializer
-        init(completedToolHandler: CompletedToolHandler? = nil) {
-            self.completedToolHandler = completedToolHandler
+        init(tellsHookedCalls: Bool = true, onEvent: AgentInvocation.EventHandler? = nil) {
+            self.tellsHookedCalls = tellsHookedCalls
+            self.onEvent = onEvent
         }
         
         // MARK: - Public
@@ -62,7 +63,7 @@ enum CodexEventStream {
                 return
             }
             
-            var completedTool: (Int, ToolEvent)?
+            var events: [AgentTurnEvent] = []
             
             lock.lock()
             
@@ -73,7 +74,7 @@ enum CodexEventStream {
             
             case "item.started", "item.updated", "item.completed":
                 if let item = object["item"] as? [String: Any] {
-                    completedTool = consume(item: item, event: type, at: date)
+                    events = consume(item: item, event: type, at: date)
                 }
             
             case "turn.completed":
@@ -93,9 +94,7 @@ enum CodexEventStream {
             
             lock.unlock()
             
-            if let completedTool {
-                completedToolHandler?(completedTool.0, completedTool.1)
-            }
+            for event in events { onEvent?(event) }
         }
         
         func snapshot() -> CodexEventStreamResult {
@@ -243,20 +242,23 @@ enum CodexEventStream {
             item: [String: Any],
             event: String,
             at date: Date
-        ) -> (Int, ToolEvent)? {
+        ) -> [AgentTurnEvent] {
             let itemType = item["type"] as? String ?? ""
             
             if itemType == "agent_message", event == "item.completed" {
                 sawAgentMessage = true
                 
-                if let text = item["text"] as? String { finalText = text }
+                guard let text = item["text"] as? String else { return [] }
                 
-                return nil
+                finalText = text
+                
+                return text.isEmpty ? [] : [.message(text)]
             }
             
-            guard Self.isTool(itemType, item: item) else { return nil }
+            guard Self.isTool(itemType, item: item) else { return [] }
             
             let identifier = item["id"] as? String ?? UUID().uuidString
+            let isStart = indexByIdentifier[identifier] == nil
             let index: Int
             
             if let existing = indexByIdentifier[identifier] {
@@ -273,6 +275,8 @@ enum CodexEventStream {
             toolEvents[index].input = Self.input(itemType, item: item)
             toolEvents[index].command = itemType == "command_execution" ? item["command"] as? String : nil
             
+            var events: [AgentTurnEvent] = isStart ? [.toolStarted(ToolUse(toolEvents[index]))] : []
+            
             if event == "item.completed" {
                 toolEvents[index].completedAt = date
                 toolEvents[index].result = Self.result(item)
@@ -282,12 +286,12 @@ enum CodexEventStream {
                 toolEvents[index].isError = status == "failed"
                     || (exitCode.map { exitCode in exitCode != 0 } ?? false)
                 
-                if emittedIdentifiers.insert(identifier).inserted {
-                    return (index, toolEvents[index])
+                if endedIdentifiers.insert(identifier).inserted {
+                    events.append(.toolEnded(ToolUse(toolEvents[index]), ToolOutcome(toolEvents[index])))
                 }
             }
             
-            return nil
+            return tellsHookedCalls || !CodexTranslator.hasHook(toolEvents[index]) ? events : []
         }
     }
     

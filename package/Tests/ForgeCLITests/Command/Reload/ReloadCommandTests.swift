@@ -19,7 +19,7 @@ struct ReloadCommandTests {
         // Given
         let result: JSONValue = [
             "applied": ["service.slack", "session.context_limit"],
-            "restart": ["pool.maximum_active_runs"],
+            "restart": ["session.retention_days"],
             "skipped": [["table": "provider.local", "reason": "'kind' is required"]],
             "services": ["added": ["slack"], "removed": [], "changed": ["a", "b"]]
         ]
@@ -34,7 +34,7 @@ struct ReloadCommandTests {
                   service.slack
                   session.context_limit
                 waiting for a restart:
-                  pool.maximum_active_runs
+                  session.retention_days
                 skipped:
                   provider.local: 'kind' is required
                 services:

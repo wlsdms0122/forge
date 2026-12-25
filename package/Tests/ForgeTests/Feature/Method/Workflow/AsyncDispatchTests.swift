@@ -32,7 +32,7 @@ struct AsyncDispatchTests {
                 params: ["token": .string(token), "spec": .object(specJSON), "async": true]
             ), claims: try #require(authority.verify(token)))
             
-        // Then
+            // Then
             Issue.record("Policy denial should throw immediately even when async")
         } catch {
             #expect(String(describing: error).contains("not allowed"), "Rejection reason should be a policy denial: \(error)")

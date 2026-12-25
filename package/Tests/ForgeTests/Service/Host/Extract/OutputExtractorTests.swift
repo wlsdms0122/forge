@@ -276,7 +276,7 @@ struct OutputExtractorTests {
         for token in ["inf", "Inf", "infinity", "-inf", "nan", "NaN", "1e999"] {
             let declarations = ["f": OutputSpec(extractor: .line(0), type: .float)]
 
-        // Then
+            // Then
             let error = try #require(throws: (any Error).self, "non-finite '\(token)' must fail-loud") {
                 try OutputExtractor.extract(stdout: "\(token)\n", declarations: declarations)
             }
@@ -292,7 +292,7 @@ struct OutputExtractorTests {
         for type in [OutputSpec.CoerceType.float, .json] {
             let declarations = ["v": OutputSpec(extractor: .path(try JSONPath("$.v")), type: type)]
 
-        // Then
+            // Then
             let error = try #require(throws: (any Error).self, "jsonpath non-finite (type=\(type)) must fail-loud") {
                 try OutputExtractor.extract(stdout: #"{"v":-1e999}"#, declarations: declarations)
             }

@@ -106,7 +106,8 @@ struct ClaudeBackend: CompactingBackend {
             ClaudeUserMessage(prompt: invocation.prompt, attachments: invocation.attachments),
             in: claudeSession,
             configuration: native,
-            toolCalls: invocation.toolCalls
+            toolCalls: invocation.toolCalls,
+            onEvent: invocation.onEvent
         )
         let parsed = output.parsed
         let toolEvents = parsed.toolEvents
@@ -124,17 +125,6 @@ struct ClaudeBackend: CompactingBackend {
                 durationMilliseconds: event.durationMs,
                 startedAt: event.startedAt,
                 completedAt: event.completedAt
-            )
-        }
-        
-        for (sequence, answer) in parsed.interimAnswers.enumerated() {
-            await AgentEventLog.interimResponse(
-                invocationID: invocation.id,
-                model: invocation.agent.model?.displayName,
-                turn: index,
-                sequence: sequence,
-                text: answer.text,
-                isError: answer.isError
             )
         }
         
@@ -204,10 +194,18 @@ struct ClaudeBackend: CompactingBackend {
         _ message: ClaudeUserMessage,
         in session: ClaudeSession?,
         configuration: ClaudeAgentConfiguration,
-        toolCalls: (any ToolCallObserving)?
+        toolCalls: (any ToolCallObserving)?,
+        onEvent: AgentInvocation.EventHandler?
     ) async throws -> (parsed: StreamParseResult, stdoutLength: Int) {
         guard let toolCalls, let hooks else {
-            return try await run(message, in: session, configuration: configuration, settings: nil, toolCalls: nil)
+            return try await run(
+                message,
+                in: session,
+                configuration: configuration,
+                settings: nil,
+                toolCalls: nil,
+                onEvent: onEvent
+            )
         }
         
         let hook = hooks.register { payload in await ClaudeToolHook(toolCalls: toolCalls).answer(payload) }
@@ -219,7 +217,8 @@ struct ClaudeBackend: CompactingBackend {
             in: session,
             configuration: configuration,
             settings: try ClaudeToolHook.settings(command: hooks.command(of: hook)),
-            toolCalls: toolCalls
+            toolCalls: toolCalls,
+            onEvent: onEvent
         )
     }
     
@@ -228,7 +227,8 @@ struct ClaudeBackend: CompactingBackend {
         in session: ClaudeSession?,
         configuration: ClaudeAgentConfiguration,
         settings: String?,
-        toolCalls: (any ToolCallObserving)?
+        toolCalls: (any ToolCallObserving)?,
+        onEvent: AgentInvocation.EventHandler?
     ) async throws -> (parsed: StreamParseResult, stdoutLength: Int) {
         let sessionID = session?.sessionID ?? UUID().uuidString
         let index = session?.turnIndex ?? 0
@@ -242,21 +242,17 @@ struct ClaudeBackend: CompactingBackend {
             session: established ? ["--resume", sessionID] : ["--session-id", sessionID],
             extra: ["--verbose"] + (settings.map { settings in ["--settings", settings] } ?? [])
         )
-        // claude runs no hook at the end of a call its permission rules
-        // refuse, and writes a call's result once its hooks are over: a
-        // result read is the end of a call no hook told the end of. The
-        // reader does not wait for the handler.
-        var onToolResult: (@Sendable (ToolEvent) -> Void)?
-        
-        if let toolCalls {
-            onToolResult = { (event: ToolEvent) in
-                guard let id = event.id else { return }
-                
-                Task { try? await toolCalls.toolDidEnd(id: id, outcome: ToolOutcome(event)) }
-            }
+        let reader = StreamJSON.Reader { event in
+            onEvent?(event)
+            
+            // claude runs no hook at the end of a call its permission rules
+            // refuse, and writes a call's result once its hooks are over: a
+            // result read is the end of a call no hook told the end of. The
+            // reader does not wait for the handler.
+            guard let toolCalls, case let .toolEnded(use, outcome) = event else { return }
+            
+            Task { try? await toolCalls.toolDidEnd(id: use.id, outcome: outcome) }
         }
-        
-        let reader = StreamJSON.Reader(onToolResult: onToolResult)
         let lineHandler: Subprocess.StdoutLineHandler = { (frame: Data, at: Date) in
             reader.feed(frame: frame, at: at)
         }

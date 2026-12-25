@@ -145,10 +145,10 @@ struct WorkflowSchedulerLedgerTests {
         let ledger = FireLedger(path: try fixture.unwritableLedgerPath("rec"))
         do {
 
-        // When
+            // When
             try await ledger.recordAttempt(id: "x", slot: .fixture)
 
-        // Then
+            // Then
             Issue.record("record must throw on persist failure")
         } catch {  }
         let fired = await ledger.lastAttempt(id: "x")

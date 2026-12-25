@@ -42,6 +42,27 @@ struct CodexBackendHookTests {
         )
     }
     
+    @Test("what codex says is told whether or not its hooks run", arguments: [true, false])
+    func messageIsToldWithHooksOrWithout(isObserved: Bool) async throws {
+        // Given
+        let codex = try FakeCodex()
+        defer { codex.remove() }
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = Self.backend(codex)
+        
+        // When
+        _ = try await sut.invoke(
+            Self.invocation(
+                at: codex,
+                observer: isObserved ? StubToolCallObserver() : nil,
+                onEvent: { event in events.append(event) }
+            )
+        )
+        
+        // Then
+        #expect(events.elements == [.message("answer 1")])
+    }
+    
     @Test("a turn of a tool handler hands codex the hooks, trusted by the hashes codex gave, as it was asked of them")
     func turnOfAHandlerHandsTheTrustedHooks() async throws {
         // Given
@@ -195,14 +216,16 @@ struct CodexBackendHookTests {
     private static func invocation(
         at codex: FakeCodex,
         observer: StubToolCallObserver?,
-        session: CodexSession? = nil
+        session: CodexSession? = nil,
+        onEvent: AgentInvocation.EventHandler? = nil
     ) throws -> AgentInvocation {
         AgentInvocation(
             id: "t",
             agent: try Agent(model: "codex", permission: "read", workingDirectory: codex.directory.path),
             prompt: "go",
             session: session,
-            toolCalls: observer
+            toolCalls: observer,
+            onEvent: onEvent
         )
     }
     
