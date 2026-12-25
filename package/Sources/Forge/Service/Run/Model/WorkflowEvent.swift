@@ -17,6 +17,9 @@ struct WorkflowEvent: Sendable {
     let parameters: [String: JSONValue]?
     let inputs: [String: JSONValue]?
     let output: JSONValue?
+    let text: String?
+    let tool: [String: JSONValue]?
+    let status: String?
     let errorType: String?
     let errorMessage: String?
     let durationMs: Int?
@@ -59,6 +62,16 @@ struct WorkflowEvent: Sendable {
             object["output_len"] = .int(preview.length)
         }
 
+        if let text {
+            let preview = ValuePreview(.string(text))
+
+            object["text"] = .string(text)
+            object["text_preview"] = .string(preview.text)
+            object["text_len"] = .int(preview.length)
+        }
+
+        if let tool { object["tool"] = .object(tool) }
+        if let status { object["status"] = .string(status) }
         if let errorType { object["error_type"] = .string(errorType) }
         if let errorMessage { object["error_message"] = .string(errorMessage) }
         if let durationMs { object["duration_ms"] = .int(durationMs) }
@@ -83,6 +96,9 @@ struct WorkflowEvent: Sendable {
         parameters: [String: JSONValue]? = nil,
         inputs: [String: JSONValue]? = nil,
         output: JSONValue? = nil,
+        text: String? = nil,
+        tool: [String: JSONValue]? = nil,
+        status: String? = nil,
         errorType: String? = nil,
         errorMessage: String? = nil,
         durationMs: Int? = nil,
@@ -103,6 +119,9 @@ struct WorkflowEvent: Sendable {
         self.parameters = parameters ?? LogContext.parameters
         self.inputs = inputs
         self.output = output
+        self.text = text
+        self.tool = tool
+        self.status = status
         self.errorType = errorType
         self.errorMessage = errorMessage
         self.durationMs = durationMs

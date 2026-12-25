@@ -47,6 +47,47 @@ struct EventBridge: Sendable {
         }
     }
 
+    // What happened in the turn this native sent, as an event of the step
+    // around the task that tells it.
+    func tell<P: NativeProcedure>(_ event: AgentTurnEvent, of invocation: Invocation<P>) async {
+        let step = invocation.trace.call(sentFrom: verbs).statement.step
+
+        switch event {
+        case let .message(text):
+            await publish(WorkflowEvent(
+                kind: .agentMessage,
+                runID: runID,
+                workflowName: workflowName,
+                stepID: step,
+                text: text
+            ))
+
+        case let .toolStarted(use):
+            var tool: [String: JSONValue] = ["id": .string(use.id), "name": .string(use.name), "input": use.input]
+
+            if let command = use.command { tool["command"] = .string(command) }
+
+            await publish(WorkflowEvent(
+                kind: .agentToolStarted,
+                runID: runID,
+                workflowName: workflowName,
+                stepID: step,
+                tool: tool
+            ))
+
+        case let .toolEnded(use, outcome):
+            await publish(WorkflowEvent(
+                kind: .agentToolEnded,
+                runID: runID,
+                workflowName: workflowName,
+                stepID: step,
+                output: .string(outcome.output),
+                tool: ["id": .string(use.id), "name": .string(use.name)],
+                status: outcome.status.rawValue
+            ))
+        }
+    }
+
     // MARK: - Private
     private func announce<P: NativeProcedure>(
         _ invocation: Invocation<P>,

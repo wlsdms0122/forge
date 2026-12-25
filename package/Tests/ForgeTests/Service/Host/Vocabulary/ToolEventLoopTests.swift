@@ -470,6 +470,74 @@ struct ToolEventLoopTests {
         #expect(ended.elements == ["a"])
     }
     
+    @Test("a call the start handler denied is told as denied, whatever the backend tells of its end")
+    func deniedCallIsToldAsDenied() async throws {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(
+                onToolStart: { use in use.id == "a" ? .deny(reason: "not here") : nil }
+            ),
+            slots: FreeStepSlot()
+        )
+        
+        // When
+        _ = try await sut.run(telling: { event in events.append(event) }) { toolCalls, onEvent in
+            for id in ["a", "b"] {
+                onEvent(.toolStarted(Self.use(id)))
+                _ = try await toolCalls?.toolWillStart(Self.use(id))
+                onEvent(.toolEnded(Self.use(id), ToolOutcome(status: .failed, output: "no \(id)")))
+            }
+            
+            return AgentInvocationResult(text: "", durationMs: 0)
+        }
+        
+        // Then
+        #expect(
+            events.elements == [
+                .toolStarted(Self.use("a")),
+                .toolEnded(Self.use("a"), ToolOutcome(status: .denied, output: "no a")),
+                .toolStarted(Self.use("b")),
+                .toolEnded(Self.use("b"), ToolOutcome(status: .failed, output: "no b"))
+            ]
+        )
+    }
+    
+    @Test("a turn that is cancelled hands on all it told before it throws", arguments: [true, false])
+    func cancelledTurnHandsOnWhatItTold(hasToolHandler: Bool) async throws {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = ToolEventLoop(
+            lifecycle: hasToolHandler ? AgentSessionLifecycle(onToolEnd: { _, _ in }) : AgentSessionLifecycle(),
+            slots: FreeStepSlot()
+        )
+        
+        // When
+        let turn = Task {
+            try await sut.run(
+                telling: { event in
+                    try? await Task.sleep(for: .milliseconds(10))
+                    events.append(event)
+                },
+                { _, onEvent in
+                    onEvent(.message("one"))
+                    
+                    while !Task.isCancelled { await Task.yield() }
+                    
+                    onEvent(.message("two"))
+                    
+                    throw CancellationError()
+                }
+            )
+        }
+        
+        turn.cancel()
+        
+        // Then
+        await #expect(throws: CancellationError.self) { try await turn.value }
+        #expect(events.elements == [.message("one"), .message("two")])
+    }
+    
     // MARK: - Public
     // MARK: - Private
     private static func use(_ id: String) -> ToolUse {

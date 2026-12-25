@@ -92,6 +92,47 @@ struct WorkflowLoggerTests {
         #expect(record.payload["inputs"] == nil)
     }
 
+    @Test("a turn's message is logged by its preview and length, and its tool calls are not logged again")
+    func messageIsLoggedCutAndToolCallsAreNot() async throws {
+        // Given
+        let text = String(repeating: "x", count: 2500)
+        let bus = WorkflowEventBus()
+        let logger = WorkflowLogger(bus: bus)
+
+        // When
+        let records = try await LogSinkCapture.capture("wflogger-turn") { capture in
+            await logger.start()
+            await bus.publish(WorkflowEvent(
+                    kind: .agentMessage,
+                    runID: "wf-turn", workflowName: "router",
+                    stepID: "reply", text: text))
+            await bus.publish(WorkflowEvent(
+                    kind: .agentToolStarted,
+                    runID: "wf-turn", workflowName: "router",
+                    stepID: "reply", tool: ["id": "t1", "name": "Bash"]))
+            await bus.publish(WorkflowEvent(
+                    kind: .agentToolEnded,
+                    runID: "wf-turn", workflowName: "router",
+                    stepID: "reply", output: "hi", tool: ["id": "t1", "name": "Bash"], status: "succeeded"))
+            await bus.publish(WorkflowEvent(
+                    kind: .workflowCompleted,
+                    runID: "wf-turn", workflowName: "router"))
+            let records = try await capture.records(runID: "wf-turn", awaiting: 2)
+            await logger.stop()
+
+            return records
+        }
+
+        // Then
+        #expect(records.map(\.kind) == ["agent.message", "workflow.completed"])
+        let record = try #require(records.first)
+        #expect(record.category == "agent")
+        #expect(record.payload["step"] == .string("reply"))
+        #expect(record.payload["text_preview"] == .string(String(text.prefix(2000))))
+        #expect(record.payload["text_len"] == .int(2500))
+        #expect(record.payload["text"] == nil)
+    }
+
     @Test("Events published after stop() no longer flow into the log")
     func stopUnsubscribes() async throws {
         // Given

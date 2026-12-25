@@ -20,8 +20,49 @@ struct ToolEventLoop: Sendable {
 
     // MARK: - Initializer
     // MARK: - Public
+    // A process that runs no step's turn, as a compaction's does not.
     func run(
         _ process: @escaping @Sendable ((any ToolCallObserving)?) async throws -> AgentInvocationResult
+    ) async throws -> AgentInvocationResult {
+        try await hold { ledger in try await process(ledger) }
+    }
+
+    // The process of a turn. `onEvent` is handed what the process tells of the
+    // turn, one event at a time in the order told, and all of it before this
+    // returns or throws.
+    func run(
+        telling onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void,
+        _ process: @escaping @Sendable (
+            (any ToolCallObserving)?,
+            @escaping AgentInvocation.EventHandler
+        ) async throws -> AgentInvocationResult
+    ) async throws -> AgentInvocationResult {
+        try await hold { ledger in
+            let (events, input) = AsyncStream<AgentTurnEvent>.makeStream()
+            // Apart from the turn's own task, whose cancellation would drop
+            // what the turn told before it. The backend tells of a denied call
+            // as one that failed.
+            let relay = Task {
+                for await event in events { await onEvent(event.denying(await ledger?.denied ?? [])) }
+            }
+            let result: Result<AgentInvocationResult, any Error>
+
+            do {
+                result = .success(try await process(ledger) { event in input.yield(event) })
+            } catch {
+                result = .failure(error)
+            }
+
+            input.finish()
+            await relay.value
+
+            return try result.get()
+        }
+    }
+
+    // MARK: - Private
+    private func hold(
+        _ process: @escaping @Sendable (ToolCallLedger?) async throws -> AgentInvocationResult
     ) async throws -> AgentInvocationResult {
         guard lifecycle.hasToolHandler else {
             return try await slots.withStepSlot { try await process(nil) }
@@ -93,7 +134,6 @@ struct ToolEventLoop: Sendable {
         return value
     }
 
-    // MARK: - Private
     // Runs the handler a call's event is for and answers the backend. A
     // handler that fails fails the turn: the backend is answered with the
     // failure, at this call and at every later one.

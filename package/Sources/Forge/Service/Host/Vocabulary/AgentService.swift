@@ -81,7 +81,8 @@ struct AgentService: AgentServing {
     func send(
         prompt: String,
         attachments: [Attachment],
-        slots: any StepSlotProviding
+        slots: any StepSlotProviding,
+        onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
     ) async throws -> String {
         guard let binding = AgentSession.current else {
             throw AgentSessionMissing(
@@ -92,7 +93,14 @@ struct AgentService: AgentServing {
         
         try binding.session.backend.validate(attachments)
         
-        return try await exchange(prompt, attachments: attachments, through: binding, slots: slots).text
+        return try await exchange(
+            prompt,
+            attachments: attachments,
+            through: binding,
+            slots: slots,
+            onEvent: onEvent
+        )
+        .text
     }
     
     func compact(slots: any StepSlotProviding) async throws -> Bool {
@@ -274,7 +282,8 @@ struct AgentService: AgentServing {
         _ prompt: String,
         attachments: [Attachment],
         in session: AgentSession,
-        toolCalls: (any ToolCallObserving)?
+        toolCalls: (any ToolCallObserving)?,
+        onEvent: @escaping AgentInvocation.EventHandler
     ) async throws -> AgentInvocationResult {
         let invocation = AgentInvocation(
             id: UUID().uuidString,
@@ -283,7 +292,8 @@ struct AgentService: AgentServing {
                 .map { summary in session.compactionSettings.summary.opening(prompt, after: summary) } ?? prompt,
             attachments: attachments,
             session: session.handle,
-            toolCalls: toolCalls
+            toolCalls: toolCalls,
+            onEvent: onEvent
         )
         let result = try await logged(in: session) { try await executor.run(invocation, on: session.backend) }
         
@@ -342,7 +352,8 @@ struct AgentService: AgentServing {
         _ prompt: String,
         attachments: [Attachment],
         through binding: AgentSessionBinding,
-        slots: any StepSlotProviding
+        slots: any StepSlotProviding,
+        onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
     ) async throws -> AgentInvocationResult {
         let session = binding.session
         let isHandlerTurn = !session.running.isEmpty || session.isRunningTurnHandler
@@ -364,7 +375,13 @@ struct AgentService: AgentServing {
                 try await handlingTurn(of: session) { try await onTurnStart(prompt) }
             }
             
-            result = try await deliver(prompt, attachments: attachments, through: binding, slots: slots)
+            result = try await deliver(
+                prompt,
+                attachments: attachments,
+                through: binding,
+                slots: slots,
+                onEvent: onEvent
+            )
         } catch {
             if let onTurnEnd = lifecycle.onTurnEnd {
                 let turn = AgentTurn(prompt: prompt, isFailed: true, text: Self.message(of: error))
@@ -424,7 +441,8 @@ struct AgentService: AgentServing {
         _ prompt: String,
         attachments: [Attachment],
         through binding: AgentSessionBinding,
-        slots: any StepSlotProviding
+        slots: any StepSlotProviding,
+        onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
     ) async throws -> AgentInvocationResult {
         let session = binding.session
         
@@ -434,7 +452,8 @@ struct AgentService: AgentServing {
                 attachments: attachments,
                 in: session,
                 with: binding.lifecycle,
-                slots: slots
+                slots: slots,
+                onEvent: onEvent
             )
         } catch let lost as BackendSessionLost {
             try await restart(session, after: lost)
@@ -445,7 +464,8 @@ struct AgentService: AgentServing {
                 attachments: attachments,
                 in: session,
                 with: binding.lifecycle,
-                slots: slots
+                slots: slots,
+                onEvent: onEvent
             )
         }
     }
@@ -480,10 +500,12 @@ struct AgentService: AgentServing {
         attachments: [Attachment],
         in session: AgentSession,
         with lifecycle: AgentSessionLifecycle,
-        slots: any StepSlotProviding
+        slots: any StepSlotProviding,
+        onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
     ) async throws -> AgentInvocationResult {
-        let result = try await ToolEventLoop(lifecycle: lifecycle, slots: slots).run { toolCalls in
-            try await turn(prompt, attachments: attachments, in: session, toolCalls: toolCalls)
+        let loop = ToolEventLoop(lifecycle: lifecycle, slots: slots)
+        let result = try await loop.run(telling: onEvent) { toolCalls, onEvent in
+            try await turn(prompt, attachments: attachments, in: session, toolCalls: toolCalls, onEvent: onEvent)
         }
         
         session.usedAt = Date()
