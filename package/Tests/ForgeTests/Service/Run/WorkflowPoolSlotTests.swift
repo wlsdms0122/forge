@@ -63,6 +63,108 @@ struct WorkflowPoolSlotTests {
         #expect(await sut.snapshot().first { info in info.runID == "b" }?.heldSlots == 1)
     }
 
+    @Test("Steps that wait start in the order they came as the maximum goes up, as many as it frees")
+    func raisedMaximumStartsTheLineInOrder() async throws {
+        // Given
+        let sut = try await makePool(runs: ["holder", "a", "b", "c", "d"])
+        try await sut.acquireStepSlot(runID: "holder")
+        let waiters = try await line(["a", "b", "c", "d"], in: sut)
+
+        // When
+        await sut.resize(maximumConcurrentSteps: 3, maximumActiveRuns: 256)
+        try await waiters[0].value
+        try await waiters[1].value
+
+        // Then
+        #expect(await holders(of: sut) == ["holder", "a", "b"])
+        #expect(await sut.queuedWaiters == 2)
+        #expect(await sut.freeSlots == 0)
+        #expect(await sut.configuredSlots == 3)
+
+        await sut.resize(maximumConcurrentSteps: 9, maximumActiveRuns: 256)
+        try await waiters[2].value
+        try await waiters[3].value
+
+        #expect(await holders(of: sut) == ["holder", "a", "b", "c", "d"])
+        #expect(await sut.freeSlots == 4)
+    }
+
+    @Test("A maximum lowered under the steps that run takes no slot from them, and a new step waits until they are fewer")
+    func loweredMaximumLeavesWhatRuns() async throws {
+        // Given
+        let sut = try await makePool(runs: ["a", "b", "c", "late"], maximumConcurrentSteps: 3)
+
+        for run in ["a", "b", "c"] { try await sut.acquireStepSlot(runID: run) }
+
+        // When
+        await sut.resize(maximumConcurrentSteps: 1, maximumActiveRuns: 256)
+
+        // Then
+        #expect(await holders(of: sut) == ["a", "b", "c"])
+        #expect(await sut.freeSlots == 0)
+        #expect(await sut.health().slotsFree == 0)
+        #expect(await sut.health().slotsMax == 1)
+
+        let late = try await line(["late"], in: sut)[0]
+
+        await sut.releaseStepSlot(runID: "a")
+        await sut.releaseStepSlot(runID: "b")
+
+        #expect(await sut.queuedWaiters == 1, "the one slot left is still held")
+        #expect(await sut.freeSlots == 0)
+
+        await sut.releaseStepSlot(runID: "c")
+        try await late.value
+
+        #expect(await holders(of: sut) == ["late"])
+        #expect(await sut.freeSlots == 0)
+    }
+
+    @Test("A maximum lowered and raised again frees what it would have had it never moved")
+    func maximumRaisedAgainCountsWhatIsHeld() async throws {
+        // Given
+        let sut = try await makePool(runs: ["a", "b", "c", "late"], maximumConcurrentSteps: 3)
+
+        for run in ["a", "b", "c"] { try await sut.acquireStepSlot(runID: run) }
+
+        // When
+        await sut.resize(maximumConcurrentSteps: 1, maximumActiveRuns: 256)
+        await sut.releaseStepSlot(runID: "a")
+        let late = try await line(["late"], in: sut)[0]
+        await sut.resize(maximumConcurrentSteps: 4, maximumActiveRuns: 256)
+        try await late.value
+
+        // Then
+        #expect(await holders(of: sut) == ["b", "c", "late"])
+        #expect(await sut.freeSlots == 1)
+
+        for run in ["b", "c", "late"] { await sut.releaseStepSlot(runID: run) }
+
+        #expect(await sut.freeSlots == 4)
+    }
+
+    @Test("Slots a raised maximum frees pass over the waiters that were cancelled")
+    func raisedMaximumPassesOverTheCancelled() async throws {
+        // Given
+        let sut = try await makePool(runs: ["holder", "a", "b", "c", "d"])
+        try await sut.acquireStepSlot(runID: "holder")
+        let waiters = try await line(["a", "b", "c", "d"], in: sut)
+
+        // When
+        await sut.cancel(runID: "a")
+        waiters[2].cancel()
+        await #expect(throws: CancellationError.self) { try await waiters[0].value }
+        await #expect(throws: CancellationError.self) { try await waiters[2].value }
+        await sut.resize(maximumConcurrentSteps: 3, maximumActiveRuns: 256)
+        try await waiters[1].value
+        try await waiters[3].value
+
+        // Then
+        #expect(await holders(of: sut) == ["holder", "b", "d"])
+        #expect(await sut.queuedWaiters == 0)
+        #expect(await sut.freeSlots == 0)
+    }
+
     @Test("The active runs are listed in the order they came, with the slots each holds")
     func activeRunsAreListed() async throws {
         // Given
@@ -88,8 +190,8 @@ struct WorkflowPoolSlotTests {
 
     // MARK: - Public
     // MARK: - Private
-    private func makePool(runs: [String]) async throws -> WorkflowPool {
-        let pool = WorkflowPool(maximumConcurrentSteps: 1)
+    private func makePool(runs: [String], maximumConcurrentSteps: Int = 1) async throws -> WorkflowPool {
+        let pool = WorkflowPool(maximumConcurrentSteps: maximumConcurrentSteps)
 
         for run in runs {
             try await pool.register(
@@ -97,6 +199,22 @@ struct WorkflowPoolSlotTests {
         }
 
         return pool
+    }
+
+    /// The runs' steps waiting for a slot, in the line in this order.
+    private func line(_ runs: [String], in pool: WorkflowPool) async throws -> [Task<Void, any Error>] {
+        var waiters: [Task<Void, any Error>] = []
+
+        for run in runs {
+            waiters.append(Task { try await pool.acquireStepSlot(runID: run) })
+            try await waitUntil { await pool.queuedWaiters == waiters.count }
+        }
+
+        return waiters
+    }
+
+    private func holders(of pool: WorkflowPool) async -> [String] {
+        await pool.snapshot().filter { info in info.heldSlots > 0 }.map(\.runID)
     }
 
     private func waitUntil(_ condition: () async -> Bool) async throws {

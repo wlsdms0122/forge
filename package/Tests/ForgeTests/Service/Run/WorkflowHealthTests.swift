@@ -41,6 +41,35 @@ struct WorkflowHealthTests {
         #expect(health.activeRuns == 2)
     }
     
+    @Test("A cap that moved holds the runs registered from then on, and leaves the ones that are")
+    func movedCapHoldsTheNextRuns() async throws {
+        // Given
+        let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 2)
+        let register = { (run: String) in
+            try await pool.register(runID: run, workflowName: "wf", rootID: run, origin: .manual, principal: "t")
+        }
+        
+        try await register("r1")
+        try await register("r2")
+        
+        // When
+        await pool.resize(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
+        
+        // Then
+        let refusal = await #expect(throws: RunCapExceeded.self) { try await register("r3") }
+        
+        #expect(refusal?.message.contains("active run cap (1)") == true, "\(refusal?.message ?? "")")
+        #expect(await pool.snapshot().map(\.runID) == ["r1", "r2"])
+        #expect(await pool.health().runCap == 1)
+        
+        await pool.unregister(runID: "r1")
+        await #expect(throws: RunCapExceeded.self) { try await register("r3") }
+        await pool.resize(maximumConcurrentSteps: 1, maximumActiveRuns: 2)
+        try await register("r3")
+        
+        #expect(await pool.snapshot().map(\.runID) == ["r2", "r3"])
+    }
+    
     @Test("The same registration is not double-counted even at the cap")
     func registerIdempotentAtCap() async throws {
         // Given

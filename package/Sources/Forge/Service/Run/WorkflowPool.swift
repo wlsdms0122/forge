@@ -124,11 +124,12 @@ actor WorkflowPool {
     private static let recentRingCap = 512
     private static let recentWindow: Duration = .seconds(60)
     
-    private let maximumConcurrentSteps: Int
-    private let maximumActiveRuns: Int
+    private var maximumConcurrentSteps: Int
+    private var maximumActiveRuns: Int
     
     private var shuttingDown = false
-    private var availableSlots: Int
+    /// The slots steps hold, more than the maximum where that came down under them.
+    private var takenSlots = 0
     private var refusedRuns: Int = 0
     private var recentRefusals: [ContinuousClock.Instant] = []
     private var recentDispatches: [ContinuousClock.Instant] = []
@@ -143,7 +144,7 @@ actor WorkflowPool {
     
     var configuredSlots: Int { maximumConcurrentSteps }
     
-    var freeSlots: Int { availableSlots }
+    var freeSlots: Int { max(0, maximumConcurrentSteps - takenSlots) }
     
     var queuedWaiters: Int { waiters.count }
     
@@ -156,11 +157,20 @@ actor WorkflowPool {
         precondition(maximumActiveRuns > 0, "maximumActiveRuns must be > 0, got \(maximumActiveRuns)")
         
         self.maximumConcurrentSteps = maximumConcurrentSteps
-        self.availableSlots = maximumConcurrentSteps
         self.maximumActiveRuns = maximumActiveRuns
     }
     
     // MARK: - Public
+    /// Puts other maximums in force. Nothing that holds a slot or is registered
+    /// loses it: a step waits until fewer slots are held than the maximum, and
+    /// a run registered from here on is held to the new cap.
+    func resize(maximumConcurrentSteps: Int, maximumActiveRuns: Int) {
+        self.maximumConcurrentSteps = maximumConcurrentSteps
+        self.maximumActiveRuns = maximumActiveRuns
+        
+        grantFreeSlots()
+    }
+    
     func beginShutdown() {
         shuttingDown = true
     }
@@ -266,10 +276,10 @@ actor WorkflowPool {
             throw CancellationError()
         }
         
-        if availableSlots > 0 && waiters.isEmpty {
-            availableSlots -= 1
+        if freeSlots > 0 && waiters.isEmpty {
+            takenSlots += 1
             runs[runID]?.heldSlots += 1
-
+            
             return
         }
         
@@ -306,21 +316,9 @@ actor WorkflowPool {
             runs[runID] = info
         }
         
-        while let next = waiters.first {
-            waiters.removeFirst()
-            
-            if cancelled.contains(next.runID) {
-                next.continuation.resume(throwing: CancellationError())
-                
-                continue
-            }
-            
-            next.continuation.resume(returning: ())
-            
-            return
-        }
+        takenSlots -= 1
         
-        availableSlots += 1
+        grantFreeSlots()
     }
     
     // A run is running from the start of its body, whether or not a step of it
@@ -456,7 +454,7 @@ actor WorkflowPool {
         
         return HealthSnapshot(
             slotsMax: maximumConcurrentSteps,
-            slotsFree: availableSlots,
+            slotsFree: freeSlots,
             waiters: waiterWaits,
             activeRuns: runs.count,
             runCap: maximumActiveRuns,
@@ -473,6 +471,14 @@ actor WorkflowPool {
     }
     
     // MARK: - Private
+    /// Hands the free slots to the steps that wait, in the order they came.
+    private func grantFreeSlots() {
+        while freeSlots > 0, !waiters.isEmpty {
+            takenSlots += 1
+            waiters.removeFirst().continuation.resume()
+        }
+    }
+    
     private func topTrees(limit: Int) -> [(rootID: String, count: Int)] {
         var counts: [String: Int] = [:]
         
