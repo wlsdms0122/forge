@@ -231,11 +231,11 @@ struct ScheduleStoreTests {
         for record in cases {
             let schedule = Schedule(id: "b", workflow: "wf", trigger: record)
 
-        // When
+            // When
             let data = try JSONEncoder().encode(schedule)
             let decoded = try JSONDecoder().decode(Schedule.self, from: data)
 
-        // Then
+            // Then
             #expect(decoded.trigger == record, "round-trip broken: \(record)")
         }
     }

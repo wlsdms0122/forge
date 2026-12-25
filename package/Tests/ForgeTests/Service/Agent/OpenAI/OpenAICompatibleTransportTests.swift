@@ -282,7 +282,7 @@ struct OpenAICompatibleTransportTests {
                 messages: Self.userMsg, tools: [], model: "m",
                 jsonMode: false)
 
-        // Then
+            // Then
             Issue.record("expected throw")
         } catch let translated as BackendUnavailable {
             #expect(translated.message.contains("503"), Comment(rawValue: translated.message))
@@ -305,7 +305,7 @@ struct OpenAICompatibleTransportTests {
                 messages: Self.userMsg, tools: [], model: "m",
                 jsonMode: false)
 
-        // Then
+            // Then
             Issue.record("expected throw")
         } catch is BackendNonzeroExit {
         } catch {

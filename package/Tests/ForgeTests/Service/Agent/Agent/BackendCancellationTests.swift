@@ -33,10 +33,10 @@ struct BackendCancellationTests {
         task.cancel()
         do {
             
-        // When
+            // When
             _ = try await task.value
             
-        // Then
+            // Then
             Issue.record("expected a cancellation throw")
         } catch is CancellationError {
         } catch {
@@ -59,7 +59,7 @@ struct BackendCancellationTests {
             
         // When
             
-        // Then
+            // Then
             Issue.record("expected a cancellation throw")
         } catch is CancellationError {
         } catch {

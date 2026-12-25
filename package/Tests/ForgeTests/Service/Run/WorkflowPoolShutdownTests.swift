@@ -24,7 +24,7 @@ struct WorkflowPoolShutdownTests {
             try await pool.register(runID: "r2", workflowName: "b", rootID: "r2",
                 origin: .rpc, principal: "cli:t")
 
-        // Then
+            // Then
             Issue.record("New runs should be rejected while draining")
         } catch let error as DaemonShuttingDown {
             #expect(error.message.contains("draining"), Comment(rawValue: error.message))

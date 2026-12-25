@@ -92,7 +92,7 @@ struct DispatchStreamTests {
                 params: ["token": .string(token), "spec": .object(specJSON)]
             ), claims: try #require(authority.verify(token)), sink: sink)
             
-        // Then
+            // Then
             Issue.record("Policy denial should throw")
         } catch {
             #expect(String(describing: error).contains("not allowed"))

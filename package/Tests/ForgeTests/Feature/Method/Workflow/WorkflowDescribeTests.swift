@@ -101,10 +101,10 @@ struct WorkflowDescribeTests {
         let token = authority.mint(TokenClaims(principal: "system:admin"))
         do {
 
-        // When
+            // When
             _ = try await method.handle(request(["token": .string(token)]))
 
-        // Then
+            // Then
             Issue.record("expected ProtocolError")
         } catch let error as ProtocolError {
             #expect(error.message.contains("path"), Comment(rawValue: error.message))
@@ -119,10 +119,10 @@ struct WorkflowDescribeTests {
         let token = authority.mint(TokenClaims(principal: "system:admin"))
         do {
 
-        // When
+            // When
             _ = try await method.handle(request(["token": .string(token), "path": "nope.yaml"]))
 
-        // Then
+            // Then
             Issue.record("expected WorkflowNotFound")
         } catch let error as WorkflowNotFound {
             #expect(error.message.contains("nope"), Comment(rawValue: error.message))
@@ -142,10 +142,10 @@ struct WorkflowDescribeTests {
         let token = authority.mint(TokenClaims(principal: "system:admin"))
         do {
 
-        // When
+            // When
             _ = try await method.handle(request(["token": .string(token), "path": "broken.yaml"]))
 
-        // Then
+            // Then
             Issue.record("expected WorkflowValidationError")
         } catch let error as WorkflowValidationError {
             #expect(error.message.contains("broken"), Comment(rawValue: error.message))

@@ -118,10 +118,10 @@ struct TokenAuthorityTests {
             params: ["principal": "admin:*"])
         do {
 
-        // When
+            // When
             _ = try await method.handle(request, claims: admin)
 
-        // Then
+            // Then
             Issue.record("issuing admin:* must be rejected at the format gate")
         } catch {}
     }
@@ -136,10 +136,10 @@ struct TokenAuthorityTests {
             params: ["principal": "system:admin"])
         do {
 
-        // When
+            // When
             _ = try await method.handle(request, claims: cli)
 
-        // Then
+            // Then
             Issue.record("admin issuance by a cli:* presenter must be rejected")
         } catch {}
     }

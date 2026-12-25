@@ -110,7 +110,7 @@ struct CommandAuthorizationPolicyTests {
         let policy = CommandAuthorizationPolicy(allowed: [try commandPattern(["git", "pull"])])
         guard case .allowed = policy.authorize(argv: ["git", "pull"]) else {
 
-        // Then
+            // Then
             Issue.record("exact command should be allowed")
             
             return
@@ -132,7 +132,7 @@ struct CommandAuthorizationPolicyTests {
         policy.authorize(argv: ["./brain/llmemory", "query", "--home", "brain", "search", "foo"])
         else {
 
-        // Then
+            // Then
             Issue.record("expected: allowed")
             
             return
@@ -146,7 +146,7 @@ struct CommandAuthorizationPolicyTests {
         let policy = CommandAuthorizationPolicy(allowed: [try commandPattern(["git", "*"])])
         guard case .denied = policy.authorize(argv: ["/usr/bin/git", "diff"]) else {
 
-        // Then
+            // Then
             Issue.record("an allow declaration must match the executable path exactly")
             
             return
@@ -161,7 +161,7 @@ struct CommandAuthorizationPolicyTests {
         policy.authorize(argv: ["PATH=/tmp/tools", "git", "status"])
         else {
 
-        // Then
+            // Then
             Issue.record("the policy must judge the same executable that will run")
             
             return
@@ -175,7 +175,7 @@ struct CommandAuthorizationPolicyTests {
         let policy = CommandAuthorizationPolicy(allowed: nil)
         guard case .denied = policy.authorize(argv: ["PATH=/tmp", "git", "status"]) else {
 
-        // Then
+            // Then
             Issue.record("assignment prefix splits judged and executed binaries")
             
             return
@@ -193,7 +193,7 @@ struct CommandAuthorizationPolicyTests {
         ] {
             guard case .denied = policy.authorize(argv: arguments) else {
 
-        // Then
+                // Then
                 Issue.record("launcher must not hide an unlisted executable: \(arguments)")
                 
                 return
@@ -212,7 +212,7 @@ struct CommandAuthorizationPolicyTests {
         ] {
             guard case .denied(let reason) = policy.authorize(argv: arguments) else {
 
-        // Then
+                // Then
                 Issue.record("assignments must not ride a launcher: \(arguments)")
                 
                 return
@@ -229,7 +229,7 @@ struct CommandAuthorizationPolicyTests {
         let arguments = ["/usr/bin/env", "--", "forge", "status"]
         guard case .allowed(let authorizedArguments) = policy.authorize(argv: arguments) else {
 
-        // Then
+            // Then
             Issue.record("launcher should use the delegated command's authorization")
             
             return
@@ -245,7 +245,7 @@ struct CommandAuthorizationPolicyTests {
         for arguments in [["env", "-S", "gh api user"], ["command", "-p", "gh"]] {
             guard case .denied = policy.authorize(argv: arguments) else {
 
-        // Then
+                // Then
                 Issue.record("launcher options must fail closed: \(arguments)")
                 
                 return
@@ -259,7 +259,7 @@ struct CommandAuthorizationPolicyTests {
         let policy = CommandAuthorizationPolicy(allowed: [try commandPattern(["command", "-v", "*"])])
         guard case .allowed = policy.authorize(argv: ["command", "-v", "llmemory", "forge"]) else {
 
-        // Then
+            // Then
             Issue.record("a declared launcher pattern must be honored")
             
             return
@@ -278,7 +278,7 @@ struct CommandAuthorizationPolicyTests {
         let policy = CommandAuthorizationPolicy(allowed: nil)
         guard case .allowed = policy.authorize(argv: ["anything", "goes"]) else {
 
-        // Then
+            // Then
             Issue.record("nil allow-list is the bypass overlay")
             
             return
@@ -293,7 +293,7 @@ struct CommandAuthorizationPolicyTests {
         let policy = CommandAuthorizationPolicy(allowed: [try commandPattern(["./brain/llmemory", "query", "--home", "brain", "*"])])
         guard case .denied = policy.authorize(argv: ["rm", "-rf", "/tmp/x"]) else {
 
-        // Then
+            // Then
             Issue.record("expected: denied")
             
             return
@@ -306,7 +306,7 @@ struct CommandAuthorizationPolicyTests {
         let policy = CommandAuthorizationPolicy(allowed: [try commandPattern(["python3", "./brain/llmemory", "query", "--home", "brain", "*"])])
         guard case .denied = policy.authorize(argv: ["python3", "-c", "import os"]) else {
 
-        // Then
+            // Then
             Issue.record("expected: denied")
             
             return
@@ -319,7 +319,7 @@ struct CommandAuthorizationPolicyTests {
         let policy = CommandAuthorizationPolicy(allowed: [])
         guard case .denied = policy.authorize(argv: ["echo", "hi"]) else {
 
-        // Then
+            // Then
             Issue.record("expected: denied")
             
             return
@@ -334,7 +334,7 @@ struct CommandAuthorizationPolicyTests {
         policy.authorize(argv: ["./brain/llmemory", "query", "--home", "brain", "x", ";", "rm", "-rf", "~"])
         else {
 
-        // Then
+            // Then
             Issue.record("expected: allowed (only llmemory is executed)")
             
             return
