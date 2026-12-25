@@ -24,12 +24,13 @@ struct CodexTranslator: AgentTranslator {
     
     // MARK: - Public
     /// One call of one of codex's tools, as its hooks tell of it.
-    static func toolUse(id: String, name: String, input: JSONValue) -> ToolUse {
+    static func toolUse(id: String, name: String, input: JSONValue, isSubagents: Bool = false) -> ToolUse {
         ToolUse(
             id: id,
             name: name,
             input: input,
-            command: name == commandToolName ? input["command"]?.stringValue : nil
+            command: name == commandToolName ? input["command"]?.stringValue : nil,
+            isSubagents: isSubagents
         )
     }
     

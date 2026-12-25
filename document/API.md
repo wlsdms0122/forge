@@ -579,7 +579,7 @@ Streaming variant of `workflow.dispatch`, with the same params (minus `async`) a
 {"kind":"workflow.event","event":"workflow.started","run_id":"...","workflow_name":"...","inputs":{...},"input_preview":"...","input_len":...,"root_id":"...","ts":..., ...}
 {"kind":"workflow.event","event":"step.started","step":"...","action":"Forge.shell|Forge.agent|...","node_id":"...","parent_node_id":"...", ...}
 {"kind":"workflow.event","event":"agent.message","step":"...","node_id":"...","text":"...","text_preview":"...","text_len":..., ...}
-{"kind":"workflow.event","event":"agent.tool_started","step":"...","node_id":"...","tool":{"id":"...","name":"...","input":<value>,"command"?:"..."}, ...}
+{"kind":"workflow.event","event":"agent.tool_started","step":"...","node_id":"...","tool":{"id":"...","name":"...","input":<value>,"command"?:"...","subagent":bool}, ...}
 {"kind":"workflow.event","event":"agent.tool_ended","step":"...","node_id":"...","tool":{"id":"...","name":"..."},"status":"succeeded|failed|denied","output":"...","output_preview":"...","output_len":..., ...}
 {"kind":"workflow.event","event":"step.completed","step":"...","output":<value>,"output_preview":"...","output_len":..., ...}
 {"kind":"workflow.event","event":"workflow.completed","output":<value>,"output_preview":"...","output_len":...,"duration_ms":..., ...}

@@ -141,7 +141,7 @@ struct TurnEventStreamTests {
             invocation.onEvent?(.message(long))
             invocation.onEvent?(.toolStarted(use))
             invocation.onEvent?(.toolEnded(use, ToolOutcome(status: .failed, output: long)))
-            invocation.onEvent?(.toolStarted(ToolUse(id: "t2", name: "Read", input: .null)))
+            invocation.onEvent?(.toolStarted(ToolUse(id: "t2", name: "Read", input: .null, isSubagents: true)))
             invocation.onEvent?(.message("done"))
             
             return "done"
@@ -171,13 +171,17 @@ struct TurnEventStreamTests {
         #expect(lines[1]["text"] == .string(long))
         #expect(lines[1]["text_preview"] == .string(String(long.prefix(2000))))
         #expect(lines[1]["text_len"] == 2500)
-        #expect(lines[2]["tool"] == ["id": "t1", "name": "Bash", "input": ["command": "ls"], "command": "ls"])
+        #expect(
+            lines[2]["tool"] == [
+                "id": "t1", "name": "Bash", "input": ["command": "ls"], "command": "ls", "subagent": false
+            ]
+        )
         #expect(lines[3]["tool"] == ["id": "t1", "name": "Bash"])
         #expect(lines[3]["status"] == "failed")
         #expect(lines[3]["output"] == .string(long))
         #expect(lines[3]["output_preview"] == .string(String(long.prefix(2000))))
         #expect(lines[3]["output_len"] == 2500)
-        #expect(lines[4]["tool"] == ["id": "t2", "name": "Read", "input": .null])
+        #expect(lines[4]["tool"] == ["id": "t2", "name": "Read", "input": .null, "subagent": true])
         #expect(lines[5]["text"] == lines[6]["output"])
     }
     

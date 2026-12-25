@@ -20,6 +20,8 @@ struct ToolEvent: Sendable, Equatable {
     var command: String?
     /// A `tool_start` handler denied the call.
     var isDenied = false
+    /// A subagent made the call, not the agent of the turn.
+    var isSubagents = false
     
     var durationMs: Int? {
         guard let startedAt, let completedAt else { return nil }

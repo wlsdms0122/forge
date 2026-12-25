@@ -72,6 +72,24 @@ struct CodexToolHookTests {
         )
     }
     
+    @Test("a call is a subagent's where the hook names one, at its start and in the turn's calls")
+    func subagentsCallIsToldApart() async throws {
+        // Given
+        let thread = try CodexHookFixture()
+        defer { thread.remove() }
+        let observer = StubToolCallObserver()
+        let sut = CodexToolHook(toolCalls: observer, terminator: SubprocessTerminator())
+        
+        // When
+        _ = await sut.answer(thread.start("c1"))
+        _ = await sut.answer(thread.start("c2", isSubagents: true))
+        let calls = await sut.finish([])
+        
+        // Then
+        #expect(observer.started.map(\.isSubagents) == [false, true])
+        #expect(calls.map(\.isSubagents) == [false, true])
+    }
+    
     @Test("a patch is a call without a command line, though its input names its text one")
     func patchHasNoCommandLine() async throws {
         // Given

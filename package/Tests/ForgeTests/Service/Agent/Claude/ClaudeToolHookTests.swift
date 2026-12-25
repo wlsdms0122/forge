@@ -62,6 +62,27 @@ struct ClaudeToolHookTests {
         )
     }
     
+    @Test("a call is a subagent's where the hook names one, and a type alone is the turn's own agent's")
+    func subagentsCallIsToldApart() async throws {
+        // Given
+        let observer = StubToolCallObserver()
+        let sut = ClaudeToolHook(toolCalls: observer)
+        var typed: [String: JSONValue] = Self.payload("PreToolUse", tool: "Bash", input: ["command": "ls"])
+        
+        typed["agent_type"] = "reviewer"
+        
+        var named = typed
+        
+        named["agent_id"] = "a364878795bd71fc0"
+        
+        // When
+        _ = await sut.answer(.object(typed))
+        _ = await sut.answer(.object(named))
+        
+        // Then
+        #expect(observer.started.map(\.isSubagents) == [false, true])
+    }
+    
     @Test(
         "the observer's decision is written as claude's permission decision",
         arguments: [

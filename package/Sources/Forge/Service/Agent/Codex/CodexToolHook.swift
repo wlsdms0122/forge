@@ -24,7 +24,7 @@ actor CodexToolHook {
         var outcome: ToolOutcome?
         
         var event: ToolEvent {
-            ToolEvent(
+            var event = ToolEvent(
                 id: use.id,
                 name: use.name,
                 input: try? use.input.text(),
@@ -34,6 +34,9 @@ actor CodexToolHook {
                 completedAt: completedAt,
                 command: use.command
             )
+            event.isSubagents = use.isSubagents
+            
+            return event
         }
         
         // MARK: - Initializer
@@ -76,7 +79,12 @@ actor CodexToolHook {
         switch event {
         case "PreToolUse":
             return await start(
-                CodexTranslator.toolUse(id: id, name: name, input: payload["tool_input"] ?? .null),
+                CodexTranslator.toolUse(
+                    id: id,
+                    name: name,
+                    input: payload["tool_input"] ?? .null,
+                    isSubagents: payload["agent_id"]?.stringValue != nil
+                ),
                 rollout: payload["transcript_path"]?.stringValue ?? ""
             )
         

@@ -109,7 +109,8 @@ struct ForgeVocabulary: Sendable {
                         "id": .string,
                         "name": .string,
                         "input": .any,
-                        "command": .optional(.string)
+                        "command": .optional(.string),
+                        "subagent": .bool
                     ]
                 ),
                 toolDecisionType: .enum(["allow": [:], "deny": ["reason": .string]]),

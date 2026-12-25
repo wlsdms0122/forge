@@ -44,7 +44,14 @@ struct ClaudeToolHook: Sendable {
             return BackendHookReply(output: "forge: the hook's input names no tool call", exitCode: 2)
         }
         
-        let use = ClaudeTranslator.toolUse(id: id, name: name, input: payload["tool_input"] ?? .null)
+        // An agent of the turn started with a type of its own is told of by
+        // `agent_type` too, and only a subagent has an id.
+        let use = ClaudeTranslator.toolUse(
+            id: id,
+            name: name,
+            input: payload["tool_input"] ?? .null,
+            isSubagents: payload["agent_id"]?.stringValue != nil
+        )
         
         switch event {
         case "PreToolUse":
