@@ -524,12 +524,17 @@ struct ToolEventLoopTests {
                     
                     while !Task.isCancelled { await Task.yield() }
                     
+                    // Long enough for the cancellation to reach whoever it would.
+                    await Task.detached { try? await Task.sleep(for: .milliseconds(50)) }.value
+                    
                     onEvent(.message("two"))
                     
                     throw CancellationError()
                 }
             )
         }
+        
+        while events.elements.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         
         turn.cancel()
         
