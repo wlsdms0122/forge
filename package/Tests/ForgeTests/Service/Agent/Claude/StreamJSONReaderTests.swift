@@ -62,6 +62,26 @@ struct StreamJSONReaderTests {
         #expect(events.map(\.command) == [nil, "ls", nil])
     }
     
+    @Test("what a subagent wrote is not the answer of a turn whose result has none")
+    func subagentsTextIsNotTheAnswer() {
+        // Given
+        let sut = StreamJSON.Reader()
+        
+        // When
+        sut.feed(
+            line: #"{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"text","text":"mine"}]}}"#,
+            at: .fixture
+        )
+        sut.feed(
+            line: #"{"type":"assistant","parent_tool_use_id":"t1","message":{"content":[{"type":"text","text":"the subagent's"}]}}"#,
+            at: .fixture
+        )
+        sut.feed(line: #"{"type":"result","result":""}"#, at: .fixture)
+        
+        // Then
+        #expect(sut.snapshot().finalText == "mine")
+    }
+    
     @Test("the conversation's size is what the turn's last request read in, cached or not, and answered")
     func contextIsTheLastRequestAndItsAnswer() {
         // Given

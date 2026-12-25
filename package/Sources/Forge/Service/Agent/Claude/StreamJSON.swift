@@ -123,11 +123,12 @@ enum StreamJSON {
             case "assistant":
                 let message = object["message"] as? [String: Any] ?? [:]
                 let content = message["content"] as? [[String: Any]] ?? []
+                let isSubagents = object["parent_tool_use_id"] as? String != nil
                 var turnText = ""
                 
                 // A subagent's request reads its own conversation, and a message
                 // claude wrote without a request read nothing.
-                if object["parent_tool_use_id"] as? String == nil, let usage = message["usage"] as? [String: Any],
+                if !isSubagents, let usage = message["usage"] as? [String: Any],
                     let size = Self.size(after: usage) {
                     contextTokens = size
                 }
@@ -173,7 +174,7 @@ enum StreamJSON {
                     }
                 }
                 
-                if !turnText.isEmpty {
+                if !isSubagents, !turnText.isEmpty {
                     lastAssistantText = turnText
                 }
             
