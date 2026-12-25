@@ -322,6 +322,59 @@ struct AgentLoopBackendTests {
         #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "seen\n")])
     }
     
+    @Test("a turn is told round by round: what the model wrote, then each call's start and end")
+    func turnIsToldRoundByRound() async throws {
+        // Given
+        let call = commandCall("echo hi")
+        let transport = StubChatTransport([
+            ChatCompletion(text: "let me look", toolCalls: call.toolCalls, finishReason: .toolCalls),
+            commandCall("ls /", id: "c2"),
+            ChatCompletion(text: "done")
+        ])
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = Self.backend(transport)
+        
+        // When
+        _ = try await sut.invoke(
+            AgentInvocation(id: "t", agent: agent("echo"), prompt: "go", onEvent: { event in events.append(event) })
+        )
+        
+        // Then
+        let told = events.elements.map { event in
+            switch event {
+            case let .message(text):
+                "message \(text)"
+            
+            case let .toolStarted(use):
+                "start \(use.id) \(use.command ?? "")"
+            
+            case let .toolEnded(use, outcome):
+                "end \(use.id) \(outcome.status)"
+            }
+        }
+        
+        #expect(told == [
+            "message let me look", "start c1 echo hi", "end c1 succeeded", "start c2 ls /", "end c2 failed", "message done"
+        ])
+    }
+    
+    @Test("a fragment of an answer is not told as a message")
+    func fragmentIsNoMessage() async throws {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = Self.backend(StubChatTransport([ChatCompletion(text: "half of", finishReason: .length)]))
+        
+        // When
+        await #expect(throws: IncompleteCompletion.self) {
+            try await sut.invoke(
+                AgentInvocation(id: "t", agent: agent(), prompt: "go", onEvent: { event in events.append(event) })
+            )
+        }
+        
+        // Then
+        #expect(events.elements.isEmpty)
+    }
+    
     @Test("calls an endpoint names the same are told apart, and each is answered under the id it was made with")
     func callsOfOneNameAreToldApart() async throws {
         // Given

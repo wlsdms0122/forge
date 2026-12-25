@@ -19,21 +19,12 @@ struct ToolCall: Sendable, Equatable {
         self.outcome = outcome
     }
     
-    /// What a turn's record holds of one of its calls, its output cut short. A
-    /// record without the backend's name for the call has none to tell it by.
+    /// What a turn's record holds of one of its calls, its output cut short.
     init(_ event: ToolEvent) {
         let outcome = ToolOutcome(event)
-        let input = event.input.flatMap { input in
-            try? JSONDecoder().decode(JSONValue.self, from: Data(input.utf8))
-        }
         
         self.init(
-            use: ToolUse(
-                id: event.id ?? "",
-                name: event.name ?? "",
-                input: input ?? event.input.map { input in .string(input) } ?? .null,
-                command: event.command
-            ),
+            use: ToolUse(event),
             outcome: ToolOutcome(status: outcome.status, output: String(outcome.output.prefix(300)))
         )
     }

@@ -196,6 +196,8 @@ struct AgentLoopBackend: Backend {
                 )
             }
             
+            if !completion.text.isEmpty { invocation.onEvent?(.message(completion.text)) }
+            
             if completion.toolCalls.isEmpty {
                 if iteration > 1 { await recordTurn() }
                 
@@ -231,6 +233,9 @@ struct AgentLoopBackend: Backend {
             
             for (sequence, call) in toolCalls.enumerated() {
                 let use = Self.use(of: call)
+                
+                invocation.onEvent?(.toolStarted(use))
+                
                 let (outcome, failure) = await Self.run(
                     call,
                     as: use,
@@ -239,6 +244,8 @@ struct AgentLoopBackend: Backend {
                     workingDirectory: workingDirectory,
                     environment: environment
                 )
+                
+                invocation.onEvent?(.toolEnded(use, outcome))
                 
                 await AgentEventLog.tool(
                     invocationID: invocation.id,
