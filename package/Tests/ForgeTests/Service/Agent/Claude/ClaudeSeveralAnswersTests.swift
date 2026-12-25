@@ -57,48 +57,23 @@ struct ClaudeSeveralAnswersTests {
         #expect(response.text.isEmpty)
     }
 
-    @Test("each answer before the last leaves a line in the log, cut as the response's preview is", .exclusive(.logSink))
-    func earlierAnswersAreLogged() async throws {
+    @Test("each answer of a turn is told as one message, the last among them")
+    func eachAnswerIsToldOnce() async throws {
         // Given
-        let long = String(repeating: "x", count: 2500)
-        let second = #"{"type":"result","subtype":"success","is_error":false,"result":"\#(long)"}"#
+        let events = OrderedCollector<AgentTurnEvent>()
         let sut = ClaudeBackend(
-            executable: try fakeClaude("logged", frames: [Self.waiting, second, Self.failed, Self.built]).path
+            executable: try fakeClaude("told", frames: [Self.waiting, Self.failed, Self.built]).path
         )
-        let id = UUID().uuidString
 
         // When
-        let records = try await LogSinkCapture.capture("claude-earlier-answers") { capture in
-            _ = try await sut.invoke(try Self.invocation(id))
-
-            return capture.records(kind: "agent.interim_response").filter { record in record.payload["id"] == .string(id) }
-        }
+        _ = try await sut.invoke(try Self.invocation("told", onEvent: { event in events.append(event) }))
 
         // Then
-        #expect(records.map { record in record.payload["stdout_preview"] } == [
-            .string("waiting for the build"),
-            .string(String(repeating: "x", count: 2000)),
-            .string("API Error: 529 Overloaded")
+        #expect(events.elements == [
+            .message("waiting for the build"),
+            .message("API Error: 529 Overloaded"),
+            .message("the build passed")
         ])
-        #expect(records.map { record in record.payload["seq"] } == [.int(0), .int(1), .int(2)])
-        #expect(records.map { record in record.payload["is_error"] } == [.bool(false), .bool(false), .bool(true)])
-    }
-
-    @Test("a turn of one answer logs none before it", .exclusive(.logSink))
-    func oneAnswerLogsNoneBeforeIt() async throws {
-        // Given
-        let sut = ClaudeBackend(executable: try fakeClaude("one", frames: [Self.built]).path)
-        let id = UUID().uuidString
-
-        // When
-        let records = try await LogSinkCapture.capture("claude-one-answer") { capture in
-            _ = try await sut.invoke(try Self.invocation(id))
-
-            return capture.records(kind: "agent.interim_response").filter { record in record.payload["id"] == .string(id) }
-        }
-
-        // Then
-        #expect(records.isEmpty)
     }
 
     @Test("a turn that recovered from a failed answer is its last answer")
@@ -130,8 +105,11 @@ struct ClaudeSeveralAnswersTests {
     }
 
     // MARK: - Private
-    private static func invocation(_ id: String) throws -> AgentInvocation {
-        AgentInvocation(id: id, agent: try Agent(model: "claude:haiku"), prompt: "build it")
+    private static func invocation(
+        _ id: String,
+        onEvent: AgentInvocation.EventHandler? = nil
+    ) throws -> AgentInvocation {
+        AgentInvocation(id: id, agent: try Agent(model: "claude:haiku"), prompt: "build it", onEvent: onEvent)
     }
 
     // A claude that writes the frames and exits as an answer of the kind the last one is makes it.

@@ -12,7 +12,9 @@ enum StreamJSON {
         // MARK: - Property
         private let lock = NSLock()
         
-        private var answers: [StreamAnswer] = []
+        // The last `result`. A turn has another once work it left in the
+        // background is over.
+        private var answer: String?
         // What the agent last said since the last answer.
         private var lastAssistantText = ""
         private var toolEvents: [ToolEvent] = []
@@ -70,12 +72,7 @@ enum StreamJSON {
                 // An answer claude wrote no message of.
                 if !result.isEmpty, result != lastAssistantText { onEvent?(.message(result)) }
                 
-                answers.append(
-                    StreamAnswer(
-                        text: result.isEmpty ? lastAssistantText : result,
-                        isError: object["is_error"] as? Bool ?? false
-                    )
-                )
+                answer = result.isEmpty ? lastAssistantText : result
                 lastAssistantText = ""
                 
                 if let rawUsage = object["usage"] as? [String: Any] {
@@ -231,12 +228,11 @@ enum StreamJSON {
             defer { lock.unlock() }
             
             return StreamParseResult(
-                finalText: answers.last?.text ?? lastAssistantText,
-                interimAnswers: answers.dropLast(),
+                finalText: answer ?? lastAssistantText,
                 toolEvents: toolEvents,
                 usage: usageSinceLastResult ?? usage,
                 malformedLineCount: malformedLineCount,
-                sawTerminalResult: !answers.isEmpty,
+                sawTerminalResult: answer != nil,
                 contextTokens: contextTokens,
                 sawCompaction: sawCompaction
             )

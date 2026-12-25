@@ -10,8 +10,6 @@ import Foundation
 struct StreamParseResult: Sendable, Equatable {
     // MARK: - Property
     var finalText: String
-    // What the turn answered before its last answer.
-    var interimAnswers: [StreamAnswer] = []
     var toolEvents: [ToolEvent]
     var usage: StreamUsage?
     var malformedLineCount: Int = 0
