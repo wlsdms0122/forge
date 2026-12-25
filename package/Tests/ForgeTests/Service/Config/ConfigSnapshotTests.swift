@@ -18,7 +18,7 @@ struct ConfigSnapshotTests {
         // Given
         let sut = ConfigSnapshot(
             ConfigReport(tomlPath: nil, entries: [
-                Self.pool("10", .builtin),
+                Self.retention("7", .builtin),
                 Self.entry("provider.gone", "old"),
                 Self.entry("service.slack", "old"),
                 Self.entry("service.same", "same")
@@ -29,7 +29,7 @@ struct ConfigSnapshotTests {
         // When
         let change = await sut.replace(
             with: ConfigReport(tomlPath: "/a.toml", entries: [
-                Self.pool("9", .toml),
+                Self.retention("9", .toml),
                 Self.entry("service.slack", "new"),
                 Self.entry("service.same", "same"),
                 Self.entry("service.jira", "added")
@@ -41,12 +41,12 @@ struct ConfigSnapshotTests {
         let report = await sut.report
         
         #expect(change.applied == ["provider.gone", "service.jira", "service.slack"])
-        #expect(change.restart == ["pool.maximum_concurrent_steps"])
+        #expect(change.restart == ["session.retention_days"])
         #expect(report.tomlPath == "/a.toml")
         #expect(report.entries.map(\.key) == [
-            "pool.maximum_concurrent_steps", "service.slack", "service.same", "service.jira"
+            "session.retention_days", "service.slack", "service.same", "service.jira"
         ])
-        #expect(report.entries.map(\.value) == ["10", "new", "same", "added"])
+        #expect(report.entries.map(\.value) == ["7", "new", "same", "added"])
         #expect(report.entries.first?.source.label == ConfigSource.builtin.label)
     }
     
@@ -54,11 +54,11 @@ struct ConfigSnapshotTests {
     func waitingKeyIsToldAgain() async {
         // Given
         let sut = ConfigSnapshot(
-            ConfigReport(tomlPath: nil, entries: [Self.pool("10", .builtin)]),
+            ConfigReport(tomlPath: nil, entries: [Self.retention("7", .builtin)]),
             invoke: Self.invoke()
         )
-        let changed = ConfigReport(tomlPath: nil, entries: [Self.pool("9", .toml)])
-        let restored = ConfigReport(tomlPath: nil, entries: [Self.pool("10", .toml)])
+        let changed = ConfigReport(tomlPath: nil, entries: [Self.retention("9", .toml)])
+        let restored = ConfigReport(tomlPath: nil, entries: [Self.retention("7", .toml)])
         
         // When
         let first = await sut.replace(with: changed, invoke: Self.invoke())
@@ -66,7 +66,7 @@ struct ConfigSnapshotTests {
         let third = await sut.replace(with: restored, invoke: Self.invoke())
         
         // Then
-        #expect(first.restart == ["pool.maximum_concurrent_steps"])
+        #expect(first.restart == ["session.retention_days"])
         #expect(second == first)
         #expect(third == ConfigChange(applied: [], restart: []))
     }
@@ -87,9 +87,9 @@ struct ConfigSnapshotTests {
     
     // MARK: - Public
     // MARK: - Private
-    private static func pool(_ value: String, _ source: ConfigSource) -> ConfigReport.Entry {
+    private static func retention(_ value: String, _ source: ConfigSource) -> ConfigReport.Entry {
         ConfigReport.Entry(
-            key: "pool.maximum_concurrent_steps",
+            key: "session.retention_days",
             value: value,
             source: source,
             isReadAtStart: true

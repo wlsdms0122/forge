@@ -68,24 +68,20 @@ struct WorkflowPoolSlotTests {
         // Given
         let sut = try await makePool(runs: ["holder", "a", "b", "c", "d"])
         try await sut.acquireStepSlot(runID: "holder")
-        let waiters = try await line(["a", "b", "c", "d"], in: sut)
+        _ = try await line(["a", "b", "c", "d"], in: sut)
 
         // When
         await sut.resize(maximumConcurrentSteps: 3, maximumActiveRuns: 256)
-        try await waiters[0].value
-        try await waiters[1].value
 
         // Then
-        #expect(await holders(of: sut) == ["holder", "a", "b"])
+        try await waitUntil { await holders(of: sut) == ["holder", "a", "b"] }
         #expect(await sut.queuedWaiters == 2)
         #expect(await sut.freeSlots == 0)
         #expect(await sut.configuredSlots == 3)
 
         await sut.resize(maximumConcurrentSteps: 9, maximumActiveRuns: 256)
-        try await waiters[2].value
-        try await waiters[3].value
 
-        #expect(await holders(of: sut) == ["holder", "a", "b", "c", "d"])
+        try await waitUntil { await holders(of: sut) == ["holder", "a", "b", "c", "d"] }
         #expect(await sut.freeSlots == 4)
     }
 
@@ -105,7 +101,7 @@ struct WorkflowPoolSlotTests {
         #expect(await sut.health().slotsFree == 0)
         #expect(await sut.health().slotsMax == 1)
 
-        let late = try await line(["late"], in: sut)[0]
+        _ = try await line(["late"], in: sut)
 
         await sut.releaseStepSlot(runID: "a")
         await sut.releaseStepSlot(runID: "b")
@@ -114,9 +110,8 @@ struct WorkflowPoolSlotTests {
         #expect(await sut.freeSlots == 0)
 
         await sut.releaseStepSlot(runID: "c")
-        try await late.value
 
-        #expect(await holders(of: sut) == ["late"])
+        try await waitUntil { await holders(of: sut) == ["late"] }
         #expect(await sut.freeSlots == 0)
     }
 
@@ -130,12 +125,11 @@ struct WorkflowPoolSlotTests {
         // When
         await sut.resize(maximumConcurrentSteps: 1, maximumActiveRuns: 256)
         await sut.releaseStepSlot(runID: "a")
-        let late = try await line(["late"], in: sut)[0]
+        _ = try await line(["late"], in: sut)
         await sut.resize(maximumConcurrentSteps: 4, maximumActiveRuns: 256)
-        try await late.value
 
         // Then
-        #expect(await holders(of: sut) == ["b", "c", "late"])
+        try await waitUntil { await holders(of: sut) == ["b", "c", "late"] }
         #expect(await sut.freeSlots == 1)
 
         for run in ["b", "c", "late"] { await sut.releaseStepSlot(runID: run) }
@@ -156,11 +150,9 @@ struct WorkflowPoolSlotTests {
         await #expect(throws: CancellationError.self) { try await waiters[0].value }
         await #expect(throws: CancellationError.self) { try await waiters[2].value }
         await sut.resize(maximumConcurrentSteps: 3, maximumActiveRuns: 256)
-        try await waiters[1].value
-        try await waiters[3].value
 
         // Then
-        #expect(await holders(of: sut) == ["holder", "b", "d"])
+        try await waitUntil { await holders(of: sut) == ["holder", "b", "d"] }
         #expect(await sut.queuedWaiters == 0)
         #expect(await sut.freeSlots == 0)
     }

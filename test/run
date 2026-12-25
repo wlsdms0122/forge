@@ -286,8 +286,8 @@ def main():
         check("AgentValidationError" in refused and "claude-cli" in refused,
               "a permission that says nothing for the backend is refused", refused)
 
-        # Reload: the daemon takes a permission and a service from the file as
-        # it runs, names what waits for a restart, and refuses a bad file whole.
+        # Reload: the daemon takes a permission, a step cap and a service from the file
+        # as it runs, names what waits for a restart, and refuses a bad file whole.
         configuration = os.path.join(harness.home, "config.toml")
         with open(configuration) as handle:
             original = handle.read()
@@ -300,14 +300,18 @@ def main():
         reloaded = reload(
             original.replace('"Bash(git *)"', '"Bash(ls *)"').replace("maximum_concurrent_steps = 4",
                                                                       "maximum_concurrent_steps = 5")
+            .replace("[session]", "[session]\nretention_days = 3")
             + '\n[service.extra]\ncommand = ["/bin/sh", "-c", "sleep 300"]\n')
         answer = json.loads(reloaded.stdout) if reloaded.returncode == 0 else {}
-        check(answer.get("applied") == ["permission.review.claude-cli", "service.extra"]
-              and answer.get("restart") == ["pool.maximum_concurrent_steps"]
+        check(answer.get("applied") == ["permission.review.claude-cli", "pool.maximum_concurrent_steps", "service.extra"]
+              and answer.get("restart") == ["session.retention_days"]
               and answer.get("services", {}).get("added") == ["extra"],
               "reload answers with what it applied and what waits", reloaded.stdout + reloaded.stderr)
         check("--allowedTools Bash(ls *)" in permitted(permission="review"),
               "an invoke after a reload takes the permission of the file")
+        resized = json.loads(harness.forge("workflow", "active", "--json"))
+        check(resized.get("maximum_concurrent_steps") == 5,
+              "a reload puts the step cap of the file in force", json.dumps(resized))
         refusal = reload("[service.other]\ncommand = [\"/bin/sh\"]\n\n[pool]\nunheard = 1\n")
         services = harness.forge("service", "status")
         check(refusal.returncode == 5 and "[pool]" in refusal.stderr
