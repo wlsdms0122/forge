@@ -482,15 +482,18 @@ struct ToolEventLoopTests {
         )
         
         // When
-        _ = try await sut.run(telling: { event in events.append(event) }) { toolCalls, onEvent in
-            for id in ["a", "b"] {
-                onEvent(.toolStarted(Self.use(id)))
-                _ = try await toolCalls?.toolWillStart(Self.use(id))
-                onEvent(.toolEnded(Self.use(id), ToolOutcome(status: .failed, output: "no \(id)")))
+        _ = try await sut.run(
+            telling: { event in events.append(event) },
+            { toolCalls, onEvent in
+                for id in ["a", "b"] {
+                    onEvent(.toolStarted(Self.use(id)))
+                    _ = try await toolCalls?.toolWillStart(Self.use(id))
+                    onEvent(.toolEnded(Self.use(id), ToolOutcome(status: .failed, output: "no \(id)")))
+                }
+                
+                return AgentInvocationResult(text: "", durationMs: 0)
             }
-            
-            return AgentInvocationResult(text: "", durationMs: 0)
-        }
+        )
         
         // Then
         #expect(

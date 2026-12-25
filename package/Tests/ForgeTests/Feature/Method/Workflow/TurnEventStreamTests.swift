@@ -44,6 +44,20 @@ struct TurnEventStreamTests {
         // MARK: - Private
     }
     
+    /// A backend whose turn is what `turn` does with it, and whose answer is the text that returns.
+    private struct ScriptedBackend: Backend {
+        // MARK: - Property
+        let turn: @Sendable (AgentInvocation) async throws -> String
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            BackendResponse(text: try await turn(invocation))
+        }
+        
+        // MARK: - Private
+    }
+    
     private struct Harness {
         // MARK: - Property
         let method: WorkflowDispatchStreamMethod
@@ -77,7 +91,11 @@ struct TurnEventStreamTests {
             procedure: invoke
             arguments:
               model: claude
-              body: { closure: { returns: String, body: [ { let: reply, value: { agent: hello } } ], result: { ref: reply } } }
+              body:
+                closure:
+                  returns: String
+                  body: [ { let: reply, value: { agent: hello } } ]
+                  result: { ref: reply }
         """
     
     private let temporary = TemporaryDirectory("turn-event-stream")
@@ -89,7 +107,7 @@ struct TurnEventStreamTests {
         // Given
         let (gate, open) = AsyncStream<Void>.makeStream()
         let sink = CollectingSink()
-        let harness = try makeHarness(["ask.yaml": Self.ask]) { invocation in
+        let sut = try makeHarness(["ask.yaml": Self.ask]) { invocation in
             invocation.onEvent?(.message("let me look"))
             
             for await _ in gate {}
@@ -100,7 +118,7 @@ struct TurnEventStreamTests {
         }
         
         // When
-        let stream = Task { try await harness.stream("ask.yaml", into: sink) }
+        let stream = Task { try await sut.stream("ask.yaml", into: sink) }
         let message = try await sink.line(of: "agent.message")
         let isOver = await sink.lines.contains { line in line["event"]?.stringValue == "step.completed" }
         
@@ -113,13 +131,13 @@ struct TurnEventStreamTests {
         #expect(await sink.lines.last?["result"]?["output"] == "done")
     }
     
-    @Test("a turn's events stand in their order between the start and the end of the step that sent it, as the API writes them")
+    @Test("a turn's events stand in their order between the start and the end of the step that sent it")
     func eventsStandInTheStepsOrder() async throws {
         // Given
         let long = String(repeating: "x", count: 2500)
         let use = ToolUse(id: "t1", name: "Bash", input: ["command": "ls"], command: "ls")
         let sink = CollectingSink()
-        let harness = try makeHarness(["ask.yaml": Self.ask]) { invocation in
+        let sut = try makeHarness(["ask.yaml": Self.ask]) { invocation in
             invocation.onEvent?(.message(long))
             invocation.onEvent?(.toolStarted(use))
             invocation.onEvent?(.toolEnded(use, ToolOutcome(status: .failed, output: long)))
@@ -130,7 +148,7 @@ struct TurnEventStreamTests {
         }
         
         // When
-        try await harness.stream("ask.yaml", into: sink)
+        try await sut.stream("ask.yaml", into: sink)
         
         // Then
         let lines = await sink.lines.filter { line in line["step"] == "reply" }
@@ -167,7 +185,7 @@ struct TurnEventStreamTests {
     func handlersTurnStandsUnderItsOwnStep() async throws {
         // Given
         let sink = CollectingSink()
-        let harness = try makeHarness(["boot.yaml": """
+        let sut = try makeHarness(["boot.yaml": """
             returns: String
             failing: anything
             result:
@@ -180,11 +198,15 @@ struct TurnEventStreamTests {
                       procedure: events
                       arguments:
                         session_start: { closure: { body: [ { let: greeted, value: { agent: greet } } ] } }
-                  body: { closure: { returns: String, body: [ { let: reply, value: { agent: hello } } ], result: { ref: reply } } }
+                  body:
+                    closure:
+                      returns: String
+                      body: [ { let: reply, value: { agent: hello } } ]
+                      result: { ref: reply }
             """], turn: Self.echo)
         
         // When
-        try await harness.stream("boot.yaml", into: sink)
+        try await sut.stream("boot.yaml", into: sink)
         
         // Then
         let messages = await sink.lines.filter { line in line["event"] == "agent.message" }
@@ -193,7 +215,9 @@ struct TurnEventStreamTests {
         #expect(messages.map { line in line["text"] } == ["said greet", "said hello"])
         
         for message in messages {
-            let step = await sink.lines.first { line in line["event"] == "step.started" && line["step"] == message["step"] }
+            let step = await sink.lines.first { line in
+                line["event"] == "step.started" && line["step"] == message["step"]
+            }
             
             #expect(message["node_id"] == step?["node_id"])
         }
@@ -205,7 +229,7 @@ struct TurnEventStreamTests {
     func childsTurnStandsUnderTheChildsStep() async throws {
         // Given
         let sink = CollectingSink()
-        let harness = try makeHarness([
+        let sut = try makeHarness([
             "parent.yaml": """
             returns: Any
             failing: [child_run_failed, timeout]
@@ -218,7 +242,7 @@ struct TurnEventStreamTests {
         ], turn: Self.echo)
         
         // When
-        try await harness.stream("parent.yaml", into: sink)
+        try await sut.stream("parent.yaml", into: sink)
         
         // Then
         let lines = await sink.lines
@@ -236,7 +260,7 @@ struct TurnEventStreamTests {
     func failedTurnToldWhatCameBefore() async throws {
         // Given
         let sink = CollectingSink()
-        let harness = try makeHarness(["ask.yaml": Self.ask]) { invocation in
+        let sut = try makeHarness(["ask.yaml": Self.ask]) { invocation in
             invocation.onEvent?(.message("trying"))
             invocation.onEvent?(.toolStarted(ToolUse(id: "t1", name: "Bash", input: .null)))
             
@@ -244,7 +268,7 @@ struct TurnEventStreamTests {
         }
         
         // When
-        try await harness.stream("ask.yaml", into: sink)
+        try await sut.stream("ask.yaml", into: sink)
         
         // Then
         let lines = await sink.lines
@@ -259,7 +283,7 @@ struct TurnEventStreamTests {
         // Given
         let (gate, open) = AsyncStream<Void>.makeStream()
         let sink = CollectingSink()
-        let harness = try makeHarness(["ask.yaml": Self.ask]) { invocation in
+        let sut = try makeHarness(["ask.yaml": Self.ask]) { invocation in
             invocation.onEvent?(.message("before"))
             
             for await _ in gate {}
@@ -268,8 +292,8 @@ struct TurnEventStreamTests {
             
             return "after"
         }
-        let (_, events) = await harness.method.eventBus.subscribe()
-        let stream = Task { try await harness.stream("ask.yaml", into: sink) }
+        let (_, events) = await sut.method.eventBus.subscribe()
+        let stream = Task { try await sut.stream("ask.yaml", into: sink) }
         
         _ = try await sink.line(of: "agent.message")
         
@@ -297,7 +321,24 @@ struct TurnEventStreamTests {
         // Given
         let arrived = OrderedCollector<String>()
         let sink = CollectingSink()
-        let harness = try makeHarness(["fan.yaml": """
+        let pieces = ["left", "right"].map { side in
+            """
+                      - - \(side)
+                        - closure:
+                            returns: String
+                            result:
+                              call:
+                                procedure: invoke
+                                arguments:
+                                  model: claude
+                                  body:
+                                    closure:
+                                      returns: String
+                                      body: [ { let: reply, value: { agent: \(side) } } ]
+                                      result: { ref: reply }
+            """
+        }
+        let fan = """
             returns: "Dictionary<String, String>"
             failing: anything
             result:
@@ -305,9 +346,8 @@ struct TurnEventStreamTests {
                 procedure: Standard.Concurrent.allKeyed
                 arguments:
                   - dictionary:
-                      - [a, { closure: { returns: String, result: { call: { procedure: invoke, arguments: { model: claude, body: { closure: { returns: String, body: [ { let: reply, value: { agent: left } } ], result: { ref: reply } } } } } } } }]
-                      - [b, { closure: { returns: String, result: { call: { procedure: invoke, arguments: { model: claude, body: { closure: { returns: String, body: [ { let: reply, value: { agent: right } } ], result: { ref: reply } } } } } } } }]
-            """]) { invocation in
+            """
+        let sut = try makeHarness(["fan.yaml": ([fan] + pieces).joined(separator: "\n")]) { invocation in
             invocation.onEvent?(.message("\(invocation.prompt) begins"))
             arrived.append(invocation.prompt)
             
@@ -319,7 +359,7 @@ struct TurnEventStreamTests {
         }
         
         // When
-        try await harness.stream("fan.yaml", into: sink)
+        try await sut.stream("fan.yaml", into: sink)
         
         // Then
         let lines = await sink.lines
@@ -342,7 +382,7 @@ struct TurnEventStreamTests {
         // Given
         let asked = OrderedCollector<Bool>()
         let sink = CollectingSink()
-        let harness = try makeHarness(["compact.yaml": """
+        let sut = try makeHarness(["compact.yaml": """
             failing: anything
             body:
               - value:
@@ -367,7 +407,7 @@ struct TurnEventStreamTests {
         }
         
         // When
-        try await harness.stream("compact.yaml", into: sink)
+        try await sut.stream("compact.yaml", into: sink)
         
         // Then
         let messages = await sink.lines.filter { line in line["event"] == "agent.message" }
@@ -403,7 +443,7 @@ struct TurnEventStreamTests {
             tokenAuthority: authority,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
-                agent: AgentService(backend: ScriptedBackend(turn)),
+                agent: AgentService(backend: ScriptedBackend(turn: turn)),
                 resources: ResourceReader(workingDirectory: WorkingDirectory(directory: nil)),
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             )

@@ -134,13 +134,13 @@ actor WorkflowPool {
     private var recentRefusals: [ContinuousClock.Instant] = []
     private var recentDispatches: [ContinuousClock.Instant] = []
     private var waiters: [Waiter] = []
-    private var stepWaiterSeq: UInt64 = 0
+    private var stepWaiterSequence: UInt64 = 0
     private var runs: [String: RunInfo] = [:]
     private var cancelled: Set<String> = []
     private var cancelWaiters: [String: [CancelWaiter]] = [:]
-    private var cancelWaiterSeq: UInt64 = 0
+    private var cancelWaiterSequence: UInt64 = 0
     private var runningWaiters: [String: [RunningWaiter]] = [:]
-    private var runningWaiterSeq: UInt64 = 0
+    private var runningWaiterSequence: UInt64 = 0
     
     var configuredSlots: Int { maximumConcurrentSteps }
     
@@ -203,7 +203,7 @@ actor WorkflowPool {
         principal: String
     ) throws {
         guard !shuttingDown else {
-            throw DaemonShuttingDown("register: daemon is draining for shutdown — no new runs")
+            throw DaemonShuttingDown("register: daemon is draining for shutdown: no new runs")
         }
         
         if runs[runID] != nil { return }
@@ -221,7 +221,7 @@ actor WorkflowPool {
                 .joined(separator: ", ")
             
             throw RunCapExceeded(
-                "register: active run cap (\(maximumActiveRuns)) reached — "
+                "register: active run cap (\(maximumActiveRuns)) reached, "
                     + "top trees by active runs: [\(trees)]"
             )
         }
@@ -283,8 +283,8 @@ actor WorkflowPool {
             return
         }
         
-        let id = stepWaiterSeq
-        stepWaiterSeq &+= 1
+        let id = stepWaiterSequence
+        stepWaiterSequence &+= 1
         
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation {
@@ -321,15 +321,15 @@ actor WorkflowPool {
         grantFreeSlots()
     }
     
-    // A run is running from the start of its body, whether or not a step of it
-    // holds a slot.
+    /// A run is running from the start of its body, whether or not a step of it
+    /// holds a slot.
     func markStarted(runID: String) {
         guard var info = runs[runID], info.state == .queued else { return }
-
+        
         info.state = .running
         info.startedAt = Date()
         runs[runID] = info
-
+        
         for waiter in runningWaiters.removeValue(forKey: runID) ?? [] {
             waiter.continuation.resume()
         }
@@ -365,8 +365,8 @@ actor WorkflowPool {
     func awaitCancellation(runID: String) async {
         if cancelled.contains(runID) { return }
         
-        let id = cancelWaiterSeq
-        cancelWaiterSeq &+= 1
+        let id = cancelWaiterSequence
+        cancelWaiterSequence &+= 1
         
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -386,8 +386,8 @@ actor WorkflowPool {
     func awaitRunning(runID: String) async {
         if runs[runID]?.state == .running { return }
         
-        let id = runningWaiterSeq
-        runningWaiterSeq &+= 1
+        let id = runningWaiterSequence
+        runningWaiterSequence &+= 1
         
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

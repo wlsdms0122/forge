@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct WorkflowDispatchCommand: ParsableCommand {
     // MARK: - Property
@@ -22,7 +22,7 @@ struct WorkflowDispatchCommand: ParsableCommand {
             IDENTITY & ENVELOPE
                 The bearer token (FORGE_ACCESS_TOKEN or --token) carries the
                 caller's identity. A workflow subprocess's injected token is
-                a cli:<workflow> token — root / correlator / parameters /
+                a cli:<workflow> token: root / correlator / parameters /
                 origin are then inherited from the parent run server-side
                 and the corresponding flags are ignored (a nested run cannot
                 forge its own coordinates). An operator token (system:*)
@@ -104,22 +104,22 @@ struct WorkflowDispatchCommand: ParsableCommand {
     func run() throws {
         let client = Client(global, context: "workflow dispatch")
         
-        var params: [String: JSONValue] = ["async": .bool(isAsync)]
+        var requestParameters: [String: JSONValue] = ["async": .bool(isAsync)]
         
-        if let path { params["path"] = .string(path) }
-        if let spec { params["spec"] = JSONValue(objectArgument: spec, flag: "--spec") }
+        if let path { requestParameters["path"] = .string(path) }
+        if let spec { requestParameters["spec"] = JSONValue(objectArgument: spec, flag: "--spec") }
         
-        params["inputs"] = inputs
+        requestParameters["inputs"] = inputs
             .map { value in JSONValue(objectArgument: value, flag: "--inputs") } ?? [:]
         
         if let parameters {
-            params["parameters"] = JSONValue(objectArgument: parameters, flag: "--parameters")
+            requestParameters["parameters"] = JSONValue(objectArgument: parameters, flag: "--parameters")
         }
         
-        if let correlator { params["correlator"] = .string(correlator) }
+        if let correlator { requestParameters["correlator"] = .string(correlator) }
         
         if let origin {
-            params["origin"] = JSONValue(objectArgument: origin, flag: "--origin")
+            requestParameters["origin"] = JSONValue(objectArgument: origin, flag: "--origin")
         }
         
         if rootID != nil || parentNodeID != nil {
@@ -128,7 +128,7 @@ struct WorkflowDispatchCommand: ParsableCommand {
             if let rootID { root["root_id"] = .string(rootID) }
             if let parentNodeID { root["parent_id"] = .string(parentNodeID) }
             
-            params["root"] = .object(root)
+            requestParameters["root"] = .object(root)
         }
         
         if stream {
@@ -136,24 +136,25 @@ struct WorkflowDispatchCommand: ParsableCommand {
                 die("workflow dispatch: --stream and --async are mutually exclusive", code: 4)
             }
             
-            runStream(client, params: params)
+            runStream(client, requestParameters: requestParameters)
         }
         
-        client.call("workflow.dispatch", params).printResult(json: json)
+        client.call("workflow.dispatch", requestParameters).printResult(json: json)
         
         Self.exit()
     }
     
     // MARK: - Private
-    private func runStream(_ client: Client, params: [String: JSONValue]) -> Never {
-        var streamParams = params
-        streamParams["token"] = .string(client.token)
-        streamParams.removeValue(forKey: "async")
+    private func runStream(_ client: Client, requestParameters: [String: JSONValue]) -> Never {
+        var streamParameters = requestParameters
+        streamParameters["token"] = .string(client.token)
+        streamParameters.removeValue(forKey: "async")
         
         guard let requestData = RPC.requestLine(
             method: "workflow.dispatch_stream",
-            params: streamParams
-        ) else {
+            params: streamParameters
+        )
+        else {
             die("workflow dispatch: encode request failed", code: 4)
         }
         
@@ -171,7 +172,7 @@ struct WorkflowDispatchCommand: ParsableCommand {
             die("workflow dispatch: no ack from daemon", code: 5)
         }
         
-        if case .err(let type, let message) = RPC.parseFrame(ackFrame) {
+        if case let .err(type, message) = RPC.parseFrame(ackFrame) {
             client.fail(type: type, message: message)
         }
         

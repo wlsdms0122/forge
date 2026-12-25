@@ -31,9 +31,9 @@ struct WorkflowEvent: Sendable {
     let parentNodeID: String?
     let parentRunID: String?
     let asyncDispatch: Bool
-
-    // The event's fields as the stream and the log write them. A value the
-    // event carries is written with its preview.
+    
+    /// The event's fields as the stream and the log write them. A value the
+    /// event carries is written with its preview.
     var fields: [String: JSONValue] {
         var object: [String: JSONValue] = [
             "event": .string(kind.rawValue),
@@ -41,35 +41,35 @@ struct WorkflowEvent: Sendable {
             "workflow_name": .string(workflowName),
             "ts": .int(Int(timestamp.timeIntervalSince1970))
         ]
-
+        
         if let stepID { object["step"] = .string(stepID) }
         if let origin { object["origin"] = origin.jsonValue }
         if let parameters { object["parameters"] = .object(parameters) }
-
+        
         if let inputs {
             let preview = ValuePreview(.object(inputs))
-
+            
             object["inputs"] = .object(inputs)
             object["input_preview"] = .string(preview.text)
             object["input_len"] = .int(preview.length)
         }
-
+        
         if let output {
             let preview = ValuePreview(output)
-
+            
             object["output"] = output
             object["output_preview"] = .string(preview.text)
             object["output_len"] = .int(preview.length)
         }
-
+        
         if let text {
             let preview = ValuePreview(.string(text))
-
+            
             object["text"] = .string(text)
             object["text_preview"] = .string(preview.text)
             object["text_len"] = .int(preview.length)
         }
-
+        
         if let tool { object["tool"] = .object(tool) }
         if let status { object["status"] = .string(status) }
         if let errorType { object["error_type"] = .string(errorType) }
@@ -82,10 +82,10 @@ struct WorkflowEvent: Sendable {
         if let parentNodeID { object["parent_node_id"] = .string(parentNodeID) }
         if let parentRunID { object["parent_run_id"] = .string(parentRunID) }
         if asyncDispatch { object["async"] = true }
-
+        
         return object
     }
-
+    
     // MARK: - Initializer
     init(
         kind: WorkflowEventKind,
@@ -134,7 +134,7 @@ struct WorkflowEvent: Sendable {
         self.parentRunID = parentRunID ?? LogContext.parentRunID
         self.asyncDispatch = asyncDispatch ?? LogContext.asyncDispatch ?? false
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }
