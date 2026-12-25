@@ -8,12 +8,8 @@
 @testable import Forge
 import Foundation
 
-/// The stage that scheduler tests set up.
-///
-/// Running a scheduler at all requires a workflow reader, schedule definitions, a fire
-/// ledger, and a runner, so a test spends twenty lines before reaching its actual concern
-/// (does the policy run correctly). Those twenty lines are the same in every test, so they
-/// are set up once here. The stage's lifetime is owned by the temporary directory.
+/// The stage that scheduler tests set up: a workflow reader, schedule definitions, a fire
+/// ledger, and a runner. Its lifetime is owned by the temporary directory.
 struct SchedulerFixture {
     /// A workflow fixture: its path is its identity, so it carries path and body together.
     struct WorkflowFixture {
