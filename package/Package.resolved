@@ -1,5 +1,5 @@
 {
-  "originHash" : "fbb6dd8a3dffa47f1837d8aa9076ac86535a90c9f2ac38fa26a4110b6b6c8d97",
+  "originHash" : "db5444ca5a192e8ab03aa6184a3dd5ba9cb4bd66cdd1cda17bf6797375d725bc",
   "pins" : [
     {
       "identity" : "swift-argument-parser",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/wlsdms0122/warp-frontend-yaml.git",
       "state" : {
-        "revision" : "dbb959347e453bd8e6c4282c3ab8217d260a58c4",
-        "version" : "0.2.0"
+        "revision" : "0902fdd833190e23665597bfac1116fc926264fc",
+        "version" : "0.3.0"
       }
     },
     {

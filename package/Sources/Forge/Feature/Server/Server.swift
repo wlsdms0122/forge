@@ -193,6 +193,7 @@ package actor Server {
                 instanceHome: instanceHome,
                 hooks: hookRelay,
                 configSnapshot: configSnapshot,
+                pool: pool,
                 supervisor: supervisorLocal
             )
         )

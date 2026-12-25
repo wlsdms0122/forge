@@ -12,7 +12,9 @@ enum StreamJSON {
         // MARK: - Property
         private let lock = NSLock()
         
-        private var answers: [StreamAnswer] = []
+        // The last `result`. A turn has another once work it left in the
+        // background is over.
+        private var answer: String?
         // What the agent last said since the last answer.
         private var lastAssistantText = ""
         private var toolEvents: [ToolEvent] = []
@@ -23,12 +25,11 @@ enum StreamJSON {
         private var contextTokens: Int?
         private var sawCompaction = false
         
-        // Told of each tool call as its result is read.
-        private let onToolResult: (@Sendable (ToolEvent) -> Void)?
+        private let onEvent: AgentInvocation.EventHandler?
         
         // MARK: - Initializer
-        init(onToolResult: (@Sendable (ToolEvent) -> Void)? = nil) {
-            self.onToolResult = onToolResult
+        init(onEvent: AgentInvocation.EventHandler? = nil) {
+            self.onEvent = onEvent
         }
         
         // MARK: - Public
@@ -68,12 +69,10 @@ enum StreamJSON {
             case "result":
                 let result = object["result"] as? String ?? ""
                 
-                answers.append(
-                    StreamAnswer(
-                        text: result.isEmpty ? lastAssistantText : result,
-                        isError: object["is_error"] as? Bool ?? false
-                    )
-                )
+                // An answer claude wrote no message of.
+                if !result.isEmpty, result != lastAssistantText { onEvent?(.message(result)) }
+                
+                answer = result.isEmpty ? lastAssistantText : result
                 lastAssistantText = ""
                 
                 if let rawUsage = object["usage"] as? [String: Any] {
@@ -123,11 +122,12 @@ enum StreamJSON {
             case "assistant":
                 let message = object["message"] as? [String: Any] ?? [:]
                 let content = message["content"] as? [[String: Any]] ?? []
-                var turnText = ""
+                let isSubagents = object["parent_tool_use_id"] as? String != nil
+                var text = ""
                 
                 // A subagent's request reads its own conversation, and a message
                 // claude wrote without a request read nothing.
-                if object["parent_tool_use_id"] as? String == nil, let usage = message["usage"] as? [String: Any],
+                if !isSubagents, let usage = message["usage"] as? [String: Any],
                     let size = Self.size(after: usage) {
                     contextTokens = size
                 }
@@ -135,9 +135,13 @@ enum StreamJSON {
                 for block in content {
                     let blockType = block["type"] as? String
                     
-                    if blockType == "text", let text = block["text"] as? String {
-                        turnText += text
+                    if blockType == "text", let written = block["text"] as? String {
+                        text += written
                     } else if blockType == "tool_use" {
+                        if !isSubagents { say(text) }
+                        
+                        text = ""
+                        
                         let inputJSON: String? = {
                             guard let input = block["input"] else { return nil }
                             
@@ -170,12 +174,12 @@ enum StreamJSON {
                         toolEvents.append(event)
                         
                         if let id = event.id { byID[id] = toolEvents.count - 1 }
+                        
+                        onEvent?(.toolStarted(ToolUse(event)))
                     }
                 }
                 
-                if !turnText.isEmpty {
-                    lastAssistantText = turnText
-                }
+                if !isSubagents { say(text) }
             
             case "user":
                 let message = object["message"] as? [String: Any] ?? [:]
@@ -210,7 +214,7 @@ enum StreamJSON {
                     toolEvents[index].isError = (block["is_error"] as? Bool) ?? false
                     toolEvents[index].completedAt = now
                     
-                    onToolResult?(toolEvents[index])
+                    onEvent?(.toolEnded(ToolUse(toolEvents[index]), ToolOutcome(toolEvents[index])))
                 }
             
             default:
@@ -224,12 +228,11 @@ enum StreamJSON {
             defer { lock.unlock() }
             
             return StreamParseResult(
-                finalText: answers.last?.text ?? lastAssistantText,
-                interimAnswers: answers.dropLast(),
+                finalText: answer ?? lastAssistantText,
                 toolEvents: toolEvents,
                 usage: usageSinceLastResult ?? usage,
                 malformedLineCount: malformedLineCount,
-                sawTerminalResult: !answers.isEmpty,
+                sawTerminalResult: answer != nil,
                 contextTokens: contextTokens,
                 sawCompaction: sawCompaction
             )
@@ -244,6 +247,13 @@ enum StreamJSON {
                 + (usage["cache_read_input_tokens"] as? Int ?? 0)
             
             return read > 0 ? read + (usage["output_tokens"] as? Int ?? 0) : nil
+        }
+        
+        private func say(_ text: String) {
+            guard !text.isEmpty else { return }
+            
+            lastAssistantText = text
+            onEvent?(.message(text))
         }
     }
     

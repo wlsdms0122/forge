@@ -13,6 +13,7 @@ actor DaemonReloadMethod {
     private let instanceHome: URL
     private let hooks: BackendHookRelay
     private let configSnapshot: ConfigSnapshot
+    private let pool: WorkflowPool
     private let supervisor: ServiceSupervisor
     /// The reload that came last; the next one starts once it is over.
     private var last: Task<JSONValue, any Error>?
@@ -23,12 +24,14 @@ actor DaemonReloadMethod {
         instanceHome: URL,
         hooks: BackendHookRelay,
         configSnapshot: ConfigSnapshot,
+        pool: WorkflowPool,
         supervisor: ServiceSupervisor
     ) {
         self.configPath = configPath
         self.instanceHome = instanceHome
         self.hooks = hooks
         self.configSnapshot = configSnapshot
+        self.pool = pool
         self.supervisor = supervisor
     }
     
@@ -56,6 +59,12 @@ actor DaemonReloadMethod {
         let invoke = try config.invokeConfiguration(hooks: hooks)
         
         let change = await configSnapshot.replace(with: report, invoke: invoke)
+        
+        await pool.resize(
+            maximumConcurrentSteps: config.pool.maximumConcurrentSteps,
+            maximumActiveRuns: config.pool.maximumActiveRuns
+        )
+        
         let services = await supervisor.reload(config.services)
         
         // The report prints a part of a service's settings.

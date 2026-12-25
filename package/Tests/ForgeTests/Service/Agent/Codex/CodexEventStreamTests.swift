@@ -11,23 +11,6 @@ import Testing
 
 @Suite("CodexEventStream Tests")
 struct CodexEventStreamTests {
-    private final class CompletedCodexTools: @unchecked Sendable {
-        private let lock = NSLock()
-        private var values: [(Int, ToolEvent)] = []
-        func append(sequence: Int, event: ToolEvent) {
-            lock.lock()
-            defer { lock.unlock() }
-            values.append((sequence, event))
-        }
-        
-        var snapshot: [(Int, ToolEvent)] {
-            lock.lock()
-            defer { lock.unlock() }
-            
-            return values
-        }
-    }
-    
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
@@ -125,13 +108,12 @@ struct CodexEventStreamTests {
         #expect(sut.failure == "model overloaded")
     }
     
-    @Test("completed tools are emitted exactly once during a read")
-    func emitsEachCompletedToolOnceWhileReading() {
+    @Test("a call's start and its end are each told once during a read")
+    func tellsEachCallOnceWhileReading() {
         // Given
-        let completed = CompletedCodexTools()
-        let sut = CodexEventStream.Reader { sequence, event in
-            completed.append(sequence: sequence, event: event)
-        }
+        let events = OrderedCollector<AgentTurnEvent>()
+        let use = ToolUse(id: "item-1", name: "Bash", input: ["command": "pwd"], command: "pwd")
+        let sut = CodexEventStream.Reader { event in events.append(event) }
         
         // When
         sut.feed(
@@ -145,9 +127,62 @@ struct CodexEventStreamTests {
             at: .fixture)
         
         // Then
-        #expect(completed.snapshot.count == 1)
-        #expect(completed.snapshot.first?.0 == 0)
-        #expect(completed.snapshot.first?.1.result == "/tmp")
+        #expect(events.elements == [.toolStarted(use), .toolEnded(use, ToolOutcome(output: "/tmp"))])
+    }
+    
+    @Test("a turn is told as it is read: each message that says something, between the calls around it")
+    func turnIsToldAsItIsRead() {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let use = ToolUse(id: "item_2", name: "Bash", input: ["command": "date"], command: "date")
+        let sut = CodexEventStream.Reader { event in events.append(event) }
+        
+        // When
+        for line in [
+            #"{"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"hm"}}"#,
+            #"{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"running it"}}"#,
+            #"{"type":"item.completed","item":{"id":"item_2","type":"command_execution","command":"date","aggregated_output":"no","exit_code":1,"status":"failed"}}"#,
+            #"{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"it failed"}}"#,
+            #"{"type":"item.completed","item":{"id":"item_4","type":"agent_message","text":""}}"#
+        ] {
+            sut.feed(line: line, at: .fixture)
+        }
+        
+        // Then
+        #expect(
+            events.elements == [
+                .message("running it"),
+                .toolStarted(use),
+                .toolEnded(use, ToolOutcome(status: .failed, output: "no")),
+                .message("it failed")
+            ]
+        )
+    }
+    
+    @Test("a reader beside the hooks tells of the calls that have none")
+    func readerBesideTheHooksTellsOfTheHookless() {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = CodexEventStream.Reader(tellsHookedCalls: false) { event in events.append(event) }
+        
+        // When
+        for line in [
+            #"{"type":"item.started","item":{"id":"item_0","type":"command_execution","command":"date","status":"in_progress"}}"#,
+            #"{"type":"item.completed","item":{"id":"item_0","type":"command_execution","command":"date","aggregated_output":"now","exit_code":0,"status":"completed"}}"#,
+            #"{"type":"item.started","item":{"id":"item_1","type":"web_search","query":""}}"#,
+            #"{"type":"item.completed","item":{"id":"item_1","type":"web_search","query":"swift 6"}}"#
+        ] {
+            sut.feed(line: line, at: .fixture)
+        }
+        
+        // Then
+        #expect(
+            events.elements == [
+                .toolStarted(ToolUse(id: "item_1", name: "WebSearch", input: ["query": ""])),
+                .toolEnded(ToolUse(id: "item_1", name: "WebSearch", input: ["query": "swift 6"]), ToolOutcome(output: ""))
+            ]
+        )
+        #expect(sut.snapshot().toolEvents.map(\.id) == ["item_0", "item_1"])
     }
     
     @Test("parses dynamic tool calls of the current codex surface")

@@ -23,6 +23,15 @@ extension AgentServing {
         try await send(prompt: prompt, attachments: attachments, slots: FreeStepSlot())
     }
     
+    /// A turn no one listens to.
+    func send(
+        prompt: String,
+        attachments: [Attachment],
+        slots: any StepSlotProviding
+    ) async throws -> String {
+        try await send(prompt: prompt, attachments: attachments, slots: slots, onEvent: { _ in })
+    }
+    
     /// A turn that goes with no file.
     func send(prompt: String, slots: any StepSlotProviding) async throws -> String {
         try await send(prompt: prompt, attachments: [], slots: slots)

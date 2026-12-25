@@ -22,7 +22,7 @@ struct EventBridge: Sendable {
     let workflowName: String
     let verbs: Set<Name>
     let publish: @Sendable (WorkflowEvent) async -> Void
-
+    
     // MARK: - Initializer
     init(
         runID: String,
@@ -35,9 +35,9 @@ struct EventBridge: Sendable {
         self.verbs = verbs
         self.publish = publish
     }
-
+    
     // MARK: - Public
-    // The step of the verb this native runs for, around what `body` does.
+    /// The step of the verb this native runs for, around what `body` does.
     func step<P: NativeProcedure>(
         of invocation: Invocation<P>,
         _ body: () async throws -> Warp.Value
@@ -46,7 +46,48 @@ struct EventBridge: Sendable {
             try await announce(invocation, around: body)
         }
     }
-
+    
+    /// What happened in the turn this native sent, as an event of the step
+    /// around the task that tells it.
+    func tell<P: NativeProcedure>(_ event: AgentTurnEvent, of invocation: Invocation<P>) async {
+        let step = invocation.trace.call(sentFrom: verbs).statement.step
+        
+        switch event {
+        case let .message(text):
+            await publish(WorkflowEvent(
+                kind: .agentMessage,
+                runID: runID,
+                workflowName: workflowName,
+                stepID: step,
+                text: text
+            ))
+        
+        case let .toolStarted(use):
+            var tool: [String: JSONValue] = ["id": .string(use.id), "name": .string(use.name), "input": use.input]
+            
+            if let command = use.command { tool["command"] = .string(command) }
+            
+            await publish(WorkflowEvent(
+                kind: .agentToolStarted,
+                runID: runID,
+                workflowName: workflowName,
+                stepID: step,
+                tool: tool
+            ))
+        
+        case let .toolEnded(use, outcome):
+            await publish(WorkflowEvent(
+                kind: .agentToolEnded,
+                runID: runID,
+                workflowName: workflowName,
+                stepID: step,
+                output: .string(outcome.output),
+                tool: ["id": .string(use.id), "name": .string(use.name)],
+                status: outcome.status.rawValue
+            ))
+        }
+    }
+    
     // MARK: - Private
     private func announce<P: NativeProcedure>(
         _ invocation: Invocation<P>,
@@ -54,7 +95,7 @@ struct EventBridge: Sendable {
     ) async throws -> Warp.Value {
         let call = invocation.trace.call(sentFrom: verbs)
         let step = call.statement.step
-
+        
         await publish(WorkflowEvent(
             kind: .stepStarted,
             runID: runID,
@@ -62,10 +103,10 @@ struct EventBridge: Sendable {
             stepID: step,
             action: (call.verb ?? invocation.selector).spelling
         ))
-
+        
         do {
             let result = try await body()
-
+            
             // The step's value goes on to the program whatever JSON can hold,
             // so its event carries the value where JSON holds it.
             await publish(WorkflowEvent(
@@ -75,7 +116,7 @@ struct EventBridge: Sendable {
                 stepID: step,
                 output: try? ValueBridge.json(result)
             ))
-
+            
             return result
         } catch {
             await publish(WorkflowEvent(
@@ -86,19 +127,19 @@ struct EventBridge: Sendable {
                 errorType: ErrorObject(failure: error).type,
                 errorMessage: Self.message(of: error, at: invocation.trace)
             ))
-
+            
             throw error
         }
     }
-
-    // The failure's words after the trace of the statement that called the
-    // native, whatever the failure, unless it carries a trace of its own: the
-    // rounds of a loop and the pieces of a fan-out share one step and differ
-    // there.
+    
+    /// The failure's words after the trace of the statement that called the
+    /// native, whatever the failure, unless it carries a trace of its own: the
+    /// rounds of a loop and the pieces of a fan-out share one step and differ
+    /// there.
     private static func message(of error: any Error, at trace: Trace) -> String {
         guard let refused = error as? any WarpError else { return "\(trace.rendered): \(error)" }
         guard refused.trace == nil else { return refused.description }
-
+        
         return "\(trace.rendered): \(refused.message)"
     }
 }

@@ -34,6 +34,44 @@ struct CodexToolHookTests {
         )
     }
     
+    @Test("each call the hooks tell of is told once at its start and once at its end, a left one as the process ends")
+    func hookedCallsAreToldAsTheyGo() async throws {
+        // Given
+        let thread = try CodexHookFixture()
+        defer { thread.remove() }
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = CodexToolHook(
+            toolCalls: StubToolCallObserver(denying: ["c1": "not here"]),
+            terminator: SubprocessTerminator(),
+            onEvent: { event in events.append(event) }
+        )
+        let use = { id in ToolUse(id: id, name: "Bash", input: ["command": "echo hi"], command: "echo hi") }
+        
+        // When
+        _ = await sut.answer(thread.start("c1"))
+        _ = await sut.answer(thread.start("c2"))
+        _ = await sut.answer(thread.start("c3"))
+        try thread.writeCommand("c3")
+        _ = await sut.answer(thread.end("c3"))
+        let beforeTheEnd = events.elements
+        try thread.writeCommand("c2", status: "failed", exitCode: 1, output: "no")
+        _ = await sut.finish([])
+        
+        // Then
+        #expect(
+            beforeTheEnd == [
+                .toolStarted(use("c1")),
+                .toolEnded(use("c1"), ToolOutcome(status: .denied, output: "not here")),
+                .toolStarted(use("c2")),
+                .toolStarted(use("c3")),
+                .toolEnded(use("c3"), ToolOutcome(output: "hi\n"))
+            ]
+        )
+        #expect(
+            Array(events.elements.dropFirst(5)) == [.toolEnded(use("c2"), ToolOutcome(status: .failed, output: "no"))]
+        )
+    }
+    
     @Test("a patch is a call without a command line, though its input names its text one")
     func patchHasNoCommandLine() async throws {
         // Given

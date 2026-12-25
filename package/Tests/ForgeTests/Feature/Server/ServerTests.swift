@@ -124,6 +124,47 @@ struct ServerTests {
         #expect(limit?["source"] == "toml")
     }
     
+    @Test("A reload over the router starts the step a raised cap has room for, and the pool answers with the new caps")
+    func reloadResizesThePool() async throws {
+        // Given
+        let sut = try makeServer(pool: ForgeConfig.PoolConfig(maximumConcurrentSteps: 1, maximumActiveRuns: 2))
+        let token = await sut.tokenAuthority.mint(TokenClaims(principal: "system:admin"))
+        let router = await sut.router
+        let pool = await sut.workflowPool
+        let ask = { (method: String) in
+            try await router.dispatch(RPCRequest(id: "1", method: method, params: ["token": .string(token)]))
+        }
+        
+        for run in ["holder", "waiter"] {
+            try await pool.register(runID: run, workflowName: "wf", rootID: run, origin: .manual, principal: "t")
+        }
+        
+        try await pool.acquireStepSlot(runID: "holder")
+        
+        Task { try await pool.acquireStepSlot(runID: "waiter") }
+        
+        while await pool.queuedWaiters == 0 { await Task.yield() }
+        
+        try "[pool]\nmaximum_concurrent_steps = 2\nmaximum_active_runs = 4\n".write(
+            to: await sut.instanceHome.appendingPathComponent("config.toml"),
+            atomically: true,
+            encoding: .utf8
+        )
+        
+        // When
+        _ = try await ask("daemon.reload")
+        
+        // Then
+        let active = try await ask("workflow.list_active")
+        let health = try await ask("workflow.health")
+        
+        #expect(active["maximum_concurrent_steps"] == 2)
+        #expect(active["free_slots"] == 0)
+        #expect(active["queued_waiters"] == 0)
+        #expect(health["slots"]?["max"] == 2)
+        #expect(health["runs"]?["cap"] == 4)
+    }
+    
     // MARK: - Public
     // MARK: - Private
     private static func access(_ method: RPCMethod) -> String {
@@ -139,14 +180,15 @@ struct ServerTests {
         }
     }
     
-    private func makeServer() throws -> Server {
+    private func makeServer(pool: ForgeConfig.PoolConfig = ForgeConfig.PoolConfig()) throws -> Server {
         let home = try temporary.make()
         
         return try Server(
             config: ForgeConfig(
                 stateDirectory: home.appendingPathComponent("state"),
                 logJSONL: home.appendingPathComponent("forge.log.jsonl"),
-                errorLog: home.appendingPathComponent("error.log")
+                errorLog: home.appendingPathComponent("error.log"),
+                pool: pool
             ),
             configReport: ConfigReport(tomlPath: nil, entries: []),
             instanceHome: home,

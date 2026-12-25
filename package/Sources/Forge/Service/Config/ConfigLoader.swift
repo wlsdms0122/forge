@@ -266,7 +266,7 @@ enum ConfigLoader {
                 key: "pool.maximum_concurrent_steps",
                 value: String(config.pool.maximumConcurrentSteps),
                 source: poolSource,
-                isReadAtStart: true
+                isReadAtStart: false
             )
         )
         
@@ -283,7 +283,7 @@ enum ConfigLoader {
                 key: "pool.maximum_active_runs",
                 value: String(config.pool.maximumActiveRuns),
                 source: runCapSource,
-                isReadAtStart: true
+                isReadAtStart: false
             )
         )
         

@@ -62,6 +62,92 @@ struct StreamJSONReaderTests {
         #expect(events.map(\.command) == [nil, "ls", nil])
     }
     
+    @Test("what a subagent wrote is not the answer of a turn whose result has none")
+    func subagentsTextIsNotTheAnswer() {
+        // Given
+        let sut = StreamJSON.Reader()
+        
+        // When
+        sut.feed(
+            line: #"{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"text","text":"mine"}]}}"#,
+            at: .fixture
+        )
+        sut.feed(
+            line: #"{"type":"assistant","parent_tool_use_id":"t1","message":{"content":[{"type":"text","text":"the subagent's"}]}}"#,
+            at: .fixture
+        )
+        sut.feed(line: #"{"type":"result","result":""}"#, at: .fixture)
+        
+        // Then
+        #expect(sut.snapshot().finalText == "mine")
+    }
+    
+    @Test("a turn is told as it is read: each text claude wrote, and each call's start and end")
+    func turnIsToldAsItIsRead() {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = StreamJSON.Reader { event in events.append(event) }
+        let use = ToolUse(id: "t1", name: "Bash", input: ["command": "ls"], command: "ls")
+        
+        // When
+        sut.feed(
+            line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"let me look"},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}]}}"#,
+            at: .fixture
+        )
+        let started = events.elements
+        sut.feed(
+            line: #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"no such file","is_error":true}]}}"#,
+            at: .fixture
+        )
+        sut.feed(line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"nothing"}]}}"#, at: .fixture)
+        sut.feed(line: #"{"type":"result","result":"nothing"}"#, at: .fixture)
+        
+        // Then
+        #expect(started == [.message("let me look"), .toolStarted(use)])
+        #expect(
+            Array(events.elements.dropFirst(2)) == [
+                .toolEnded(use, ToolOutcome(status: .failed, output: "no such file")),
+                .message("nothing")
+            ],
+            "the result repeats the message, so the answer is told once"
+        )
+    }
+    
+    @Test("what a subagent wrote is no message of the turn, and its calls are the turn's")
+    func subagentsTextIsNoMessage() {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = StreamJSON.Reader { event in events.append(event) }
+        
+        // When
+        sut.feed(
+            line: #"{"type":"assistant","parent_tool_use_id":"t1","message":{"content":[{"type":"text","text":"looking"},{"type":"tool_use","id":"t2","name":"Read","input":{}}]}}"#,
+            at: .fixture
+        )
+        
+        // Then
+        #expect(events.elements == [.toolStarted(ToolUse(id: "t2", name: "Read", input: [:]))])
+        #expect(sut.snapshot().toolEvents.map(\.id) == ["t2"])
+    }
+    
+    @Test("an answer claude gives as its result alone is told as a message, each where it came")
+    func resultAloneIsToldAsAMessage() {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = StreamJSON.Reader { event in events.append(event) }
+        
+        // When
+        sut.feed(line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"waiting"}]}}"#, at: .fixture)
+        sut.feed(line: #"{"type":"result","result":"waiting"}"#, at: .fixture)
+        sut.feed(line: #"{"type":"result","result":"waiting"}"#, at: .fixture)
+        sut.feed(line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"done"}]}}"#, at: .fixture)
+        sut.feed(line: #"{"type":"result","result":""}"#, at: .fixture)
+        
+        // Then
+        #expect(events.elements == [.message("waiting"), .message("waiting"), .message("done")])
+        #expect(sut.snapshot().finalText == "done")
+    }
+    
     @Test("the conversation's size is what the turn's last request read in, cached or not, and answered")
     func contextIsTheLastRequestAndItsAnswer() {
         // Given

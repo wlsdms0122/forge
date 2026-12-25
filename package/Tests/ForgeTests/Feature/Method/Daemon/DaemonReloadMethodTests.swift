@@ -16,6 +16,7 @@ struct DaemonReloadMethodTests {
         // MARK: - Property
         let file: URL
         let snapshot: ConfigSnapshot
+        let pool: WorkflowPool
         let supervisor: ServiceSupervisor
         let sut: DaemonReloadMethod
         
@@ -29,6 +30,10 @@ struct DaemonReloadMethodTests {
             let (config, report) = try ConfigLoader.loadResolved(instanceHome: home)
             
             snapshot = ConfigSnapshot(report, invoke: try config.invokeConfiguration(hooks: hooks))
+            pool = WorkflowPool(
+                maximumConcurrentSteps: config.pool.maximumConcurrentSteps,
+                maximumActiveRuns: config.pool.maximumActiveRuns
+            )
             supervisor = ServiceSupervisor(
                 services: config.services,
                 directory: home.appendingPathComponent("services"),
@@ -39,6 +44,7 @@ struct DaemonReloadMethodTests {
                 instanceHome: home,
                 hooks: hooks,
                 configSnapshot: snapshot,
+                pool: pool,
                 supervisor: supervisor
             )
         }
@@ -167,7 +173,36 @@ struct DaemonReloadMethodTests {
         #expect(await harness.snapshot.invoke.compaction.contextLimit == 2000)
     }
     
-    @Test("Every key of [directory], [log], [pool] and [interceptors] waits for a restart")
+    @Test("The caps of [pool] are in force at once, and one the file leaves out or sets to no cap is the default")
+    func capsAreInForceAtOnce() async throws {
+        // Given
+        let harness = try Harness(
+            "[pool]\nmaximum_concurrent_steps = 3\nmaximum_active_runs = 5\n",
+            in: try temporary.make("pool")
+        )
+        
+        try harness.write("[pool]\nmaximum_concurrent_steps = 7\nmaximum_active_runs = 9\n")
+        
+        // When
+        let raised = try await harness.reload()
+        let health = await harness.pool.health()
+        
+        try harness.write("[pool]\nmaximum_concurrent_steps = 0\n")
+        
+        let defaulted = try await harness.reload()
+        
+        // Then
+        #expect(raised["applied"] == ["pool.maximum_active_runs", "pool.maximum_concurrent_steps"])
+        #expect(raised["restart"] == [])
+        #expect(health.slotsMax == 7)
+        #expect(health.runCap == 9)
+        #expect(defaulted["applied"] == ["pool.maximum_active_runs", "pool.maximum_concurrent_steps"])
+        #expect(await harness.pool.health().slotsMax == 10)
+        #expect(await harness.pool.health().runCap == 256)
+        #expect(await harness.value("pool.maximum_concurrent_steps") == "10")
+    }
+    
+    @Test("Every key of [directory], [log] and [interceptors] waits for a restart")
     func tablesReadAtStartWait() async throws {
         // Given
         let harness = try Harness("", in: try temporary.make("start"))
@@ -183,10 +218,6 @@ struct DaemonReloadMethodTests {
             error = "a.log"
             maximum_bytes = 1
 
-            [pool]
-            maximum_concurrent_steps = 1
-            maximum_active_runs = 1
-
             [interceptors]
             logging = false
             """
@@ -199,7 +230,7 @@ struct DaemonReloadMethodTests {
         #expect(answer["applied"] == [])
         #expect(answer["restart"] == [
             "error_log", "interceptors.logging", "log_jsonl", "log_maximum_bytes", "policy_directory",
-            "pool.maximum_active_runs", "pool.maximum_concurrent_steps", "working_directory"
+            "working_directory"
         ])
     }
     
@@ -224,6 +255,7 @@ struct DaemonReloadMethodTests {
         "A file serve would refuse is refused, and the services and the configuration stay as they were",
         arguments: [
             "[session]\nunheard = 1\n",
+            "[pool]\nmaximum_concurrent_steps = 1\nunheard = 1\n",
             "[session]\ncompaction_prompt = \"gone.md\"\n",
             "[permission.review]\nclaude-cli = [\"--model\", \"opus\"]\n",
             "not [valid toml"
@@ -254,6 +286,7 @@ struct DaemonReloadMethodTests {
         #expect(statuses.first?.pid == running.pid)
         #expect(await harness.value("session.context_limit") == "1000")
         #expect(await harness.snapshot.invoke.compaction.contextLimit == 1000)
+        #expect(await harness.pool.configuredSlots == 10)
         
         await harness.supervisor.stopAll()
     }

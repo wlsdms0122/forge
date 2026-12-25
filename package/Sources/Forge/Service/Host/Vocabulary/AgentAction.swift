@@ -56,7 +56,8 @@ struct AgentAction: ForgeAction {
             try await environment.capabilities.agent.send(
                 prompt: prompt,
                 attachments: attachments,
-                slots: environment
+                slots: environment,
+                onEvent: { event in await environment.bridge.tell(event, of: invocation) }
             )
         )
     }

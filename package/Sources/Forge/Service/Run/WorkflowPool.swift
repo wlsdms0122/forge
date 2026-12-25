@@ -124,26 +124,27 @@ actor WorkflowPool {
     private static let recentRingCap = 512
     private static let recentWindow: Duration = .seconds(60)
     
-    private let maximumConcurrentSteps: Int
-    private let maximumActiveRuns: Int
+    private var maximumConcurrentSteps: Int
+    private var maximumActiveRuns: Int
     
     private var shuttingDown = false
-    private var availableSlots: Int
+    /// The slots steps hold, more than the maximum where that came down under them.
+    private var takenSlots = 0
     private var refusedRuns: Int = 0
     private var recentRefusals: [ContinuousClock.Instant] = []
     private var recentDispatches: [ContinuousClock.Instant] = []
     private var waiters: [Waiter] = []
-    private var stepWaiterSeq: UInt64 = 0
+    private var stepWaiterSequence: UInt64 = 0
     private var runs: [String: RunInfo] = [:]
     private var cancelled: Set<String> = []
     private var cancelWaiters: [String: [CancelWaiter]] = [:]
-    private var cancelWaiterSeq: UInt64 = 0
+    private var cancelWaiterSequence: UInt64 = 0
     private var runningWaiters: [String: [RunningWaiter]] = [:]
-    private var runningWaiterSeq: UInt64 = 0
+    private var runningWaiterSequence: UInt64 = 0
     
     var configuredSlots: Int { maximumConcurrentSteps }
     
-    var freeSlots: Int { availableSlots }
+    var freeSlots: Int { max(0, maximumConcurrentSteps - takenSlots) }
     
     var queuedWaiters: Int { waiters.count }
     
@@ -156,11 +157,20 @@ actor WorkflowPool {
         precondition(maximumActiveRuns > 0, "maximumActiveRuns must be > 0, got \(maximumActiveRuns)")
         
         self.maximumConcurrentSteps = maximumConcurrentSteps
-        self.availableSlots = maximumConcurrentSteps
         self.maximumActiveRuns = maximumActiveRuns
     }
     
     // MARK: - Public
+    /// Puts other maximums in force. Nothing that holds a slot or is registered
+    /// loses it: a step waits until fewer slots are held than the maximum, and
+    /// a run registered from here on is held to the new cap.
+    func resize(maximumConcurrentSteps: Int, maximumActiveRuns: Int) {
+        self.maximumConcurrentSteps = maximumConcurrentSteps
+        self.maximumActiveRuns = maximumActiveRuns
+        
+        grantFreeSlots()
+    }
+    
     func beginShutdown() {
         shuttingDown = true
     }
@@ -193,7 +203,7 @@ actor WorkflowPool {
         principal: String
     ) throws {
         guard !shuttingDown else {
-            throw DaemonShuttingDown("register: daemon is draining for shutdown — no new runs")
+            throw DaemonShuttingDown("register: daemon is draining for shutdown: no new runs")
         }
         
         if runs[runID] != nil { return }
@@ -211,7 +221,7 @@ actor WorkflowPool {
                 .joined(separator: ", ")
             
             throw RunCapExceeded(
-                "register: active run cap (\(maximumActiveRuns)) reached — "
+                "register: active run cap (\(maximumActiveRuns)) reached, "
                     + "top trees by active runs: [\(trees)]"
             )
         }
@@ -266,15 +276,15 @@ actor WorkflowPool {
             throw CancellationError()
         }
         
-        if availableSlots > 0 && waiters.isEmpty {
-            availableSlots -= 1
+        if freeSlots > 0 && waiters.isEmpty {
+            takenSlots += 1
             runs[runID]?.heldSlots += 1
-
+            
             return
         }
         
-        let id = stepWaiterSeq
-        stepWaiterSeq &+= 1
+        let id = stepWaiterSequence
+        stepWaiterSequence &+= 1
         
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation {
@@ -306,32 +316,20 @@ actor WorkflowPool {
             runs[runID] = info
         }
         
-        while let next = waiters.first {
-            waiters.removeFirst()
-            
-            if cancelled.contains(next.runID) {
-                next.continuation.resume(throwing: CancellationError())
-                
-                continue
-            }
-            
-            next.continuation.resume(returning: ())
-            
-            return
-        }
+        takenSlots -= 1
         
-        availableSlots += 1
+        grantFreeSlots()
     }
     
-    // A run is running from the start of its body, whether or not a step of it
-    // holds a slot.
+    /// A run is running from the start of its body, whether or not a step of it
+    /// holds a slot.
     func markStarted(runID: String) {
         guard var info = runs[runID], info.state == .queued else { return }
-
+        
         info.state = .running
         info.startedAt = Date()
         runs[runID] = info
-
+        
         for waiter in runningWaiters.removeValue(forKey: runID) ?? [] {
             waiter.continuation.resume()
         }
@@ -367,8 +365,8 @@ actor WorkflowPool {
     func awaitCancellation(runID: String) async {
         if cancelled.contains(runID) { return }
         
-        let id = cancelWaiterSeq
-        cancelWaiterSeq &+= 1
+        let id = cancelWaiterSequence
+        cancelWaiterSequence &+= 1
         
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -388,8 +386,8 @@ actor WorkflowPool {
     func awaitRunning(runID: String) async {
         if runs[runID]?.state == .running { return }
         
-        let id = runningWaiterSeq
-        runningWaiterSeq &+= 1
+        let id = runningWaiterSequence
+        runningWaiterSequence &+= 1
         
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -456,7 +454,7 @@ actor WorkflowPool {
         
         return HealthSnapshot(
             slotsMax: maximumConcurrentSteps,
-            slotsFree: availableSlots,
+            slotsFree: freeSlots,
             waiters: waiterWaits,
             activeRuns: runs.count,
             runCap: maximumActiveRuns,
@@ -473,6 +471,14 @@ actor WorkflowPool {
     }
     
     // MARK: - Private
+    /// Hands the free slots to the steps that wait, in the order they came.
+    private func grantFreeSlots() {
+        while freeSlots > 0, !waiters.isEmpty {
+            takenSlots += 1
+            waiters.removeFirst().continuation.resume()
+        }
+    }
+    
     private func topTrees(limit: Int) -> [(rootID: String, count: Int)] {
         var counts: [String: Int] = [:]
         

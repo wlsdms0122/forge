@@ -66,15 +66,18 @@ struct WorkingDirectoryTests {
         let held = Data([0x89, 0x50, 0xFF, 0x00])
         let file = base.appendingPathComponent("a.png")
         try held.write(to: file)
+        try write("shadow", to: ".hidden/x.md", in: base)
         let sut = WorkingDirectory(directory: base)
         
         // When
         let relative = try await sut.data("a.png")
         let absolute = try await sut.data(file.path)
+        let hidden = try await sut.data(".hidden/x.md")
         
         // Then
         #expect(relative == held)
         #expect(absolute == held)
+        #expect(hidden == Data("shadow".utf8))
         await #expect(throws: ResourceError.self) { try await sut.data("missing.png") }
         await #expect(throws: ResourceError.self) { try await sut.data("sub/../a.png") }
     }
