@@ -15,15 +15,17 @@ struct ReloadCommand: ParsableCommand {
         commandName: "reload",
         abstract: "Re-read config.toml and put in force what a running daemon can take.",
         discussion: """
-            APPLIED    [provider.*], [permission.*], [service.*], and of [session]
-                       context_limit, cold_compact_floor and compaction_prompt.
-                       An invoke that has opened its session keeps what it
-                       opened with. A service the file no longer declares is
-                       stopped, one it adds is started where auto_spawn is on,
-                       and a changed one takes its settings as it next starts.
-            RESTART    [directory], [log], [pool], [interceptors] and
-                       [session] retention_days are read as the daemon starts:
-                       those the file has changed are named as waiting.
+            APPLIED    [provider.*], [permission.*], [pool], [service.*], and of
+                       [session] context_limit, cold_compact_floor and
+                       compaction_prompt. An invoke that has opened its session
+                       keeps what it opened with. A raised step cap starts the
+                       steps that wait, and a lowered one stops none. A service
+                       the file no longer declares is stopped, one it adds is
+                       started where auto_spawn is on, and a changed one takes
+                       its settings as it next starts.
+            RESTART    [directory], [log], [interceptors] and [session]
+                       retention_days are read as the daemon starts: those the
+                       file has changed are named as waiting.
 
             A file `serve` would refuse is refused, and everything stays as it
             was. The daemon's environment is the one it was started with.
