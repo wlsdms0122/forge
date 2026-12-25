@@ -437,7 +437,7 @@ struct AgentLoopBackendTests {
         #expect(observer.ended.isEmpty)
     }
     
-    @Test("what the ends of a round's calls add is one message after the calls' answers, which says it is not the user's")
+    @Test("what the ends of a round's calls add is one message after their answers, said not to be the user's")
     func additionsComeAfterTheAnswersOfTheRound() async throws {
         // Given
         let first = commandCall("echo one")

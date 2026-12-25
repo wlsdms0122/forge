@@ -747,15 +747,13 @@ struct EffectActionTests {
         // When
         let refusal = await #expect(throws: (any Error).self) {
             _ = try await sut.run(
-                try harness.frontend.workflow(
-                    Self.ending("body: [ { let: a, value: { call: { procedure: shell, arguments: { command: [ note ] } } } } ]")
-                )
+                try harness.frontend.workflow(Self.ending("body: [ { let: a, value: { ref: use.name } } ]"))
             )
         }
         
         // Then
         #expect(String(describing: refusal).contains("returns nothing"), "\(String(describing: refusal))")
-        #expect(await harness.recorder.shellRuns.isEmpty)
+        #expect(await harness.recorder.prompts.isEmpty)
     }
     
     @Test(

@@ -92,7 +92,7 @@ struct WorkflowLoggerTests {
         #expect(record.payload["inputs"] == nil)
     }
     
-    @Test("a turn's message and a text it was handed are logged by preview and length, and its tool calls are not logged again")
+    @Test("a turn's message and a text it was handed are logged cut, and its tool calls are not logged again")
     func messageIsLoggedCutAndToolCallsAreNot() async throws {
         // Given
         let text = String(repeating: "x", count: 2500)

@@ -9,7 +9,7 @@ import Foundation
 import Warp
 
 extension AgentTurn {
-    // The `Forge.Turn` the `turn_end` handler of this invoke is handed.
+    /// The `Forge.Turn` the `turn_end` handler of this invoke is handed.
     func value(for invoke: UUID) throws -> Warp.Value {
         try Value.holding(
             [

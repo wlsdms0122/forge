@@ -52,7 +52,7 @@ struct ToolEventLoop: Sendable {
     ) async throws -> AgentInvocationResult {
         let (events, input) = AsyncStream<AgentTurnEvent>.makeStream()
         
-        return try await hold(telling: { event in input.yield(event) }) { ledger in
+        return try await hold(telling: { event in input.yield(event) }, { ledger in
             // Apart from the turn's own task, whose cancellation would drop
             // what the turn told before it. The backend tells of a denied call
             // as one that failed.
@@ -71,7 +71,7 @@ struct ToolEventLoop: Sendable {
             await relay.value
             
             return try result.get()
-        }
+        })
     }
     
     // MARK: - Private

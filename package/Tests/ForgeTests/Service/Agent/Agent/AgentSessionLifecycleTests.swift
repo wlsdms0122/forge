@@ -57,7 +57,10 @@ struct AgentSessionLifecycleTests {
         // Given
         let called = OrderedCollector<String>()
         let sut = AgentSessionLifecycle(onToolEnd: { _, _, _ in called.append("inner") })
-            .joining(AgentSessionLifecycle(onToolEnd: { _, _, _ in called.append("outer") }), onDroppedFailure: { _, _ in })
+            .joining(
+                AgentSessionLifecycle(onToolEnd: { _, _, _ in called.append("outer") }),
+                onDroppedFailure: { _, _ in }
+            )
         
         // When
         try await sut.onToolEnd?(
@@ -69,11 +72,14 @@ struct AgentSessionLifecycleTests {
         #expect(called.elements == ["outer", "inner"])
     }
     
-    @Test("a joined tool_end has the texts of both, the holding invoke's first, one's kept where the other fails", arguments: [
-        (nil, ["outer", "inner"]),
-        ("outer", ["inner"]),
-        ("inner", ["outer"])
-    ] as [(String?, [String])])
+    @Test(
+        "a joined tool_end has the texts of both, the holding invoke's first, one's kept where the other fails",
+        arguments: [
+            (nil, ["outer", "inner"]),
+            ("outer", ["inner"]),
+            ("inner", ["outer"])
+        ] as [(String?, [String])]
+    )
     func joinedToolEndHasTheTextsOfBoth(failing: String?, expected: [String]) async throws {
         // Given
         let added = OrderedCollector<String>()
@@ -88,9 +94,10 @@ struct AgentSessionLifecycleTests {
         
         // When
         do {
-            try await sut.onToolEnd?(ToolUse(id: "call", name: "Bash", input: .null), ToolOutcome(output: "")) { context in
-                added.append(context.text)
-            }
+            try await sut.onToolEnd?(
+                ToolUse(id: "call", name: "Bash", input: .null),
+                ToolOutcome(output: "")
+            ) { context in added.append(context.text) }
         } catch is HandlerFailed {
             #expect(failing != nil)
         }

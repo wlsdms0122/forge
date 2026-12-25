@@ -596,7 +596,10 @@ struct ToolEventLoopTests {
         // Given
         let answers = OrderedCollector<String?>()
         let unread = OrderedCollector<String>()
-        let sut = Self.loop(adding: ["main": "for main", "left": "for the first", "sub": "for the second"], unread: unread)
+        let sut = Self.loop(
+            adding: ["main": "for main", "left": "for the first", "sub": "for the second"],
+            unread: unread
+        )
         
         // When
         _ = try await Self.turn(sut) { toolCalls in
@@ -617,7 +620,7 @@ struct ToolEventLoopTests {
         #expect(unread.elements == ["for the first"])
     }
     
-    @Test("a text is told as it is handed over and stands in the turn's record at the call it was returned at, an unread one in neither")
+    @Test("a text handed over is told, and stands in the turn's record at the call it was returned at")
     func handedTextIsToldAndRecorded() async throws {
         // Given
         let events = OrderedCollector<AgentTurnEvent>()
@@ -655,7 +658,9 @@ struct ToolEventLoopTests {
             .contextAdded(Self.use("b"), "first of b"), .contextAdded(Self.use("b"), "second of b"),
             .message("done")
         ])
-        #expect(result.toolEvents.map(\.addedContext) == ["first of a\n\nsecond of a", "first of b\n\nsecond of b", nil])
+        #expect(
+            result.toolEvents.map(\.addedContext) == ["first of a\n\nsecond of a", "first of b\n\nsecond of b", nil]
+        )
     }
     
     @Test("a text returned as the process is over is unread")
@@ -671,7 +676,7 @@ struct ToolEventLoopTests {
         #expect(unread.elements == ["late"])
     }
     
-    @Test("every text of a turn that failed is unread, one handed over among them, whether the process failed or a handler")
+    @Test("every text of a turn that failed is unread, one handed over among them")
     func everyTextOfAFailedTurnIsUnread() async throws {
         // Given
         let unread = OrderedCollector<String>()

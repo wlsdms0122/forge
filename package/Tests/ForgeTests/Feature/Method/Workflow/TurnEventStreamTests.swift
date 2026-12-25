@@ -185,7 +185,7 @@ struct TurnEventStreamTests {
         #expect(lines[5]["text"] == lines[6]["output"])
     }
     
-    @Test("a text the agent is handed is an event of the turn's step, before what the agent does next, and one it is not has none")
+    @Test("a text the agent is handed is an event of the turn's step, and one it is not handed has none")
     func handedTextStandsWhereItWasHanded() async throws {
         // Given
         let sink = CollectingSink()

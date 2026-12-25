@@ -58,7 +58,11 @@ struct ClaudeToolHook: Sendable {
             return await start(use)
         
         case "PostToolUse":
-            return await end(use, outcome: ToolOutcome(output: Self.output(payload["tool_response"] ?? .null)), at: event)
+            return await end(
+                use,
+                outcome: ToolOutcome(output: Self.output(payload["tool_response"] ?? .null)),
+                at: event
+            )
         
         case "PostToolUseFailure":
             return await end(

@@ -12,8 +12,8 @@ import Warp
 
 @Suite("AgentService unread Tests")
 struct AgentServiceUnreadTests {
-    /// A backend whose turn makes one call, named after the prompt, and ends it with the process: no answer carries what
-    /// its end adds.
+    /// A backend whose turn makes one call, named after the prompt, and leaves
+    /// it open: it ends with the process, so no answer carries what its end adds.
     private struct LeavingBackend: Backend {
         // MARK: - Property
         let failingPrompt: String?
@@ -21,7 +21,9 @@ struct AgentServiceUnreadTests {
         // MARK: - Initializer
         // MARK: - Public
         func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-            _ = try await invocation.toolCalls?.toolWillStart(ToolUse(id: invocation.prompt, name: "Bash", input: .null))
+            let use = ToolUse(id: invocation.prompt, name: "Bash", input: .null)
+            
+            _ = try await invocation.toolCalls?.toolWillStart(use)
             
             guard invocation.prompt != failingPrompt else { throw BackendNonzeroExit("exit 1", exitCode: 1) }
             
@@ -54,7 +56,9 @@ struct AgentServiceUnreadTests {
         
         // Then
         #expect(turns.elements.map(\.isFailed) == [false, true, false])
-        #expect(turns.elements.map { turn in turn.unread.map(\.text) } == [["outer one"], ["outer two"], ["outer three"]])
+        #expect(
+            turns.elements.map { turn in turn.unread.map(\.text) } == [["outer one"], ["outer two"], ["outer three"]]
+        )
     }
     
     @Test("what went unread in a turn a handler sent is handed to the turn_end of the body's next turn")

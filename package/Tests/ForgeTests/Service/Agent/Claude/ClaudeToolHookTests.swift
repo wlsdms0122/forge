@@ -148,7 +148,10 @@ struct ClaudeToolHookTests {
         )
     }
     
-    @Test("what a call's end adds is the hook's context, under the event it answers", arguments: ["PostToolUse", "PostToolUseFailure"])
+    @Test(
+        "what a call's end adds is the hook's context, under the event it answers",
+        arguments: ["PostToolUse", "PostToolUseFailure"]
+    )
     func contextGoesWithTheEnd(event: String) async throws {
         // Given
         let sut = ClaudeToolHook(toolCalls: StubToolCallObserver(adding: ["toolu_1": "a word"]))
