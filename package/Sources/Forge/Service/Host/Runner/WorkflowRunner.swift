@@ -14,7 +14,7 @@ import Warp
 /// entrance (RPC method, scheduler, a `dispatch` step) comes in through
 /// `dispatch(_:...)`, which authorizes, registers in the pool and adopts the
 /// log before a run begins.
-actor WorkflowRunner {
+actor WorkflowRunner: RunDispatching {
     // MARK: - Property
     let workflows: WorkflowReader
     let eventBus: WorkflowEventBus
@@ -111,6 +111,53 @@ actor WorkflowRunner {
         await pool.unregister(runID: runID)
         
         return result
+    }
+    
+    /// A `dispatch` step lands here: the workflow read at its path, then
+    /// walked through the same dispatch door as any RPC caller.
+    func dispatch(path: String, inputs: [String: Warp.Value]) async throws -> Warp.Value {
+        let workflow = try await workflows.workflow(at: path)
+        
+        let parentName = WorkflowExecutionState.context?.workflowName ?? "unknown"
+        var correlator: String?
+        
+        if let parentRunID = WorkflowExecutionState.context?.runID {
+            correlator = await workRegistry.lookup(runID: parentRunID)?.correlator
+        }
+        
+        let result = try await dispatch(
+            workflow,
+            inputs: inputs,
+            principal: "cli:\(parentName)",
+            origin: .manual,
+            rootID: LogContext.rootID,
+            parentNodeID: LogContext.nodeID,
+            parentRunID: WorkflowExecutionState.context?.runID,
+            parameters: LogContext.parameters,
+            correlator: correlator,
+            mode: .awaited
+        )
+        
+        switch result.outcome {
+        case let .returned(value):
+            return value
+        
+        case let .failed(failure):
+            let summary = "dispatch '\(path)' failed: \(failure.object.type): \(failure.object.message)"
+            
+            switch failure.kind {
+            case .work:
+                throw ChildRunFailed(summary)
+            
+            case .fault:
+                throw ChildRunFaulted(summary)
+            
+            case .cancelled:
+                throw ChildRunCancelled(
+                    "dispatch '\(path)' cancelled: \(failure.object.message)"
+                )
+            }
+        }
     }
     
     // MARK: - Private
@@ -343,54 +390,5 @@ actor WorkflowRunner {
         if error is any Warp.RecoverableFailure { return .work }
         
         return .fault
-    }
-}
-
-// A `dispatch` step lands here: the workflow read at its path, then
-// walked through the same dispatch door as any RPC caller.
-extension WorkflowRunner: RunDispatching {
-    func dispatch(path: String, inputs: [String: Warp.Value]) async throws -> Warp.Value {
-        let workflow = try await workflows.workflow(at: path)
-        
-        let parentName = WorkflowExecutionState.context?.workflowName ?? "unknown"
-        var correlator: String?
-        
-        if let parentRunID = WorkflowExecutionState.context?.runID {
-            correlator = await workRegistry.lookup(runID: parentRunID)?.correlator
-        }
-        
-        let result = try await dispatch(
-            workflow,
-            inputs: inputs,
-            principal: "cli:\(parentName)",
-            origin: .manual,
-            rootID: LogContext.rootID,
-            parentNodeID: LogContext.nodeID,
-            parentRunID: WorkflowExecutionState.context?.runID,
-            parameters: LogContext.parameters,
-            correlator: correlator,
-            mode: .awaited
-        )
-        
-        switch result.outcome {
-        case let .returned(value):
-            return value
-        
-        case let .failed(failure):
-            let summary = "dispatch '\(path)' failed: \(failure.object.type): \(failure.object.message)"
-            
-            switch failure.kind {
-            case .work:
-                throw ChildRunFailed(summary)
-            
-            case .fault:
-                throw ChildRunFaulted(summary)
-            
-            case .cancelled:
-                throw ChildRunCancelled(
-                    "dispatch '\(path)' cancelled: \(failure.object.message)"
-                )
-            }
-        }
     }
 }
