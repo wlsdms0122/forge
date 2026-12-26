@@ -631,7 +631,7 @@ On `codex` the calls are told by its hooks where the `invoke` brings a tool hand
  "maximum_concurrent_steps":N,"free_slots":N,"queued_waiters":N}
 ```
 
-`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. `maximum_concurrent_steps` is the cap in force, and `free_slots` is 0 while the steps that run hold as many slots or more, as after a reload that lowered it. Times are epoch seconds. `started_at` is omitted until the run's body starts. `root_id` is the root the run shares with the runs of its tree, `parent_run_id` the run that started it, omitted where none did, and `async` whether it was started without being awaited.
+`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. `maximum_concurrent_steps` is the cap in force, and `free_slots` is 0 while the steps that run hold as many slots or more, as after a reload that lowered it. `principal` is who started the run; the run itself acts as `cli:<workflow_name>`. Times are epoch seconds. `started_at` is omitted until the run's body starts. `root_id` is the root the run shares with the runs of its tree, `parent_run_id` the run that started it, omitted where none did, and `async` whether it was started without being awaited.
 
 ### `workflow.watch` (streaming)
 
@@ -887,7 +887,7 @@ daemon → client : {"kind":"service.message_cancelled","service","message_id"} 
 client → daemon : {"method":"service.ack","params":{...}}                       ← same connection
 ```
 
-The `envelope` carries forge's server-side coordinates: `{run_id, origin, root_id?, id?, correlator?, principal}`. `principal` is who sent the message, the run's or an operator's, for whom `run_id` is empty. The `payload` is caller-sent and opaque to forge. Closing the connection unregisters the service, and a call that waits for its answer fails with `ServiceUnavailable`. The last to register a name has it: the daemon closes the connection that had it.
+The `envelope` carries forge's server-side coordinates: `{run_id, origin, root_id?, id?, correlator?, principal}`. `principal` is who sent the message: `cli:<path>` for a run, whoever started it, or an operator, for whom `run_id` is empty. The `payload` is caller-sent and opaque to forge. Closing the connection unregisters the service, and a call that waits for its answer fails with `ServiceUnavailable`. The last to register a name has it: the daemon closes the connection that had it.
 
 A `service.message_cancelled` follows a `service.message` whose caller stopped waiting before the answer came: its run was cancelled, its `timeout` was over, or its connection closed. It comes once, after its message, and says only that no one reads the answer: whether to stop the work is the service's to decide. An ack that comes after it is taken and dropped. A message sent with `async` has no one waiting, so none follows it.
 
@@ -934,7 +934,7 @@ The daemon signs tokens with a random seed minted at boot and held only in memor
 1. the requested principal is in the issuable set (`isIssuable`), and
 2. the presenter's principal may delegate it (`canIssue`); only `system:admin` and `admin:<user>` qualify.
 
-A workflow subprocess only ever holds a `cli:*` token (re-minted fresh at every process boundary), and `cli:*` may delegate nothing, so an LLM cannot escalate, regardless of how it reaches the socket. There is no peer-credential gate; the unforgeable token *is* the identity.
+A workflow subprocess only ever holds a `cli:*` token (minted for its run, whoever started that), and `cli:*` may delegate nothing, so an LLM cannot escalate with the token it holds, regardless of how it reaches the socket. There is no peer-credential gate; the unforgeable token *is* the identity.
 
 The bootstrap exception is the boot mint, not this RPC: at startup the daemon mints one `system:admin` token, writes it to the fd named by `FORGE_BOOTSTRAP_FD` (its launcher's pipe) and closes the fd. The token is not written to disk or to a child's environment, so whoever launches the daemon holds the first token. With no such fd and an interactive tty, the daemon prints the token to stdout; otherwise it withholds the token.
 
@@ -944,11 +944,11 @@ Issuable principals: `system:runner`, `system:admin`, `admin:*`, each stated exp
 
 | Principal | Origin |
 |-----------|--------|
-| `cli:<path>` | workflow subprocess (daemon mints at spawn) |
+| `cli:<path>` | a run of the workflow at that path, whoever started it, and its subprocesses (daemon mints at spawn) |
 | `service:<name>` | managed service subprocess (supervisor mints at spawn; never issuable over RPC). Bound to its own name on named service surfaces (service.register/ack/run/shutdown/restart) and refused on daemon.reload |
 | `system:runner` | a runner process that dispatches workflows; issued over `token.issue` by an admin |
 | `system:admin` | admin route (manual triggers); the daemon's boot token |
-| `system:schedule:<id>` | the daemon's internal scheduler (repeating + one-shot fires) |
+| `system:schedule:<id>` | the daemon's internal scheduler (repeating + one-shot fires), as the starter of the run |
 | `admin:<user>` | a named admin, issued over `token.issue`; may delegate like `system:admin` |
 
 ---
@@ -956,6 +956,8 @@ Issuable principals: `system:runner`, `system:admin`, `admin:*`, each stated exp
 ## 6. Policy / ACL
 
 Every dispatch is gated by the policy store: a `workflow.dispatch` from an operator, a runner or an admin, a schedule's fire, and a `dispatch` step inside a workflow.
+
+A policy entry for a workflow holds whoever started it: the starter is asked only whether it may start the workflow, and the run then acts as `cli:<path>`. So letting a principal start a workflow lets it have done what that workflow may do.
 
 - YAML files (`*.yaml`) under the policy dir (`[directory] policy`, default `<instanceHome>/policy`). Each file is a flat mapping of **principal patterns** to lists of **workflow-path patterns**.
 - Multiple files are union-merged by principal key. Changes hot-reload on the next dispatch, without a daemon restart.
@@ -971,7 +973,7 @@ Every dispatch is gated by the policy store: a `workflow.dispatch` from an opera
 
 Workflow-path patterns support exact, a trailing `*` (`bot/*` is every workflow under `bot/`), and `*`.
 
-Inline specs (`workflow.dispatch` with `spec`) are anonymous: the caller cannot choose a path, so they are gated under the fixed sigil `<inline>`.
+Inline specs (`workflow.dispatch` with `spec`) are anonymous: the caller cannot choose a path, so they are gated under the fixed sigil `<inline>`, and each such run acts as `cli:<inline>`.
 
 ```yaml
 "system:*":     ["*"]

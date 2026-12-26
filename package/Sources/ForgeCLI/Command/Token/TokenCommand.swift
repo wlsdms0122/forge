@@ -22,14 +22,15 @@ struct TokenCommand: ParsableCommand {
             (FORGE_ACCESS_TOKEN / --token) like every other call, and only
             mints under attenuation: an admin-tier presenter (system:admin /
             admin:<user>) may delegate, anything else may not. A workflow
-            subprocess only ever holds a cli:* token, so an LLM cannot escalate.
+            subprocess only ever holds the cli:<path> token of its run,
+            whoever started that, so an LLM cannot escalate with it.
 
             The first token is not minted here: the daemon mints a bootstrap
             system:admin at boot and hands it to its launcher over an inherited
             fd (FORGE_BOOTSTRAP_FD), which then delegates as needed.
 
             Issuable principals: system:runner, system:admin, admin:<user>.
-            cli:<workflow> tokens are minted internally at spawn only.
+            cli:<path> tokens are minted internally at spawn only.
             """,
         subcommands: [TokenIssueCommand.self]
     )

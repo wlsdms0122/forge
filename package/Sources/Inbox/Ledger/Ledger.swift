@@ -58,13 +58,14 @@ public struct Ledger: Codable, Equatable, Sendable {
         from sender: Sender,
         at now: Date
     ) throws(Refusal) {
+        try sender.requireOutsideRuns()
+        
         guard let index = open.firstIndex(where: { question in question.id == id }) else {
             throw contains(id) ? .alreadyClosed(id: id) : .unknownQuestion(id: id)
         }
         
         let question = open[index]
         
-        try sender.requireOtherRoot(than: question.from)
         try question.check(answer)
         
         if remember {
@@ -110,13 +111,11 @@ public struct Ledger: Codable, Equatable, Sendable {
         subject: String?,
         from sender: Sender
     ) throws(Refusal) {
-        let forgotten = remembered.filter { entry in entry.isUnder(group: group, subject: subject) }
+        try sender.requireOutsideRuns()
         
-        guard !forgotten.isEmpty else {
+        guard remembered.contains(where: { entry in entry.isUnder(group: group, subject: subject) }) else {
             throw .nothingRemembered(group: group, subject: subject)
         }
-        
-        for entry in forgotten { try sender.requireOtherRoot(than: entry.from) }
         
         remembered.removeAll { entry in entry.isUnder(group: group, subject: subject) }
         revision += 1

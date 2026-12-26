@@ -6,14 +6,18 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct WorkflowActiveCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "active",
-        abstract: "Show runs the pool is currently tracking."
+        abstract: "Show runs the pool is currently tracking.",
+        discussion: """
+            One line per run: run_id, workflow, state and principal, the one
+            who started the run. The run itself acts as cli:<workflow>.
+            """
     )
     
     @OptionGroup var global: GlobalOptions

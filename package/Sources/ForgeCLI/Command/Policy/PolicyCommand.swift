@@ -21,13 +21,18 @@ struct PolicyCommand: ParsableCommand {
             Multiple files are union-merged by principal key, and changes
             hot-reload on next dispatch.
 
+            The starter is asked only whether it may start the workflow,
+            and the run then acts as cli:<path>, whoever started it. So
+            letting a principal start a workflow lets it have done what
+            that workflow may do.
+
             Pattern matching:
                 exact:            "cli:bot/response.yaml"
                 class wildcard:   "cli:*"
                 global wildcard:  "*"
 
             Principal classes:
-                cli:<path>               workflow subprocess (daemon mints)
+                cli:<path>               a run of that workflow (daemon mints)
                 service:<name>           managed service (supervisor mints)
                 system:admin             admin route (manual triggers)
                 system:runner            slack / runner pipeline

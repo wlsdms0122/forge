@@ -11,6 +11,7 @@
 import json
 import os
 import select
+import shlex
 import shutil
 import signal
 import subprocess
@@ -196,6 +197,44 @@ def next_frame(process):
 
 # Walks the services over the binaries beside `executable`. Each round has a daemon
 # of its own, so they go at once, and each is shown whole as it is waited for.
+# What a run's own token is refused, each a command its subprocess gives, and
+# the words of the refusal.
+REACHES = {
+    "start a workflow it is not granted": ("workflow dispatch kernel.yaml", "principal 'cli:within.yaml' is not allowed"),
+    "schedule a workflow it is not granted": ("schedule create --workflow kernel.yaml --after 1h", "principal 'cli:within.yaml' is not allowed"),
+    "issue a token": ("token issue system:admin", "may not issue"),
+    "reload the daemon": ("reload", "operator action"),
+    "run a service": ("service run heartbeat", "operator action"),
+    "shut a service down": ("service shutdown heartbeat", "operator action"),
+    "restart a service": ("service restart heartbeat", "operator action"),
+}
+
+# Said to the socket itself: `service.ack` has no command of its own, and that
+# of `service.register` leaves with its standard input, told or not.
+CALLS = {"register a service": "service.register", "answer for a service": "service.ack"}
+CALL = """
+import json, os, socket, sys
+connection = socket.socket(socket.AF_UNIX)
+connection.connect(os.environ["FORGE_SOCKET"])
+connection.sendall(json.dumps({"id": "1", "method": sys.argv[1], "params": {
+    "token": os.environ["FORGE_ACCESS_TOKEN"], "service": "heartbeat", "message_id": "none", "result": {}}}).encode() + b"\\n")
+print(connection.makefile().readline())
+"""
+
+
+# A script that tries each of them and leaves what it was told in `told`, a file
+# for each, and in `granted` what became of the one start the policy grants.
+def reaching(told):
+    lines = [f'{{ "$FORGE_BIN" {command}; }} > "{told}/{number}" 2>&1 < /dev/null'
+             for number, (command, _) in enumerate(REACHES.values())]
+    lines += [f"{shlex.quote(sys.executable)} -c {shlex.quote(CALL)} {method} > \"{told}/{method}\" 2>&1"
+              for method in CALLS.values()]
+    lines += [f'"$FORGE_BIN" workflow watch > "{told}/watch" 2>&1 & watch=$!',
+              f"\"$FORGE_BIN\" workflow dispatch child.yaml --inputs '{{\"tag\": \"within\"}}' > \"{told}/granted\" 2>&1",
+              "sleep 1; kill $watch", f'touch "{told}/done"']
+    return "\n".join(lines)
+
+
 def walk_services(executable, root):
     folder = os.path.dirname(os.path.abspath(executable))
     binaries = [os.path.join(folder, name) for name in ("inbox", "mailbox")]
@@ -389,6 +428,39 @@ def main():
         check("status: failed" in denied, "denied dispatch fails the run", denied)
         check("PolicyDenied" in denied, "denial names the policy gate", denied)
         check("should-not-swallow" not in denied, "catch does not swallow the denial", denied)
+
+        # A run acts as its own workflow, whoever started it.
+        runner = json.loads(harness.forge("token", "issue", "system:runner", "--json"))["token"]
+        for starter in ["an operator", "a runner", "a schedule"]:
+            told = tempfile.mkdtemp(dir=harness.root)
+            inputs = json.dumps({"script": reaching(told)})
+            if starter == "a schedule":
+                harness.forge("schedule", "create", "--workflow", "within.yaml", "--after", "1s", "--inputs", inputs)
+            else:
+                harness.call("workflow", "dispatch", "within.yaml", "--inputs", inputs,
+                             token=runner if starter == "a runner" else None)
+            for _ in range(300):
+                if os.path.exists(os.path.join(told, "done")):
+                    break
+                time.sleep(0.1)
+
+            def heard(name):
+                path = os.path.join(told, name)
+                return open(path).read() if os.path.exists(path) else "nothing was tried"
+
+            for number, (what, (_, refusal)) in enumerate(REACHES.items()):
+                # What `token issue` prints is a token.
+                check(refusal in heard(str(number)), f"a run {starter} started may not {what}",
+                      "a token came" if what == "issue a token" else heard(str(number)))
+            for what, method in CALLS.items():
+                check("operator action" in heard(method), f"a run {starter} started may not {what}", heard(method))
+            check("status: ok" in heard("granted"),
+                  f"a run {starter} started may start what its workflow is granted", heard("granted"))
+            seen = [json.loads(line) for line in heard("watch").splitlines() if line.startswith("{")]
+            names = {run["workflow_name"] for line in seen for run in
+                     line.get("result", {}).get("runs", []) + ([line["run"]] if "run" in line else [])}
+            check(names == {"within.yaml", "child.yaml"},
+                  f"a run {starter} started watches itself and the runs below it alone", heard("watch"))
 
         # Policy and resource surfaces.
         policy = harness.forge("policy", "list")

@@ -28,11 +28,9 @@ public struct Sender: Codable, Equatable, Sendable {
     }
     
     // MARK: - Public
-    /// Two senders outside every run share no root.
-    func requireOtherRoot(than asker: Sender) throws(Refusal) {
-        guard let rootID, rootID == asker.rootID else { return }
-        
-        throw .sameRoot(rootID: rootID)
+    /// A question is a person's to settle, and a run is a program.
+    func requireOutsideRuns() throws(Refusal) {
+        guard runID.isEmpty else { throw .sentByRun(runID: runID) }
     }
     
     // MARK: - Private

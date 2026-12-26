@@ -106,37 +106,38 @@ struct BrokerTests {
         #expect(replies == [Reply(to: ["answer"], .refusal(.unknownQuestion(id: "none")))])
     }
     
-    @Test("an answer from the tree that asked is refused, from the run itself or one it started", arguments: [
-        "r-asker",
-        "r-child"
+    @Test("an answer from a run is refused: the one that asked, one of its tree, one of another", arguments: [
+        Sender.run("r-asker", root: "r-root"),
+        .run("r-child", root: "r-root"),
+        .run("r-2", root: "r-2")
     ])
-    func ownTreeIsRefused(runID: String) {
+    func runsDoNotAnswer(sender: Sender) {
         // Given
         var sut = Broker.fresh()
         let id = sut.open(from: .run("r-asker", root: "r-root"))
         
         // When
-        let replies = sut.answer(id, Answer(choice: "allow"), from: .run(runID, root: "r-root"))
+        let replies = sut.answer(id, Answer(choice: "allow"), from: sender)
         
         // Then
-        #expect(replies == [Reply(to: ["answer"], .refusal(.sameRoot(rootID: "r-root")))])
+        #expect(replies == [Reply(to: ["answer"], .refusal(.sentByRun(runID: sender.runID)))])
         #expect(sut.ledger.open.map(\.id) == [id])
     }
     
-    @Test("an answer from another tree is taken, and one outside every run answers what one outside asked")
-    func otherSendersAnswer() {
+    @Test("one outside every run answers what a run asked, and what one outside asked", arguments: [
+        Sender.run("r-asker", root: "r-root"),
+        .person
+    ])
+    func outsideAnswers(asker: Sender) {
         // Given
         var sut = Broker.fresh()
-        let first = sut.open(as: "first", from: .run("r-asker", root: "r-root"))
-        let second = sut.open(as: "second", from: .person)
+        let id = sut.open(from: asker)
         
         // When
-        let fromTree = sut.answer(first, Answer(choice: "allow"), from: .run("r-2", root: "r-other"))
-        let fromPerson = sut.answer(second, Answer(choice: "allow"), from: .person)
+        let replies = sut.answer(id, Answer(choice: "allow"), from: .person)
         
         // Then
-        #expect(fromTree.last?.content == .done)
-        #expect(fromPerson.last?.content == .done)
+        #expect(replies.last?.content == .done)
     }
     
     @Test("an answer that does not fit the choices is refused, and the question stays open", arguments: [
@@ -471,25 +472,26 @@ struct BrokerTests {
         #expect(sut.ledger.remembered.map(\.subject) == left)
     }
     
-    @Test("forget is refused from the tree that asked, and nothing of the group is dropped")
-    func ownTreeForgetsNothing() {
+    @Test("forget is refused from a run, of the tree that asked or another, and nothing is dropped", arguments: [
+        Sender.run("r-3", root: "r-1"),
+        .run("r-2", root: "r-2")
+    ])
+    func runsForgetNothing(sender: Sender) {
         // Given
         var sut = Broker.fresh()
-        let other = sut.open(.permission(subject: "git pull"), from: .run("r-2", root: "r-2"))
-        _ = sut.answer(other, Answer(choice: "deny"), remember: true)
         _ = sut.answer(sut.open(from: .run("r-1", root: "r-1")), Answer(choice: "deny"), remember: true)
         
         // When
         let replies = sut.take(
             .forget(ForgetRequest(group: "session")),
             as: "forget",
-            from: .run("r-3", root: "r-1"),
+            from: sender,
             at: now
         )
         
         // Then
-        #expect(replies == [Reply(to: ["forget"], .refusal(.sameRoot(rootID: "r-1")))])
-        #expect(sut.ledger.remembered.count == 2)
+        #expect(replies == [Reply(to: ["forget"], .refusal(.sentByRun(runID: sender.runID)))])
+        #expect(sut.ledger.remembered.count == 1)
     }
     
     @Test("forget is refused where nothing is remembered")

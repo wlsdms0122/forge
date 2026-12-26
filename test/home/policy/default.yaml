@@ -1,4 +1,4 @@
-# e2e dispatch policy — the operator may dispatch anything; workflow-to-workflow
+# e2e dispatch policy: the operator may dispatch anything; workflow-to-workflow
 # chains are explicit, and `forbidden.yaml` deliberately has no route to `kernel.yaml`
 # so the policy-denial scenario can prove the gate.
 "system:admin":
@@ -9,3 +9,9 @@
   - child.yaml
 "cli:forbidden.yaml":
   - child.yaml
+"cli:within.yaml":
+  - child.yaml
+"system:runner":
+  - within.yaml
+"system:schedule:*":
+  - within.yaml

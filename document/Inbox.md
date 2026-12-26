@@ -155,7 +155,7 @@ A screen follows the inbox with `list` once, and then `wait` with the `revision`
 ## What to expect of the inbox
 
 - **The first answer stands.** A later one is refused.
-- **A run does not answer itself.** An `answer` or a `forget` is refused where its `root_id` is that of the run that asked, so neither the agent nor a run it dispatches settles the question. This does not tell a person from a program: a run of another tree may answer, and `answered_from` says which did. A run that may create a schedule can start such a tree, so what a run may dispatch is for the instance's policy to limit.
+- **A run does not answer.** An `answer` or a `forget` whose envelope names a run is refused, whichever run asked, so neither the agent nor anything it starts or schedules settles a question. What answers is outside every run: a person at a terminal, a screen, a service. This does not tell a person from a program that holds a token of its own.
 - **A question no one waits for is closed.** When the asker's run is cancelled, its `timeout` is over or its connection closes, the question becomes `unanswered`. The latest 200 closed questions are kept.
 - **A remembered answer is for the same `subject` of the same `group`, letter for letter.** Its question is not shown to anyone, and goes to `closed` with `remembered: true`. A question without a group or a subject cannot be remembered, and an `answer` that asks for it is refused. An answer that is none of the choices now offered is not given.
 - **A restart closes what was open.** Forge has failed those who asked with `service_unavailable` by then. Closed questions and remembered answers stay.

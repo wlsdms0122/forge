@@ -1,0 +1,10 @@
+# Runs a script of the caller's in a subprocess of the run, which holds the
+# run's own token.
+uses: [Forge]
+procedures:
+  main:
+    access: public
+    parameters: [ script: String ]
+    returns: String
+    failing: anything
+    result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, { ref: script } ], timeout: 60 } } }
