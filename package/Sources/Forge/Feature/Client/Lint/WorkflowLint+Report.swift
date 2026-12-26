@@ -15,7 +15,7 @@ extension WorkflowLint {
         package let refusal: String?
         package let issues: [String]
         
-        package var ok: Bool { readError == nil && refusal == nil && issues.isEmpty }
+        package var ok: Bool { readError == nil && refusal == nil }
         
         // MARK: - Initializer
         // MARK: - Public

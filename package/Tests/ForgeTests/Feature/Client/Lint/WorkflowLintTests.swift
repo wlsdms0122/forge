@@ -28,7 +28,7 @@ struct WorkflowLintTests {
         """)
 
         // Then
-        #expect(!report.ok)
+        #expect(report.ok)
         #expect(report.issues.contains { issue in issue.contains("${") }, "\(report.issues)")
     }
 
@@ -42,7 +42,7 @@ struct WorkflowLintTests {
         """)
 
         // Then
-        #expect(report.ok, "\(report.issues)")
+        #expect(report.ok && report.issues.isEmpty, "\(report.issues)")
     }
 
     @Test("${} under a nameless statement is flagged, since value: is a statement, not a quotation")
@@ -69,7 +69,7 @@ struct WorkflowLintTests {
         """)
 
         // Then
-        #expect(report.ok, "\(report.issues)")
+        #expect(report.ok && report.issues.isEmpty, "\(report.issues)")
     }
 
     @Test("files checked together are each read alone, so a call to another file's procedure is refused")
