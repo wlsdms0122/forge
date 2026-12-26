@@ -271,6 +271,7 @@ lib/            what the binary carries a copy of
   prompt                     the prompt of Forge's compaction
 resource/       what to copy into an instance
   workflow                   letters between agents, and two agents to begin from
+  policy                     who may start those
 tool/           build.sh (the binaries) and embed-library.sh (the library copy)
 plumb.toml      what plumb is told of this repository
 document/       Spec.md (workflows and verbs), API.md (CLI and RPC), and a

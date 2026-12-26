@@ -53,14 +53,8 @@ The repository's `resource/workflow/` has agents hear their letters. `mailbox/li
 claude-cli = ["--tools", "Bash", "--allowedTools", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config", "--disable-slash-commands"]
 ```
 
-3. `forge reload`, and say who may start what in a file under `policy/`. A daemon refuses every start no rule allows, so whoever starts the first agent needs a line as well, here the holder of the token the daemon began with:
-
-```yaml
-"cli:agent/researcher.yaml": [mailbox/listen.yaml, mailbox/tell.yaml]
-"cli:agent/builder.yaml": [mailbox/listen.yaml, mailbox/tell.yaml]
-"cli:mailbox/tell.yaml": [agent/researcher.yaml, agent/builder.yaml]
-"system:admin": [agent/researcher.yaml, agent/builder.yaml, mailbox/tell.yaml]
-```
+3. Copy `resource/policy/mailbox.yaml` into the instance's `policy/`. A daemon refuses every start no rule allows, and the file allows those the letters take. Whoever starts the first agent needs a line as well, and the file has one for the token the daemon began with.
+4. `forge reload`, and start one:
 
 ```sh
 forge workflow dispatch agent/researcher.yaml --inputs '{"session": "researcher/schema", "prompt": "Ask builder/app which schema it builds on."}'

@@ -1,0 +1,6 @@
+# Who may start what, for the letters and the two agents they come with.
+"cli:agent/researcher.yaml": [mailbox/listen.yaml, mailbox/tell.yaml]
+"cli:agent/builder.yaml": [mailbox/listen.yaml, mailbox/tell.yaml]
+"cli:mailbox/tell.yaml": [agent/researcher.yaml, agent/builder.yaml]
+# The token the daemon began with. Whoever else starts an agent needs a line too.
+"system:admin": [agent/researcher.yaml, agent/builder.yaml, mailbox/tell.yaml]

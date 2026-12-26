@@ -1,14 +1,14 @@
 """round.py <forge> <inbox> <mailbox> <work directory> [--brief] [section ...]: what the workflows do, over a fake claude and no model.
 
 With `--brief` the race repeats fewer times, and the sections that measure and check nothing are left out."""
-import json, os, random, re, signal, socket, statistics, subprocess, sys, threading, time, traceback
+import json, os, random, signal, socket, statistics, subprocess, sys, threading, time, traceback
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from instance import CONTRACT, HERE, Instance, until
+from instance import HERE, PROJECT, Instance, until
 
 RESEARCHER, BUILDER, LISTEN, TELL = "agent/researcher.yaml", "agent/builder.yaml", "mailbox/listen.yaml", "mailbox/tell.yaml"
 x = Instance(sys.argv[1], sys.argv[4], {"inbox": sys.argv[2], "mailbox": sys.argv[3]}, claude=HERE / "fakeclaude.py")
-(x.home / "policy/all.yaml").write_text('"system:*": ["*"]\n"cli:agent/boots.yaml": [mailbox/listen.yaml]\n' + re.search(r'```yaml\n("cli:.*?)```', CONTRACT, re.S)[1])
+(x.home / "policy/all.yaml").write_text('"system:*": ["*"]\n"cli:agent/boots.yaml": [mailbox/listen.yaml]\n' + (PROJECT / "resource/policy/mailbox.yaml").read_text())
 BRIEF, CHOSEN = "--brief" in sys.argv[5:], [word for word in sys.argv[5:] if word != "--brief"]
 failures = []
 
