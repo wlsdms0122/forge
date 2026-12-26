@@ -71,16 +71,26 @@ enum ValueBridge {
             )
 
         case let (.named(name, _), _):
-            guard case let .alias(aliased)? = types[name] else { return try value(json) }
+            switch types[name] {
+            case let .alias(aliased)?:
+                return try value(json, as: aliased, in: types)
 
-            return try value(json, as: aliased, in: types)
+            case let .enum(cases, _, _)?:
+                return try value(json, asCaseOf: name, among: cases, in: types)
+
+            case .struct?, nil:
+                return try value(json)
+            }
 
         default:
             return try value(json)
         }
     }
 
-    static func json(_ value: Warp.Value) throws -> JSONValue {
+    // The JSON of a value whose types are declared in `types`. A value of an
+    // enum is known by its declaration alone: a case that carries nothing is
+    // its name, and any other is an object of its fields under its name.
+    static func json(_ value: Warp.Value, in types: [Name: TypeDeclaration]) throws -> JSONValue {
         switch value {
         case .null:
             return .null
@@ -104,7 +114,7 @@ enum ValueBridge {
             throw UnwritableValue("a procedure has no JSON form")
 
         case let .array(array):
-            return .array(try array.map(json))
+            return .array(try array.map { item in try json(item, in: types) })
 
         case let .dictionary(dictionary):
             var object: [String: JSONValue] = [:]
@@ -116,21 +126,27 @@ enum ValueBridge {
                     throw UnwritableValue("two keys of a dictionary write the one JSON key '\(name)'")
                 }
 
-                object[name] = try json(field)
+                object[name] = try json(field, in: types)
             }
 
             return .object(object)
 
         case let .struct(instance):
-            return .object(
+            let fields = JSONValue.object(
                 Dictionary(
-                    try zip(instance.names, instance.values).map { name, field in (name.spelling, try json(field)) },
+                    try zip(instance.names, instance.values).map { name, field in
+                        (name.spelling, try json(field, in: types))
+                    },
                     uniquingKeysWith: { first, _ in first }
                 )
             )
 
+            guard let label = caseLabel(of: instance.name, in: types) else { return fields }
+
+            return instance.isEmpty ? .string(label) : .object([label: fields])
+
         case let .existential(existential):
-            return try json(existential.value)
+            return try json(existential.value, in: types)
         }
     }
 
@@ -183,15 +199,72 @@ enum ValueBridge {
     }
 
     // A value read back as a Codable payload: the other way of `value(_:)`.
+    // A value of an enum in it is read as the object of its fields alone.
     static func decode<T: Decodable>(
         _ type: T.Type,
         from value: Warp.Value
     ) throws -> T {
         try JSONDecoder().decode(
             type,
-            from: try JSONEncoder().encode(json(value))
+            from: try JSONEncoder().encode(json(value, in: [:]))
         )
     }
 
     // MARK: - Private
+    // The enum's value the JSON writes, in the form `json(_:in:)` writes one,
+    // or the JSON as it stands where it writes none, which the slot refuses.
+    private static func value(
+        _ json: JSONValue,
+        asCaseOf name: Name,
+        among cases: [Name: [Name: TypeExpression]],
+        in types: [Name: TypeDeclaration]
+    ) throws -> Warp.Value {
+        let label: String
+        let written: [String: JSONValue]
+
+        switch json {
+        case let .string(text):
+            (label, written) = (text, [:])
+
+        case let .object(object):
+            guard object.count == 1, let (key, fields) = object.first, let held = fields.objectValue, !held.isEmpty else {
+                return try value(json)
+            }
+
+            (label, written) = (key, held)
+
+        default:
+            return try value(json)
+        }
+
+        guard
+            let carried = cases.first(where: { carried in carried.key.spelling == label })?.value,
+            Set(carried.keys.map(\.spelling)) == Set(written.keys)
+        else {
+            return try value(json)
+        }
+
+        return try Value.holding(
+            try carried.map { field, type in
+                (name: field, value: try value(written[field.spelling] ?? .null, as: type, in: types))
+            },
+            named: try Name("\(name).\(label)")
+        )
+    }
+
+    // The name of the case a value under this name is of, or nil where it is a
+    // struct. A case's value is spelled by the enum's name, a dot and the case.
+    private static func caseLabel(of name: Name, in types: [Name: TypeDeclaration]) -> String? {
+        guard
+            let dot = name.spelling.lastIndex(of: "."),
+            let owner = try? Name(String(name.spelling[..<dot])),
+            let label = try? Name(String(name.spelling[name.spelling.index(after: dot)...])),
+            case let .enum(cases, _, _)? = types[owner],
+            cases[label] != nil
+        else {
+            return nil
+        }
+
+        return label.spelling
+    }
 }

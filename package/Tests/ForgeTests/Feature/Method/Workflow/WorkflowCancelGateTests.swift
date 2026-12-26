@@ -78,7 +78,7 @@ struct WorkflowCancelGateTests {
         let pool = WorkflowPool(maximumConcurrentSteps: 1)
         try await pool.register(runID: "r1", workflowName: "<inline>",
             rootID: "r1",
-            origin: .manual, principal: "cli:owner")
+            origin: .rpc, principal: "cli:owner")
         let authority = TokenAuthority()
         let method = WorkflowCancelMethod(
             pool: pool, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())

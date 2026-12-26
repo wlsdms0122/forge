@@ -30,7 +30,7 @@ struct WorkflowRunnerTests {
                 workflow,
                 inputs: inputs,
                 principal: "cli:\(workflow.path)",
-                origin: .manual,
+                origin: .rpc,
                 runID: runID,
                 mode: .awaited
             )
@@ -175,7 +175,7 @@ struct WorkflowRunnerTests {
         arguments: [
             (
                 "uses: [Forge, Native]\nprocedures:\n  main:\n    access: public\n    returns: Forge.Origin\n    result: { call: { procedure: Forge.origin } }",
-                ["kind": "manual", "id": .null]
+                ["kind": "rpc", "id": .null]
             ),
             ("returns: \"Dictionary<String, Int>\"\nresult: { dictionary: [ [a, 1] ] }", ["a": 1]),
             ("returns: \"Array<Int>\"\nresult: [ 1, 2 ]", [1, 2]),
@@ -401,7 +401,7 @@ struct WorkflowRunnerTests {
                 workflow,
                 inputs: [:],
                 principal: "cli:parent.yaml",
-                origin: .manual,
+                origin: .rpc,
                 correlator: "C",
                 runID: "wf-parent",
                 mode: .awaited
@@ -1072,7 +1072,7 @@ struct WorkflowRunnerTests {
         // Given
         let pool = WorkflowPool(maximumConcurrentSteps: 1)
         try await pool.register(
-            runID: "holder", workflowName: "wf", rootID: "holder", origin: .manual, principal: "t")
+            runID: "holder", workflowName: "wf", rootID: "holder", origin: .rpc, principal: "t")
         try await pool.acquireStepSlot(runID: "holder")
         let sut = try makeRunner(
             workflows: [

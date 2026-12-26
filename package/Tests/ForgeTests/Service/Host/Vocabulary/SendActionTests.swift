@@ -45,7 +45,7 @@ struct SendActionTests {
                     try await reader.workflow(at: "sut.yaml"),
                     inputs: [:],
                     principal: "cli:sut.yaml",
-                    origin: .manual,
+                    origin: .rpc,
                     correlator: correlator,
                     runID: runID,
                     mode: .awaited
@@ -150,7 +150,7 @@ struct SendActionTests {
         #expect(envelopes.first??["run_id"] == "wf-asks")
         #expect(envelopes.first??["root_id"] == "wf-asks")
         #expect(envelopes.first??["correlator"] == "c-1")
-        #expect(envelopes.first??["origin"] == DispatchOrigin.manual.jsonValue)
+        #expect(envelopes.first??["origin"] == DispatchOrigin.rpc.jsonValue)
         #expect(envelopes.first??["principal"] == "cli:sut.yaml")
         #expect(envelopes.count == 2 && envelopes[0] == envelopes[1])
     }

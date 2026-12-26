@@ -204,7 +204,7 @@ actor WorkflowRunner: RunDispatching {
         )
         
         switch result.outcome {
-        case let .returned(value):
+        case let .returned(value, _):
             return value
         
         case let .failed(failure):
@@ -289,6 +289,7 @@ actor WorkflowRunner: RunDispatching {
         runID: String
     ) async -> WorkflowRunResult {
         let path = workflow.path
+        let types = workflow.image.types.types
         let started = ContinuousClock.now
         
         await pool.markStarted(runID: runID)
@@ -298,7 +299,7 @@ actor WorkflowRunner: RunDispatching {
             workflowName: path,
             origin: origin,
             parameters: LogContext.parameters,
-            inputs: inputs.isEmpty ? nil : try? inputs.mapValues(ValueBridge.json)
+            inputs: inputs.isEmpty ? nil : try? inputs.mapValues { input in try ValueBridge.json(input, in: types) }
         ))
         
         let eventBus = self.eventBus
@@ -312,10 +313,12 @@ actor WorkflowRunner: RunDispatching {
                 runID: runID,
                 rootID: LogContext.rootID ?? runID,
                 origin: origin,
+                types: types,
                 bridge: EventBridge(
                     runID: runID,
                     workflowName: path,
                     verbs: workflows.vocabulary.verbs,
+                    types: types,
                     publish: { event in await eventBus.publish(event) }
                 )
             )
@@ -327,7 +330,7 @@ actor WorkflowRunner: RunDispatching {
             let returned = try await withCancelSignal(runID: runID) {
                 try await executor.run(workflow.image, entry: entry, arguments: arguments)
             }
-            let output = try ValueBridge.json(returned)
+            let output = try ValueBridge.json(returned, in: types)
             let duration = (ContinuousClock.now - started).milliseconds
             
             await eventBus.publish(WorkflowEvent(
@@ -342,7 +345,7 @@ actor WorkflowRunner: RunDispatching {
             return WorkflowRunResult(
                 runID: runID,
                 workflowName: path,
-                outcome: .returned(returned),
+                outcome: .returned(returned, json: output),
                 durationMs: duration
             )
         } catch {
@@ -362,7 +365,7 @@ actor WorkflowRunner: RunDispatching {
                 error
             }
             let duration = (ContinuousClock.now - started).milliseconds
-            let failure = ErrorObject(failure: error)
+            let failure = ErrorObject(failure: error, in: types)
             
             await eventBus.publish(WorkflowEvent(
                 kind: .workflowFailed,

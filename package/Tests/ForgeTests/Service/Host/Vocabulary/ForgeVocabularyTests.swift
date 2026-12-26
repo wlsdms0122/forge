@@ -109,7 +109,7 @@ struct ForgeVocabularyTests {
             )
         )
         #expect(
-            try ValueBridge.json(use.value)
+            try ValueBridge.json(use.value, in: [:])
                 == ["id": "c1", "name": "Agent", "input": ["prompt": "look"], "command": .null, "subagent": true]
         )
     }

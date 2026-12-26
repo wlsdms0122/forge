@@ -60,7 +60,7 @@ struct Workflow: Sendable {
 
         return try Dictionary(
             uniqueKeysWithValues: json.map { name, value in
-                (name, try ValueBridge.value(value, as: types[name] ?? .any, in: module.types))
+                (name, try ValueBridge.value(value, as: types[name] ?? .any, in: image.types.types))
             }
         )
     }

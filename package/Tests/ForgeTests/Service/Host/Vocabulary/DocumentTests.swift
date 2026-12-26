@@ -197,7 +197,7 @@ struct DocumentTests {
         #expect(sut["branch"] == .string("took-a"))
         #expect(sut["loop"] == .int(2))
         #expect(sut["walk"] == .array([.string("0:one"), .string("1:two")]))
-        #expect(try ValueBridge.json(sut["parallel"] ?? .null) == .object(["left": .int(1), "right": .int(2)]))
+        #expect(try ValueBridge.json(sut["parallel"] ?? .null, in: [:]) == .object(["left": .int(1), "right": .int(2)]))
         #expect(sut["rescued"] == .string("rescued: bail out"))
     }
 

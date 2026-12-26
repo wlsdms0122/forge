@@ -47,7 +47,9 @@ struct SendAction: ForgeAction {
     // MARK: - Public
     func act(_ invocation: Invocation<Self>, in environment: ForgeEnvironment) async throws -> Warp.Value {
         let service = ValueBridge.text(invocation[.service])
-        let payload = try ValueBridge.fields(invocation[.payload]).mapValues(ValueBridge.json)
+        let payload = try ValueBridge.fields(invocation[.payload]).mapValues { field in
+            try ValueBridge.json(field, in: environment.types)
+        }
 
         return try await Deadline(seconds: ValueBridge.number(invocation[.timeout])).run {
             try ValueBridge.value(

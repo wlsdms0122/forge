@@ -341,7 +341,7 @@ struct DispatchStreamTests {
         let bus = WorkflowEventBus()
         let pool = WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: 1)
         try await pool.register(runID: "occupier", workflowName: "other", rootID: "occupier",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         let authority = TokenAuthority()
         let registry = WorkRegistry()
         let runner = WorkflowRunner(

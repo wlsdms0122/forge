@@ -137,7 +137,7 @@ struct ServerTests {
         }
         
         for run in ["holder", "waiter"] {
-            try await pool.register(runID: run, workflowName: "wf", rootID: run, origin: .manual, principal: "t")
+            try await pool.register(runID: run, workflowName: "wf", rootID: run, origin: .rpc, principal: "t")
         }
         
         try await pool.acquireStepSlot(runID: "holder")

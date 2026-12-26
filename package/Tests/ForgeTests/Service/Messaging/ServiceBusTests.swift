@@ -70,7 +70,7 @@ struct ServiceBusTests {
         let bus = ServiceBus()
         let handle = await bus.register(service: "svc", schema: nil, sink: sink)
         sink.handle = handle
-        let env = MessageEnvelope(runID: "w", origin: .manual,
+        let env = MessageEnvelope(runID: "w", origin: .rpc,
             rootID: nil, nodeID: nil, correlator: nil)
         let result: JSONValue? = await withTaskGroup(of: JSONValue?.self) { group in
             group.addTask { try? await handle.send(envelope: env, payload: [:]) }
@@ -284,7 +284,7 @@ struct ServiceBusTests {
     private static func send(to handle: ServiceHandle, isAsync: Bool = false) -> Task<JSONValue, any Error> {
         let send = Task {
             try await handle.send(
-                envelope: MessageEnvelope(runID: "w", origin: .manual, rootID: nil, nodeID: nil, correlator: nil),
+                envelope: MessageEnvelope(runID: "w", origin: .rpc, rootID: nil, nodeID: nil, correlator: nil),
                 payload: [:],
                 isAsync: isAsync
             )

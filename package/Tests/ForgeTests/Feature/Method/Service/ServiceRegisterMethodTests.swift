@@ -28,7 +28,7 @@ struct ServiceRegisterMethodTests {
         func emit(_ frame: JSONValue) async {
             if frame["result"] != nil, let handle = await bus.handle(service: "svc") {
                 _ = try? await handle.send(
-                    envelope: MessageEnvelope(runID: "w", origin: .manual, rootID: nil, nodeID: nil, correlator: nil),
+                    envelope: MessageEnvelope(runID: "w", origin: .rpc, rootID: nil, nodeID: nil, correlator: nil),
                     payload: [:],
                     isAsync: true
                 )

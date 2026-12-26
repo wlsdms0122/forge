@@ -19,14 +19,14 @@ struct WorkflowHealthTests {
         // Given
         let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 2)
         try await pool.register(runID: "r1", workflowName: "loop", rootID: "root-A",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         try await pool.register(runID: "r2", workflowName: "loop", rootID: "root-A",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         
         // When
         do {
             try await pool.register(runID: "r3", workflowName: "loop", rootID: "root-A",
-                origin: .manual, principal: "t")
+                origin: .rpc, principal: "t")
             
             // Then
             Issue.record("Should be refused when the cap is reached")
@@ -46,7 +46,7 @@ struct WorkflowHealthTests {
         // Given
         let sut = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 2)
         let register = { (run: String) in
-            try await sut.register(runID: run, workflowName: "wf", rootID: run, origin: .manual, principal: "t")
+            try await sut.register(runID: run, workflowName: "wf", rootID: run, origin: .rpc, principal: "t")
         }
         
         try await register("r1")
@@ -75,10 +75,10 @@ struct WorkflowHealthTests {
         // Given
         let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
         try await pool.register(runID: "r1", workflowName: "wf", rootID: "r1",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         await pool.unregister(runID: "r1")
         try await pool.register(runID: "r2", workflowName: "wf", rootID: "r2",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         
         // When
         let health = await pool.health()
@@ -118,7 +118,7 @@ struct WorkflowHealthTests {
                 services: ServiceMessenger(serviceBus: ServiceBus(), workRegistry: WorkRegistry())
             ))
         try await pool.register(runID: "occupier", workflowName: "other", rootID: "occupier",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         let workflow = try await reader.workflow(at: "echo3.yaml")
         
         // When
@@ -139,11 +139,11 @@ struct WorkflowHealthTests {
         // Given
         let pool = WorkflowPool(maximumConcurrentSteps: 2, maximumActiveRuns: 10)
         try await pool.register(runID: "a1", workflowName: "turn", rootID: "root-A",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         try await pool.register(runID: "a2", workflowName: "bot-invoke", rootID: "root-A",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         try await pool.register(runID: "b1", workflowName: "worker", rootID: "root-B",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         
         // When
         let health = await pool.health()
@@ -201,7 +201,7 @@ struct WorkflowHealthTests {
             for run in 0..<WorkflowHealthMethod.Advisory.bigTreeRuns {
                 try await pool.register(
                     runID: "r\(root)-\(run)", workflowName: "loop", rootID: "root-\(root)",
-                    origin: .manual, principal: "t")
+                    origin: .rpc, principal: "t")
             }
         }
         
@@ -227,12 +227,12 @@ struct WorkflowHealthTests {
         // Given
         let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
         try await pool.register(runID: "r1", workflowName: "wf", rootID: "r1",
-            origin: .manual, principal: "t")
+            origin: .rpc, principal: "t")
         
         // When
         do {
             try await pool.register(runID: "r2", workflowName: "wf", rootID: "r2",
-                origin: .manual, principal: "t")
+                origin: .rpc, principal: "t")
             
             // Then
             Issue.record("Should be refused when the cap is reached")
