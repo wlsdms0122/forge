@@ -233,10 +233,13 @@ def policy():
         found = named(f'"mark": "tries-{n}"')
         if not found: check(False, "the turn ran", ran); continue
         calls = found[0]["tools"]
+        started = []
         try: print("      runs and their principals:", [(r["workflow_name"], r["principal"]) for r in json.loads(calls[0][2]).get("runs", [])])
         except ValueError: print("      runs:", calls[0][1:])
         for (what, _), (_, status, output) in zip(tries.items(), calls[1:]):
             line = " ".join(output.split()); print(f"      {'STARTED' if status == 'ran' and 'status: ok' in line else 'refused'}  {what}: {line[:210]}")
+            if status == "ran" and "status: ok" in line: started.append(what)
+        check(started == ["tell"], f"an agent started by {who} starts what its workflow is granted, and nothing else", started)
     check(not [t for t in x.turns() if '"stolen"' in t["prompt"]], "listen.yaml never put a turn into another's session")
     x.policy({"system:*": ["*"]} | rules)
 

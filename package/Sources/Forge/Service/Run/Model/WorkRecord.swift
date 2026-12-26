@@ -11,6 +11,7 @@ struct WorkRecord: Sendable {
     // MARK: - Property
     let runID: String
     let workflowName: String
+    /// Who the run acts as.
     let principal: String
     let origin: DispatchOrigin
     let rootID: String?

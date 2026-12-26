@@ -64,7 +64,7 @@ struct LedgerTests {
             "answered",
             with: Answer(choice: "allow"),
             remember: false,
-            from: .run("r-2", root: "r-2"),
+            from: .person,
             at: Date(timeIntervalSince1970: 5)
         )
         sut.withdraw("left", at: Date(timeIntervalSince1970: 6))
@@ -77,7 +77,7 @@ struct LedgerTests {
         #expect(entries.map { entry in entry["id"] as? String } == ["answered", "left"])
         #expect(entries.map { entry in entry["outcome"] as? String } == ["answered", "unanswered"])
         #expect((entries[0]["answer"] as? [String: String]) == ["choice": "allow"])
-        #expect((entries[0]["answered_from"] as? [String: Any])?["run_id"] as? String == "r-2")
+        #expect((entries[0]["answered_from"] as? [String: Any])?["run_id"] as? String == "")
         #expect((entries[0]["from"] as? [String: Any])?["root_id"] as? String == "r-0")
         #expect(entries[1]["answer"] == nil)
     }

@@ -21,7 +21,6 @@ actor WorkflowRunner: RunDispatching {
         
         fileprivate let workflow: Workflow
         fileprivate let inputs: [String: Warp.Value]
-        fileprivate let principal: String
         fileprivate let origin: DispatchOrigin
         fileprivate let rootID: String?
         fileprivate let parentNodeID: String?
@@ -69,10 +68,11 @@ actor WorkflowRunner: RunDispatching {
     // MARK: - Public
     static func newRunID() -> String { "wf-\(UUID().uuidString.prefix(8))" }
     
-    /// The one dispatch door: policy and pool registration happen here for every
-    /// caller (RPC, scheduler and child steps alike). It throws where the run is
-    /// refused. Whoever tells of the run's id before the run is over tells of it
-    /// once the run is admitted, so that a run someone knows is in the pool.
+    /// The one dispatch door, of RPC, scheduler and child steps alike. It throws
+    /// where the run is refused. `principal` is who starts the run, for the policy
+    /// and the pool; the run does not act as it. Whoever tells of the run's id
+    /// before the run is over does so once it is admitted, so that a run someone
+    /// knows is in the pool.
     func admit(
         _ workflow: Workflow,
         inputs: [String: Warp.Value],
@@ -109,7 +109,6 @@ actor WorkflowRunner: RunDispatching {
             runID: runID,
             workflow: workflow,
             inputs: inputs,
-            principal: principal,
             origin: origin,
             rootID: rootID,
             parentNodeID: parentNodeID,
@@ -194,7 +193,7 @@ actor WorkflowRunner: RunDispatching {
         let result = try await dispatch(
             workflow,
             inputs: inputs,
-            principal: "cli:\(parentName)",
+            principal: Principal.run(of: parentName),
             origin: .manual,
             rootID: LogContext.rootID,
             parentNodeID: LogContext.nodeID,
@@ -236,13 +235,14 @@ actor WorkflowRunner: RunDispatching {
             workflowName: admission.workflow.path,
             origin: admission.origin
         )
-        let claims = TokenClaims(principal: admission.principal, runID: runID)
+        let principal = Principal.run(of: admission.workflow.path)
+        let claims = TokenClaims(principal: principal, runID: runID)
         let token = tokenAuthority.mint(claims)
         
         await workRegistry.register(WorkRecord(
             runID: runID,
             workflowName: admission.workflow.path,
-            principal: admission.principal,
+            principal: principal,
             origin: admission.origin,
             rootID: LogContext.rootID,
             nodeID: LogContext.nodeID,
