@@ -40,6 +40,7 @@ let package = Package(
             ]
         ),
         .target(name: "TerminalText"),
+        .target(name: "ForgeService"),
         .executableTarget(
             name: "PackageVersionTool",
             dependencies: [
@@ -65,6 +66,17 @@ let package = Package(
         .testTarget(
             name: "TerminalTextTests",
             dependencies: ["TerminalText"]
+        ),
+        .target(
+            name: "TestSupport",
+            path: "Tests/TestSupport"
+        ),
+        .testTarget(
+            name: "ForgeServiceTests",
+            dependencies: [
+                "ForgeService",
+                "TestSupport"
+            ]
         )
     ],
     swiftLanguageModes: [.v6]
