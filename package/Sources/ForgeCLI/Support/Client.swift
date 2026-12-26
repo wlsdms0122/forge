@@ -92,7 +92,10 @@ struct Client {
     }
     
     func fail(type: String, message: String) -> Never {
-        die("\(context): \(message)", code: type == "TokenRejected" ? 6 : 5)
+        // `ClientError` is this program's own, and no type a method answers.
+        let refusal = type == "ClientError" ? message : "\(type): \(message)"
+        
+        die("\(context): \(refusal)", code: type == "TokenRejected" ? 6 : 5)
     }
     
     // MARK: - Private
