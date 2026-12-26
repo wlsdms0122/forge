@@ -39,6 +39,7 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
             ]
         ),
+        .target(name: "TerminalText"),
         .executableTarget(
             name: "PackageVersionTool",
             dependencies: [
@@ -60,6 +61,10 @@ let package = Package(
                 "Forge",
                 "ForgeCLI"
             ]
+        ),
+        .testTarget(
+            name: "TerminalTextTests",
+            dependencies: ["TerminalText"]
         )
     ],
     swiftLanguageModes: [.v6]
