@@ -1,0 +1,16 @@
+name: a-run-that-fails-answers-its-failure
+note: >-
+  The request is answered though the run failed. An abort of the workflow is typed by the name the
+  language gives it, and there is no output.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        failing: [aborted]
+        body: [ { value: { abort: enough } } ]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: !only { run_id: !present , path: main.yaml, status: failed, duration_ms: !present , error: { type: aborted, message: !matching enough } } }

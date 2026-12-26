@@ -1,0 +1,14 @@
+name: a-workflow-that-says-nothing-is-described
+note: >-
+  No description, no input.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.describe
+  params: { path: main.yaml }
+  expect: { result: !only { path: main.yaml, inputs: !only {}, returns: Int } }

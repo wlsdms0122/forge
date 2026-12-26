@@ -52,6 +52,56 @@ A spec may be measured. Where its rules can be checked, its cases hold them, and
 
 **Note.** A paragraph opening with **Note.** is not a requirement. It says what a rule is for, what an implementation is likely to get wrong, or what the rule would cost written another way. It may give the evidence a rule rests on, with the conditions it was gathered under. Removing every one of them removes nothing the work is held to, and no case measures one.
 
-The cases are the rules written as data. A case has a name, a note saying which rule it measures and how, an input, and what is expected of it: an answer, or a refusal at a stage. One case breaks one rule, and its note says which. A runner reads each case, gives its input to the implementation, and compares what comes back with what is expected. An implementation that pins a version of this specification conforms to it when it passes the cases of every live spec at that version.
+The cases are the rules written as data, each in a file `<name>.case.yaml` in the `conformance/` of its spec. A case has a name, found nowhere else in the specification, a note saying which rule it measures and how, a daemon of its own, and steps. Each step does one thing to the daemon as any client would, over its socket or by the command line, and says what has to come of it: an answer, or a refusal by its type. One case breaks one rule. The words of a refusal and of whatever else is said to a person are not measured, beyond that they name what was wrong where a rule asks it. An implementation that pins a version of this specification conforms to it when it passes the cases of every live spec at that version.
 
-Both series are judged by their text alone. The rules that can be run are held by the tests of the repository, which are the implementation's.
+FORGE-1 and SERVICE-1 say where a thing belongs, and are judged by their text alone. Every other spec is measured, and a sentence of one that no case can hold says why in a **Note.** What the tests of the repository hold beside the cases, how the parts of the program do their work, is the implementation's.
+
+### What a case writes
+
+| key | |
+|---|---|
+| `name`, `note` | the name, and which rule is measured and how |
+| `files` | the files under the home of the instance, the text of each at its path. `document/` is the working directory and `policy/` holds the policy, by which `system:admin` may start everything where the case writes none |
+| `executables` | files as well, written as programs |
+| `config` | `config.toml`. Left out, it declares one backend, `claude`, that is `<agent>` |
+| `environment` | variables of the daemon and of the commands beside those every instance has |
+| `stopped` | `true` where the daemon begins only at a `restart` |
+| `steps` | what is done, in order |
+
+A step does the one of these it writes:
+
+| key | what it does | what comes of it |
+|---|---|---|
+| `call`, with `params` | sends a request under the method | the line that answers |
+| `send` | sends a line as it is | the line that answers |
+| `run`, with `input` | runs `forge` with the arguments, and the input at its standard input | `exit`, `output` and `error`, and `json`, the output read as JSON |
+| `from` | reads from what was opened under the name | the next line |
+| `seek` | the same | the next line that is as expected, passing over the others |
+| `tell`, with `text` | writes a line to the standard input of a command opened under the name | |
+| `close` | closes what was opened under the name | |
+| `read` | reads the file at the path under the home | its text |
+| `write` | writes files as `files` does | |
+| `restart` | ends the daemon and starts it again: asked to end where it is `true`, and with no time for anything where it is `killed` | |
+
+And beside it:
+
+| key | |
+|---|---|
+| `as` | the token spoken with: the daemon's first, `system:admin`, where left out, and none where null |
+| `open` | a name under which the connection of a `call`, or the command of a `run`, stays open |
+| `expect` | what has to come of it |
+| `within` | the seconds for which the step is done again until what comes of it is as expected |
+| `keep` | names for parts of what came of it, each at a dotted path |
+
+A name in angle brackets stands for what is kept under it, in a request and in an expectation, and five stand everywhere: `<home>`, `<forge>`, `<inbox>`, `<mailbox>` and `<agent>`, a program that answers as `claude` does and calls no model.
+
+An expectation is a value, and each field it writes has to be there, whatever others are. A tag says otherwise:
+
+| tag | what is expected |
+|---|---|
+| `!only {…}` | these fields and no other |
+| `!holding […]` | a list that has something like each of these |
+| `!matching text` | a text the regular expression is found in |
+| `!other text` | anything but the text |
+| `!present` | anything, null included |
+| `!absent` | no such field, no such file, or that nothing more will come |

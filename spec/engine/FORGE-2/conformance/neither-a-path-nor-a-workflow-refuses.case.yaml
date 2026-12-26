@@ -1,0 +1,6 @@
+name: neither-a-path-nor-a-workflow-refuses
+note: >-
+  The request names nothing to run.
+steps:
+- call: workflow.dispatch
+  expect: { error: { type: ProtocolError, message: !present } }

@@ -1,0 +1,7 @@
+name: an-asynchronous-start-that-cannot-be-is-refused
+note: >-
+  There is no such file, so the request is refused in place of being answered with a run.
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true }
+  expect: { error: { type: WorkflowNotFound, message: !present } }

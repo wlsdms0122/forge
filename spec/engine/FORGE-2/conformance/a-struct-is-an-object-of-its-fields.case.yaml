@@ -1,0 +1,15 @@
+name: a-struct-is-an-object-of-its-fields
+note: >-
+  `run` returns a struct of Forge's, and the run answers it as an object.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        result: { call: { procedure: run } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !only { run_id: !present , root_id: !present } } }

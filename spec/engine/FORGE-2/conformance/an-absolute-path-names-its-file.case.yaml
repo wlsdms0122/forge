@@ -1,0 +1,14 @@
+name: an-absolute-path-names-its-file
+note: >-
+  The file is outside the working directory and is named whole.
+files:
+  elsewhere/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: "<home>/elsewhere/main.yaml" }
+  expect: { result: { status: ok, output: 1 } }

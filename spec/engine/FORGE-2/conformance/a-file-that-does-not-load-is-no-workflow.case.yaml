@@ -1,0 +1,19 @@
+name: a-file-that-does-not-load-is-no-workflow
+note: >-
+  The text is not the notation, and naming the file is refused. Nothing else of the daemon is.
+files:
+  document/main.yaml: |
+    procedures: [
+  document/other.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }
+- call: workflow.dispatch
+  params: { path: other.yaml }
+  expect: { result: { status: ok, output: 1 } }

@@ -1,0 +1,17 @@
+name: a-workflow-is-described
+note: >-
+  Each parameter with its type as the language spells it, one with a default by its optional type, and
+  what the file says of them.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        description: Says hello.
+        access: public
+        parameters: [ { who: { type: String, hint: whom to greet } }, { times: { type: Int, default: 1 } }, { tags: "Array<String>" } ]
+        returns: "Array<String>"
+        result: [ a ]
+steps:
+- call: workflow.describe
+  params: { path: main.yaml }
+  expect: { result: !only { path: main.yaml, description: Says hello., inputs: !only { who: !only { type: String, hint: whom to greet }, times: !only { type: 'Int?' }, tags: !only { type: 'Array<String>' } }, returns: 'Array<String>' } }

@@ -1,0 +1,7 @@
+name: a-path-with-no-file-is-not-found
+note: >-
+  Nothing is at the path.
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowNotFound, message: !present } }

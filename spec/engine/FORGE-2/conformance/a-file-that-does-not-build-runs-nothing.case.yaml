@@ -1,0 +1,22 @@
+name: a-file-that-does-not-build-runs-nothing
+note: >-
+  The second statement calls what nobody declares, so the first, which would leave a file, does not
+  run.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Int
+        failing: anything
+        body:
+          - value: { call: { procedure: shell, arguments: { command: [ /usr/bin/touch, <home>/touched ] } } }
+          - value: { call: { procedure: nobody } }
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }
+- read: touched
+  expect: !absent

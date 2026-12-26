@@ -1,0 +1,26 @@
+name: a-path-that-leads-up-refuses
+note: >-
+  `..` is no part of a path, though a file is where it would lead.
+files:
+  main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/a/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: ../main.yaml }
+  expect: { error: { type: ResourceError, message: !present } }
