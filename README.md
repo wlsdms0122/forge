@@ -232,7 +232,7 @@ open-package embed-library   # after editing a file in lib
 open-package lint            # the style of the files this branch changes
 ```
 
-`open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb) and its `plumb-diff` on `PATH`. What the repository tells it, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop` mends what plumb can mend in the same files.
+`open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb), its `plumb-diff` and the style it is linted by, `plumb-jsilver`, on `PATH`. What the repository tells it, which plugin it is judged with, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop --plugin "$(command -v plumb-jsilver)"` mends what plumb can mend in the same files.
 
 The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It then has the `inbox` and `mailbox` beside that binary walked through a daemon of their own by `test/live.py`, and the workflows of `workflow/` by `test/workflow/round.py`, with a stand-in for `claude`. It is the last gate before a binary ships.
 
