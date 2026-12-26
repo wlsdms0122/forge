@@ -8,6 +8,9 @@
 import Foundation
 
 enum Principal {
+    /// Who a run of the workflow at `path` acts as, whoever started it.
+    static func run(of path: String) -> String { "cli:\(path)" }
+    
     static func matches(pattern: String, principal: String) -> Bool {
         if pattern == "*" { return true }
         if pattern == principal { return true }

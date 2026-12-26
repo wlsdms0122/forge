@@ -51,6 +51,7 @@ actor WorkflowPool {
         /// registered, the parent last.
         let ancestors: [String]
         let origin: DispatchOrigin
+        /// Who started the run.
         let principal: String
         let mode: DispatchMode
         
