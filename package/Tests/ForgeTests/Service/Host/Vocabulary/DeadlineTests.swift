@@ -34,16 +34,16 @@ struct DeadlineTests {
     }
 
     @Test(
-        "A deadline already past stops the body, however far below zero",
-        arguments: [0, -1, -1e21, -Double.greatestFiniteMagnitude]
+        "A deadline already past keeps the body from beginning, however far below zero",
+        arguments: [0, -1, -1e21, -Double.greatestFiniteMagnitude, -Double.infinity]
     )
-    func aPastDeadlineStopsTheBody(seconds: Double) async throws {
+    func aPastDeadlineKeepsTheBodyFromBeginning(seconds: Double) async throws {
         // Given
         let sut = Deadline(seconds: seconds)
 
         // When
         let error = await #expect(throws: DeadlineExceeded.self) {
-            try await sut.run { try await Task.sleep(for: .seconds(10)) }
+            try await sut.run { Issue.record("the body began") }
         }
 
         // Then
