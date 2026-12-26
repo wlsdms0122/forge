@@ -254,6 +254,8 @@ struct EffectActionTests {
             return "/resource-root/" + relative
         }
         
+        func folder(_ path: String?) async -> String? { path }
+        
         // MARK: - Private
     }
     

@@ -61,6 +61,15 @@ actor WorkingDirectory {
         }
     }
     
+    /// The folder at a path, or the directory itself without one, joined as the
+    /// system reads it: `..` after a link is where the link leads.
+    func folder(_ path: String?) -> String? {
+        guard let path else { return directory?.path }
+        guard !path.isEmpty, !path.hasPrefix("/"), let directory else { return path }
+        
+        return "\(directory.path)/\(path)"
+    }
+    
     /// A file the directory hands out as its own: named relative to it, no
     /// hidden part, and not led out of it by a link.
     func readInside(_ path: String) throws -> String {
