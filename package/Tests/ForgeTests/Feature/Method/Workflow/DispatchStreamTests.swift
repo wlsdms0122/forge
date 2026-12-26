@@ -334,8 +334,8 @@ struct DispatchStreamTests {
         #expect(eventKinds.contains("step.failed") || eventKinds.contains("workflow.failed"), "Failure events should be carried on the stream: \(eventKinds)")
     }
     
-    @Test("The terminal event preserves the failure type instead of flattening it")
-    func streamTerminalPreservesFailureType() async throws {
+    @Test("A stream past the run cap is refused, and nothing is answered as started")
+    func streamPastTheCapIsRefused() async throws {
         // Given
         let reader = try WorkflowReader(directory: nil)
         let bus = WorkflowEventBus()
@@ -363,24 +363,19 @@ struct DispatchStreamTests {
         let token = authority.mint(TokenClaims(principal: "system:rpc"))
         let sink = CollectingSink()
         
-        // When
-        try await method.handle(RPCRequest(
-            id: "r-cap",
-            method: "workflow.dispatch_stream",
-            params: ["token": .string(token),
-                "spec": ["failing": ["nonzero_exit", "timeout"],
-        "body": [["let": "x", "value": ["call": ["procedure": "shell", "arguments": ["command": ["/bin/echo", "hi"]]]]]]]]
-        ), claims: try #require(authority.verify(token)), sink: sink)
-        let lines = await sink.snapshot()
-        
-        // Then
-        #expect(lines.first?["result"]?["status"] == "streaming", "the refusal comes after the first line")
-        let terminal = try #require(lines.last)
-        #expect(terminal["kind"]?.stringValue == "workflow.result")
-        let result = try #require(terminal["result"]?.objectValue)
-        #expect(result["status"]?.stringValue == "failed")
-        let error = try #require(result["error"]?.objectValue)
-        #expect(error["type"]?.stringValue == "RunCapExceeded", "The terminal carries the actual failure type: \(error)")
+        // When, Then
+        await #expect(throws: RunCapExceeded.self) {
+            try await method.handle(
+                RPCRequest(
+                    id: "r-cap",
+                    method: "workflow.dispatch_stream",
+                    params: ["token": .string(token), "spec": ["returns": "Int", "result": 1]]
+                ),
+                claims: try #require(authority.verify(token)),
+                sink: sink
+            )
+        }
+        #expect(await sink.snapshot().isEmpty)
     }
     
     // MARK: - Public
