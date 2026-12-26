@@ -13,13 +13,13 @@ files:
         result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/token, <home>/go ] } } }
 steps:
 - { call: job.create, params: { id: a, title: A }, keep: { x: result.id } }
-- { call: job.show, params: { id: a }, expect: { result: { job: { events: [], open: false } } }, keep: { by: result.job.updated_by } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { events: [], open: false } } }, keep: { by: result.job.updated_by, at: result.job.updated_at } }
 - { call: workflow.dispatch, params: { path: hold.yaml, async: true } }
 - { read: token, within: 10, expect: !present , keep: { run: . } }
 - { call: job.show, as: <run>, params: { id: a } }
 - { call: job.show, as: <run>, params: { id: a }, expect: { result: { job: { open: false } } } }
-- { call: job.show, params: { id: a }, expect: { result: { job: { open: true, updated_by: <by>, events: [ { ts: !present , kind: run_attached, run: !present } ] } } }, keep: { of: result.job.events.0.run } }
-- { call: job.list, expect: { result: { jobs: [ { id: a, open: true, last_event: !only { ts: !present , kind: run_attached } } ] } } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { open: true, updated_by: <by>, updated_at: <at>, events: [ { ts: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' , kind: run_attached, run: !present } ] } } }, keep: { of: result.job.events.0.run } }
+- { call: job.list, expect: { result: { jobs: [ { id: a, open: true, last_event: !only { ts: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' , kind: run_attached } } ] } } }
 - { call: job.list, as: <run>, expect: { result: { jobs: [ { id: a, open: false } ] } } }
 - write: { go: '' }
 - { call: job.show, params: { id: a }, within: 10, expect: { result: { job: { open: false, events: [ { kind: run_attached }, { kind: run_completed, run: <of> } ] } } } }

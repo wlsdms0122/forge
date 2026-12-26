@@ -1,0 +1,19 @@
+name: an-optional-input-with-a-default-is-handed-null
+note: >-
+  The default stands where the input is left out and where it is null, though null is of its type.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ v: { type: 'String?', default: d } ]
+        returns: Any
+        result: { ref: v }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: ok, output: d } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: null } }
+  expect: { result: { status: ok, output: d } }

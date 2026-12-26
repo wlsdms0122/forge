@@ -1,6 +1,6 @@
-name: a-string-that-looks-like-a-reference-fails-the-check
+name: a-string-that-looks-like-a-reference-is-told-of
 note: >-
-  A command of a shell has a `${` of its own. The daemon runs the file, and the check refuses it.
+  The daemon takes the file, and so does the check. It says on standard error what it saw.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -9,4 +9,4 @@ steps:
 - run: [workflow, dispatch, main.yaml, --json]
   expect: { json: { status: ok } }
 - run: [workflow, check, document/main.yaml]
-  expect: { exit: 1 }
+  expect: { exit: 0, error: !matching 'main\.yaml.*\$\{' }

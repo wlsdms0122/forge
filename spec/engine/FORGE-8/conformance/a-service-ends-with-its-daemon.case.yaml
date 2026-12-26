@@ -20,6 +20,7 @@ files:
         result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'for pid in $(cat "$0"); do kill -0 $pid 2> /dev/null && echo alive; done; true', <home>/pids ] } } }
 steps:
 - { read: pids, within: 10, expect: !matching '^\d+\n$' }
+- { call: service.status, within: 10, expect: { result: { services: [ { name: a, state: running } ] } } }
 - restart: killed
 - { read: pids, within: 10, expect: !matching '^\d+\n\d+\n$' }
 - { call: workflow.dispatch, params: { path: alive.yaml }, expect: { result: { output: "alive\n" } } }

@@ -1,0 +1,9 @@
+name: a-letter-and-its-mark-are-one-character
+note: >-
+  The file holds an e and a combining mark, which are one character and three bytes. One byte has no room for it.
+files:
+  document/a.txt: "e\u0301"
+steps:
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: 1 }
+  expect: { result: { body: '', size: 3, truncated: true } }

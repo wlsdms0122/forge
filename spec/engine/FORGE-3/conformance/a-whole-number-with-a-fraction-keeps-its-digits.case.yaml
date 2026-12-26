@@ -1,0 +1,17 @@
+name: a-whole-number-with-a-fraction-keeps-its-digits
+note: >-
+  A Double does not hold the number and an Int does.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"a":9007199254740993.0}', outputs: { v: { path: $.a } } } }
+  expect: { result: { status: ok, output: { v: '9007199254740993' } } }

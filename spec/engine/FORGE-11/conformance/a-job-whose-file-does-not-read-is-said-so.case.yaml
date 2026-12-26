@@ -7,4 +7,6 @@ files:
 steps:
 - { call: job.show, params: { id: a }, expect: { error: { type: JobStoreError, message: !present } } }
 - { call: job.create, params: { id: a, title: A }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.update, params: { id: a, note: n }, expect: { error: { type: JobStoreError } } }
+- { call: job.delete, params: { id: a }, expect: { error: { type: JobStoreError } } }
 - { read: state/jobs/a.json, expect: !present }

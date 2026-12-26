@@ -1,0 +1,19 @@
+name: a-dictionary-with-keys-of-int-is-handed-as-it-is-answered
+note: >-
+  The keys are read from their texts. A text that spells no Int is no key of it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ v: "Dictionary<Int, String>" ]
+        returns: Any
+        result: { ref: v }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: { '1': a } } }
+  expect: { result: { status: ok, output: { '1': a } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: { x: a } } }
+  expect: { result: { status: failed, error: { type: InputValidationError } } }

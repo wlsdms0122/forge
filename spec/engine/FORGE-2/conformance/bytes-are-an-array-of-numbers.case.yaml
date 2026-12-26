@@ -1,0 +1,16 @@
+name: bytes-are-an-array-of-numbers
+note: >-
+  A text is encoded, which makes bytes of it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: Standard.Text.encoded, arguments: { text: "a\u00e9", encoding: utf8 } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: ok, output: [ 97, 195, 169 ] } }

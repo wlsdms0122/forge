@@ -1,0 +1,29 @@
+name: what-an-agent-is-asked-is-in-the-log
+note: >-
+  `logging` is on where nothing is written.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - { value: { agent: heard-in-the-log } }
+                  result: { agent: again }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
+- { read: log/forge.log.jsonl, within: 10, expect: !matching '"heard-in-the-log' }

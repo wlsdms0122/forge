@@ -1,6 +1,7 @@
 name: a-command-out-of-time-ends-with-what-it-started
 note: >-
-  A process the command started leaves a file as it is asked to end.
+  A process the command started leaves a file as it is asked to end. It writes nowhere else, since
+  nobody reads it once the command is over.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -15,7 +16,7 @@ files:
           - let: tried
             value:
               try:
-                body: [ { set: told, value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '(trap "touch <home>/ended; exit" TERM; touch <home>/on; while :; do sleep 0.02; done) & wait' ], timeout: 2 } } } } ]
+                body: [ { set: told, value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '(trap "touch <home>/ended; exit" TERM; touch <home>/on; while :; do sleep 0.02; done) 2> /dev/null & wait' ], timeout: 2 } } } } ]
                 catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
         result: { ref: told }
 steps:

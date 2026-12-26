@@ -30,13 +30,17 @@ A line that is no request is answered with a `ProtocolError`, under its `id` whe
 
 ### Fields
 
-The fields of a method are what its spec gives and `token`, the [token](../FORGE-9/SPEC.md) the caller speaks with. `params` is an object, and left out or null it has no fields. A field that is null is one that is left out. A field the method needs that is left out, and one of another type than it takes, refuse the request with `ProtocolError`, before the method does anything. So do `params` that are no object. A field the method does not have is passed over.
+The fields of a method are what its spec gives and `token`, the [token](../FORGE-9/SPEC.md) the caller speaks with. `params` is an object, and left out or null it has no fields. A field that is null is one that is left out. A field the method needs that is left out, and one of another type than it takes, refuse the request with `ProtocolError`, before the method does anything. So do `params` that are no object. A field the method does not have, and one the request does not, is passed over.
+
+### Texts and moments
+
+A moment is a text in ISO 8601, in UTC and with a `Z`, to the second or to a fraction of it: `2026-01-31T09:00:00Z`, `2026-01-31T09:00:00.250Z`. A table that gives one as a number says so. A character is an extended grapheme cluster of Unicode, which is what a reader sees as one. JSON whose characters are counted is written as [FORGE-3](../FORGE-3/SPEC.md#what-a-value-becomes) writes it.
 
 ### Several requests
 
 A connection takes any number of requests, and does not wait with the next until one is answered. An answer comes as it is ready, and its `id` says whose it is.
 
-Closing a connection gives up the requests that wait on it. What that means for the work is said where the method is.
+Closing a connection gives up the requests that wait on it. A client that ends its own side alone and still reads is given its answers. What that means for the work is said where the method is.
 
 ### Streams
 
@@ -93,4 +97,4 @@ A run that fails is no error of the request that started it ([FORGE-2](../FORGE-
 
 ## Notes
 
-**Note.** `InternalError` is held by no case, since no request is known to cause it. The table of methods is held by the cases of the specs it names.
+**Note.** `InternalError` is held by no case, since no request is known to cause it, and neither is a client that ends its own side alone, since a case closes both. The table of methods is held by the cases of the specs it names.

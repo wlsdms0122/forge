@@ -4,4 +4,4 @@ note: >-
 files:
   state/jobs/a.json: '{"id": 1}'
 steps:
-- { call: job.list, expect: { result: { jobs: [], failures: [ !only { path: a.json, reason: !present , mtime: !present } ] } } }
+- { call: job.list, expect: { result: { jobs: [], failures: [ !only { path: a.json, reason: !present , mtime: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' } ] } } }

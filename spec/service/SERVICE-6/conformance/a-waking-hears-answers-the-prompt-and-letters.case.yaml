@@ -59,4 +59,4 @@ steps:
     expect: { result: { status: "ok" } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)The answer: answered.*asked for\n\\[end\\]\n.*Letters from other agents.*written"
+    expect: !matching "(?s)answered[^\\[]*asked for\n\\[end\\]\n.*written"

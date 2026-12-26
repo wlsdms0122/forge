@@ -43,7 +43,7 @@ steps:
     expect: { result: !present  }
   - call: workflow.dispatch
     params: { path: "agent/ember.yaml", inputs: { prompt: "work" } }
-    expect: { result: { status: "failed" } }
+    expect: { result: { status: "failed", error: { message: !matching "inbox" } } }
   - read: turns/all
     expect: !absent 
   - call: service.send

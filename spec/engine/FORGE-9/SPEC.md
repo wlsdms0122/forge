@@ -14,12 +14,12 @@ A workflow runs commands and agents, and what they are told to do comes from out
 
 ### A token
 
-A token is a text the daemon makes, and it names one principal. A request carries it as `token` among its [fields](../FORGE-13/SPEC.md#fields). Whoever holds it is that principal: nothing else of the caller is asked.
+A token is a text the daemon makes, and it names one principal and has an `id`: for the token of a run the `run_id`, and otherwise one no other token has. A request carries it as `token` among its [fields](../FORGE-13/SPEC.md#fields). Whoever holds it is that principal: nothing else of the caller is asked.
 
 - `daemon.status` asks for no token. Every other method refuses a request without one, an empty one among them, with `ProtocolError`.
 - A token the daemon did not make is refused with `TokenRejected`.
 - A token holds until the daemon that made it ends. The daemon that starts after it refuses it with `TokenRejected`.
-- The token of a run starts work until the run ends. From then on `workflow.dispatch`, `workflow.dispatch_stream`, `service.send`, `schedule.create`, `schedule.set_enabled`, `schedule.delete`, and `workflow.cancel` of an active run refuse it with `TokenRejected`. Every other method takes it as before.
+- The token of a run starts work until the run ends. From then on `workflow.dispatch`, `workflow.dispatch_stream`, `service.send`, `schedule.create`, `schedule.set_enabled`, `schedule.delete`, and `workflow.cancel` refuse it with `TokenRejected`. Every other method takes it as before.
 
 A token is refused for what it is before a method looks at who holds it or at what else was asked.
 
@@ -48,7 +48,7 @@ A run is `cli:<path>` whoever started it. So whoever may start a workflow may ha
 |---|---|
 | `principal` | `system:runner`, `system:admin` or `admin:<user>` |
 
-The answer has the `token` and the `principal`. Any other principal is refused with `ProtocolError`, and so is a caller that is no admin, whichever it asks for.
+The answer has the `token`, its `id` and the `principal`. Any other principal is refused with `ProtocolError`, and so is a caller that is no admin, whichever it asks for.
 
 ### What each may ask
 
@@ -71,7 +71,7 @@ The policy says which principal may start which workflow. It is asked wherever a
 
 What it does not grant is refused with `PolicyDenied`, and nothing of the workflow runs. Where it grants nothing, nothing starts, whoever asks. A workflow that is [no workflow](../FORGE-2/SPEC.md#the-file) is refused for that before the policy is asked.
 
-It is written in the files under the folder of the policy whose names end in `.yaml`, those in folders inside it among them, and hidden ones not. Each is an object that gives for a pattern of principals a list of patterns of workflows. The files are one policy: a principal may start what any of them grants it, and nothing takes a grant back.
+It is written in the files under the folder of the policy whose names end in `.yaml`, those in folders inside it among them, and hidden ones not. Each is an object that gives for a pattern of principals a list of patterns of workflows, all of them texts, and any other file, an empty one among them, does not read. The files are one policy: a principal may start what any of them grants it, and nothing takes a grant back.
 
 | pattern | what it is | what matches |
 |---|---|---|

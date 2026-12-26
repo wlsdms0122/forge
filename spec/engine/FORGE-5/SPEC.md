@@ -8,7 +8,7 @@ A run speaks with an agent through a session: a conversation that one of Forge's
 
 ## Motivation
 
-A command can start an agent and hand back what it said. It cannot let two turns with a step between them stand in one conversation, or let a run tomorrow go on where the one of today stopped, whichever program the agent is. Two runs that reached for one conversation at once would each write into the other's. Whoever holds the conversation past the run has to be the daemon.
+A command can start an agent and hand back what it said. It cannot let two turns with a step between them stand in one conversation, or let a run tomorrow go on where the one of today stopped, whichever program the agent is. Two runs that reached for one conversation at once would each write into the other's. Whoever holds the conversation past the run has to be the daemon. A person who goes on with it in the agent's own program must have it alone for that time, which only the daemon can give. And a picture cannot be written into a prompt, so files have to go beside it.
 
 ## Rules
 
@@ -25,12 +25,11 @@ A command can start an agent and hand back what it said. It cannot let two turns
 | `session` | `Forge.Session?` | a session of the invoke's own |
 | `on` | `Forge.Events?` | no handler ([FORGE-6](../FORGE-6/SPEC.md)) |
 | `compact`, `compact_mode` | `Forge.Compaction`, `Forge.CompactionMode` | `auto` ([FORGE-7](../FORGE-7/SPEC.md)) |
-| `timeout` | `Double?` | no limit |
+| [`timeout`](../FORGE-3/SPEC.md#a-timeout) | `Double?` | no limit |
 | `body` | `() throws -> some Result` | |
 
 - `model` is `<provider>` or `<provider>:<model>`. The provider is the name of a backend in the configuration, without a `:`, and the model is handed to it as it is written. A provider of no backend, and a `model` left out while there is not exactly one backend, is refused with `BackendNotRegistered`.
-- `env_extra` is set over the environment of the agent. `cwd` is the directory it runs in, read as any path is: absolute, or under the working directory.
-- An invoke that has not ended `timeout` seconds after it began fails with `timeout`.
+- `env_extra` is set over the environment of the agent. `cwd` is the directory it runs in, a path as [that of a `shell`](../FORGE-3/SPEC.md#running-a-command) is. The body may make the folder, so it is looked for as each turn begins, and a turn without one fails as an agent that cannot be started.
 
 What an invoke is refused for is found before its body begins. A setting that says nothing, an empty `permission` or `cwd` and a `model` with nothing before or after its `:` among them, is refused with `AgentValidationError`.
 
@@ -42,7 +41,14 @@ Where a backend has Forge run the commands of its agent, the words are the comma
 
 ### A turn
 
-`agent` sends `prompt` to the session around it as one turn, and returns the text of the turn's last answer. The prompt reaches the agent as it is written, whatever it begins with. The turns of a session stand in one conversation, in the order they were sent. What the agent says before its last answer is no part of the value.
+`agent` sends a prompt to the session around it as one turn, and returns the text of the turn's last answer.
+
+| parameter | type | left out | |
+|---|---|---|---|
+| `prompt` | `String` | has to be handed | what the agent is sent |
+| `attachments` | `Array<String>` | none | [the files it goes with](#attachments) |
+
+An agent that answers again once work it left behind is over has given its last answer then. A `claude-cli` agent may end its turn without a text, and the text is then empty. The prompt reaches the agent as it is written, whatever it begins with. The turns of a session stand in one conversation, in the order they were sent. What the agent says before its last answer is no part of the value.
 
 A session is around the statements of its body, and those of what the body calls and dispatches. It is not around a piece of a fan-out or a handler of a tool. An `agent` with no session around it is refused with `AgentSessionMissing`.
 
@@ -50,19 +56,20 @@ A turn fails with one of these:
 
 | type | |
 |---|---|
-| `BackendNonzeroExit` | the backend refused the turn. `exit_code`, `stderr` and `stdout` stand beside the type, and a `catch` takes it as `nonzero_exit` with the three. An agent whose program cannot be started is one that exited with 127 |
-| `BackendUnavailable` | the backend could not be reached |
+| `BackendNonzeroExit` | the backend refused the turn. `exit_code`, `stderr` and `stdout` stand beside the type, and a `catch` takes it as `nonzero_exit` with the three. An agent whose program cannot be started is one that exited with 127, and an endpoint that answered with an HTTP status below 500 that is no success has it as the `exit_code` |
+| `BackendUnavailable` | the backend could not be reached, or its endpoint answered with an HTTP status of 500 or above |
 | `BackendTimeout` | the backend did not answer in the time it is given |
 | `IncompleteCompletion` | the model stopped before the end of its answer |
-| `BackendProtocolViolation`, `MalformedOutput` | what came is no answer in the backend's own form |
+| `MalformedOutput` | an endpoint's model answered in another form than was asked of it, or with nothing |
+| `BackendProtocolViolation` | the backend does not speak with Forge as Forge knows it to: its program ended well and did not tell a whole turn |
 
 A turn that fails leaves the session open, and the next goes into the same conversation.
 
-**Note.** A `BackendTimeout`, a `MalformedOutput` and a request refused by an endpoint are held by no case, since each is a second way to a rule a case holds, or takes minutes.
+**Note.** A `BackendTimeout` is held by no case, since it takes minutes.
 
 ### Attachments
 
-`attachments` are files the prompt goes with, none where left out. Each is named by an absolute path or by one under the working directory, and is read once, as the step begins. The kind of a file is told from its first bytes and not from its name. A file that is not there fails the step with `ResourceError`, and one of a kind the backend does not take with `BackendAttachmentUnsupported`, before any handler of the turn is called and before the turn is sent.
+Each of the `attachments` is named by a path [as a workflow is](../FORGE-2/SPEC.md#the-path), and is read once, as the step begins. The kind of a file is told from its first bytes and not from its name. A file that is not there fails the step with `ResourceError`, and one of a kind the backend does not take with `BackendAttachmentUnsupported`, before any handler of the turn is called and before the turn is sent.
 
 | kind | `claude-cli` | `codex-cli` | `openai-compat` |
 |---|---|---|---|
@@ -86,6 +93,8 @@ A session of the invoke's own ends with it.
 
 A name is one or more parts joined by `/`. A part is 1 to 250 of the characters `A` to `Z`, `a` to `z`, `0` to `9`, `.`, `_` and `-`, does not begin with `.` and does not end in `.json`. Names that differ only in case are one name, spelled in lowercase wherever Forge gives it. Any other text is refused with `SessionStoreError`.
 
+**Note.** A name is what a program is likely to keep something about the session under. The length and the ending leave room for a file that is called by the part, with an ending of its own.
+
 An invoke whose session is around it, by `shared` or by a name an invoke around it holds, joins it. Its body speaks through that session, its handlers are added, and no other setting of it is read.
 
 ### What a named session keeps
@@ -96,9 +105,9 @@ A named session is kept from the first turn that ended well in it, and goes on i
 - What is kept of the permission is its name. Its words are those the configuration has as an invoke takes the session up, and a name that has none by then is refused as a new one is.
 - `cwd`, `env_extra`, `on` and `timeout` are each invoke's own.
 
-The conversation itself is the backend's where the backend keeps one, and Forge's where it does not. Where the backend no longer has it, an invoke that takes the session up and finds it gone at its first turn starts a new conversation under the name, with the settings of the session, and the turn goes again. Gone after a turn of the invoke, it fails the turn, because the body has turns in it that a new one would not hold. A backend that cannot take a conversation up again refuses a named session with `BackendSessionNotKept`.
+The conversation itself is the backend's where the backend keeps one, and Forge's where it does not. Where the backend no longer has it, an invoke that takes the session up and finds it gone at its first turn starts a new conversation under the name, with the settings of the session, and the turn goes again. Gone after a turn of the invoke, it fails the turn with `BackendNonzeroExit`, because the body has turns in it that a new one would not hold. A backend that cannot take a conversation up again refuses a named session with `BackendSessionNotKept`.
 
-A record Forge does not know is taken for none. A session no invoke has used for the days the configuration says is dropped, one that is held or waited for excepted.
+A record Forge does not know is taken for none by an invoke. It is not listed, and showing or holding its name is refused with `SessionStoreError`. A session no invoke has used for the days the configuration says is dropped, one that is held or waited for excepted.
 
 **Note.** No backend there is refuses a named session. How a record is written is the implementation's, and a day is longer than a case waits, so the last two rules are held by none.
 
@@ -106,16 +115,16 @@ A record Forge does not know is taken for none. A session no invoke has used for
 
 One invoke holds a named session at a time, from before its first turn until its body is over, however it ends. Others wait in the order they came. The wait counts toward the `timeout` of the invoke that waits, takes no step slot, and ends with the invoke.
 
-An invoke that would wait for one that waits for it is refused with `SessionStoreError` in place of waiting. That is so of a piece of a fan-out, and of a handler of a tool, that names a session held around it. Pieces that name a session no one around them holds take it in turn.
+A piece of a fan-out, and a handler of a tool, that names a session held around it would wait for what waits for it, and its invoke is refused with `SessionStoreError` in place of waiting. Pieces that name a session no one around them holds take it in turn. Two runs that wait for each other's session wait until a `timeout` or a cancel ends one of them.
 
 ### Reading and dropping what is kept
 
 | method | takes | answers |
 |---|---|---|
 | `session.list` | | `sessions`, a row for each kept session, sorted by name |
-| `session.show` | `name` | `session`, the row |
-| `session.delete` | `name` | the `name`, and `deleted`, which is `true` |
-| `session.hold` | `name`, `pid`, `command` | `session`, the row, once the name is held |
+| `session.show` | `name`, a string | `session`, the row |
+| `session.delete` | `name`, a string | the `name`, and `deleted`, which is `true` |
+| `session.hold` | `name`, a string; `pid`, an integer; `command`, the command line as a string, empty where none is run | `session`, the row, once the name is held |
 
 A row has these:
 
@@ -124,7 +133,7 @@ A row has these:
 | `name`, `provider` | |
 | `handle` | an object, what the backend finds the conversation by, without anything said in it |
 | `model`, `permission` | as the invoke that made the session gave them. Where it gave none there is no `model`, and `permission` is null |
-| `created_at`, `used_at` | when the conversation was started, and last used |
+| `created_at`, `used_at` | [when](../FORGE-13/SPEC.md#texts-and-moments) the name was given its conversation, and when that was last used. One that is gone is given anew, and a compaction gives none |
 | `turns` | the turns that ended well since |
 | `context_tokens` | the size of the conversation, where one is known ([FORGE-7](../FORGE-7/SPEC.md#size)) |
 | `compact` | `"auto"`, `"none"`, or its limit as a number |

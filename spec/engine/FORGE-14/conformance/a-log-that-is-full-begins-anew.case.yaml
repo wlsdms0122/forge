@@ -4,13 +4,17 @@ note: >-
 config: |
   [log]
   maximum_bytes = 1
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Int, result: 1 } }
 steps:
 - read: log/forge.log.jsonl
   within: 10
   expect: !matching '^[^\n]*\n$'
-- send: 'no request'
+- { call: workflow.dispatch, params: { path: main.yaml } }
 - read: log/forge.log.jsonl
   within: 10
-  expect: !matching '^[^\n]*rpc\.malformed[^\n]*\n$'
+  expect: !matching '^[^\n]*"kind":"workflow\.completed"[^\n]*\n$'
 - read: log/forge.log.jsonl.1
   expect: !matching '^[^\n]*\n$'

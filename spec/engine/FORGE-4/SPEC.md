@@ -8,7 +8,7 @@ A run starts other workflows and reads the files that lie beside its own. This s
 
 ## Motivation
 
-A workflow that is given one thing to do is written, granted and watched by itself, and a larger work is several of them. A workflow could start another through a command and read its answer as text. It would then have to tell from words whether the other did its work badly, was never let run or was stopped by a person, and those call for different things: another try, a grant, and nothing at all. A prompt or a script that a workflow needs is a file of its author's too, and it has to be found wherever the instance keeps its files.
+A workflow that is given one thing to do is written, granted and watched by itself, and a larger work is several of them. A workflow could start another through a command and read its answer as text. It would then have to tell from words whether the other did its work badly, was never let run or was stopped by a person, and those call for different things: another try, a grant, and nothing at all. A prompt or a script that a workflow needs is a file of its author's too, and it has to be found wherever the instance keeps its files. A screen that shows those files need not stand on the same machine, and a program that starts runs for something Forge does not know has to be able to say for what, or the run could not tell.
 
 ## Rules
 
@@ -20,7 +20,7 @@ A workflow that is given one thing to do is written, granted and watched by itse
 |---|---|---|---|
 | `path` | `String` | has to be handed | [the path](../FORGE-2/SPEC.md#the-path) of the workflow |
 | `inputs` | `Dictionary<String, Any>` | none | [its inputs](../FORGE-2/SPEC.md#what-it-is-handed) by name |
-| `timeout` | `Double?` | no limit | the seconds it may take, waits of its own among them |
+| `timeout` | `Double?` | no limit | [the seconds it may take](../FORGE-3/SPEC.md#a-timeout), waits of its own among them |
 
 The run it starts is the child of the run that calls it. A child is a run of its own: it is granted to the workflow that starts it and acts as [its own](../FORGE-9/SPEC.md), it counts among [the runs there may be](../FORGE-14/SPEC.md#limits), and it has a `run_id`. It ends no later than its parent. A parent that ends, is cancelled or whose `timeout` has passed has its child cancelled.
 
@@ -36,7 +36,7 @@ What becomes of the child is told to the parent as one of these.
 | took longer than `timeout` | `timeout` | `timeout`, with `seconds` |
 | was refused before it was a run | the type of the refusal | not taken |
 
-A child failed at its work where what went wrong lies outside Forge, in what was run or in what it reached. That is every failure a `catch` in the child could have taken, `ChildRunFailed` of a child of its own among them, and a turn whose backend gave no answer: `BackendUnavailable`, `BackendTimeout`, `IncompleteCompletion` and `MalformedOutput`. What Forge refused the child is none of its work, a workflow that is not there and a run there is no room for among it. So a defect stays one through each parent. The `message` of the first two holds the type the child failed with.
+A child failed at its work where what went wrong lies outside Forge, in what was run or in what it reached. That is every failure a `catch` in the child could have taken, `ChildRunFailed` of a child of its own among them, and a turn whose backend gave no answer: `BackendUnavailable`, `BackendTimeout`, `IncompleteCompletion` and `MalformedOutput`. A `BackendProtocolViolation` is not among them, since Forge and the backend then no longer understand each other and another try would hide it. What Forge refused the child is none of its work, a workflow that is not there and a run there is no room for among it. So a defect stays one through each parent. The `message` of the first two holds the type the child failed with.
 
 ### Which run this is
 
@@ -55,14 +55,7 @@ A child failed at its work where what went wrong lies outside Forge, in what was
 | [a schedule](../FORGE-10/SPEC.md) | `schedule` | the id of the schedule |
 | a run, by `dispatch` or by a request with the token of the run | `workflow` | the `run_id` of that run |
 
-A program that starts runs on behalf of something it alone knows may say so. `workflow.dispatch` and `workflow.dispatch_stream` take two fields more than [FORGE-2](../FORGE-2/SPEC.md#starting-one) gives them:
-
-| field | |
-|---|---|
-| `origin` | an object with a `kind`, a string, and an `id`, a string or left out: what `origin` answers in place of `rpc` |
-| `root` | an object with a `root_id`, a string, and a `parent_id`, a string or left out: the `root_id` of the run in place of its own `run_id`, and the node [its events](../FORGE-14/SPEC.md) stand under |
-
-Fields of another form are refused with `ProtocolError`. In a request with the token of a run both are passed over, since what started the run is known.
+A request may [say for what it starts a run](../FORGE-14/SPEC.md#what-a-caller-says-of-a-run), and `origin` and `root_id` then answer what it said.
 
 ### A file of the workflow's
 
@@ -97,7 +90,7 @@ What stands under the working directory can be listed and read by whoever holds 
 |---|---|
 | `path` | the path under the working directory |
 | `size` | the bytes the file holds |
-| `mtime` | when it was last written, in UTC, to the second, as `2026-01-31T09:00:00Z` |
+| `mtime` | [when](../FORGE-13/SPEC.md#texts-and-moments) it was last written, to the second |
 
 `resource.read` answers with what one file holds.
 
@@ -109,7 +102,7 @@ What stands under the working directory can be listed and read by whoever holds 
 | field of the answer | |
 |---|---|
 | `path` | as it was asked |
-| `body` | the text of the file. Where the file holds more than `maximum_bytes`, as many whole characters from its beginning as fit in them |
+| `body` | the text of the file. Where the file holds more than `maximum_bytes`, as many whole [characters](../FORGE-13/SPEC.md#texts-and-moments) from its beginning as fit in them |
 | `size` | the bytes the file holds |
 | `truncated` | whether `body` is less than the file |
 

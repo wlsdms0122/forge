@@ -6,4 +6,4 @@ files:
   policy/deep/a.yaml: '{"a*b": [a]}'
 steps:
 - call: policy.list
-  expect: { result: { policy: {}, failures: [ !only { path: deep/a.yaml, reason: !present , mtime: !present } ] } }
+  expect: { result: { policy: {}, failures: [ !only { path: deep/a.yaml, reason: !present , mtime: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' } ] } }

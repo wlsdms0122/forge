@@ -64,11 +64,11 @@ A path that is not absolute is under the folder of the file, or under the home w
 
 The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-5](../FORGE-5/SPEC.md)'s, and what a `[service.<name>]` may write is [FORGE-8](../FORGE-8/SPEC.md)'s.
 
-**Note.** `logging` writes each request to an agent, its answer and its failure to the log.
+`logging` says whether each request to an agent, its answer and its failure are written to the log.
 
 ### Backends
 
-A `[provider.<name>]` table is a backend that goes by its name. Its `kind` says which, and beside it stand the settings of the kind, each a string.
+A `[provider.<name>]` table is a backend that goes by its name, which is written as [that of an instance](#the-instance-and-its-home). Any other refuses the file with `ConfigError`. Its `kind` says which, and beside it stand the settings of the kind, each a string.
 
 | `kind` | what it is | settings |
 |---|---|---|
@@ -76,17 +76,27 @@ A `[provider.<name>]` table is a backend that goes by its name. Its `kind` says 
 | `codex-cli` | the command `codex` | `executable`, `codex` where left out |
 | `openai-compat` | an endpoint that speaks the OpenAI API | `endpoint`, its base URL, which it needs |
 
-The key of an `openai-compat` endpoint is in the variable `FORGE_PROVIDER_<NAME>_API_KEY`, the name in upper case, and nowhere else.
+The key of an `openai-compat` endpoint is in the variable `FORGE_PROVIDER_<NAME>_API_KEY`, the name in upper case and otherwise as it is, and nowhere else. Two names that differ in nothing but case have one key.
 
 The default backend is there where the file has no `[provider.<name>]` table.
 
-**Skipped tables.** A provider without a kind, of a kind that is not above, without a setting it needs or with one its kind does not have, and a service without a `command`, declare nothing. The daemon goes on without them and says of each its table and the reason, on its standard error as it starts and in the answer of a reload. A provider that is skipped still counts as a table the file has.
+**Skipped tables.** A provider without a kind, of a kind that is not above, without a setting it needs or with one its kind does not have, and a service without a `command` or with an empty one, declare nothing. The daemon goes on without them and says of each its table and the reason, on its standard error as it starts and in the answer of a reload. A provider that is skipped still counts as a table the file has.
 
 ### Permissions
 
 A `[permission.<name>]` table says what a permission of that name is on each kind of backend. A key is a kind, and its value an array of strings in the words of that kind: for a command, arguments added to it, and for `openai-compat` the patterns of the commands the agent may run.
 
-A pattern is a command and its arguments as words. A command fits it where the words are the same, and a `*` as its last word stands for any words that follow. `["*"]` is every command and `[]` is none.
+A pattern is a command and its arguments as words, and a command fits it where the words are the same. `["*"]` is every command and `[]` is none.
+
+| in a pattern | what it is |
+|---|---|
+| blanks, tabs and line ends | what parts two words |
+| `'...'` | the characters between as they are, a part of the word |
+| `"..."` | the same, but that `\"` is a quote and `\\` a `\` |
+| `\` and a character | the character, a part of the word |
+| `*` as the last word | any words that follow, or none |
+
+A quote or a `\` that is not finished, an empty word, a `*` that is quoted, first or before the last word, and a pattern without a word are refused with `ConfigError`.
 
 | shipped name | on a command | on `openai-compat` |
 |---|---|---|
@@ -126,7 +136,7 @@ An `invoke` keeps, to its end, the backend, the permission, the sizes and the pr
 
 | field of the answer | |
 |---|---|
-| `daemon` | `instance`, `version`, `socket`, `pid`, `started_at` in ISO 8601 and `uptime_s`, in whole seconds |
+| `daemon` | `instance`, `version`, `socket`, `pid`, `started_at`, a [moment](../FORGE-13/SPEC.md#texts-and-moments), and `uptime_s`, in whole seconds |
 | `config` | `toml`, the path of the file, null where none was read, and `values` |
 | `runtime` | `schedules`, how many there are in `total` and how many `enabled`, `jobs`, how many there are, and `services`, the rows of [`service.status`](../FORGE-8/SPEC.md) |
 
@@ -164,7 +174,15 @@ A process the daemon starts, for a run, for an agent or as a service, has the va
 | `FORGE_STATE` | the path of `state/` |
 | `FORGE_ACCESS_TOKEN` | the [token](../FORGE-9/SPEC.md) the process speaks with |
 
-`FORGE_BOOTSTRAP_FD` is read as a daemon starts, and names the descriptor its [first token](../FORGE-9/SPEC.md) is written to.
+### The first token
+
+A daemon that starts makes a [token](../FORGE-9/SPEC.md) of `system:admin` and hands it over once.
+
+| `FORGE_BOOTSTRAP_FD` | what becomes of the token |
+|---|---|
+| the number of an open descriptor | it is written there with a line feed, and the descriptor is closed |
+| the number of one that is not open | it is lost, and standard error says so |
+| unset, or no number | it is written on standard output where that is a terminal. Where it is none, it is lost, and standard error says so |
 
 ## Interactions
 
@@ -179,4 +197,4 @@ What an instance keeps in `state/` is said where each thing is: named sessions i
 
 ## Notes
 
-**Note.** What no case holds: the default root `~/.config` and a `~` in a path, since both lead to the files of whoever runs the case; a signal that comes during the start, and `DaemonShuttingDown`, since a case cannot hold a daemon at either moment; `SIGINT`, which a shell keeps from what it starts beside itself; and the order of two reloads, whose answers may be the same.
+**Note.** What no case holds: the default root `~/.config` and a `~` in a path, since both lead to the files of whoever runs the case; a signal that comes during the start, and `DaemonShuttingDown`, since a case cannot hold a daemon at either moment; the first token on a terminal, which a case has none of; `SIGINT`, which a shell keeps from what it starts beside itself; and the order of two reloads, whose answers may be the same.

@@ -23,7 +23,7 @@ A command does its work and ends, so it cannot hold a line to a chat, or a quest
 
 It is answered with `registered`, `true`, and the `service`, and from then on the connection is handed messages. Whoever has seen the answer can send to the name. Forge reads nothing in the `schema`.
 
-A name has one service. The last to register has it, and the daemon closes the connection of the one before. A service leaves as its connection closes, and its name is free.
+A name has one service. The last to register has it, and the daemon closes the connection of the one before. A connection may register several names. They all are free as it closes, and one that registers a name it has already is itself the one before.
 
 `service.list` answers the `services` that are registered, in the order of their names: the `service` of each, and its `schema` where it gave one.
 
@@ -33,7 +33,7 @@ What is sent to a service comes to its connection as an object.
 
 | field | |
 |---|---|
-| `kind` | `service.message` |
+| `kind` | `service.message`. A service passes over a kind it does not know |
 | `service` | the name |
 | `message_id` | the id of the message, no other's |
 | `envelope` | who sent it |
@@ -45,10 +45,8 @@ The `envelope` is Forge's to say, and not the sender's:
 |---|---|
 | `principal` | the [principal](../FORGE-9/SPEC.md#principals) that sent it |
 | `run_id` | the run it was sent from, empty where it was sent from none |
-| `origin` | what the run was [started by](../FORGE-14/SPEC.md#what-a-caller-says-of-a-run), and `{"kind": "rpc"}` where there is no run |
-| `root_id`, `id`, `correlator` | what the run was started under, each left out where there is none |
-
-A `correlator` is a text that whoever asks for a run by a request may give with it. A run started with the token of another, or by a step of it, has the one that run has. Forge reads nothing in it.
+| `origin`, `correlator` | those the run was [started with](../FORGE-14/SPEC.md#what-a-caller-says-of-a-run). Where there is no run, `{"kind": "rpc"}` and none |
+| `root_id`, `id` | the root of the run's tree and the node the run is, left out where there is no run |
 
 A message is a run's where a step of the run sends it and where a process does with the token of the run.
 
@@ -65,7 +63,7 @@ A message is a run's where a step of the run sends it and where a process does w
 
 With neither, the answer is an empty object. It is answered with `ok`, `true`, whether or not somebody still waits for the message.
 
-A `result` or an `error` that is no object is refused with `ProtocolError`, and whoever waits is told that the service failed.
+An ack reaches only a message that was handed to the `service` it names. Both fields together, one that is no object, and an `error` without a `message` that is a text are refused with `ProtocolError`, and whoever waits is told that the service failed.
 
 ### Sending
 
@@ -81,15 +79,15 @@ A `payload` left out is empty. `send` returns the `result` of the service, and h
 | `payload` | an object, empty where left out |
 | `async` | `true` to wait for no answer, `false` where left out |
 
-Its answer is the `result` of the service. With `async` it is the `service`, the `message_id` and the `status` `dispatched`, once the message is handed on.
+Its answer is the `result` of the service. With `async` it is the `service`, the `message_id` and the `status` `dispatched`, once the message is handed on. A [`timeout`](../FORGE-3/SPEC.md#a-timeout) is as it is everywhere.
 
-| what comes | the request is refused with | a `catch` reads |
+| what comes | `type`, of a refused request and of a failed run | a `catch` reads |
 |---|---|---|
 | no service of the name is registered | `ServiceUnavailable` | `service_unavailable` |
 | the service leaves before it answers | `ServiceUnavailable` | `service_unavailable` |
 | the service answers with an `error` | `ServiceFailed`, with the `message` of the error | `service_failed` |
-| the service answers with what is no object | `ServiceFailed` | `service_failed` |
-| `timeout` seconds pass | | `timeout` |
+| the service answers with what is refused | `ServiceFailed` | `service_failed` |
+| `timeout` seconds pass | `timeout`, of a run alone | `timeout` |
 
 A message is handed to one service, once. Where the service leaves, the message is not kept for the next.
 
@@ -101,13 +99,13 @@ Where whoever waits for an answer is gone before it comes, because its run ended
 
 ### Services the daemon looks after
 
-A `[service.<name>]` table of the [configuration](../FORGE-12/SPEC.md#the-configuration) names a program that the daemon starts and keeps running. The program is a service as any other once it registers.
+A `[service.<name>]` table of the [configuration](../FORGE-12/SPEC.md#the-configuration) names a program that the daemon starts and keeps running. The `<name>` is written as [that of an instance](../FORGE-12/SPEC.md#the-instance-and-its-home), and any other refuses the file with `ConfigError`. The program is a service as any other once it registers.
 
 | key | takes | default |
 |---|---|---|
 | `command` | the program and its arguments, an array of strings | none, and a table without it is [skipped](../FORGE-12/SPEC.md#backends) |
 | `working_directory` | a path | the folder the daemon was started in |
-| `environment` | a table of strings, variables beside those of [a child of the daemon](../FORGE-12/SPEC.md#the-variables-a-child-is-given) | none |
+| `environment` | a table of strings, variables beside those of [a child of the daemon](../FORGE-12/SPEC.md#the-variables-a-child-is-given), which hold where both write one | none |
 | `auto_spawn` | a bool | `true` |
 | `log_file` | a path | `state/services/<name>.log` in the home |
 | `restart_backoff_initial_milliseconds` | a positive integer | 1000 |
@@ -119,10 +117,9 @@ A program written as a relative path that holds a `/` is under the folder of the
 - It is started as the daemon starts where `auto_spawn` is on, and otherwise as it is asked for.
 - It is started with the token of `service:<name>` and the variables of [a child of the daemon](../FORGE-12/SPEC.md#the-variables-a-child-is-given), and both of its outputs are added to its log.
 - Where it ends without having been asked to, or cannot be started, it is started again after a wait. The first wait is `restart_backoff_initial_milliseconds`, each next is twice the one before, and none is longer than `restart_backoff_maximum_milliseconds`.
-- Where it has ended so as many times in a row as `restart_crash_loop_limit` says, it is not started again until it is asked for.
+- Where it has ended so as many times in a row as `restart_crash_loop_limit` says, it is not started again until it is asked for. Endings are in a row where the program ran for less than a minute before each.
+- One that does not end when it is asked to is killed.
 - It ends with the daemon. A daemon that starts and finds one left by the daemon before ends it first.
-
-**Note.** Endings are in a row where the program ran for less than a minute before each. One that ran longer counts as the first again.
 
 `service.run` starts the service of a `name` where it does not run, `service.shutdown` ends it, and `service.restart` ends it and starts it. Each is answered with the status the service then has. A `name` the configuration does not give is refused with `ProtocolError`, whether or not somebody registered it. A service that is run or restarted has ended no times.
 
@@ -151,4 +148,4 @@ A program written as a relative path that holds a `/` is under the folder of the
 
 ## Notes
 
-**Note.** How long the waits are, the minute after which endings count anew, that a service which does not end when asked is killed, and the text of a log are held by no case, as each is a matter of time or of the program. `root_id`, `id` and `correlator` are held by the cases of FORGE-14, which gives them.
+**Note.** How long the waits are, the minute after which endings count anew, that a service which does not end when asked is killed, and the text of a log are held by no case, as each is a matter of time or of the program.

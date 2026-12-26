@@ -1,0 +1,17 @@
+name: a-start-says-who-asked-and-for-what
+note: >-
+  A start with an `origin`, a `root` and a `correlator`, read where the run sends to a service. A run started by its token has the correlator and the tree, whatever the request says.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: send, arguments: { service: a } } } } }
+  document/below.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" workflow dispatch main.yaml --correlator mine --async' ] } } } } }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: workflow.dispatch, params: { path: main.yaml, async: true, origin: { kind: chat, id: "7" }, root: { root_id: top, parent_id: up }, correlator: c-1 }, keep: { run: result.run_id } }
+- { from: a, expect: { envelope: !only { principal: "cli:main.yaml", run_id: <run>, origin: { kind: chat, id: "7" }, root_id: top, id: <run>, correlator: c-1 } } }
+- { call: workflow.dispatch, params: { path: below.yaml, correlator: c-2 }, keep: { above: result.run_id } }
+- { from: a, expect: { envelope: { origin: { kind: workflow, id: <above> }, root_id: <above>, correlator: c-2 } } }

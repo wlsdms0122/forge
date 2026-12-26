@@ -1,0 +1,43 @@
+name: no-catch-takes-a-child-whose-agent-does-not-speak
+note: >-
+  The agent of the child exits with 0 and says nothing, which is a BackendProtocolViolation and ends the parent past its catch.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { dispatch: child.yaml } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, message: { ref: tried.message } } } } ]
+        result: { ref: told }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } }
+executables:
+  silent: |
+    #!/bin/sh
+    exit 0
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<home>/silent"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: failed, error: { type: ChildRunFaulted, message: !matching BackendProtocolViolation } } }

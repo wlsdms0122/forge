@@ -55,6 +55,6 @@ steps:
     expect: { result: { status: "ok" } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)A person has answered what you asked\\.\n\nYou asked: Which\\?\nThe answer: yes\\. she knows\n\\[end\\]\n$"
+    expect: !matching "(?s)Which\\?(?:(?!\\[end\\]).)*yes(?:(?!\\[end\\]).)*she knows"
   - read: turns/all
     expect: !matching "^((?!never).|\n)*$"

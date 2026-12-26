@@ -1,0 +1,22 @@
+name: a-struct-is-handed-as-it-is-answered
+note: >-
+  An object of exactly its fields is the struct. One with a field less or a field more is a value of another type.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ v: Forge.Run ]
+        returns: String
+        result: { ref: v.run_id }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: { run_id: a, root_id: b } } }
+  expect: { result: { status: ok, output: a } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: { run_id: a } } }
+  expect: { result: { status: failed, error: { type: InputValidationError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: { run_id: a, root_id: b, more: c } } }
+  expect: { result: { status: failed, error: { type: InputValidationError } } }

@@ -16,10 +16,10 @@ A schedule starts a run in the night, a person starts one from a screen, and a s
 
 | the limit | what it holds |
 |---|---|
-| `maximum_concurrent_steps` | how many slots there are. A `shell` holds one while its command runs, and an `agent` while its turn does, except while a handler of the turn runs |
+| `maximum_concurrent_steps` | how many [slots](../FORGE-3/SPEC.md#steps-and-slots) there are |
 | `maximum_active_runs` | how many runs there may be that have not ended |
 
-A step that finds no slot free waits, and those that wait are let in in the order they came. A run past the limit is refused with `RunCapExceeded` and does not start. Where it was asked for as [a stream](#following-one-from-its-start), the refusal is its last line.
+A step that finds no slot free waits, and those that wait are let in in the order they came. A run past the limit is refused with `RunCapExceeded` and does not start.
 
 [A reload](../FORGE-12/SPEC.md#reading-it-again) that raises the number of slots lets in as many of those that wait. One that lowers a limit stops nothing: a step waits until fewer slots are held than there are, and a run that has begun stays.
 
@@ -40,7 +40,7 @@ A run is told as a row:
 | `parent_run_id` | the run that started it, left out where none did |
 | `async` | whether it was started without being awaited |
 | `enqueued_at`, `started_at`, `ended_at` | when it was let in, when its body began and when it ended, in seconds since 1970, each left out until then |
-| `duration_ms`, `status`, `error` | as in [its result](../FORGE-2/SPEC.md#what-it-answers), once it has ended. The `message` is cut to its first 300 characters |
+| `duration_ms`, `status`, `error` | as in [its result](../FORGE-2/SPEC.md#what-it-answers), once it has ended. The `message` is cut to its first 300 [characters](../FORGE-13/SPEC.md#texts-and-moments) |
 
 What a run returned is not in its row.
 
@@ -52,7 +52,7 @@ A run is told of from the moment whoever started it is answered with its `run_id
 
 ### Following runs
 
-`workflow.watch` answers the runs it follows as they stand, under `runs`, and streams a line `{"kind":"workflow.run","run":<row>}` each time the state of one changes.
+`workflow.watch` answers the runs it follows as they stand, under `runs`, the oldest first, and streams a line `{"kind":"workflow.run","run":<row>}` each time the state of one changes.
 
 | field | |
 |---|---|
@@ -62,11 +62,13 @@ A reader that is slow is told the state a run is in and not each it passed throu
 
 Where the daemon forgets the end of a run before a watcher has been told of it, it closes the connection of the watcher. Closing a watch stops no run.
 
-The token of a run sees that run and those below it, and is refused with `ProtocolError` where it names another.
+The token of a run sees that run and those below it, and is refused with `ProtocolError` where it names another. Once the daemon has forgotten the run, it sees none that is begun below it.
+
+**Note.** This is no wall, since `workflow.list_active` tells every token of every run that goes. What a watch would add is the runs that ended and why they failed, and a line for each change of runs that are not the caller's.
 
 ### Following one from its start
 
-`workflow.dispatch_stream` starts a run as [`workflow.dispatch`](../FORGE-2/SPEC.md#starting-one) does, with the same fields but `async`. Its answer has the `run_id`, the `path` and the `status` `streaming`. The events of the run and of the runs below it follow, and the last line is `{"kind":"workflow.result","result":<the run's result>}`. A run that is refused for anything but the [policy](../FORGE-9/SPEC.md#the-policy), once its workflow and its fields are read, is told of there as one that failed: the last line follows the answer and has the refusal as its `error`. Closing the connection does not stop the run.
+`workflow.dispatch_stream` starts a run as [`workflow.dispatch`](../FORGE-2/SPEC.md#starting-one) does, with the same fields but `async`. Its answer has the `run_id`, the `path` and the `status` `streaming`. The events of the run and of the runs below it follow, and the last line is `{"kind":"workflow.result","result":<the run's result>}`. Closing the connection does not stop the run.
 
 An event is a line of the kind `workflow.event`:
 
@@ -87,7 +89,7 @@ An event is a line of the kind `workflow.event`:
 | `workflow.failed` | the run failed | `error_type`, `error_message`, `duration_ms` |
 | `step.started` | a verb that reaches outside the run is called | `step`, `action` |
 | `step.completed` | it returned | `step`, `output`, left out where it has no JSON form |
-| `step.failed` | it failed, whether or not a `catch` takes it | `step`, `error_type`, `error_message`, which begins with the trace of the call |
+| `step.failed` | it failed, whether or not a `catch` takes it | `step`, `error_type`, `error_message` |
 | `agent.message` | the agent of a turn has written a text | `step`, `text` |
 | `agent.tool_started` | the agent of a turn calls a tool | `step`, `tool`: the `id`, `name`, `input` and `subagent` of the [tool use](../FORGE-6/SPEC.md), and its `command` where it runs one |
 | `agent.tool_ended` | the call is over | `step`, `tool`: its `id` and `name`, `status`: `succeeded`, `failed` or `denied`, `output` |
@@ -95,7 +97,7 @@ An event is a line of the kind `workflow.event`:
 
 A run is a node by its `run_id`, and each call of a step is a node of its own. A step is in the node of the run, or of the step whose call made it, and a run that was started by a step is in the node of that step. `step` is the statement that called the verb as the language names it, and `action` the full name of the verb.
 
-Beside `inputs`, `output` and `text` stand a preview and a length: `input_preview` and `input_len`, `output_preview` and `output_len`, `text_preview` and `text_len`. The preview is the first 2000 characters of the text, or of the value as JSON, and the length counts the characters of the whole.
+Beside `inputs`, `output` and `text` stand a preview and a length: `input_preview` and `input_len`, `output_preview` and `output_len`, `text_preview` and `text_len`. The preview is the first 2000 [characters](../FORGE-13/SPEC.md#texts-and-moments) of the text, or of the value as JSON, and the length counts those of the whole.
 
 The events of a turn come between the `step.started` and the end of its step, in the order the backend tells of them. A text is told once and whole, never empty and never a subagent's, and the last of them is the answer of the turn. A call whose end the backend does not tell has no `agent.tool_ended`. The work of a [compaction](../FORGE-7/SPEC.md) is not told.
 
@@ -105,10 +107,12 @@ The events of a turn come between the `step.started` and the end of its step, in
 
 | field of a start | |
 |---|---|
-| `parameters` | an object that is written with everything told of the run, and that the run does not see |
-| `root` | the tree the run is put in: `root_id`, its root, and `parent_id`, the node the run is in. Left out, the run is the root of its own |
+| `origin` | what started the run: an object of a `kind`, a text, and an `id`, a text or left out. Left out, `{"kind": "rpc"}` |
+| `root` | the tree the run is put in: an object of a `root_id`, its root, and a `parent_id`, the node the run is in, or none. Left out, the run is the root of its own |
+| `parameters` | an object that is written with every event of the run and every line of the log about it, and that the run does not see |
+| `correlator` | a text a [service](../FORGE-8/SPEC.md#a-message) is told with each message of the run. Forge reads nothing in it |
 
-A run started by another, by a step or with its token, has the parameters and the tree of that one, whatever the request says.
+A field of another form is refused with `ProtocolError`. A run started by another, by a step or with its token, has the parameters, the correlator and the tree of that one, and `{"kind": "workflow", "id": <its run_id>}` as its origin, whatever the request says. One a [schedule](../FORGE-10/SPEC.md#firing) starts has `{"kind": "schedule", "id": <its id>}`.
 
 ### Cancelling
 
@@ -145,7 +149,7 @@ The daemon writes what happens to the file [`[log]` `jsonl`](../FORGE-12/SPEC.md
 
 | field | |
 |---|---|
-| `timestamp`, `ts_ns` | when, in ISO 8601 and in nanoseconds since 1970 |
+| `timestamp`, `ts_ns` | when, a [moment](../FORGE-13/SPEC.md#texts-and-moments) and in nanoseconds since 1970 |
 | `kind`, `category`, `level` | what happened, the part of the daemon it is of, and `info`, `default`, `warn` or `error` |
 | `root_id`, `parent_id`, `id` | the tree and the nodes, null where it is of no run |
 | `payload` | an object that tells of it |
@@ -153,7 +157,7 @@ The daemon writes what happens to the file [`[log]` `jsonl`](../FORGE-12/SPEC.md
 | `error` | a `type` and a `message`, null where nothing failed |
 | `message`, `subsystem`, `process`, `pid` | a text, `forge`, and the process that wrote it |
 
-The events of a run are written with their `event` as the `kind`, but for the two of a tool. The previews are written, and `inputs`, `output` and `text` are not.
+The events of a run are written with their `event` as the `kind`, but for the two of a tool, which are not written. `schedule.fired` is a run a [schedule](../FORGE-10/SPEC.md#firing) started, and `schedule.denied` one that was refused it, with the `error` in the `payload`. Every other `kind`, and the `category` and `level` of each, is the implementation's. The previews are written, and `inputs`, `output` and `text` are not.
 
 Before a line would make a log larger than `maximum_bytes`, the file takes the name with `.1` at its end, in place of the one that had it, and a new one begins. A `maximum_bytes` that is not positive never does so.
 

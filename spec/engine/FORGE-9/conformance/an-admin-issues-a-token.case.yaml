@@ -5,16 +5,16 @@ note: >-
 steps:
 - call: token.issue
   params: { principal: admin:Me_1.a-b }
-  expect: { result: !only { principal: admin:Me_1.a-b, token: !present } }
+  expect: { result: !only { principal: admin:Me_1.a-b, token: !present , id: !present } }
   keep: { me: result.token }
 - call: token.issue
   as: <me>
   params: { principal: system:runner }
-  expect: { result: !only { principal: system:runner, token: !present } }
+  expect: { result: !only { principal: system:runner, token: !present , id: !present } }
 - call: token.issue
   as: <me>
   params: { principal: system:admin }
-  expect: { result: !only { principal: system:admin, token: !present } }
+  expect: { result: !only { principal: system:admin, token: !present , id: !present } }
   keep: { admin: result.token }
 - call: token.issue
   as: <admin>

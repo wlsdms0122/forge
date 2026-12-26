@@ -52,4 +52,4 @@ steps:
     expect: { result: { status: "ok" } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)^\\[([-0-9A-F]+)\\] <preparation>\nThis is who you are in this conversation, `ember/home`.*You look after the folder.*</preparation>\n\\[end\\]\n\\[\\1\\] [^\\[]*one\n\\[end\\]\n\\[\\1\\] [^\\[]*two\n\\[end\\]\n$"
+    expect: !matching "(?s)^\\[([-0-9A-F]+)\\] [^\\[]*ember/home.*You look after the folder(?:(?!\\[end\\]).)*\n\\[end\\]\n\\[\\1\\] [^\\[]*one\n\\[end\\]\n\\[\\1\\] [^\\[]*two\n\\[end\\]\n$"

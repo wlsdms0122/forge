@@ -14,14 +14,19 @@ A named session goes on for as long as someone names it. Left to the backend, it
 
 ### Size
 
-The size of a conversation is what its next turn reads, in tokens: what the last request of the last turn read, cached or not, and what it answered. It is known once a turn told it, and unknown again from a compaction until the next turn does. A conversation whose size is not known is not compacted for its size.
+The size of a conversation is what its next turn reads, in tokens: what the last request of the last turn read, cached or not, and what it answered. It is known once a turn told it, and unknown again from a compaction until the next turn does. An endpoint tells it where it counts tokens, and `codex` in the record it keeps of itself. A conversation whose size is not known is not compacted for its size.
 
 ### When Forge compacts
 
-Forge compacts the conversation of a named session as an invoke takes it up, before the first turn, where one of these holds:
+Forge compacts the conversation of a named session as the first turn of an invoke is about to go, and not for an invoke that sends none, where one of these holds:
 
 - its size is above the limit of the session;
-- its size is above `cold_compact_floor`, and the cache the backend has of it has expired.
+- its size is above `cold_compact_floor`, and it was last used longer ago than the cache of its backend stands.
+
+| backend | its cache stands for |
+|---|---|
+| `claude-cli` | an hour |
+| `codex-cli`, `openai-compat` | not known, so the floor compacts nothing |
 
 `compact` says what the limit is, a case of the enum `Forge.Compaction`:
 
@@ -35,7 +40,7 @@ Forge compacts the conversation of a named session as an invoke takes it up, bef
 
 Between two turns of one invoke Forge compacts nothing by itself. So a session without a name is compacted by a `compact` step or by its backend alone.
 
-**Note.** The turns of a body stand on one another, and only its author knows where what came before can be lost. The cache of a `claude-cli` backend stands for an hour, which is longer than a case waits, so a conversation that is compacted for its floor is held by none.
+**Note.** The turns of a body stand on one another, and only its author knows where what came before can be lost. The hour was observed and is no promise of `claude`'s. It is longer than a case waits, so a conversation that is compacted for its floor is held by none.
 
 ### Asking for it
 
@@ -57,7 +62,7 @@ Forge's compaction is a turn that asks the conversation for a summary of itself.
 
 ### After one
 
-A session is the same after a compaction, with its name, its settings and its turns counted on. `compactions` is one more, a compaction the agent did inside a turn counted as well, and [`context_start` is due](../FORGE-6/SPEC.md#events-of-a-session).
+A session is the same after a compaction, with its name, its settings and its turns counted on. `compactions` is one more, a compaction the agent did inside a turn counted as well, and [`context_start` is due](../FORGE-6/SPEC.md#events-of-a-session). `session_start` is not, though Forge's compaction opened a new conversation.
 
 A compaction that fails fails the turn or the step it was done for, as a turn would. One that ended well and left the conversation as it was, and a summary that is empty, fail with `BackendProtocolViolation`. The session stays in the conversation it had.
 

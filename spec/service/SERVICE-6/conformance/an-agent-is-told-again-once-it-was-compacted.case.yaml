@@ -54,4 +54,4 @@ steps:
     expect: { result: { status: "ok" } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)FILL.*/compact.*This is who you are in this conversation, `ember/home`.*after\n"
+    expect: !matching "(?s)FILL.*/compact.*ember/home.*after\n"

@@ -90,9 +90,6 @@ steps:
     params: { path: "mailbox/tell.yaml", inputs: { to: "ember/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/\u212a", text: "x" } }
-    expect: { result: { status: "failed" } }
-  - call: workflow.dispatch
     params: { path: "mailbox/tell.yaml", inputs: { to: "ember/b\u0301", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: service.send

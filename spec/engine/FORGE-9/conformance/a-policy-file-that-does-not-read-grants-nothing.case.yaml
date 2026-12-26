@@ -11,4 +11,4 @@ steps:
 - { call: policy.check, params: { principal: two, workflow: b }, expect: { result: { allowed: false } } }
 - { call: policy.check, params: { principal: three, workflow: c }, expect: { result: { allowed: false } } }
 - call: policy.list
-  expect: { result: { policy: !only { one: [ a ] }, failures: [ !only { path: deep/b.yaml, reason: !present , mtime: !present } ] } }
+  expect: { result: { policy: !only { one: [ a ] }, failures: [ !only { path: deep/b.yaml, reason: !present , mtime: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' } ] } }

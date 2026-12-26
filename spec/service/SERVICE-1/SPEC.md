@@ -22,6 +22,8 @@ A service comes with Forge where both hold:
 
 One that needs an account, or a product of someone else's, does not.
 
+A workflow comes with Forge where others make their own of it, or have to agree with it on a name. Its spec says only what they rest on.
+
 ### Beside the engine
 
 - The engine does not know the services. A service is declared in the instance's configuration, registers as any program's does, and reaches Forge through its command line alone.

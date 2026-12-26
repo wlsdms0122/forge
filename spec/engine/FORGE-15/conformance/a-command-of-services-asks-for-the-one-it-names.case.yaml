@@ -1,0 +1,12 @@
+name: a-command-of-services-asks-for-the-one-it-names
+note: >-
+  A service the configuration names, stopped, run and restarted, and its status.
+config: |
+  [service.a]
+  command = ["/bin/sh", "-c", "exec sleep 300"]
+  auto_spawn = false
+steps:
+- { run: [ service, status, --json ], expect: { json: { services: [ { name: a, state: stopped } ] } } }
+- { run: [ service, run, a, --json ], expect: { json: { name: a, state: running } } }
+- { run: [ service, restart, a, --json ], expect: { json: { name: a, state: running } } }
+- { run: [ service, shutdown, a, --json ], expect: { json: { name: a, state: stopped } } }

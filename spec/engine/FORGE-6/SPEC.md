@@ -18,7 +18,7 @@ What an agent must have read before its first task, it must read again once its 
 
 | event | handed | returns | happens |
 |---|---|---|---|
-| `session_start` | | | the session has a new conversation |
+| `session_start` | | | the session begins, or begins again because its conversation is gone |
 | `context_start` | | | the conversation holds nothing of the context the handler builds |
 | `turn_start` | the prompt, a `String` | | a turn is about to go |
 | `turn_end` | a `Forge.Turn` | | the turn is over |
@@ -41,6 +41,8 @@ No turn goes into a conversation while an event is due that the invoke has a han
 
 `turn_start` and `turn_end` are called for every turn the body sends, and for none a handler sends. `turn_start` comes after the handlers of the session that were due. Where it fails, the turn does not go. `turn_end` is called for every turn `turn_start` was reached for, whether there is a handler of the start or not, and however the turn ended.
 
+An invoke that is out of time and a run that is cancelled begin no step more. The handlers of what is open then, a turn or a call, are called, and the first step of one fails it.
+
 A `Forge.Turn`:
 
 | field | type | |
@@ -51,7 +53,7 @@ A `Forge.Turn`:
 | `tools` | `Array<Forge.ToolCall>` | the calls the turn made, in the order they started, whether or not a tool has a handler. Empty where the turn failed |
 | `unread` | `Array<String>` | [what no agent is known to have read](#what-goes-unread) |
 
-A `Forge.ToolCall` has the `use`, the `outcome`, and `added_context`, what `tool_end` returned at the call and the agent was handed, or null. The `output` of the outcome and the `added_context` are the first 300 characters of theirs.
+A `Forge.ToolCall` has the `use`, the `outcome`, and `added_context`, what `tool_end` returned at the call and the agent was handed, or null. The `output` of the outcome and the `added_context` are the first 300 [characters](../FORGE-13/SPEC.md#texts-and-moments) of theirs.
 
 The `agent` step of a turn that failed fails as the turn did, whatever its `turn_end` does. A `turn_end` that fails after a turn that returned fails the step with its own failure, and the turn stays in the conversation.
 
@@ -87,19 +89,38 @@ A `Forge.ToolOutcome` is a `status` and an `output`:
 
 A handler that fails fails the turn. The tool of a failed `tool_start` does not run, the agent starts no other, and the `agent` step fails with the failure of the handler, the first where there are several.
 
-Handlers of calls made at once run beside one another. While a call waits for a handler, its turn holds no step slot.
+Handlers of calls made at once run beside one another, and a turn is over once they are. While a call waits for one its turn holds [no slot](../FORGE-3/SPEC.md#steps-and-slots).
+
+Where a backend does not tell of the end of a call, its `tool_end` comes as the agent ends, with the end the agent's own record has of it, and with `failed` where it has none.
 
 No session is around a tool handler, so an `agent` or a `compact` in it is refused as one outside every invoke. An `invoke` in it opens a session of its own, and [may not name the one its turn belongs to](../FORGE-5/SPEC.md#one-at-a-time).
 
-A backend that cannot be made to call the two, or cannot be told what a handler decided, fails the turn with `BackendHookUnsupported`. In the first case the agent is not started, and an invoke without a handler for either is not asked for it.
+A backend that cannot be made to call the two, or cannot be told what a handler decided, fails the turn with `BackendHookUnsupported`. In the first case the agent is not started, and an invoke without a handler for either is not asked for it. In the second the tool does not run.
 
-**Note.** `codex` has no answer that allows a call, and calls no hook it does not trust. A call it has no hook for, as a search of the web, has neither event and stands in `tools` alone.
+A `codex-cli` backend cannot be made to call the two where one of these holds:
+
+| | |
+|---|---|
+| the permission | has `--profile`, `--ephemeral`, `--ignore-user-config`, `--ignore-rules`, `--cd` or `-C` among its words |
+| the settings of `codex` | turn its hooks off, or do not trust one |
+| `codex` | lets a tool run though its hook failed, or does not say which hooks it runs |
+
+**Note.** The words are those `codex app-server`, which is asked, does not take or would look elsewhere for. The first `codex` seen to keep a tool from running where its hook fails was 0.173.0. A case holds that one that does not say is not started. `codex` has no answer that allows a call. A call it has no hook for, as a search of the web, has neither event and stands in `tools` alone.
 
 ### What is added to a call
 
 What `tool_end` returns is a text for the agent that made the call. Null and an empty text are none. The agent reads it with the next request the backend makes of the model, after the output of the call and apart from it, and the output stays what the tool returned. A text returned at a call of a subagent is read by that subagent and not by the agent of the turn.
 
-A text is handed over with the answer that ends its call, a denial among them. Where the backend waits for no answer, a text for the agent of the turn goes with the next answer that ends a call of that agent. The texts that wait go in the order they were returned, a blank line between two, as many as one answer has room for: 10,000 units of UTF-16 on a `claude-cli` backend, blank lines counted, and no limit on the others. A text that is longer alone is never handed over.
+A text is handed over with the answer that ends its call, a denial among them. Where the backend waits for no answer, a text for the agent of the turn goes with the next answer that ends a call of that agent. The texts that wait go in the order they were returned, a blank line between two, as many as one answer has room for, blank lines counted.
+
+| backend | room |
+|---|---|
+| `claude-cli` | 10,000 units of UTF-16 |
+| `codex-cli`, `openai-compat` | no limit |
+
+A text that is longer alone is never handed over.
+
+**Note.** The 10,000 is what `claude` was seen to read in version 2.1. `codex` is told to set no limit, and what an `openai-compat` agent reads Forge sends itself.
 
 ### What goes unread
 
@@ -117,7 +138,7 @@ An invoke that [joins](../FORGE-5/SPEC.md#which-session) a session adds its hand
 
 ### The hook of a backend
 
-`forge hook <name>` is what a backend runs around a tool. It hands its standard input, a JSON value, to `hook.call`, writes what that answers and exits as it says. Where it could not ask, because the input is no JSON or the name is no one's, it exits with 2 and writes nothing to its standard output.
+`forge hook <name>` is what a backend runs around a tool. It hands its standard input, a JSON value, to `hook.call`, writes what that answers and exits as it says. Where it could not ask, whatever the reason, no daemon to answer among them, it exits with 2 and writes nothing to its standard output.
 
 | `hook.call` | |
 |---|---|
@@ -127,7 +148,7 @@ An invoke that [joins](../FORGE-5/SPEC.md#which-session) a session adds its hand
 
 A name is gone with the process it was given for. One no process waits under is refused with `BackendHookUnknown`, and a request without a `hook` with `ProtocolError`.
 
-**Note.** What a payload and an output hold is between Forge and the backend, and no one else calls this.
+**Note.** 2 is what a backend blocks a tool on, so no tool runs past a daemon that is gone. What a payload and an output hold is between Forge and the backend, and no one else calls this.
 
 ## Interactions
 

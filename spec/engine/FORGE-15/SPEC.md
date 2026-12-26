@@ -41,9 +41,9 @@ The text for a reader is not held to a form: its words, its order and its column
 | status | |
 |---|---|
 | 0 | what was asked was done |
-| 1 | the command itself came to a no: `serve` did not start, `service register` was not registered or lost the daemon, `policy check` found the start denied, `workflow check` found a file that is no workflow |
+| 1 | the command itself came to a no: `serve` did not start, `service register` was not registered or lost the daemon, `policy check` found the start denied, `workflow check` found a file that is no workflow. The first two are 1 whatever the reason |
 | 4 | the request could not be made: no token, an option whose text is not the JSON it takes, two options that exclude each other, a name or a path that leads to no socket |
-| 5 | the request was refused, or no daemon answered it to the end |
+| 5 | the request was refused, no daemon answered it to the end, or `service describe` found no service of the name |
 | 6 | the token was refused, with `TokenRejected` |
 | 64 | the words, arguments or options are not those of a command |
 
@@ -73,12 +73,17 @@ The status is of the request and not of the work it started. A run that fails wa
 | `schedule list`, `schedule delete <id>` | [`schedule.*`](../FORGE-10/SPEC.md) |
 | `schedule create (--workflow <path> \| --spec <json>) (--every <duration> \| --after <duration> \| --at <HH:mm> --timezone <zone> [--days <days>] \| --once <time> --timezone <zone>) [--id <id>] [--inputs <json>] [--concurrency <name>]` | [`schedule.create`](../FORGE-10/SPEC.md) |
 | `schedule enable <id>`, `schedule disable <id>` | [`schedule.set_enabled`](../FORGE-10/SPEC.md) |
-| `job create`, `job show <id>`, `job list`, `job update <id>`, `job delete <id>` | [`job.*`](../FORGE-11/SPEC.md) |
+| `job create --title <text> [--id <id>] [--status <text>] [--brief <text>] [--refs <json>] [--plan <json>] [--origin <json>] [--parent-job <id>]` | [`job.create`](../FORGE-11/SPEC.md#making-one) |
+| `job update <id> [--note <text>] [--brief <text>] [--status <text>] [--ref <text> [--ref-note <text>]] [--item <number> [--item-desc <text>] [--item-status <text>]]` | [`job.update`](../FORGE-11/SPEC.md#changing-one) |
+| `job list [--status <text>] [--origin-key <text> --origin-value <text>]` | [`job.list`](../FORGE-11/SPEC.md#reading-them) |
+| `job show <id>`, `job delete <id>` | [`job.*`](../FORGE-11/SPEC.md) |
 | `status` | [`daemon.status`](../FORGE-12/SPEC.md#what-the-daemon-tells-of-itself) |
 | `reload` | [`daemon.reload`](../FORGE-12/SPEC.md#reading-it-again) |
 | `serve [--instance <name>] [--config <file>]` | none: it is [the daemon](../FORGE-12/SPEC.md#starting-and-ending) |
 
-`forge --version` writes the version of the program and asks no daemon.
+An option is spelled with `-` where its field has `_`. `<json>` is one text of JSON, and `<days>` the days with a comma between them.
+
+`forge --version` writes the version of the program, and `--help`, after any command, and `forge` alone how it is used. They ask no daemon and exit 0.
 
 ### Commands that stay
 
@@ -98,7 +103,7 @@ It registers once. It exits 0 as its input ends, and 1 where it is not registere
 
 ### Checking a file
 
-`workflow check` reads files as the daemon reads a workflow, and asks no daemon. It writes a line for each, in the order they were given, that names the file and says whether it is a [workflow](../FORGE-2/SPEC.md#the-file), and why where it is none. It exits 1 where one is none, or cannot be read. A string of the file that holds `${` is refused as well, though the daemon takes it.
+`workflow check` reads files as the daemon reads a workflow, and asks no daemon. It writes a line for each, in the order they were given, that names the file and says whether it is a [workflow](../FORGE-2/SPEC.md#the-file), and why where it is none. It exits 1 where one is none, or cannot be read. A string of a workflow that holds `${` is told of on standard error, and the file is a workflow all the same.
 
 **Note.** A string is a literal, so `${` in one is most often a reference that will not be read. A command that needs a variable of the shell can write it without the braces.
 

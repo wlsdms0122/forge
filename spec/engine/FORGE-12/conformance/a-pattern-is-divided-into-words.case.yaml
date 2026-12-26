@@ -1,0 +1,18 @@
+name: a-pattern-is-divided-into-words
+note: >-
+  Quotes and a backslash hold a blank in a word, and leave no word of their own. A `*` that is quoted is refused, and so are one that is not the last word and an escape of nothing.
+stopped: true
+config: |
+  [permission.a]
+  openai-compat = ["git 'log' \"a b\" c\\ d *"]
+steps:
+- restart: true
+- { call: daemon.status, expect: { result: { config: { values: !holding [ { key: permission.a.openai-compat } ] } } } }
+- write: { config.toml: "[permission.a]\nopenai-compat = [\"git '*'\"]\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError } } }
+- write: { config.toml: "[permission.a]\nopenai-compat = [\"git * log\"]\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError } } }
+- write: { config.toml: "[permission.a]\nopenai-compat = ['git \\']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError } } }
+- write: { config.toml: "[permission.a]\nopenai-compat = [\"* log\"]\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError } } }

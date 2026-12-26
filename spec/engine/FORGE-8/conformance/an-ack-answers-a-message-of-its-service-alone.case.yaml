@@ -1,0 +1,11 @@
+name: an-ack-answers-a-message-of-its-service-alone
+note: >-
+  The message was handed to a, and b answers it under its own name. Whoever waits is given what a says.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.register, open: b, params: { service: b } }
+- { run: [ service, send, a, --payload, "{}", --json ], open: one }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: b, message_id: <id>, result: { from: b } }, expect: { result: { ok: true } } }
+- { call: service.ack, params: { service: a, message_id: <id>, result: { from: a } } }
+- { from: one, expect: !only { from: a } }

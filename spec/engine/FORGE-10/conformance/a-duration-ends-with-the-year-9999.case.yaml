@@ -1,0 +1,13 @@
+name: a-duration-ends-with-the-year-9999
+note: >-
+  An `every` whose first slot is past the year, one no whole number holds, and one whose slot is before it.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- { call: schedule.create, params: { workflow: ran.yaml, every: 9000000d }, expect: { error: { type: ProtocolError } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 99999999999999999999d }, expect: { error: { type: ProtocolError } } }
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 2000000d }, expect: { result: { id: a } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, next_fire_at: !matching '^7' } ], failures: [] } } }

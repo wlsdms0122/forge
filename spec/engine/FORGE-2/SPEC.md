@@ -8,7 +8,7 @@ A workflow is a file that holds a program, named by its path. This spec says whe
 
 ## Motivation
 
-A schedule, a policy, a person at the command line and another workflow all have to name the same work, start it with values they hold as JSON, and read what became of it. Were a workflow's name a thing apart from its file, two files could claim one name, and what a policy grants would depend on which was read last. Were the values not held to what the workflow declares, a run would fail halfway on an input that was wrong before it began.
+A schedule, a policy, a person at the command line and another workflow all have to name the same work, start it with values they hold as JSON, and read what became of it. Were a workflow's name a thing apart from its file, two files could claim one name, and what a policy grants would depend on which was read last. Were the values not held to what the workflow declares, a run would fail halfway on an input that was wrong before it began. A program that makes up a workflow as it goes should not have to leave a file behind to run it, and whoever starts one by hand has to learn what it takes without reading the program.
 
 ## Rules
 
@@ -17,7 +17,7 @@ A schedule, a policy, a person at the command line and another workflow all have
 A workflow is a file in the notation of the [Warp YAML front end](https://github.com/wlsdms0122/warp-frontend-yaml) that holds one [Warp](https://github.com/wlsdms0122/warp-runtime-swift) program. What the file may write is theirs to say. Of Forge's asking is this:
 
 - The file declares a procedure `main` with `access: public`. A run starts from it. Other procedures of the file are `main`'s to call.
-- The file is read using the module `Forge` where it writes `uses: [Forge]`, and is built against `Forge`, the natives under it and the standard vocabulary, and nothing else.
+- The file is read using the module `Forge` where it writes `uses: [Forge]`, and may use `Forge` and the standard modules of the language. Any other module it can reach is the implementation's, and no workflow rests on one.
 
 A file that does not load, has no public `main` or does not build is no workflow. Whoever asks for it is refused with `WorkflowValidationError`, and nothing of it runs. A path with no file behind it is refused with `WorkflowNotFound`.
 
@@ -25,7 +25,7 @@ A file is read when something names its path, as it is then. Forge keeps no list
 
 ### The path
 
-A workflow is identified by its path as it is written. An absolute path names that file, and any other names the file under the working directory. A path is one or more parts divided by `/`, and no part is empty, `.` or `..`. Any other spelling is refused with `ResourceError`, and so is `<inline>`.
+A workflow is identified by its path as it is written. An absolute path names that file, and any other names the file under the working directory. A path is one or more parts with a `/` between two, and an absolute one has a `/` before the first. No part is empty, `.` or `..`. Any other spelling is refused with `ResourceError`, and so is `<inline>`.
 
 **Note.** What a policy grants is matched against the path as written, so a file must not be reachable under a second spelling.
 
@@ -39,13 +39,13 @@ A request that gives both `path` and `spec`, or neither, and a `spec` that is no
 
 The inputs of a workflow are the parameters of `main`, handed by name as a JSON object.
 
-| the parameter | the input left out | the input handed |
+| the parameter | the input left out or null | the input handed |
 |---|---|---|
-| of an optional type, `T?` | null | null, or a `T` |
-| with a `default` | the default | null, which is the default too, or a `T` |
+| with a `default`, of an optional type or not | the default | a `T` |
+| of an optional type, `T?` | null | a `T` |
 | any other | the run fails | a `T` |
 
-A JSON number is an `Int` or a `Double` as the parameter asks, and a number that is not whole is no `Int`. A value of an enum is handed in the form [it is answered in](#what-it-answers). A name `main` does not declare, a value of another type, and an input that is missing fail the run with `InputValidationError`, before any statement of it runs.
+A value is handed in the form [it is answered in](#what-it-answers), and is read as the type that is declared for it: a struct and a case of an enum with exactly the fields declared, a key of a dictionary from its text, and a number as an `Int` or a `Double`. A number that is not whole is no `Int`. Where `Any` is declared the JSON is read as [a value of it](../FORGE-3/SPEC.md#what-a-value-becomes) is, and an object is a dictionary. A name `main` does not declare, a value of another type, and an input that is missing fail the run with `InputValidationError`, before any statement of it runs.
 
 ### What it answers
 

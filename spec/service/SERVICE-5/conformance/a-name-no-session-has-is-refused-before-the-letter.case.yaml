@@ -45,7 +45,7 @@ steps:
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
     params: { path: "mailbox/tell.yaml", inputs: { to: "ember/.home", text: "x" } }
-    expect: { result: { status: "failed" } }
+    expect: { result: { status: "failed", error: { type: "aborted", message: !matching "ember/\\.home" } } }
   - call: service.send
     params: { service: "mailbox", payload: { list: {} } }
     expect: { result: { waiting: !only {} } }
