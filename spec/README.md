@@ -13,7 +13,7 @@ Forge is an engine that runs workflows written as data and lends them what a lan
 - **The meaning is Forge's and the means are the backend's.** What a verb means does not depend on which agent carries it out, and what a backend cannot do is refused rather than passed over ([FORGE-1](engine/FORGE-1/SPEC.md#backends)).
 - **The language is not its own.** A workflow is a [Warp](https://github.com/wlsdms0122/warp-runtime-swift) program in Warp's [YAML notation](https://github.com/wlsdms0122/warp-frontend-yaml). Forge lends it verbs and adds nothing to the language.
 
-What no spec decides yet is held by the reference documents of the repository, the workflow file with its verbs and the command line with its methods among them, until a spec takes it.
+The documents of the repository, in [`document/`](../document/), say how to use Forge and decide nothing. What they say of a rule is the spec's to say, and where the two differ the spec holds.
 
 ## How the specification works
 

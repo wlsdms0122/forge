@@ -16,7 +16,7 @@ struct ServerTests {
     }
     
     // MARK: - Property
-    /// The Auth column of document/API.md, section 4.
+    /// The table of FORGE-9, "What each may ask".
     private static let access: [String: String] = [
         "workflow.dispatch": "token",
         "workflow.dispatch_stream": "token",

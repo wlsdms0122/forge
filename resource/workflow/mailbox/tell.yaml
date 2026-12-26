@@ -34,7 +34,7 @@ procedures:
     result: { ref: kept }
   session_name:
     description: The name of a session as forge holds it, in lowercase. Refuses what forge would take for none.
-    # A copy of the rule in forge's Spec.md, under `invoke`. Forge applies its
+    # A copy of the rule in FORGE-5, under "Which session". Forge applies its
     # own only in the run that is woken, which the sender does not hear of.
     # test/workflow holds the two against each other.
     parameters: [ text: String ]
