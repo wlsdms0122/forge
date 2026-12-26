@@ -1030,7 +1030,7 @@ struct WorkflowRunnerTests {
         // Then: null stays "unset" as-is, while an empty string is an explicit rejection
         #expect(nullResult.failure == nil)
         #expect(recorder.invocations.elements.first?.agent.workingDirectory == nil)
-        #expect(emptyResult.failure?.object.message.contains("empty string") == true)
+        #expect(emptyResult.failure?.object.type == "AgentValidationError")
     }
     
     @Test("for invoke, compact takes a case of Forge.Compaction, and a limit of no tokens is an author error")

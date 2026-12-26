@@ -155,7 +155,7 @@ struct AgentServiceNamedSessionTests {
         
         // Then
         #expect(reply == .string("o1,o2"))
-        await #expect(throws: RunRefused.self) {
+        await #expect(throws: SessionStoreError.self) {
             _ = try await sut.withSession(outer) {
                 try await AgentSession.apart {
                     try await sut.withSession(inner) { .null }
@@ -219,7 +219,7 @@ struct AgentServiceNamedSessionTests {
         let sut = AgentService(backend: TranscriptBackend(), sessions: store)
         let settings = AgentSessionSettings(session: .named(try SessionName("outer")))
         // When / Then
-        await #expect(throws: RunRefused.self) {
+        await #expect(throws: SessionStoreError.self) {
             _ = try await sut.withSession(settings) {
                 try await AgentSession.apart {
                     try await sut.withSession(settings) { .null }
