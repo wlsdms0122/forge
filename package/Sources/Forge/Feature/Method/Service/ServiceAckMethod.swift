@@ -18,7 +18,7 @@ struct ServiceAckMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard let service = request.params["service"]?.stringValue, !service.isEmpty else {
+        guard let service = try? request.fields.text("service") else {
             throw ProtocolError("service.ack: 'service' required")
         }
 
@@ -28,7 +28,7 @@ struct ServiceAckMethod: Sendable {
             method: "service.ack"
         )
 
-        guard let messageID = request.params["message_id"]?.stringValue, !messageID.isEmpty else {
+        guard let messageID = try? request.fields.text("message_id") else {
             throw ProtocolError("service.ack: 'message_id' required")
         }
 
@@ -60,7 +60,7 @@ struct ServiceAckMethod: Sendable {
         service: String,
         messageID: String
     ) async throws -> [String: JSONValue]? {
-        guard let value = request.params[field], value != .null else { return nil }
+        guard let value = request.fields[field] else { return nil }
 
         guard let object = value.objectValue else {
             await serviceBus.deliverError(

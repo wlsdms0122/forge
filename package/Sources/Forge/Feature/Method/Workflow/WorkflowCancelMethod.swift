@@ -22,9 +22,7 @@ struct WorkflowCancelMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard let id = request.params["run_id"]?.stringValue, !id.isEmpty else {
-            throw ProtocolError("workflow.cancel: 'run_id' (string) required")
-        }
+        let id = try request.fields.requiredText("run_id")
 
         try await DispatchAuthorization.requireRunControl(
             claims: claims,

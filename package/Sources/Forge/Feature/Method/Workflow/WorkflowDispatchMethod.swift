@@ -51,8 +51,12 @@ struct WorkflowDispatchMethod: Sendable {
             runID: claims.runID,
             context: "workflow.dispatch"
         )
-        let workflow = try await resolveProgram(request.params)
-        let inputs = request.params["inputs"]?.objectValue ?? [:]
+        let workflow = try await resolveProgram(request.fields)
+        let inputs = try request.fields.object("inputs") ?? [:]
+        let root = try root(of: request.fields)
+        let requestedOrigin = try origin(of: request.fields)
+        let requestedCorrelator = try request.fields.string("correlator")
+        let requestedParameters = try request.fields.object("parameters")
         let runID = WorkflowRunner.newRunID()
         let rootID: String?
         let parentNodeID: String?
@@ -69,19 +73,12 @@ struct WorkflowDispatchMethod: Sendable {
             parameters   = record.parameters
             origin      = .workflow(record.runID)
         } else {
-            let rootField = request.params["root"]
-            rootID      = rootField?["root_id"]?.stringValue
-            parentNodeID = rootField?["parent_id"]?.stringValue
+            rootID      = root?.id
+            parentNodeID = root?.parentNodeID
             parentRunID  = nil
-            correlator   = request.params["correlator"]?.stringValue
-            parameters   = request.params["parameters"]?.objectValue
-            
-            if let originField = request.params["origin"],
-                let kind = originField["kind"]?.stringValue {
-                origin = DispatchOrigin(kind: kind, id: originField["id"]?.stringValue)
-            } else {
-                origin = .rpc
-            }
+            correlator   = requestedCorrelator
+            parameters   = requestedParameters
+            origin      = requestedOrigin ?? .rpc
         }
         
         return Prepared(
@@ -115,9 +112,10 @@ struct WorkflowDispatchMethod: Sendable {
     }
     
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
+        let isAsync = try request.fields.bool("async") ?? false
         let prepared = try await prepare(request, claims: claims)
         
-        guard request.params["async"]?.boolValue ?? false else {
+        guard isAsync else {
             return try await runner.run(try await admit(prepared, mode: .awaited)).jsonValue
         }
         
@@ -134,19 +132,29 @@ struct WorkflowDispatchMethod: Sendable {
     }
     
     // MARK: - Private
-    private func resolveProgram(
-        _ parameters: [String: JSONValue]
-    ) async throws -> Workflow {
-        switch (parameters["path"], parameters["spec"]) {
-        case let (nil, spec?):
-            guard let spec = spec.objectValue else {
+    private func origin(of fields: RPCObject) throws -> DispatchOrigin? {
+        guard let origin = try fields.fields("origin") else { return nil }
+        
+        return DispatchOrigin(kind: try origin.requiredText("kind"), id: try origin.string("id"))
+    }
+    
+    private func root(of fields: RPCObject) throws -> (id: String, parentNodeID: String?)? {
+        guard let root = try fields.fields("root") else { return nil }
+        
+        return (try root.requiredText("root_id"), try root.string("parent_id"))
+    }
+    
+    private func resolveProgram(_ fields: RPCObject) async throws -> Workflow {
+        switch (fields["path"], fields["spec"]) {
+        case (nil, _?):
+            guard let spec = try? fields.object("spec") else {
                 throw ProtocolError("workflow.dispatch: 'spec' is an object")
             }
             
             return try await workflows.inline(spec)
         
-        case let (path?, nil):
-            guard let path = path.stringValue, !path.isEmpty else {
+        case (_?, nil):
+            guard let path = try? fields.text("path") else {
                 throw ProtocolError("workflow.dispatch: 'path' is a non-empty string")
             }
             

@@ -23,13 +23,13 @@ struct ResourceReadMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        guard let path = request.params["path"]?.stringValue else {
+        guard let path = try request.fields.string("path") else {
             throw ProtocolError("resource.read: 'path' (string) required")
         }
 
         let cap: Int
 
-        if let field = request.params["maximum_bytes"] {
+        if let field = request.fields["maximum_bytes"] {
             guard let maximumBytes = field.intValue, maximumBytes > 0 else {
                 throw ProtocolError("resource.read: 'maximum_bytes' must be a positive integer")
             }

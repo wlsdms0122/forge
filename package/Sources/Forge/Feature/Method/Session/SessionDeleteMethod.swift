@@ -18,11 +18,7 @@ struct SessionDeleteMethod: Sendable {
     
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        guard let text = request.params["name"]?.stringValue, !text.isEmpty else {
-            throw ProtocolError("session.delete: 'name' (string) required")
-        }
-        
-        let name = try SessionName(text)
+        let name = try SessionName(request.fields.requiredText("name"))
         
         try await store.delete(name)
         

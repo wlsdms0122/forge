@@ -18,9 +18,7 @@ struct SessionShowMethod: Sendable {
     
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        guard let name = request.params["name"]?.stringValue, !name.isEmpty else {
-            throw ProtocolError("session.show: 'name' (string) required")
-        }
+        let name = try request.fields.requiredText("name")
         
         return ["session": try await store.entry(SessionName(name)).json()]
     }

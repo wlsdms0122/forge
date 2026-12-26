@@ -20,9 +20,7 @@ struct JobShowMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard let id = request.params["id"]?.stringValue, !id.isEmpty else {
-            throw ProtocolError("job.show: 'id' (string) required")
-        }
+        let id = try request.fields.requiredText("id")
 
         let job = try await store.requireJob(id)
 
@@ -34,7 +32,7 @@ struct JobShowMethod: Sendable {
         )
 
         var dictionary = try JSONValue(encoding: job).objectValue ?? [:]
-        dictionary["open"] = .bool(job.isOpen(excluding: claims.id))
+        dictionary["open"] = .bool(job.isOpen(excluding: claims.runID))
 
         if !job.children.isEmpty {
             var detail: [JSONValue] = []

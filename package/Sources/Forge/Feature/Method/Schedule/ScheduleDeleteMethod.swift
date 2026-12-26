@@ -10,21 +10,26 @@ import Foundation
 struct ScheduleDeleteMethod: Sendable {
     // MARK: - Property
     let store: ScheduleStore
+    let ledger: FireLedger
     let policyStore: PolicyStore
     let workRegistry: WorkRegistry
 
     // MARK: - Initializer
-    init(store: ScheduleStore, policyStore: PolicyStore, workRegistry: WorkRegistry) {
+    init(
+        store: ScheduleStore,
+        ledger: FireLedger,
+        policyStore: PolicyStore,
+        workRegistry: WorkRegistry
+    ) {
         self.store = store
+        self.ledger = ledger
         self.policyStore = policyStore
         self.workRegistry = workRegistry
     }
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard let id = request.params["id"]?.stringValue, !id.isEmpty else {
-            throw ProtocolError("schedule.delete: 'id' (string) required")
-        }
+        let id = try request.fields.requiredText("id")
 
         let authorized = try await store.requireControl(
             of: id,
@@ -34,9 +39,10 @@ struct ScheduleDeleteMethod: Sendable {
             context: "schedule.delete"
         )
 
-        try await store.delete(id: id, authorizedWorkflow: authorized.workflow)
+        try await store.delete(id: authorized.id, authorizedWorkflow: authorized.workflow)
+        try await ledger.clear(id: authorized.id)
 
-        return ["id": .string(id), "deleted": true]
+        return ["id": .string(authorized.id), "deleted": true]
     }
 
     // MARK: - Private

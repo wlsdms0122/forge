@@ -8,9 +8,12 @@
 import Foundation
 
 enum Trigger: Sendable, Equatable {
-    case once(fireAt: Date, timezone: TimeZone)
+    case once(fireAt: Date, timezone: NamedTimeZone)
     case every(Interval)
-    case at(hour: Int, minute: Int, days: Set<Weekday>, timezone: TimeZone)
+    case at(hour: Int, minute: Int, days: Set<Weekday>, timezone: NamedTimeZone)
+    
+    /// The last second of the year 9999, the last a wall clock is written for.
+    static let lastMoment = Date(timeIntervalSince1970: 253_402_300_799)
     
     var isOneShot: Bool {
         if case .once = self { return true }
@@ -47,7 +50,7 @@ enum Trigger: Sendable, Equatable {
         
         case .at(let hour, let minute, let days, let timezone):
             var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = timezone
+            calendar.timeZone = timezone.timeZone
             
             var components = DateComponents()
             components.hour = hour
@@ -204,7 +207,7 @@ extension Trigger: Codable {
                 Self.formatWallClock(fireAt, timezone: timezone),
                 forKey: .once
             )
-            try container.encode(timezone.identifier, forKey: .timezone)
+            try container.encode(timezone.name, forKey: .timezone)
         
         case .at(let hour, let minute, let days, let timezone):
             try container.encode(String(format: "%02d:%02d", hour, minute), forKey: .at)
@@ -216,14 +219,14 @@ extension Trigger: Codable {
                 )
             }
             
-            try container.encode(timezone.identifier, forKey: .timezone)
+            try container.encode(timezone.name, forKey: .timezone)
         }
     }
     
     private static func decodeTimezone(
         _ container: KeyedDecodingContainer<CodingKeys>,
         context: String
-    ) throws -> TimeZone {
+    ) throws -> NamedTimeZone {
         guard container.contains(.timezone) else {
             throw DecodingError.dataCorrupted(
                 .init(
@@ -235,7 +238,7 @@ extension Trigger: Codable {
         
         let identifier = try container.decode(String.self, forKey: .timezone)
         
-        guard let timezone = TimeZone(identifier: identifier) else {
+        guard let timezone = NamedTimeZone(identifier) else {
             throw DecodingError.dataCorrupted(
                 .init(
                     codingPath: container.codingPath + [CodingKeys.timezone],
@@ -249,23 +252,23 @@ extension Trigger: Codable {
 }
 
 extension Trigger {
-    static func parseWallClock(_ text: String, timezone: TimeZone) -> Date? {
-        wallClockFormatter(timezone).date(from: text.trimmingCharacters(in: .whitespaces))
+    static func parseWallClock(_ text: String, timezone: NamedTimeZone) -> Date? {
+        guard text.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}/) != nil else {
+            return nil
+        }
+        
+        return wallClockFormatter(timezone).date(from: text)
     }
     
-    static func formatWallClock(_ date: Date, timezone: TimeZone) -> String {
+    static func formatWallClock(_ date: Date, timezone: NamedTimeZone) -> String {
         wallClockFormatter(timezone).string(from: date)
     }
     
     static func parseHHmm(_ text: String) -> (Int, Int)? {
-        let parts = text
-            .trimmingCharacters(in: .whitespaces)
-            .split(separator: ":", omittingEmptySubsequences: false)
-        
         guard
-            parts.count == 2,
-            let hour = Int(parts[0]),
-            let minute = Int(parts[1]),
+            let match = text.wholeMatch(of: /([0-9]{2}):([0-9]{2})/),
+            let hour = Int(match.1),
+            let minute = Int(match.2),
             (0..<24).contains(hour),
             (0..<60).contains(minute)
         else {
@@ -275,11 +278,11 @@ extension Trigger {
         return (hour, minute)
     }
     
-    private static func wallClockFormatter(_ timezone: TimeZone) -> DateFormatter {
+    private static func wallClockFormatter(_ timezone: NamedTimeZone) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timezone
+        formatter.timeZone = timezone.timeZone
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
         formatter.isLenient = false
         

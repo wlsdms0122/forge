@@ -14,9 +14,7 @@ struct ServiceRestartMethod: Sendable {
     // MARK: - Initializer
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard let name = request.params["name"]?.stringValue, !name.isEmpty else {
-            throw ProtocolError("service.restart: 'name' (string) required")
-        }
+        let name = try request.fields.requiredText("name")
 
         try ServiceAuthorization.requireActingAs(name, claims: claims, method: "service.restart")
 

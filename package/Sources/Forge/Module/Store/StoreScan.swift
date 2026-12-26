@@ -99,15 +99,16 @@ struct StoreScan {
     
     // MARK: - Public
     // Whether a file named after the id is one a scan reads back: no leading
-    // dot, since the scan skips hidden files, and no path separator.
+    // dot, since the scan skips hidden files, no path separator, and room for
+    // the extension in the 255 bytes a file name may have.
     static func isSafeID(_ id: String) -> Bool {
-        !id.isEmpty && !id.hasPrefix(".") && id.allSatisfy { character in
-            character.isLetter
-                || character.isNumber
-                || character == "."
-                || character == "_"
-                || character == "-"
-        }
+        id.wholeMatch(of: /[A-Za-z0-9_-][A-Za-z0-9._-]{0,249}/) != nil
+    }
+    
+    // Whether two ids are one, which a file system that does not tell the case
+    // of letters apart keeps in one file.
+    static func isSameID(_ lhs: String, _ rhs: String) -> Bool {
+        lhs.lowercased() == rhs.lowercased()
     }
     
     func isUnobserved(source: String) -> Bool {

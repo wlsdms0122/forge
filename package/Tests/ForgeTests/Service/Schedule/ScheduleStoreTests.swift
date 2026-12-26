@@ -226,7 +226,7 @@ struct ScheduleStoreTests {
             .every(Interval(seconds: 3600)),
             .once(fireAt: Date(timeIntervalSince1970: 1_780_000_000), timezone: .seoul),
             .at(hour: 9, minute: 20, days: [.mon, .fri], timezone: .seoul),
-            .at(hour: 0, minute: 5, days: [], timezone: TimeZone(identifier: "UTC")!),
+            .at(hour: 0, minute: 5, days: [], timezone: .utc),
         ]
         for record in cases {
             let schedule = Schedule(id: "b", workflow: "wf", trigger: record)

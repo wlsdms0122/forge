@@ -30,14 +30,14 @@ struct ScheduleCreateMethod: Sendable {
     // MARK: - Public
     // The trigger the request gives, read by `Trigger`'s rules; `after` is a
     // fire time relative to now, and a `once` must lie ahead of now.
-    static func parseTrigger(_ params: [String: JSONValue], now: Date = Date()) throws -> Trigger {
+    static func parseTrigger(_ request: RPCObject, now: Date = Date()) throws -> Trigger {
         let fields = Trigger.CodingKeys.allCases.reduce(into: [String: JSONValue]()) { fields, key in
-            guard let value = params[key.stringValue], value.stringValue != "" else { return }
+            guard let value = request[key.stringValue], value.stringValue != "" else { return }
             
             fields[key.stringValue] = value
         }
         
-        if let after = params["after"]?.stringValue.flatMap({ value in value.isEmpty ? nil : value }) {
+        if let after = try request.text("after") {
             guard fields.isEmpty else {
                 throw ProtocolError(
                     "schedule.create: 'after' is a fire time relative to now and takes no"
@@ -54,10 +54,13 @@ struct ScheduleCreateMethod: Sendable {
                     "schedule.create: 'after' must be a duration like 30s / 5m / 1h / 2d (compound 1h30m): '\(after)'")
             }
             
-            return .once(
-                fireAt: now.addingTimeInterval(Double(seconds)),
-                timezone: TimeZone(identifier: "UTC")!
-            )
+            let fireAt = now.addingTimeInterval(Double(seconds))
+            
+            guard fireAt <= Trigger.lastMoment else {
+                throw ProtocolError("schedule.create: 'after' reaches past the year 9999: '\(after)'")
+            }
+            
+            return .once(fireAt: fireAt, timezone: .utc)
         }
         
         let trigger: Trigger
@@ -73,7 +76,7 @@ struct ScheduleCreateMethod: Sendable {
         
         if case let .once(fireAt, timezone) = trigger, fireAt <= now {
             throw ProtocolError(
-                "schedule.create: fire time must be in the future (\(Trigger.formatWallClock(fireAt, timezone: timezone)) \(timezone.identifier))")
+                "schedule.create: fire time must be in the future (\(Trigger.formatWallClock(fireAt, timezone: timezone)) \(timezone.name))")
         }
         
         return trigger
@@ -87,7 +90,7 @@ struct ScheduleCreateMethod: Sendable {
 
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
         let (workflowName, specJSON) = try await Self.resolveDispatchTarget(
-            params: request.params,
+            fields: request.fields,
             context: "schedule.create",
             workflows: workflows
         )
@@ -100,10 +103,10 @@ struct ScheduleCreateMethod: Sendable {
             context: "schedule.create"
         )
 
-        let trigger = try Self.parseTrigger(request.params, now: Date())
+        let trigger = try Self.parseTrigger(request.fields, now: Date())
         let concurrency: ConcurrencyPolicy
 
-        if let raw = request.params["concurrency"]?.stringValue {
+        if let raw = try request.fields.string("concurrency") {
             guard let policy = ConcurrencyPolicy(rawValue: raw) else {
                 throw ProtocolError("schedule.create: concurrency must be one of queue|skip|replace — '\(raw)'")
             }
@@ -113,11 +116,11 @@ struct ScheduleCreateMethod: Sendable {
             concurrency = .queue
         }
 
-        let inputs = request.params["inputs"]?.objectValue
+        let inputs = try request.fields.object("inputs")
 
         let scheduleID: String
 
-        if let given = request.params["id"]?.stringValue, !given.isEmpty {
+        if let given = try request.fields.text("id") {
             scheduleID = given
         } else {
             scheduleID = "s-\(Int(Date().timeIntervalSince1970))-"
@@ -208,13 +211,12 @@ struct ScheduleCreateMethod: Sendable {
     }
 
     private static func resolveDispatchTarget(
-        params: [String: JSONValue],
+        fields: RPCObject,
         context: String,
         workflows: WorkflowReader
     ) async throws -> (name: String, spec: [String: JSONValue]?) {
-        let nameParam = params["workflow"]?.stringValue
-            .flatMap { value in value.isEmpty ? nil : value }
-        let specParam = params["spec"]?.objectValue
+        let nameParam = try fields.text("workflow")
+        let specParam = try fields.object("spec")
 
         switch (nameParam, specParam) {
         case let (name?, nil):

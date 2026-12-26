@@ -37,11 +37,9 @@ struct Interval: Sendable, Codable, Equatable {
             .dataCorrupted(.init(codingPath: path, debugDescription: message))
         }
         
-        let text = raw.replacingOccurrences(of: " ", with: "")
+        guard !raw.isEmpty else { throw fail("empty duration") }
         
-        guard !text.isEmpty else { throw fail("empty duration") }
-        
-        if let seconds = Int(text) {
+        if raw.allSatisfy(\.isWholeNumber), let seconds = Int(raw) {
             guard seconds > 0 else { throw fail("duration must be positive: \(raw)") }
             
             return seconds
@@ -51,7 +49,7 @@ struct Interval: Sendable, Codable, Equatable {
         var number = ""
         var sawToken = false
         
-        for character in text {
+        for character in raw {
             if character.isNumber {
                 number.append(character)
                 

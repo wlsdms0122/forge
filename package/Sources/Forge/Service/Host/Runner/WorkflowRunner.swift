@@ -274,7 +274,7 @@ actor WorkflowRunner: RunDispatching {
                 "\(failure.object.type): \(failure.object.message)"
             }
             
-            await jobStore.closeRun(run: claims.id, failure: failure)
+            await jobStore.closeRun(run: runID, failure: failure)
         }
         
         await workRegistry.release(runID: runID)

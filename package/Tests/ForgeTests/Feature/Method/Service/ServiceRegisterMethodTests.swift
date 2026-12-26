@@ -11,8 +11,8 @@ import Testing
 
 @Suite("ServiceRegisterMethod Tests")
 struct ServiceRegisterMethodTests {
-    /// Sends to the service, if its name is up, while the acknowledgement is
-    /// still being written.
+    /// Has the service sent to, if its name is up, while the acknowledgement
+    /// is still being written.
     private actor EagerSenderSink: EventSink {
         // MARK: - Property
         private(set) var frames: [JSONValue] = []
@@ -27,11 +27,14 @@ struct ServiceRegisterMethodTests {
         // MARK: - Public
         func emit(_ frame: JSONValue) async {
             if frame["result"] != nil, let handle = await bus.handle(service: "svc") {
-                _ = try? await handle.send(
-                    envelope: MessageEnvelope(runID: "w", origin: .rpc, rootID: nil, nodeID: nil, correlator: nil),
-                    payload: [:],
-                    isAsync: true
-                )
+                Task {
+                    try await handle.send(
+                        envelope: MessageEnvelope(runID: "w", origin: .rpc, rootID: nil, nodeID: nil, correlator: nil),
+                        payload: [:],
+                        isAsync: true
+                    )
+                }
+                try? await Task.sleep(for: .milliseconds(50))
             }
             
             frames.append(frame)
@@ -61,11 +64,12 @@ struct ServiceRegisterMethodTests {
             )
         }
         while await bus.handle(service: "svc") == nil { try await Task.sleep(for: .milliseconds(5)) }
-        while await sink.frames.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        while await sink.frames.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
         registration.cancel()
         
         // Then
         #expect(await sink.frames.first?["id"]?.stringValue == "r")
+        #expect(await sink.frames.last?["kind"]?.stringValue == "service.message")
     }
     
     @Test("A registration that takes a name ends the connection that held it")

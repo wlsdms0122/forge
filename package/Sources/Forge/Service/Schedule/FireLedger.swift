@@ -77,16 +77,8 @@ actor FireLedger {
     }
     
     func close(id: String, _ disposition: Disposition, at: Date = Date()) {
-        guard var record = records[id] else {
-            FileHandle.standardError.write(
-                Data(
-                    ("forge: fire-ledger close('\(id)', \(disposition.label)) without a"
-                        + " recorded attempt — ordering bug\n").utf8
-                )
-            )
-            
-            return
-        }
+        // A schedule deleted as it fired has no record left to close.
+        guard var record = records[id] else { return }
         
         guard record.state == .pending else {
             FileHandle.standardError.write(

@@ -20,13 +20,11 @@ struct SessionHoldMethod: Sendable {
     
     // MARK: - Public
     func handle(_ request: RPCRequest, sink: any EventSink) async throws {
-        guard let name = request.params["name"]?.stringValue, !name.isEmpty else {
-            throw ProtocolError("session.hold: 'name' (string) required")
-        }
-        guard let pid = request.params["pid"]?.intValue else {
+        let name = try request.fields.requiredText("name")
+        guard let pid = try? request.fields.integer("pid") else {
             throw ProtocolError("session.hold: 'pid' (int) required")
         }
-        guard let command = request.params["command"]?.stringValue else {
+        guard let command = try? request.fields.string("command") else {
             throw ProtocolError("session.hold: 'command' (string) required")
         }
         

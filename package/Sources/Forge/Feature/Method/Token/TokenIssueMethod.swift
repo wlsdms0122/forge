@@ -47,12 +47,7 @@ struct TokenIssueMethod: Sendable {
     }
     
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard
-            let principal = request.params["principal"]?.stringValue,
-            !principal.isEmpty
-        else {
-            throw ProtocolError("token.issue: 'principal' (string) required")
-        }
+        let principal = try request.fields.requiredText("principal")
         
         guard Self.isIssuable(principal) else {
             throw ProtocolError(
