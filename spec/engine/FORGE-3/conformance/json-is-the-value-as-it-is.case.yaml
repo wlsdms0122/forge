@@ -1,0 +1,17 @@
+name: json-is-the-value-as-it-is
+note: >-
+  Each kind of value at a path, a string that spells a number among them.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"s":"5","i":1,"d":0.5,"b":true,"l":[1,null],"o":{"a":{}}}', outputs: { s: { path: $.s, type: json }, i: { path: $.i, type: json }, d: { path: $.d, type: json }, b: { path: $.b, type: json }, l: { path: $.l, type: json }, o: { path: $.o, type: json } } } }
+  expect: { result: { status: ok, output: { s: '5', i: 1, d: 0.5, b: true, l: [ 1, null ], o: { a: {} } } } }

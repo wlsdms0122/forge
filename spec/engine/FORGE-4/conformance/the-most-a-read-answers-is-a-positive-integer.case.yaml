@@ -1,0 +1,22 @@
+name: the-most-a-read-answers-is-a-positive-integer
+note: >-
+  Nothing, less than nothing, a part and a text.
+files:
+  document/a.txt: |
+    abc
+steps:
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: 0 }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: -1 }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: 1.5 }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: '4' }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: 1 }
+  expect: { result: { truncated: true } }

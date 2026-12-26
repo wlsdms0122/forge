@@ -1,0 +1,6 @@
+name: a-schema-is-an-object
+note: >-
+  A schema that is no object is refused, and the name stays nobody's.
+steps:
+- { call: service.register, open: a, params: { service: a, schema: text }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.list, expect: { result: { services: [] } } }

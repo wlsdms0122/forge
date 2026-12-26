@@ -1,0 +1,71 @@
+name: a-start-that-fails-around-is-the-failure-of-both
+note: >-
+  The joining one's start is not called, and the ends of both are.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    turn_start:
+                      closure:
+                        parameters: [ { prompt: String } ]
+                        body: [ { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 4 ] } } } } ]
+                    turn_end:
+                      closure:
+                        parameters: [ { turn: Forge.Turn } ]
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, outer end ] }
+              body:
+                closure:
+                  returns: String
+                  result:
+                    call:
+                      procedure: invoke
+                      arguments:
+                        session: { case: shared }
+                        on:
+                          call:
+                            procedure: events
+                            arguments:
+                              turn_start:
+                                closure:
+                                  parameters: [ { prompt: String } ]
+                                  body:
+                                    - value:
+                                        call:
+                                          procedure: shell
+                                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, inner start ] }
+                              turn_end:
+                                closure:
+                                  parameters: [ { turn: Forge.Turn } ]
+                                  body:
+                                    - value:
+                                        call:
+                                          procedure: shell
+                                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, inner end ] }
+                        body: { closure: { returns: String, result: { agent: work } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 4 } } }
+- read: turns
+  expect: !absent
+- read: seen
+  expect: |
+    outer end
+    inner end

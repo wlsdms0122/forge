@@ -1,0 +1,30 @@
+name: a-tool-handler-speaks-to-no-session
+note: >-
+  A turn in it is one outside every invoke, and fails the turn it was called in.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse } ]
+                        returns: 'Forge.ToolDecision?'
+                        body: [ { value: { agent: hello } } ]
+                        result: null
+              body: { closure: { returns: String, result: { agent: '[{"tool": "Read"}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: AgentSessionMissing } } }

@@ -1,0 +1,16 @@
+name: a-run-that-fails-is-seen-on-its-job
+note: >-
+  It updates the job and fails, and the event says so with the failure.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" job update a --note x > /dev/null; exit 3' ] } } }
+steps:
+- { call: job.create, params: { id: a, title: A } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: failed } } }
+- { call: job.show, params: { id: a }, within: 5, expect: { result: { job: { open: false, comments: [ { note: x } ], events: [ { kind: run_attached }, { kind: run_failed, detail: !present } ] } } } }

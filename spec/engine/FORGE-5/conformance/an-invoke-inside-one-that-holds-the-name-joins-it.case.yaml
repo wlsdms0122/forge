@@ -1,0 +1,39 @@
+name: an-invoke-inside-one-that-holds-the-name-joins-it
+note: >-
+  The turn goes into the conversation of the one around it, and neither the model nor the permission of
+  the joining one is read.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: Array<String>
+                  result:
+                    - { agent: arguments }
+                    - call:
+                        procedure: invoke
+                        arguments:
+                          session: { case: { named: { name: KEPT } } }
+                          model: nobody
+                          permission: unheard
+                          body: { closure: { returns: String, result: { agent: arguments } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output: [ !matching '--session-id((?!permission).)*$', !matching '--resume((?!permission|nobody).)*$' ]
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { turns: 2 } } }

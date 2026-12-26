@@ -1,0 +1,22 @@
+name: a-run-ends-with-the-one-who-waits-for-it
+note: >-
+  The connection that waits for the answer is closed.
+files:
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+steps:
+- call: daemon.status
+  open: asked
+- call: token.issue
+  params: { principal: system:admin }
+  keep: { token: result.token }
+- tell: asked
+  text: '{"id":"run","method":"workflow.dispatch","params":{"token":"<token>","path":"wait.yaml"}}'
+- read: begun
+  within: 10
+  expect: !present
+- close: asked
+- call: workflow.watch
+  within: 10
+  expect: { result: { runs: [ { state: ended, status: failed, error: { type: RunCancelled } } ] } }

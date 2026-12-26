@@ -1,0 +1,6 @@
+name: an-ack-names-its-service-and-its-message
+note: >-
+  Without either there is nothing to answer.
+steps:
+- { call: service.ack, params: { message_id: m, result: {} }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.ack, params: { service: a, result: {} }, expect: { error: { type: ProtocolError, message: !present } } }

@@ -1,0 +1,30 @@
+name: a-fire-whose-workflow-is-gone-is-denied
+note: >-
+  The file is there as the schedule is made and is another as it fires: gone, or no workflow.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'rm "$0"; echo text > "$1"', <home>/document/gone.yaml, <home>/document/broken.yaml ] } } }
+  document/gone.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/broken.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- { call: schedule.create, params: { id: a, workflow: gone.yaml, after: 1s } }
+- { call: schedule.create, params: { id: b, workflow: broken.yaml, after: 1s } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: !holding [ { id: a, last_outcome: denied, reason: workflow_missing }, { id: b, last_outcome: denied, reason: workflow_invalid } ] } } }

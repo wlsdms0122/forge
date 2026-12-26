@@ -1,0 +1,35 @@
+name: no-catch-takes-a-path-that-is-none
+note: >-
+  A path has no part that is a dot.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { dispatch: ./child.yaml } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: ResourceError, message: !present } } }

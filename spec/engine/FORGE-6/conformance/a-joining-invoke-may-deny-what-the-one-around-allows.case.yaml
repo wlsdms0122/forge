@@ -1,0 +1,43 @@
+name: a-joining-invoke-may-deny-what-the-one-around-allows
+note: >-
+  The decision of the joining one is the call's.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure: { parameters: [ { use: Forge.ToolUse } ], returns: 'Forge.ToolDecision?', result: { case: allow } }
+              body:
+                closure:
+                  returns: String
+                  result:
+                    call:
+                      procedure: invoke
+                      arguments:
+                        session: { case: shared }
+                        on:
+                          call:
+                            procedure: events
+                            arguments:
+                              tool_start:
+                                closure:
+                                  parameters: [ { use: Forge.ToolUse } ]
+                                  returns: 'Forge.ToolDecision?'
+                                  result: { case: { deny: { reason: inner } } }
+                        body: { closure: { returns: String, result: { agent: '[{"tool": "Read"}, {"tell": "read"}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '"output": "inner"' } }

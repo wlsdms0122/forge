@@ -1,0 +1,39 @@
+name: a-run-another-started-by-a-request-names-it
+note: >-
+  A command of the first run asks for the second with the token it was given. The second names the
+  first, and has its root.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: own
+            value: { call: { procedure: run } }
+          - let: told
+            value: { shell: [ forge, workflow, dispatch, child.yaml, --json ] }
+          - let: read
+            value: { call: { procedure: extract, arguments: { text: { ref: told }, outputs: { dictionary: { kind: $.output.origin.kind, id: $.output.origin.id, root: $.output.run.root_id } } } } }
+        result: { dictionary: { own: { ref: own.run_id }, kind: { ref: 'read["kind"]' }, id: { ref: 'read["id"]' }, root: { ref: 'read["root"]' } } }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { dictionary: { run: { call: { procedure: run } }, origin: { call: { procedure: origin } } } }
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: run
+  expect: { result: { status: streaming } }
+  keep: { first: result.run_id }
+- seek: run
+  expect: { kind: workflow.result, result: { output: { own: <first>, kind: workflow, id: <first>, root: <first> } } }

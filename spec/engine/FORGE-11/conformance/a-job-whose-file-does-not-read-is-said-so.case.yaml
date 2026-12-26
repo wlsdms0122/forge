@@ -1,0 +1,10 @@
+name: a-job-whose-file-does-not-read-is-said-so
+note: >-
+  The file is there and is no job. It is not the refusal of an id nobody took, and the id is not
+  free.
+files:
+  state/jobs/a.json: '{"id": 1}'
+steps:
+- { call: job.show, params: { id: a }, expect: { error: { type: JobStoreError, message: !present } } }
+- { call: job.create, params: { id: a, title: A }, expect: { error: { type: ProtocolError, message: !present } } }
+- { read: state/jobs/a.json, expect: !present }

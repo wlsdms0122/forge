@@ -1,0 +1,45 @@
+name: no-catch-takes-the-cancel-of-a-child
+note: >-
+  The child alone is cancelled. The `catch` around the call does not take it, and the parent fails.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { dispatch: child.yaml } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'trap "touch <home>/ended; exit" TERM; touch <home>/on; while :; do sleep 0.02; done' ] }
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: parent
+- seek: parent
+  expect: { event: workflow.started, workflow_name: child.yaml }
+  keep: { child: run_id }
+- read: on
+  within: 10
+  expect: !present
+- call: workflow.cancel
+  params: { run_id: <child> }
+- seek: parent
+  expect: { kind: workflow.result, result: { status: failed, error: { type: ChildRunCancelled, message: !present } } }

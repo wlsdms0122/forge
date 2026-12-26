@@ -1,0 +1,11 @@
+name: a-file-that-does-not-fit-is-cut
+note: >-
+  The file holds one byte more than may be answered. The answer has the bytes that fit and no word
+  of its own.
+files:
+  document/a.txt: |
+    abc
+steps:
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: 3 }
+  expect: { result: !only { path: a.txt, body: abc, size: 4, truncated: true } }

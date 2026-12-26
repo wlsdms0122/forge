@@ -1,0 +1,20 @@
+name: an-endpoint-that-does-not-answer-fails-the-turn
+note: >-
+  Nothing listens at the port.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } }
+config: |
+  [provider.local]
+  kind = "openai-compat"
+  endpoint = "http://127.0.0.1:1/v1"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendUnavailable } } }

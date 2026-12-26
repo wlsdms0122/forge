@@ -1,0 +1,22 @@
+name: a-read-answers-65536-bytes-where-it-is-not-told
+note: >-
+  One file holds just as many and one holds one more.
+files:
+  document/make.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'cd "$0" && head -c 65536 /dev/zero | tr "\\0" a > most; head -c 65537 /dev/zero | tr "\\0" a > more', <home>/document ] }
+steps:
+- call: workflow.dispatch
+  params: { path: make.yaml }
+  expect: { result: { status: ok } }
+- call: resource.read
+  params: { path: most }
+  expect: { result: { size: 65536, truncated: false } }
+- call: resource.read
+  params: { path: more }
+  expect: { result: { size: 65537, truncated: true } }

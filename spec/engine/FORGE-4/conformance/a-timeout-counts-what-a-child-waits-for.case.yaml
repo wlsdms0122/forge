@@ -1,0 +1,59 @@
+name: a-timeout-counts-what-a-child-waits-for
+note: >-
+  Another run holds the only slot, so the command of the child does not begin, and the time of the
+  child passes.
+config: |
+  [pool]
+  maximum_concurrent_steps = 1
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: dispatch, arguments: { path: child.yaml, timeout: 0.2 } } } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /usr/bin/touch, <home>/ran ] }
+  document/first.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'touch <home>/on; until [ -e <home>/go ]; do sleep 0.02; done' ] }
+steps:
+- call: workflow.dispatch
+  params: { path: first.yaml, async: true }
+  expect: { result: { status: running } }
+- read: on
+  within: 10
+  expect: !present
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { type: timeout } } }
+- write: { go: '' }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { runs: [] } }
+- read: ran
+  expect: !absent

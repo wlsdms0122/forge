@@ -1,0 +1,19 @@
+name: a-session-without-a-name-is-not-kept
+note: >-
+  The conversation ended with its invoke.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: work } } } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: session.list
+  params: {}
+  expect: { result: !only { sessions: [] } }

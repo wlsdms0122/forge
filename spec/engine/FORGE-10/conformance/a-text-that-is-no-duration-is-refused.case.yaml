@@ -1,0 +1,22 @@
+name: a-text-that-is-no-duration-is-refused
+note: >-
+  Nothing, a zero, a sign, a unit there is none of, a unit alone, and a number at the end without
+  one.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { workflow: ran.yaml, every: "" }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 0s }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: "-5s" }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1w }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: h }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1h30 }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, after: 1.5h }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 60 }, expect: { error: { type: ProtocolError, message: !present } } }

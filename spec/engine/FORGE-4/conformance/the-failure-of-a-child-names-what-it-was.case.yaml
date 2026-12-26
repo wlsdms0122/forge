@@ -1,0 +1,28 @@
+name: the-failure-of-a-child-names-what-it-was
+note: >-
+  Nothing catches it. The parent fails with a type of its own, whose message holds that of the
+  child.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { dispatch: child.yaml }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /usr/bin/false ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: ChildRunFailed, message: !matching BackendNonzeroExit } } }

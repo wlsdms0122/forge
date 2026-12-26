@@ -1,0 +1,69 @@
+name: a-summary-waits-for-the-next-invoke
+note: >-
+  The compaction is the last thing its invoke does. After a new daemon, the first turn of the next
+  invoke opens with the summary, and the one after does not.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: Array<String>
+                  result:
+                    - agent: |-
+                        on
+                        [{"tell": "prompt"}]
+                    - agent: |-
+                        on
+                        [{"tell": "prompt"}]
+  summary.txt: |-
+    sum up
+    [{"say": "<analysis>long</analysis>\n<summary>\nshort\n</summary>\nbye"}]
+  document/compact.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              compact_mode: { case: builtin }
+              body: { closure: { returns: Bool, body: [ { value: { agent: one } } ], result: { call: { procedure: compact } } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  compaction_prompt = "summary.txt"
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: compact.yaml }
+  expect: { result: { status: ok, output: true } }
+- restart: true
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output:
+        - !matching short
+        - !matching |
+          ^on
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { compactions: 1, turns: 3 } } }

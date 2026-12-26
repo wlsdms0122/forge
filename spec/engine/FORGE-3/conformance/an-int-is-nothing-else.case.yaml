@@ -1,0 +1,45 @@
+name: an-int-is-nothing-else
+note: >-
+  A number that is not whole or that no `Int` holds, texts that spell no integer, and an array and
+  an object.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":1.5}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":9223372036854775808}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"9223372036854775808"}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"1.0"}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"1e3"}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"0x10"}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"x"}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":""}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":[1]}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":{"a":1}}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }

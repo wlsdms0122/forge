@@ -1,0 +1,33 @@
+name: names-that-differ-in-case-are-one-session
+note: >-
+  It is listed in lowercase.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { name: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: { ref: name } } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: Team/Atlas } }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: team/ATLAS } }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new work
+    resume work
+- call: session.list
+  params: {}
+  expect: { result: { sessions: [ { name: team/atlas } ] } }

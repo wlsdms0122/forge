@@ -1,0 +1,21 @@
+name: a-read-tells-the-bytes-the-file-holds
+note: >-
+  The file begins with a mark of its byte order, three bytes, and both answers count them.
+files:
+  document/make.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'cd "$0" && printf "\\357\\273\\277ab" > marked', <home>/document ] }
+steps:
+- call: workflow.dispatch
+  params: { path: make.yaml }
+  expect: { result: { status: ok } }
+- call: resource.list
+  expect: { result: { resources: !holding [ { path: marked, size: 5 } ] } }
+- call: resource.read
+  params: { path: marked }
+  expect: { result: { size: 5 } }

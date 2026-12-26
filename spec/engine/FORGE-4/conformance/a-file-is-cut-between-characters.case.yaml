@@ -1,0 +1,10 @@
+name: a-file-is-cut-between-characters
+note: >-
+  The second letter is two bytes, of which one would fit.
+files:
+  document/a.txt: |
+    aé
+steps:
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: 2 }
+  expect: { result: { body: a, size: 4, truncated: true } }

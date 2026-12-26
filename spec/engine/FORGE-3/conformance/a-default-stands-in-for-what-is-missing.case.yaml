@@ -1,0 +1,18 @@
+name: a-default-stands-in-for-what-is-missing
+note: >-
+  For a path that leads to nothing and one that leads to a null, an expression that matches nothing
+  and one whose group took no part, and a line that is not there.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"a":null}', outputs: { path: { path: $.b, default: d }, nothing: { path: $.a, default: d }, regex: { regex: zz, default: d }, group: { regex: 'a(z)?', default: d }, line: { line: 1, default: d } } } }
+  expect: { result: { status: ok, output: { path: d, nothing: d, regex: d, group: d, line: d } } }

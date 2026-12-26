@@ -1,0 +1,24 @@
+name: a-deleted-session-is-answered-by-its-name
+note: >-
+  The request spells the name another way, and the answer has the one the session is listed under.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: session.delete
+  params: { name: Kept }
+  expect: { result: !only { name: kept, deleted: true } }

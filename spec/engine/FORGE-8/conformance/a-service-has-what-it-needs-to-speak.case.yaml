@@ -1,0 +1,16 @@
+name: a-service-has-what-it-needs-to-speak
+note: >-
+  Its token, the binary, the socket, what the table gives it, its working directory, and a log both
+  of its outputs go to.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sh", "-c", '"$FORGE_BIN" service list --json > "$0.part"; mv "$0.part" "$0"; echo "$NAMED $(pwd -P)"; echo wrong >&2; exec sleep 300', "<home>/said"]
+  environment = { NAMED = "me" }
+  working_directory = "document"
+steps:
+- { read: said, within: 10, expect: !matching services }
+- { read: state/services/a.log, within: 10, expect: !matching '^me .*/document\nwrong\n$' }

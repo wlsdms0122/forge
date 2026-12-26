@@ -1,0 +1,10 @@
+name: a-connection-that-closes-calls-its-message-off
+note: >-
+  Whoever sent it by a request goes before the answer.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { run: [ service, send, a, --payload, "{}" ], open: one }
+- { from: a, expect: { kind: service.message }, keep: { id: message_id } }
+- { close: one }
+- { from: a, expect: { kind: service.message_cancelled, message_id: <id> } }

@@ -1,0 +1,9 @@
+name: a-field-of-another-type-changes-no-job
+note: >-
+  A note, an item and an origin of another type than theirs. Each is refused rather than passed
+  over.
+steps:
+- { call: job.create, params: { id: a, title: A, plan: [ first ] } }
+- { call: job.update, params: { id: a, note: 7 }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.update, params: { id: a, item: "1", item_status: done }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.create, params: { id: b, title: B, origin: text }, expect: { error: { type: ProtocolError, message: !present } } }

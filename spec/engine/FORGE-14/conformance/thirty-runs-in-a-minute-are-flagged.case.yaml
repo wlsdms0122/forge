@@ -1,0 +1,25 @@
+name: thirty-runs-in-a-minute-are-flagged
+note: >-
+  A run that starts 28 others makes 29 and raises nothing. One more does.
+files:
+  policy/all.yaml: '"*": ["*"]'
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+  document/many.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Int
+        failing: anything
+        body: [ { let: rounds, value: { each: { of: [0, 1, 2, 3], as: outer, body: [ { let: rounds, value: { each: { of: [0, 1, 2, 3, 4, 5, 6], as: inner, body: [ { value: { call: { procedure: dispatch, arguments: { path: one.yaml } } } } ] } } } ] } } } ]
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: many.yaml }
+- call: workflow.health
+  expect: { result: { dispatch: { last_60s: 29 }, flags: [] } }
+- call: workflow.dispatch
+  params: { path: one.yaml }
+- call: workflow.health
+  expect: { result: { flags: [ !only { kind: high_rate, class: anomaly, dispatches_last_60s: 30 } ] } }

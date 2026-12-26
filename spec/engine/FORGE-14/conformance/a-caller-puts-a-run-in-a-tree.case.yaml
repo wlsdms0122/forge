@@ -1,0 +1,13 @@
+name: a-caller-puts-a-run-in-a-tree
+note: >-
+  The run has the root and the node it was given, and is told by its own id.
+files:
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch_stream
+  params: { path: one.yaml, root: { root_id: tree, parent_id: branch } }
+  open: stream
+  keep: { run: result.run_id }
+- from: stream
+  expect: { event: workflow.started, run_id: <run>, node_id: <run>, root_id: tree, parent_node_id: branch, parent_run_id: !absent }

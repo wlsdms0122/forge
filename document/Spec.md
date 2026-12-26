@@ -59,7 +59,7 @@ Runs `command[0]` with the rest as its arguments, holding one of the daemon's st
 
 `extract(text: String, outputs: Dictionary<String, Any>) -> Dictionary<String, Any>`, const, failing `extract_refused`.
 
-Reads the values `outputs` names out of `text` (see *Output extractors*) and returns them by name, with the whole text under `_raw`. It reaches nothing outside the run. A text that does not hold what `outputs` asks (a path that is not there and has no `default`, a regex that does not match, a value that does not coerce to its type) fails with `extract_refused`, which a catch may take. What `outputs` itself gets wrong (a dictionary that is no extractor, the key `_raw`, a path or a regex that does not parse) is the workflow's defect: it is refused before the text is read, and no catch takes it.
+Reads the values `outputs` names out of `text` (see *Output extractors*) and returns them by name, with the whole text under `_raw`. It reaches nothing outside the run. A text that does not hold what `outputs` asks (a path that is not there and has no `default`, a regex that does not match, a value that does not coerce to its type) fails with `extract_refused`, which a catch may take. What `outputs` itself gets wrong (a dictionary that is no extractor, the key `_raw`, a path or a regex that does not parse, a `default` its `type` does not read) is the workflow's defect: it is refused before the text is read, and no catch takes it.
 
 ### `Forge.invoke`
 
@@ -206,7 +206,7 @@ A step that ends without the service's answer, its run cancelled or its `timeout
 
 `resource(content: String, inputs: Dictionary<String, Any>) -> String`. `inputs` defaults to an empty dictionary.
 
-Reads the file at the path `content` and renders it as a template over `inputs`: `${name}` stands for the input of that name and `$${` writes `${`. A null input is written `null`, as the language's `format` writes it, and a name the inputs do not hold is refused. An input that must not be null is declared without `?`.
+Reads the file at the path `content` and renders it as a template over `inputs`: `${name}` stands for the input of that name and `$${` writes `${`. A null input is written `null`, as the language's `format` writes it, and a name the inputs do not hold is refused with `ResourceError`. An input that must not be null is declared without `?`.
 
 ### `Forge.locate`
 
@@ -224,7 +224,7 @@ This run's id, and the id of the run that started the chain. The `run_id` is the
 
 `origin() -> Forge.Origin`, where `Forge.Origin` is `{ kind: String, id: String? }`.
 
-What started this run, and the id of the schedule or caller where there is one. `kind` is `rpc` for a `workflow.dispatch` call, or the `origin` the caller hands; `schedule`, with the schedule id, for a schedule fire; `workflow`, with the parent run id, for a dispatch sent from a run's subprocess; and `manual`, with no id, for a run a `dispatch` step started.
+What started this run, and the id of the schedule or caller where there is one. `kind` is `rpc` for a `workflow.dispatch` call, or the `origin` the caller hands; `schedule`, with the schedule id, for a schedule fire; and `workflow`, with the parent run id, for a run another run started, by a `dispatch` step or from its subprocess.
 
 ## Concurrency
 
@@ -270,7 +270,7 @@ Modifiers:
 
 | Field | Notes |
 |-------|-------|
-| `type` | `string` (default) / `int` / `float` / `bool` / `json`, coerced to it |
+| `type` | `string` (default) / `int` / `float` / `bool` / `json`, coerced to it. `float` is spelled in tens, `true` is no `int`, and `json` reads what `regex` or `line` found as the JSON it writes |
 | `default` | fallback value when missing. A declared `default` (even `null`) means a missing path does not fail the call; leaving `default` out makes the path mandatory, and a missing one fails the call with `extract_refused`. A null at the path counts as missing. A `path` reads JSON, and a text that is not JSON fails the call whatever the `default` |
 
 ## A complete workflow

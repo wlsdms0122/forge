@@ -1,0 +1,31 @@
+name: a-prompt-may-begin-as-an-option-does
+note: >-
+  The prompt is a list, whose first line begins with a dash. It reaches the agent as it is.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result:
+                    agent: |-
+                      - one
+                      - two
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output: !matching |-
+        - one
+        - two

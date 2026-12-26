@@ -1,0 +1,23 @@
+name: what-a-command-leaves-running-goes-on
+note: >-
+  The shell exits while a process it began waits for a file that is written only after the run has
+  answered.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '(until [ -e <home>/go ]; do sleep 0.02; done; touch <home>/done) & echo left' ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "left\n" } }
+- read: done
+  expect: !absent
+- write: { go: '' }
+- read: done
+  within: 10
+  expect: !present

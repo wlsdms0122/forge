@@ -1,0 +1,40 @@
+name: a-service-that-answers-with-an-error-fails-the-step
+note: >-
+  The step fails with the service's own words, under the name a `catch` reads.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: a } } }
+  document/caught.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        body:
+          - var: said
+            type: Any
+            value: not reached
+          - let: answer
+            value:
+              try:
+                body:
+                  - value: { call: { procedure: send, arguments: { service: a } } }
+                catch: [ { set: said, value: { ref: answer.message } } ]
+        result: { ref: said }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { run: [ workflow, dispatch, main.yaml, --json ], open: run }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, error: { message: no room } }, expect: { result: { ok: true } } }
+- { from: run, expect: { status: failed, error: { type: ServiceFailed, message: no room } } }
+- { run: [ workflow, dispatch, caught.yaml, --json ], open: caught }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, error: { message: no room } } }
+- { from: caught, expect: { status: ok, output: no room } }

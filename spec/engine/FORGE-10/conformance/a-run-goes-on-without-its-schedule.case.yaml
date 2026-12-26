@@ -1,0 +1,17 @@
+name: a-run-goes-on-without-its-schedule
+note: >-
+  The run deletes the schedule that fired it, and goes to its end.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" schedule delete a > /dev/null && touch "$0"', <home>/done ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: main.yaml, every: 1s } }
+- { read: done, within: 15, expect: !present }
+- { call: schedule.list, expect: { result: { schedules: [] } } }

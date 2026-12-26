@@ -1,0 +1,11 @@
+name: a-permission-may-not-hold-a-hook-of-codex
+note: >-
+  A key under `hooks` is Forge's to write for `codex-cli`.
+stopped: true
+config: |
+  [permission.review]
+  codex-cli = ["-c", "hooks.pre_tool_use=[]"]
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching '\[permission\.review\].*codex-cli' }

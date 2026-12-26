@@ -1,0 +1,11 @@
+name: a-line-that-is-not-json-is-answered-under-null
+note: >-
+  There is no id to answer under. The connection takes the next request.
+steps:
+- send: 'status'
+  open: line
+  expect: !only { id: null, error: { type: ProtocolError } }
+- tell: line
+  text: '{"id":"a","method":"daemon.status"}'
+- from: line
+  expect: { id: a, result: !present }

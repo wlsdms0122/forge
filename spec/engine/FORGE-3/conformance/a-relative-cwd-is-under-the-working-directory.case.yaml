@@ -1,0 +1,18 @@
+name: a-relative-cwd-is-under-the-working-directory
+note: >-
+  The folder is under `document/`, and there is none of the name where the daemon was started.
+files:
+  document/sub/here: |
+
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/ls ], cwd: sub } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "here\n" } }

@@ -1,0 +1,21 @@
+name: extract-is-called-where-only-what-is-const-may-be
+note: >-
+  A const procedure of the file calls `extract`.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: get } }
+      get:
+        const: true
+        returns: Any
+        failing: anything
+        result: { call: { procedure: extract, arguments: { text: a, outputs: { dictionary: { v: { dictionary: { line: 0 } } } } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { v: a } } }

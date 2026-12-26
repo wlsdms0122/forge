@@ -1,0 +1,16 @@
+name: a-run-ended-by-a-timeout-has-its-details
+note: >-
+  Nothing catches the failure, and the error of the run has `seconds` beside its type.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sleep, '60' ], timeout: 0.1 } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: timeout, message: !present , seconds: 0.1 } } }

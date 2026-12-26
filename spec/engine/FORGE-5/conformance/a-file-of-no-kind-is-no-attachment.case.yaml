@@ -1,0 +1,42 @@
+name: a-file-of-no-kind-is-no-attachment
+note: >-
+  The file is named as an image and holds text. No turn goes out, and the handler of the turn is not
+  called.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    turn_start:
+                      closure:
+                        parameters: [ { prompt: String } ]
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, start ] }
+              body:
+                closure:
+                  returns: String
+                  result: { call: { procedure: agent, arguments: { prompt: look, attachments: [ letter.png ] } } }
+  document/letter.png: Dear all
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendAttachmentUnsupported, message: !matching letter.png } } }
+- read: turns
+  expect: !absent
+- read: seen
+  expect: !absent

@@ -1,0 +1,20 @@
+name: a-text-is-read-as-the-json-it-writes
+note: >-
+  A program that tells its progress and then its answer on a last line of JSON.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "working\n{\"a\": [1, 2]}\n", outputs: { line: { line: -1, type: json }, regex: { regex: '\[.*\]', type: json } } } }
+  expect: { result: { status: ok, output: { line: { a: [ 1, 2 ] }, regex: [ 1, 2 ] } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: 'working', outputs: { v: { line: 0, type: json } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }

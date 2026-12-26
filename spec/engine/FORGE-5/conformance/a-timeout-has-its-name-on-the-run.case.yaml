@@ -1,0 +1,27 @@
+name: a-timeout-has-its-name-on-the-run
+note: >-
+  Nothing takes the failure, and the run fails with it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              timeout: 0.2
+              body:
+                closure:
+                  body:
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments: { command: [ /bin/sh, '-c', 'until [ -e "$0" ]; do sleep 0.02; done', <home>/never ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: timeout } } }

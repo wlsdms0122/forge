@@ -1,0 +1,60 @@
+name: a-summary-no-turn-took-is-not-lost
+note: >-
+  The turn that opens with the summary is refused. The next invoke opens another conversation with it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+  summary.txt: |-
+    sum up
+    [{"say": "<analysis>long</analysis>\n<summary>\nshort\n</summary>\nbye"}]
+  document/compact.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              compact_mode: { case: builtin }
+              body: { closure: { returns: Bool, body: [ { value: { agent: one } } ], result: { call: { procedure: compact } } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  compaction_prompt = "summary.txt"
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: compact.yaml }
+  expect: { result: { status: ok, output: true } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: '[{"fail": "no"}]' } }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: '[{"tell": "prompt"}]' } }
+  expect: { result: { status: ok, output: !matching short } }
+- read: turns
+  expect: !matching |-
+    ^new one
+    resume sum up
+    new .*
+    new .*
+    $

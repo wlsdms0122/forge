@@ -1,0 +1,12 @@
+name: a-token-that-is-given-is-before-the-variable
+note: >-
+  The variable holds a token the daemon did not make, and the option one it did.
+steps:
+- call: token.issue
+  params: { principal: system:admin }
+  keep: { token: result.token }
+- run: [workflow, active, --token, <token>]
+  as: junk
+  expect: { exit: 0 }
+- run: [workflow, active, --token, junk]
+  expect: { exit: 6 }

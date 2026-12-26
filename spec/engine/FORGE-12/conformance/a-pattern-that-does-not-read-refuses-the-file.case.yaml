@@ -1,0 +1,11 @@
+name: a-pattern-that-does-not-read-refuses-the-file
+note: >-
+  A quote that is not closed is no pattern of a command.
+stopped: true
+config: |
+  [permission.review]
+  openai-compat = ["git 'log"]
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching '\[permission\.review\].*openai-compat' }

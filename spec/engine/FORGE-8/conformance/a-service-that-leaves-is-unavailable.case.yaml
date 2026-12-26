@@ -1,0 +1,23 @@
+name: a-service-that-leaves-is-unavailable
+note: >-
+  The service holds the message as its connection ends. The step that waits fails, and the service
+  that registers next is not sent the message again.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: a } } }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { run: [ workflow, dispatch, main.yaml, --json ], open: run }
+- { from: a, expect: { kind: service.message } }
+- { close: a }
+- { from: run, expect: { status: failed, error: { type: ServiceUnavailable, message: !present } } }
+- { call: service.register, open: next, params: { service: a } }
+- { call: service.send, within: 5, params: { service: a, payload: { second: true }, async: true }, expect: { result: { status: dispatched } } }
+- { from: next, expect: { payload: { second: true } } }

@@ -1,0 +1,9 @@
+name: a-shipped-permission-is-replaced-by-the-kind
+note: >-
+  The file writes one kind of `read`. The other two, and the other names, are as they ship.
+config: |
+  [permission.read]
+  claude-cli = ["--tools", "Read"]
+steps:
+- call: daemon.status
+  expect: { result: { config: { values: !holding [ { key: permission.read.claude-cli, value: '["--tools","Read"]', source: toml }, { key: permission.read.codex-cli, source: default }, { key: permission.read.openai-compat, value: "[]", source: default }, { key: permission.write.claude-cli, source: default }, { key: permission.write.codex-cli }, { key: permission.write.openai-compat, value: "[]" }, { key: permission.full.claude-cli }, { key: permission.full.codex-cli }, { key: permission.full.openai-compat, value: '["*"]' } ] } } }

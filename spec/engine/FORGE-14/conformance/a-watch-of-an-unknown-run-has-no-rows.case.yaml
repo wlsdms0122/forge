@@ -1,0 +1,17 @@
+name: a-watch-of-an-unknown-run-has-no-rows
+note: >-
+  The daemon has started another run and does not know the one named. No line follows the answer.
+files:
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch
+  params: { path: one.yaml }
+- call: workflow.watch
+  params: { run_id: wf-none }
+  open: watch
+  expect: { result: !only { runs: [] } }
+- tell: watch
+  text: '{"id":"after","method":"daemon.status"}'
+- from: watch
+  expect: { id: after }

@@ -1,0 +1,38 @@
+name: a-child-ends-with-its-parent
+note: >-
+  The parent is cancelled while the command of the child runs, and the command is asked to end.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { dispatch: child.yaml }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'trap "touch <home>/ended; exit" TERM; touch <home>/on; while :; do sleep 0.02; done' ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true }
+  keep: { parent: result.run_id }
+- read: on
+  within: 10
+  expect: !present
+- call: workflow.cancel
+  params: { run_id: <parent> }
+- read: ended
+  within: 10
+  expect: !present
+- call: workflow.list_active
+  within: 10
+  expect: { result: { runs: [] } }

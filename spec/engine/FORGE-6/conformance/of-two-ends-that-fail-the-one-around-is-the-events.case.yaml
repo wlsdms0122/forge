@@ -1,0 +1,55 @@
+name: of-two-ends-that-fail-the-one-around-is-the-events
+note: >-
+  The one around fails with 4 and the joining one with 5.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: code, type: String, value: '' }
+          - let: tried
+            value:
+              try:
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          on:
+                            call:
+                              procedure: events
+                              arguments:
+                                turn_end:
+                                  closure:
+                                    parameters: [ { turn: Forge.Turn } ]
+                                    body:
+                                      - { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 4 ] } } } }
+                          body:
+                            closure:
+                              returns: String
+                              result:
+                                call:
+                                  procedure: invoke
+                                  arguments:
+                                    session: { case: shared }
+                                    on:
+                                      call:
+                                        procedure: events
+                                        arguments:
+                                          turn_end:
+                                            closure:
+                                              parameters: [ { turn: Forge.Turn } ]
+                                              body:
+                                                - value:
+                                                    call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 5 ] } }
+                                    body: { closure: { returns: String, result: { agent: work } } }
+                catch: [ { set: code, value: { format: '${code}', with: { code: { ref: 'tried.details["exit_code"]' } } } } ]
+        result: { ref: code }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: '4' } }

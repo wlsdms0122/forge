@@ -1,0 +1,31 @@
+name: a-run-sees-itself-and-what-is-below-it
+note: >-
+  With its own token a run watches every run it may see, which is itself and the one it started, and is
+  refused another by name.
+files:
+  policy/all.yaml: '"*": ["*"]'
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, parameters: [ other: String ], returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/main.sh, { ref: other } ] } } } } }
+  main.sh: |
+    "$FORGE_BIN" workflow dispatch one.yaml > /dev/null
+    "$FORGE_BIN" workflow watch > <home>/seen &
+    until [ -s <home>/seen ]; do sleep 0.02; done
+    kill $!
+    "$FORGE_BIN" workflow watch "$1" 2> <home>/refused
+    echo $? > <home>/exit
+steps:
+- call: workflow.dispatch
+  params: { path: one.yaml }
+  keep: { other: result.run_id }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { other: <other> } }
+  expect: { result: { status: ok } }
+- read: exit
+  expect: "5\n"
+- read: refused
+  expect: !matching <other>
+- read: seen
+  expect: !matching '^(?!.*<other>).*one\.yaml'

@@ -1,0 +1,36 @@
+name: what-goes-unread-in-a-handlers-turn-waits-for-the-bodys
+note: >-
+  The call is left open in the turn the session's handler sends, which has no end handler of its own.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: seen, type: 'Forge.Turn?' }
+          - value:
+              call:
+                procedure: invoke
+                arguments:
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        session_start:
+                          closure: { body: [ { value: { agent: '[{"tool": "Read", "id": "a", "open": true}]' } } ] }
+                        tool_end:
+                          closure:
+                            parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                            returns: 'String?'
+                            result: { format: 'at ${id}', with: { id: { ref: use.id } } }
+                        turn_end:
+                          closure: { parameters: [ { turn: Forge.Turn } ], body: [ { set: seen, value: { ref: turn } } ] }
+                  body: { closure: { returns: String, result: { agent: work } } }
+        result: { ref: seen }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { prompt: work, unread: [ at a ] } } }

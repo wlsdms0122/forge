@@ -1,0 +1,16 @@
+name: a-parameter-with-a-default-takes-it-for-null
+note: >-
+  `env` is handed null, which is its default, no variable at all.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/echo, ran ], env: null } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "ran\n" } }

@@ -1,0 +1,26 @@
+name: a-run-knows-its-id
+note: >-
+  The `run_id` is the one the request is answered with, and a run nothing led to is the root of
+  itself.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: own
+            value: { call: { procedure: run } }
+          - let: written
+            value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf "%s %s" "$1" "$2" > "$0"', <home>/told, { ref: own.run_id }, { ref: own.root_id } ] } } }
+        result: { ref: own }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true }
+  expect: { result: { status: running } }
+  keep: { run: result.run_id }
+- read: told
+  within: 10
+  expect: <run> <run>

@@ -1,0 +1,24 @@
+name: a-run-is-streamed-from-its-start
+note: >-
+  Every line in its order, with the nodes of the run and of its step.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, parameters: [ v: String ], returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/echo, { ref: v } ] } } } } }
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml, inputs: { v: hi }, parameters: { screen: 4 } }
+  open: stream
+  expect: { result: !only { run_id: !present , path: main.yaml, status: streaming } }
+  keep: { run: result.run_id }
+- from: stream
+  expect: !only { kind: workflow.event, event: workflow.started, run_id: <run>, workflow_name: main.yaml, root_id: <run>, node_id: <run>, origin: { kind: rpc }, parameters: { screen: 4 }, ts: !present , inputs: { v: hi }, input_preview: '{"v":"hi"}', input_len: 10 }
+- from: stream
+  expect: !only { kind: workflow.event, event: step.started, run_id: <run>, workflow_name: main.yaml, root_id: <run>, node_id: !present , parent_node_id: <run>, origin: !present , parameters: !present , ts: !present , step: !present , action: Forge.shell }
+  keep: { node: node_id, step: step }
+- from: stream
+  expect: { event: step.completed, node_id: <node>, step: <step>, output: !matching hi, output_preview: !matching hi, output_len: !present }
+- from: stream
+  expect: { event: workflow.completed, node_id: <run>, output: !matching hi, output_preview: !matching hi, output_len: !present , duration_ms: !present }
+- from: stream
+  expect: !only { kind: workflow.result, result: !only { run_id: <run>, path: main.yaml, status: ok, output: !matching hi, duration_ms: !present } }

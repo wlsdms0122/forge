@@ -1,0 +1,10 @@
+name: no-session-is-held-under-a-name-that-has-none
+note: >-
+  No session is kept under it, or it is no name.
+steps:
+- call: session.hold
+  params: { name: nobody, pid: 1, command: '' }
+  expect: { error: { type: SessionStoreError } }
+- call: session.hold
+  params: { name: '../nobody', pid: 1, command: '' }
+  expect: { error: { type: SessionStoreError } }

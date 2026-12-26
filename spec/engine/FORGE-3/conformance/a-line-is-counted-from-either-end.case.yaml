@@ -1,0 +1,26 @@
+name: a-line-is-counted-from-either-end
+note: >-
+  The end of the last line begins no other, an empty line counts, and the empty text is one line.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "one\ntwo\n\nfour\n", outputs: { a: { line: 0 }, b: { line: 2 }, c: { line: 3 }, d: { line: -1 }, e: { line: -4 } } } }
+  expect: { result: { status: ok, output: { a: one, b: '', c: four, d: four, e: one } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "one\ntwo\n", outputs: { v: { line: 2 } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "one\ntwo\n", outputs: { v: { line: -3 } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '', outputs: { v: { line: 0 } } } }
+  expect: { result: { status: ok, output: { v: '' } } }

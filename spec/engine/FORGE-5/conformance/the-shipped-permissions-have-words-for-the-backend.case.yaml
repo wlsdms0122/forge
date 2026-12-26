@@ -1,0 +1,25 @@
+name: the-shipped-permissions-have-words-for-the-backend
+note: >-
+  `read`, `write` and `full` mean something without a line of configuration, and no two the same.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          - call:
+              procedure: invoke
+              arguments: { permission: read, body: { closure: { returns: String, result: { agent: arguments } } } }
+          - call:
+              procedure: invoke
+              arguments: { permission: write, body: { closure: { returns: String, result: { agent: arguments } } } }
+          - call:
+              procedure: invoke
+              arguments: { permission: full, body: { closure: { returns: String, result: { agent: arguments } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: [ !matching Read, !matching Write, !matching bypass ] } }

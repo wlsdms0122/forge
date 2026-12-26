@@ -1,0 +1,28 @@
+name: a-file-has-one-spelling
+note: >-
+  The file is there, and `..` is no part of a path.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { value: { shell: [ /usr/bin/true ] } }, { set: told, value: { resource: part/../letter.txt } } ]
+                catch: [ { set: told, value: { ref: tried.type } } ]
+        result: { ref: told }
+  document/letter.txt: |
+    a
+  document/part/a.txt: |
+    a
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: ResourceError, message: !present } } }

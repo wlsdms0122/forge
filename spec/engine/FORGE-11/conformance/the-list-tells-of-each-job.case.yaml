@@ -1,0 +1,11 @@
+name: the-list-tells-of-each-job
+note: >-
+  What a row has, and what it has only where the job does.
+steps:
+- { call: job.create, params: { id: p, title: P, status: new, origin: { a: b } } }
+- { call: job.create, params: { id: c, title: C, parent_job: p } }
+- { call: job.list, params: { status: new }, expect: { result: !only { jobs: [ !only { id: p, title: P, status: new, origin: { a: b }, children: [ c ], updated_at: !present , open: false } ], failures: [] } } }
+- { call: job.list, params: { origin_key: a, origin_value: b }, expect: { result: { jobs: [ { id: p } ] } } }
+- { call: job.list, params: { origin_key: a, origin_value: c }, expect: { result: { jobs: [] } } }
+- { call: job.list, params: { status: ne }, expect: { result: { jobs: [] } } }
+- { call: job.list, expect: { result: { jobs: !holding [ !only { id: c, title: C, parent_job: p, updated_at: !present , open: false } ] } } }

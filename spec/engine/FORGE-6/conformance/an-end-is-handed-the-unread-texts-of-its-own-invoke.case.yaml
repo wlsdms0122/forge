@@ -1,0 +1,56 @@
+name: an-end-is-handed-the-unread-texts-of-its-own-invoke
+note: >-
+  Both returned one at a call that was over too late.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: around, type: 'Forge.Turn?' }
+          - { var: joining, type: 'Forge.Turn?' }
+          - value:
+              call:
+                procedure: invoke
+                arguments:
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        tool_end:
+                          closure:
+                            parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                            returns: 'String?'
+                            result: outer
+                        turn_end:
+                          closure: { parameters: [ { turn: Forge.Turn } ], body: [ { set: around, value: { ref: turn } } ] }
+                  body:
+                    closure:
+                      returns: String
+                      result:
+                        call:
+                          procedure: invoke
+                          arguments:
+                            session: { case: shared }
+                            on:
+                              call:
+                                procedure: events
+                                arguments:
+                                  tool_end:
+                                    closure:
+                                      parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                                      returns: 'String?'
+                                      result: inner
+                                  turn_end:
+                                    closure:
+                                      parameters: [ { turn: Forge.Turn } ]
+                                      body: [ { set: joining, value: { ref: turn } } ]
+                            body: { closure: { returns: String, result: { agent: '[{"tool": "Read", "open": true}]' } } }
+        result: [ { ref: around }, { ref: joining } ]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: [ { unread: [ outer ] }, { unread: [ inner ] } ] } }

@@ -1,0 +1,16 @@
+name: what-is-not-utf-8-is-replaced
+note: >-
+  The byte 255 stands in no text of UTF-8.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /usr/bin/printf, 'a\377b' ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "a\uFFFDb" } }

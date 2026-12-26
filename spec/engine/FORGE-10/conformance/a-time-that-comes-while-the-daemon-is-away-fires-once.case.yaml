@@ -1,0 +1,21 @@
+name: a-time-that-comes-while-the-daemon-is-away-fires-once
+note: >-
+  The daemon is ended with no time for anything before the time comes, and again after it fired.
+  There is one run.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, after: 1s } }
+- { restart: killed }
+- { read: ran, within: 15, expect: "ran\n" }
+- { restart: killed }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [] } } }
+- { read: ran, expect: "ran\n" }

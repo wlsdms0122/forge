@@ -1,0 +1,10 @@
+name: an-update-changes-what-it-writes
+note: >-
+  Every field at once, and what each does: a comment and a reference are added, the brief and the
+  status are set, and an item is changed where it is there.
+steps:
+- { call: job.create, params: { id: a, title: A, brief: old, plan: [ first ], refs: [ x ] } }
+- { call: job.update, params: { id: a, note: said, brief: new, ref: y, ref_note: why, item: 1, item_status: done, status: going }, expect: { result: !only { id: a, status: going } } }
+- call: job.show
+  params: { id: a }
+  expect: { result: { job: { brief: new, status: going, refs: [ { ref: x }, !only { ref: y, note: why } ], plan: [ !only { id: 1, desc: first, status: done } ], comments: [ !only { ts: !present , by: !present , note: said } ] } } }

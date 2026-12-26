@@ -1,0 +1,29 @@
+name: a-session-is-shown-with-its-settings-and-its-size
+note: >-
+  The size is what the last request read and what it answered.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              model: 'claude:large'
+              permission: read
+              compact: { case: { limit: { tokens: 9000 } } }
+              compact_mode: { case: builtin }
+              body: { closure: { returns: String, result: { agent: '[{"tokens": 1200}, {"say": "hi"}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: session.show
+  params: { name: kept }
+  expect:
+    result: { session: { model: 'claude:large', permission: read, context_tokens: 1201, compact: 9000, compact_mode: builtin } }

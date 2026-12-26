@@ -42,7 +42,7 @@ instanceHome = <XDG_CONFIG_HOME | ~/.config>/forge/<instance>
 instance     = --instance  >  FORGE_INSTANCE  >  "default"
 ```
 
-`serve` binds that canonical socket. A client falls back to it but honors `FORGE_SOCKET` first, so a spawned child reaches the exact daemon that spawned it without re-deriving the instance. A client never reads config.
+`serve` binds that canonical socket. A client without `--instance` honors `FORGE_SOCKET` first, so a spawned child reaches the exact daemon that spawned it without re-deriving the instance. A client never reads config.
 
 An *instance* is one named daemon, with its own socket, config and state. Several daemons running side by side are several instances.
 
@@ -54,7 +54,7 @@ The daemon reads one config file, as it starts and at each `forge reload`, and c
 the file read  >  FORGE_* env vars  >  built-in defaults
 ```
 
-An env var fills only a key the file leaves unset (or, for a `[pool]` or `[session]` key, sets to a number that is not positive). A `--config` path with no file behind it is a `ConfigError` (`config <path>: no such file`); with no `--config`, `<instanceHome>/config.toml` is read if it is there and the defaults apply if it is not.
+An env var fills only a key the file leaves unset. A number that is not positive where a `[pool]`, `[session]` or `[service.<name>]` key takes one, and a variable that is not the number its key takes, are a `ConfigError`. A `--config` path with no file behind it is a `ConfigError` (`config <path>: no such file`); with no `--config`, `<instanceHome>/config.toml` is read if it is there and the defaults apply if it is not.
 
 ### Config file (`config.toml`)
 
@@ -73,7 +73,7 @@ Every value the file writes is read or refused. A key outside the table below, a
 | `[session]` `context_limit` | none: the daemon compacts at no size | the conversation size, in tokens, past which a kept session is compacted as an `invoke` takes it up |
 | `[session]` `cold_compact_floor` | none: an expired cache compacts nothing | the size past which a kept session is compacted as an `invoke` takes it up once the backend's cache of it has expired |
 | `[session]` `retention_days` | `7` | how long a session no `invoke` uses is kept; the daemon drops older ones as it starts and every hour, logging `session.expired`, and a dropped name starts a new conversation |
-| `[session]` `compaction_prompt` | the one the binary ships | a file holding the prompt Forge's own compaction asks a conversation for its summary with; a relative path resolves against the toml's directory, and a file that does not read or holds nothing fails `serve` and `forge reload` with a `ConfigError` |
+| `[session]` `compaction_prompt` | the one the binary ships | a file holding the prompt Forge's own compaction asks a conversation for its summary with. Nothing beside the summary tells the next conversation what it is, so the prompt asks the summary to say it; a relative path resolves against the toml's directory, and a file that does not read or holds nothing fails `serve` and `forge reload` with a `ConfigError` |
 | `[provider.<name>]` `kind` (+ settings) | one `claude` (claude-cli) | backend instances. `kind` = `claude-cli` \| `codex-cli` \| `openai-compat`. CLI kinds accept `executable` (default: the CLI's name on `PATH`); `openai-compat` requires `endpoint`, the base URL, and an Agent reference without a model leaves the choice to the endpoint. A provider without a known `kind` or a required setting, or with a setting its kind does not read, is skipped. Declaring any drops the built-in claude default, so list it explicitly alongside others. API keys via `FORGE_PROVIDER_<NAME>_API_KEY` env only. |
 | `[permission.<name>]` `claude-cli` / `codex-cli` / `openai-compat` | the names `read`, `write` and `full` (see *Permissions*) | what a permission of that name is on a backend of that `kind`, an array of strings in the backend's own words. |
 | `[service.<name>]` `command` (+ `working_directory`/`environment`/`auto_spawn`/`log_file`/`restart_backoff_initial_milliseconds`/`restart_backoff_maximum_milliseconds`/`restart_crash_loop_limit`) | no service; for a declared one: `auto_spawn` `true`, `log_file` `<instanceHome>/state/services/<name>.log`, `restart_backoff_initial_milliseconds` `1000`, `restart_backoff_maximum_milliseconds` `30000`, `restart_crash_loop_limit` `5` | a managed child process forge spawns and supervises. `command` is its argv; a relative `command[0]` that contains `/` resolves against the toml's directory. No wait before a restart is longer than the maximum, the first included. A block without `command` is skipped. See CONFIG SCHEMA in `forge serve --help` |
@@ -128,15 +128,15 @@ An `invoke` takes what its permission means as it opens its session, and keeps i
 |-----|---------|
 | `FORGE_BIN` | path to the `forge` binary: set by the daemon for its shell, agent and service subprocesses, with the binary's directory put first on their `PATH`, except that a `PATH` in the `env` of a `shell` or an `invoke` stands as it is written; read by consumers to find the binary |
 | `FORGE_INSTANCE` | instance name when `--instance` is omitted; selects the daemon socket |
-| `FORGE_SOCKET` | exact socket path; overrides instance. Injected into spawned subprocesses |
+| `FORGE_SOCKET` | exact socket path; before `FORGE_INSTANCE`, after `--instance`. Injected into spawned subprocesses |
 | `FORGE_STATE` | daemon state dir injected into subprocesses for `$FORGE_STATE/scratch/…` artifacts (not socket discovery) |
 | `FORGE_ACCESS_TOKEN` | daemon-signed bearer token carried on every RPC: injected into workflow subprocesses at spawn, set by operators for direct use |
 | `FORGE_BOOTSTRAP_FD` | read by `serve`: the fd it writes the boot-minted `system:admin` token to before closing it (section 5) |
 | `FORGE_PROVIDER_<NAME>_API_KEY` | API key for `[provider.<name>]`, with `<NAME>` the provider's name in upper case |
 | `FORGE_WORKING_DIRECTORY` / `FORGE_POLICY_DIRECTORY` | `serve`: `[directory]` `working` / `policy` where the file leaves it unset |
 | `FORGE_LOG_JSONL` / `FORGE_ERROR_LOG` / `FORGE_LOG_MAXIMUM_BYTES` | `serve`: `[log]` `jsonl` / `error` / `maximum_bytes` where the file leaves it unset |
-| `FORGE_POOL_MAXIMUM_CONCURRENT_STEPS` / `FORGE_POOL_MAXIMUM_ACTIVE_RUNS` | `serve`: `[pool]` `maximum_concurrent_steps` / `maximum_active_runs` where the file leaves it unset or not positive |
-| `FORGE_SESSION_CONTEXT_LIMIT` / `FORGE_SESSION_COLD_COMPACT_FLOOR` / `FORGE_SESSION_RETENTION_DAYS` | `serve`: `[session]` `context_limit` / `cold_compact_floor` / `retention_days` where the file leaves it unset or not positive |
+| `FORGE_POOL_MAXIMUM_CONCURRENT_STEPS` / `FORGE_POOL_MAXIMUM_ACTIVE_RUNS` | `serve`: `[pool]` `maximum_concurrent_steps` / `maximum_active_runs` where the file leaves it unset |
+| `FORGE_SESSION_CONTEXT_LIMIT` / `FORGE_SESSION_COLD_COMPACT_FLOOR` / `FORGE_SESSION_RETENTION_DAYS` | `serve`: `[session]` `context_limit` / `cold_compact_floor` / `retention_days` where the file leaves it unset |
 | `FORGE_SESSION_COMPACTION_PROMPT` | `serve`: `[session]` `compaction_prompt` where the file leaves it unset |
 
 ### Global options
@@ -355,7 +355,7 @@ forge resource read <path> [--max-bytes N] [--json]
 | Option | Meaning |
 |--------|---------|
 | `<path>` | Path relative to the working directory. An absolute path, a `..` part, a hidden part and a link leading out are rejected by the daemon |
-| `--max-bytes` | Truncation cap, a positive number, default 64 KiB. Bytes beyond are dropped (a `... (truncated)` marker is appended) and `truncated=true` |
+| `--max-bytes` | Truncation cap, a positive number, default 64 KiB. The body holds the whole characters that fit in it. Where the file holds more, standard error says so and, with `--json`, `truncated` is true |
 
 Plain output: body. JSON: `{ "path", "body", "size", "truncated" }`.
 
@@ -562,7 +562,7 @@ Single entry point for all workflow dispatch. Operator/runner/admin fresh-root c
 | `async` | no | bool, default `false` |
 | `parameters` / `correlator` / `origin` / `root` | no | honored only for fresh-root tokens; for a workflow-subprocess token they are inherited from the parent `WorkRecord` and caller values are ignored |
 
-`root`: `{"root_id": "...", "parent_id": "..."}`, the parent node tree to attach under. Omit to self-root (the run's node tree roots at its own run_id, so `root_id == run_id`). `origin`: `{"kind": "...", "id": "..."}`, what dispatched this run. The kind is the caller's `origin` where it gives one, and `rpc` where it gives none; a schedule fire has kind `schedule` and the schedule id, a dispatch sent from a run's subprocess has kind `workflow` and the parent run id, and a run started by a `dispatch` step has kind `manual` and no id. Read inside the workflow through the `origin` verb, `{ call: { procedure: origin } }`, whose `kind` and `id` are these.
+`root`: `{"root_id": "...", "parent_id": "..."}`, the parent node tree to attach under. Omit to self-root (the run's node tree roots at its own run_id, so `root_id == run_id`). `origin`: `{"kind": "...", "id": "..."}`, what dispatched this run. The kind is the caller's `origin` where it gives one, and `rpc` where it gives none; a schedule fire has kind `schedule` and the schedule id, and a run another run started, by a `dispatch` step or from its subprocess, has kind `workflow` and the parent run id. Read inside the workflow through the `origin` verb, `{ call: { procedure: origin } }`, whose `kind` and `id` are these.
 
 **result** for `async=false`:
 
@@ -571,7 +571,7 @@ Single entry point for all workflow dispatch. Operator/runner/admin fresh-root c
 {"run_id":"...","path":"...","status":"failed","duration_ms":1234,"error":{"type":"...","message":"..."}}
 ```
 
-`output` is the value the workflow returned, as itself: a struct as an object of its fields, a dictionary as an object of its entries with each key spelled as text, an array as an array, a string, a number or a bool as itself, and null as null. Bytes are an array of their numbers. A value JSON cannot hold, a procedure or a dictionary two of whose keys are spelled as one text, fails the run with `UnwritableValue`. A run that failed returned nothing and has no `output`: its `status` and `error` say why. A `workflow.completed` event carries the same value in its `output` field.
+`output` is the value the workflow returned, as itself: a struct as an object of its fields, a value of an enum as the name of its case, or as `{"<case>": {…}}` with the fields the case carries, a dictionary as an object of its entries with each key spelled as text, an array as an array, a string, a number or a bool as itself, and null as null. Bytes are an array of their numbers. A value JSON cannot hold, a procedure or a dictionary two of whose keys are spelled as one text, fails the run with `UnwritableValue`. A run that failed returned nothing and has no `output`: its `status` and `error` say why. A `workflow.completed` event carries the same value in its `output` field.
 
 **result** for `async=true`:
 
@@ -696,7 +696,7 @@ One-shot pool health snapshot with advisory flags.
 
 Creates a schedule in `state_directory/schedule` (daemon-owned). Fails if the `id` collides, no workflow loads at the `workflow` path, the inline `spec` fails decode/validation, or the caller's principal is not allowed to dispatch the target workflow (`policy/*.yaml`, checked against its path, or `<inline>` for a spec). The caller's principal is not stored. Each fire runs as `system:schedule:<id>` and is checked against the policy again, so the policy must grant that principal the target (for example through `system:*` or `system:schedule:*`). A fire the policy refuses starts no run, closes its slot as `denied` with reason `policy_denied`, and is logged as a `schedule.denied` event with `stage: resolve`.
 
-Fire target via `workflow` (a path) or `spec` (inline), the same rules as `workflow.dispatch`: mutually exclusive, and `spec` runs under the `<inline>` sigil. A schedule file writes one of the two; a file writing both is a load failure. At create time the spec is read the way a workflow file is, through the YAML front end using Forge's library, and loaded, so what the front end or the load refuses surfaces at create time. It is not built there: a refusal of the build surfaces when the schedule fires. The spec is stored on the schedule record as written and read again on every fire.
+Fire target via `workflow` (a path) or `spec` (inline), the same rules as `workflow.dispatch`: mutually exclusive, and `spec` runs under the `<inline>` sigil. A schedule file writes one of the two; a file writing both is a load failure. At create time the spec is read the way a workflow file is, through the YAML front end using Forge's library, and loaded, so what the front end or the load refuses surfaces at create time. It is built there too, so a refusal of the build surfaces at create time as well. The spec is stored on the schedule record as written and read again on every fire.
 
 **params**
 
@@ -753,12 +753,13 @@ Create a work ticket.
 
 ```json
 {"jobs":[{"id","title","status"?,"updated_at","open",
-          "last_event"?,"parent_job"?,"children"?,"origin"?}]}
+          "last_event"?,"parent_job"?,"children"?,"origin"?}],
+ "failures":[{"path","reason","mtime"}]}
 ```
 
 Sorted by `updated_at`, newest first.
 
-A job file that does not load is left out of the list and named once on the daemon's stderr, at the reload that first meets it.
+A job file that does not load is left out of `jobs`, told of in `failures`, and named once on the daemon's stderr, at the reload that first meets it.
 
 ### `job.update`
 
@@ -821,7 +822,7 @@ Read one file under the working directory. An absolute path, a `..` part, a hidd
 | `path` | ✅ | relative to the working directory |
 | `maximum_bytes` | no | truncation cap, a positive integer; default 64 KiB |
 
-**result** `{"path","body","size","truncated"}`. `size` is the full (untruncated) byte count; a truncated `body` ends with a `... (truncated)` marker line.
+**result** `{"path","body","size","truncated"}`. `size` is the bytes the file holds. A truncated `body` is the whole characters from the file's beginning that fit in `maximum_bytes`, and nothing beside them.
 
 ### `policy.list`
 
@@ -986,7 +987,7 @@ Inspect with `forge policy list` / `forge policy check`.
 
 ## 7. Error types
 
-The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fields a type carries beside them. A failed run's `error`, in a `workflow.dispatch` result and in a stream's `workflow.result`, is the same object, and a `workflow.event` names a failure by the same type. A run or a step that fails with a failure of the language (such as `aborted`, `cast_refused`, `concurrent_failed`) is typed by the name the language gives it, the name a workflow's `catch` reads. A `shell`, `invoke`, `dispatch` or `send` that runs past its `timeout` fails with Forge's deadline failure, typed `timeout` and read by a `catch` under that name; its envelope holds the type and the message only. A Forge failure that a workflow's `catch` may take keeps its Forge type on the wire; its row names the type the `catch` reads. Any other failure that is none of the types below is `InternalError` with its text. A failure that a run can meet as well keeps its type when a request meets it: `resource.read` answers `ResourceError` as a `resource` step does, and `workflow.dispatch` answers `WorkflowNotFound` as a `dispatch` step does. A request whose payload is malformed, or whose id is invalid, taken or missing in a store only requests reach, is refused with `ProtocolError`.
+The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fields a type carries beside them. A failed run's `error`, in a `workflow.dispatch` result and in a stream's `workflow.result`, is the same object, and a `workflow.event` names a failure by the same type. A run or a step that fails with a failure of the language (such as `aborted`, `cast_refused`, `concurrent_failed`) is typed by the name the language gives it, the name a workflow's `catch` reads, and carries the details a `catch` reads beside its type. A `shell`, `invoke`, `dispatch` or `send` that runs past its `timeout` fails with Forge's deadline failure, typed `timeout` and read by a `catch` under that name. A Forge failure that a workflow's `catch` may take keeps its Forge type on the wire; its row names the type the `catch` reads. Any other failure that is none of the types below is `InternalError` with its text. A failure that a run can meet as well keeps its type when a request meets it: `resource.read` answers `ResourceError` as a `resource` step does, and `workflow.dispatch` answers `WorkflowNotFound` as a `dispatch` step does. A request whose payload is malformed, or whose id is invalid, taken or missing in a store only requests reach, is refused with `ProtocolError`.
 
 | Type | Meaning |
 |------|---------|
@@ -1009,7 +1010,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `BackendHookUnsupported` | an `invoke` brings a tool handler its backend's hooks do not carry: `codex` would not run Forge's hooks under the turn's settings, or a `tool_start` returned `allow` to a `codex` call; the message says which |
 | `BackendAttachmentUnsupported` | an `agent` step's `attachments` hold a file of a kind its backend does not take; the message says the file, its kind and what the backend takes. Hand the file in a kind it takes, or use a backend that takes it |
 | `AgentSessionMissing` | an `agent` step ran outside an `invoke`, where no agent session is open; fix the workflow |
-| `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file |
+| `ResourceError` | a file cannot be given: a path with an empty, `.` or `..` part, a workflow path spelled `<inline>`, a `resource.read` path that is absolute, hidden or led out by a link, a missing or unreadable file, a `resource` template with a name no input has or a `${` that is never closed |
 | `ServiceFailed` | the service handling a `service.send` or a `send` step answered with an error, whose message this is, or with what is not an object; a `catch` reads it as `service_failed` |
 | `ServiceUnavailable` | no service of the name a `service.send` or a `send` step gives is registered, or the one that held the message is gone before it answered; a `catch` reads it as `service_unavailable` |
 | `TokenRejected` | token failed verification; re-issue it and retry once |
@@ -1017,13 +1018,13 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `PolicyDenied` | the principal may not dispatch/control that workflow (policy/*.yaml); a retry meets the same refusal |
 | `WorkflowValidationError` | a workflow, a file or an inline spec, does not load, has no public `main`, or does not build; fix the workflow |
 | `OutputResolutionError` | an `extract` step's text does not hold what its `outputs` asks (no JSON, a missing mandatory path, a regex that does not match, a value that does not coerce); a `catch` reads it as `extract_refused` |
-| `OutputDeclarationError` | an `extract` step's `outputs` is no extractor declaration (a dictionary that is no extractor, the key `_raw`, a path or a regex that does not parse); fix the spec |
+| `OutputDeclarationError` | an `extract` step's `outputs` is no extractor declaration (a dictionary that is no extractor, the key `_raw`, a path or a regex that does not parse, a `default` its `type` does not read); fix the spec |
 | `DaemonShuttingDown` | the daemon is draining for shutdown: it starts no new run (`workflow.dispatch`, a schedule's fire) and no service (`service.run`, `service.restart`) |
 | `RunCapExceeded` | the run cap is saturated (backpressure); a later retry can succeed |
 | `RunCancelled` | the run was cancelled (`workflow.cancel`, the connection of a `workflow.dispatch` that waits for it dropping, a later fire of a `replace` schedule, or the daemon shutting down) |
 | `InputValidationError` | a run's inputs do not fit what its `main` declares: a name it does not declare, nothing for a parameter that is not Optional, or a value of another type. The run fails before any statement runs; a `dispatch` step whose child refuses its inputs faults, with `ChildRunFaulted`, past any `catch` |
 | `InternalError` | a failure neither Forge nor the language names (an error of the system); the message is its text |
-| `ChildRunFailed` | a `dispatch` step's child run completed as failed; the message carries the child's error type, and a `catch` reads it as `child_run_failed` |
-| `ChildRunFaulted` | a `dispatch` step's child run failed with a failure no `catch` takes (an `InputValidationError`, an `InternalError`, and the like); the message carries the child's error type. A `catch` does not take it |
+| `ChildRunFailed` | a `dispatch` step's child run failed at its work: a failure a `catch` could take, or a backend that gave no answer; the message carries the child's error type, and a `catch` reads it as `child_run_failed` |
+| `ChildRunFaulted` | a `dispatch` step's child run failed with a defect or a refusal of Forge's (an `InputValidationError`, a `WorkflowNotFound`, a `RunCapExceeded`, an `InternalError`, and the like); the message carries the child's error type. A `catch` does not take it |
 | `ChildRunCancelled` | a `dispatch` step's child run was cancelled. A `catch` does not take it |
 | `UnwritableValue` | the value a run returned has no JSON form (a procedure, or a dictionary two of whose keys are spelled as one text); the run fails with it |

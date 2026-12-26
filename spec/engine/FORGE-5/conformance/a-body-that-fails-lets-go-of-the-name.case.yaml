@@ -1,0 +1,47 @@
+name: a-body-that-fails-lets-go-of-the-name
+note: >-
+  The run fails with the failure of the body, and the next invoke of the name does not wait.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - { value: { agent: work } }
+                    - { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 4 ] } } } }
+                  result: { agent: never }
+  document/seed.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 4 } } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { holder: !absent, waiting: 0, turns: 1 } } }
+  within: 10
+- call: workflow.dispatch
+  params: { path: seed.yaml }
+  expect: { result: { status: ok, output: !present } }

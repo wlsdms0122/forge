@@ -1,0 +1,17 @@
+name: a-service-nobody-registered-is-unavailable
+note: >-
+  A request that waits, one that does not, and a step.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: a } } }
+steps:
+- { call: service.send, params: { service: a }, expect: { error: { type: ServiceUnavailable, message: !present } } }
+- { call: service.send, params: { service: a, async: true }, expect: { error: { type: ServiceUnavailable, message: !present } } }
+- { call: service.send, params: {}, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: failed, error: { type: ServiceUnavailable, message: !present } } } }

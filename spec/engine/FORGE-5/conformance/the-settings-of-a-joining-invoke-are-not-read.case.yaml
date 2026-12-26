@@ -1,0 +1,30 @@
+name: the-settings-of-a-joining-invoke-are-not-read
+note: >-
+  They would be refused in an invoke that opens a session.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result:
+                    call:
+                      procedure: invoke
+                      arguments:
+                        session: { case: shared }
+                        permission: ''
+                        model: 'claude:'
+                        body: { closure: { returns: String, result: { agent: arguments } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }

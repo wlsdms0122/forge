@@ -1,0 +1,6 @@
+name: a-line-that-is-no-object-is-no-request
+note: >-
+  A list of requests is JSON and no request.
+steps:
+- send: '[{"id":"a","method":"daemon.status"}]'
+  expect: !only { id: null, error: { type: ProtocolError } }

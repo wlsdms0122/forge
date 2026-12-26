@@ -1,0 +1,6 @@
+name: a-check-of-the-policy-asks-both
+note: >-
+  Without a principal, and without a workflow.
+steps:
+- { call: policy.check, params: { workflow: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: policy.check, params: { principal: a }, expect: { error: { type: ProtocolError, message: !present } } }

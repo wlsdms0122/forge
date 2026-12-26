@@ -1,0 +1,36 @@
+name: no-model-is-refused-among-two-backends
+note: >-
+  Nothing says which of the two is meant.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  body:
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, body ] }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [provider.other]
+  kind = "claude-cli"
+  executable = "<agent>"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNotRegistered } } }
+- read: seen
+  expect: !absent

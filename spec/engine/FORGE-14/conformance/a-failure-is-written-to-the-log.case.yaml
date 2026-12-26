@@ -1,0 +1,12 @@
+name: a-failure-is-written-to-the-log
+note: >-
+  The line of a run that aborted has the failure as an object of its own.
+files:
+  document/fail.yaml: |
+    procedures: { main: { access: public, returns: Int, failing: [aborted], body: [ { value: { abort: enough } } ] } }
+steps:
+- call: workflow.dispatch
+  params: { path: fail.yaml }
+- read: log/forge.log.jsonl
+  within: 10
+  expect: !matching '(?m)^(?=.*"kind":"workflow\.failed")(?=.*"level":"error")(?=.*"error":\{(?=[^}]*"type":"aborted")(?=[^}]*"message":"))'

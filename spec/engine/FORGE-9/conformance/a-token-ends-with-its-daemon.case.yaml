@@ -1,0 +1,17 @@
+name: a-token-ends-with-its-daemon
+note: >-
+  The daemon is started again, and a token of the one before is no longer one, though it was good
+  until then.
+steps:
+- call: token.issue
+  params: { principal: admin:me }
+  keep: { before: result.token }
+- call: service.list
+  as: <before>
+  expect: { result: { services: [] } }
+- restart: true
+- call: service.list
+  as: <before>
+  expect: { error: { type: TokenRejected, message: !present } }
+- call: service.list
+  expect: { result: { services: [] } }

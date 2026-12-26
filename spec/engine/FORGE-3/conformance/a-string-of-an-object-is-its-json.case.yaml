@@ -1,0 +1,18 @@
+name: a-string-of-an-object-is-its-json
+note: >-
+  The fields come in the order of their names, whatever order the text has, there are no blanks, and
+  a slash and a letter beyond ASCII are themselves.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v": {"d": 1.5, "b": "a/b", "c": "é", "a": [1, {"z": null, "y": true}], "B": "\""}}', outputs: { v: $.v } } }
+  expect: { result: { status: ok, output: { v: '{"B":"\"","a":[1,{"y":true,"z":null}],"b":"a/b","c":"é","d":1.5}' } } }

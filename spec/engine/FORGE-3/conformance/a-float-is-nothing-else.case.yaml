@@ -1,0 +1,41 @@
+name: a-float-is-nothing-else
+note: >-
+  Texts that spell no finite number, a bool, an array and an object.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"x"}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":""}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"nan"}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"inf"}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"1e999"}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":"1,5"}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":true}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":[1]}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":{"a":1}}', outputs: { v: { path: $.v, type: float } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }

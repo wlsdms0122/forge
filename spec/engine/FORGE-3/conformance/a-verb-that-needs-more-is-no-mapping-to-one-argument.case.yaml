@@ -1,0 +1,17 @@
+name: a-verb-that-needs-more-is-no-mapping-to-one-argument
+note: >-
+  `extract` has to be handed `outputs` as well as `text`, so its name and one argument are no call
+  of it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { extract: text }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }

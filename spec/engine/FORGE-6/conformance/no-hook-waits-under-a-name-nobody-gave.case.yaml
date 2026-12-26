@@ -1,0 +1,7 @@
+name: no-hook-waits-under-a-name-nobody-gave
+note: >-
+  No agent process is running.
+steps:
+- call: hook.call
+  params: { hook: nobody, payload: {} }
+  expect: { error: { type: BackendHookUnknown } }

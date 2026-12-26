@@ -1,0 +1,48 @@
+name: the-texts-that-wait-go-as-they-fit
+note: >-
+  The rules refuse the first call, whose text waits. The end of a later one has room for that text
+  alone, and its own goes with the one after.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_end:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                        returns: 'String?'
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, { ref: use.id } ] }
+                        result:
+                          call:
+                            procedure: shell
+                            arguments:
+                              command:
+                                - /usr/bin/python3
+                                - '-c'
+                                - 'import sys; print(sys.argv[1] * 6000, end='''')'
+                                - { ref: use.id }
+              body:
+                closure:
+                  returns: String
+                  result:
+                    agent: '[{"tool": "Read", "id": "a", "refused": true}, {"do": "until grep -q a <home>/seen; do sleep 0.02; done"}, {"tool": "Read", "id": "b"}, {"tool": "Read", "id": "c"}, {"tool": "Read", "id": "d"}, {"tell": "read"}]'
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result: { status: ok, output: !matching '^((?!a{10}[^\]]*b{10})[\s\S])*a{6000}((?!a{10}[^\]]*b{10})[\s\S])*b{6000}[\s\S]*$' }

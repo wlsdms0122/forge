@@ -1,0 +1,11 @@
+name: an-empty-path-refuses-the-file
+note: >-
+  An empty text is no path.
+stopped: true
+config: |
+  [directory]
+  working = ""
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching '\[directory\].*working' }

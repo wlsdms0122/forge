@@ -1,0 +1,10 @@
+name: a-service-the-configuration-does-not-name-is-refused
+note: >-
+  Each of the three, for a name of which there is no table, though somebody has registered it, and
+  for none.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.run, params: { name: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.shutdown, params: { name: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.restart, params: { name: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.run, expect: { error: { type: ProtocolError, message: !present } } }

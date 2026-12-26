@@ -1,0 +1,19 @@
+name: a-request-says-what-it-starts-a-run-for
+note: >-
+  The `origin` and the `root` of the request are what the run reads. An `origin` may have no `id`.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { dictionary: { run: { call: { procedure: run } }, origin: { call: { procedure: origin } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, origin: { kind: button, id: '7' }, root: { root_id: chain } }
+  expect: { result: { output: { run: { root_id: chain }, origin: !only { kind: button, id: '7' } } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, origin: { kind: button } }
+  expect: { result: { output: { origin: !only { kind: button, id: null } } } }

@@ -1,0 +1,35 @@
+name: without-a-size-no-session-is-compacted
+note: >-
+  The configuration names neither, and the conversation is as large as one can be told to be.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params:
+    path: main.yaml
+    inputs:
+      prompt: |-
+        grow
+        [{"tokens": 999999999}, {"say": "hi"}]
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: 'on' } }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new grow
+    resume on

@@ -1,0 +1,26 @@
+name: a-wait-for-a-service-holds-no-slot
+note: >-
+  The service has been handed the payload and has not answered. The run waits, and the one slot is
+  free.
+config: |
+  [pool]
+  maximum_concurrent_steps = 1
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { send: clerk }
+steps:
+- call: service.register
+  params: { service: clerk }
+  open: clerk
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true }
+- from: clerk
+  expect: !present
+- call: workflow.list_active
+  expect: { result: { free_slots: 1, runs: [ { workflow_name: main.yaml, state: running } ] } }

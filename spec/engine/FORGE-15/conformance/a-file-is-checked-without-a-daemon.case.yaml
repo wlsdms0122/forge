@@ -1,0 +1,19 @@
+name: a-file-is-checked-without-a-daemon
+note: >-
+  Two files, of which one is a workflow. Each is named, and the command exits by the one that is none.
+stopped: true
+files:
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+  document/two.yaml: |
+    procedures: { main: { returns: Int, result: 1 } }
+steps:
+- run: [workflow, check, document/one.yaml]
+  as: null
+  expect: { exit: 0, output: !matching document/one.yaml }
+- run: [workflow, check, document/one.yaml, document/two.yaml]
+  as: null
+  expect: { exit: 1, output: !matching '^.*one\.yaml(.|\n)*two\.yaml(.|\n)*main' }
+- run: [workflow, check, document/three.yaml]
+  as: null
+  expect: { exit: 1, output: !matching three.yaml }

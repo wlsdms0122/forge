@@ -1,0 +1,7 @@
+name: an-empty-path-is-no-path
+note: >-
+  Its one part is empty, and it is refused as any other path with an empty part.
+steps:
+- call: resource.read
+  params: { path: '' }
+  expect: { error: { type: ResourceError, message: !present } }

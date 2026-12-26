@@ -1,0 +1,29 @@
+name: a-backend-without-a-compaction-is-refused-where-its-own-is-asked-for
+note: >-
+  The invoke fails as it opens, before its body.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments: { compact_mode: { case: provider }, body: { closure: { returns: String, result: { agent: 'on' } } } }
+executables:
+  codex: |
+    #!/bin/sh
+    touch <home>/ran
+config: |
+  [provider.codex]
+  kind = "codex-cli"
+  executable = "<home>/codex"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: AgentValidationError } } }
+- read: ran
+  expect: !absent

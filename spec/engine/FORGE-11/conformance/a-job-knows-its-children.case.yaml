@@ -1,0 +1,14 @@
+name: a-job-knows-its-children
+note: >-
+  Two are made under a parent. It is told of them, one is deleted, and then the parent is.
+steps:
+- { call: job.create, params: { id: p, title: P } }
+- { call: job.create, params: { id: a, title: A, parent_job: p, status: new } }
+- { call: job.create, params: { id: b, title: B, parent_job: p } }
+- { call: job.show, params: { id: p }, expect: { result: { job: { children: [ a, b ], children_detail: [ !only { id: a, title: A, status: new }, !only { id: b, title: B } ], comments: [ { note: !matching "a" }, { note: !matching "b" } ] } } } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { parent_job: p } } } }
+- { call: job.delete, params: { id: b }, expect: { result: !only { id: b, deleted: true } } }
+- { call: job.show, params: { id: p }, expect: { result: { job: { children: [ a ] } } } }
+- { call: job.delete, params: { id: p } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { title: A, parent_job: !absent } } } }
+- { call: job.show, params: { id: p }, expect: { error: { type: ProtocolError } } }

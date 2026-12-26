@@ -1,0 +1,45 @@
+name: a-kept-session-at-the-limit-is-left-whole
+note: >-
+  The conversation holds as many tokens as the limit says.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  context_limit = 100
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params:
+    path: main.yaml
+    inputs:
+      prompt: |-
+        grow
+        [{"tokens": 99}, {"say": "hi"}]
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: 'on' } }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new grow
+    resume on
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { compactions: 0 } } }

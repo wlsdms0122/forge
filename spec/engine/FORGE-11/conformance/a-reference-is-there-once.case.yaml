@@ -1,0 +1,8 @@
+name: a-reference-is-there-once
+note: >-
+  It is given again with another note, and again without one.
+steps:
+- { call: job.create, params: { id: a, title: A, refs: [ x ] } }
+- { call: job.update, params: { id: a, ref: x, ref_note: why } }
+- { call: job.update, params: { id: a, ref: x } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { refs: [ !only { ref: x, note: why } ] } } } }

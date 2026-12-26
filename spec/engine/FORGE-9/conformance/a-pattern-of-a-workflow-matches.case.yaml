@@ -1,0 +1,17 @@
+name: a-pattern-of-a-workflow-matches
+note: >-
+  Each form of a pattern, what it covers and what is just outside it. A relative pattern does not
+  cover the same file named by its absolute path.
+files:
+  policy/all.yaml: |
+    "exact": [bot/a.yaml]
+    "prefix": ["bot/*"]
+    "every": ["*"]
+steps:
+- { call: policy.check, params: { principal: exact, workflow: bot/a.yaml }, expect: { result: { allowed: true } } }
+- { call: policy.check, params: { principal: exact, workflow: bot/a.yaml2 }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: exact, workflow: <home>/document/bot/a.yaml }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: prefix, workflow: bot/deep/a.yaml }, expect: { result: { allowed: true } } }
+- { call: policy.check, params: { principal: prefix, workflow: botany/a.yaml }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: prefix, workflow: "<inline>" }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: every, workflow: "<inline>" }, expect: { result: { allowed: true } } }

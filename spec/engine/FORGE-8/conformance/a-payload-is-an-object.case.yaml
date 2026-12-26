@@ -1,0 +1,10 @@
+name: a-payload-is-an-object
+note: >-
+  A payload that is no object is refused, and nothing is sent: the next message the service is
+  handed is the next one.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { call: service.send, params: { service: a, payload: [ 1 ], async: true }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.send, params: { service: a, payload: { next: true }, async: true } }
+- { from: a, expect: { payload: { next: true } } }

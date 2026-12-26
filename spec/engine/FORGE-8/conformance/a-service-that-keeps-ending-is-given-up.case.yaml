@@ -1,0 +1,18 @@
+name: a-service-that-keeps-ending-is-given-up
+note: >-
+  It ends each time. At the limit it is left alone as failed, having been started as often as the
+  limit says, and a run begins the count anew.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sh", "-c", 'echo x >> "$0"; if [ -e "$1" ]; then exec sleep 300; fi; exit 7', "<home>/starts", "<home>/go"]
+  restart_backoff_initial_milliseconds = 10
+  restart_crash_loop_limit = 3
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ !only { name: a, state: failed, auto_spawn: true, crashes: 3, last_exit_code: 7, registered: false } ] } } }
+- { read: starts, expect: "x\nx\nx\n" }
+- write: { go: '' }
+- { call: service.run, params: { name: a }, expect: { result: { state: running, crashes: 0 } } }

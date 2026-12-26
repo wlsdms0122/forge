@@ -1,0 +1,24 @@
+name: the-token-of-a-run-that-ended-starts-nothing
+note: >-
+  The token starts nothing once the run is over. It still reads, and still writes on a job.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/token.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$FORGE_ACCESS_TOKEN"' ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: token.yaml }
+  expect: { result: { status: ok } }
+  keep: { ended: result.output }
+- { call: workflow.dispatch, as: <ended>, params: { path: token.yaml }, expect: { error: { type: TokenRejected, message: !present } } }
+- { call: schedule.create, as: <ended>, params: { workflow: token.yaml, every: 1d }, expect: { error: { type: TokenRejected, message: !present } } }
+- { call: service.send, as: <ended>, params: { service: a }, expect: { error: { type: TokenRejected, message: !present } } }
+- { call: schedule.list, as: <ended>, expect: { result: { schedules: [] } } }
+- { call: job.create, as: <ended>, params: { id: a, title: A }, expect: { result: { id: a } } }
+- { call: job.list, expect: { result: { jobs: [ { id: a } ] } } }

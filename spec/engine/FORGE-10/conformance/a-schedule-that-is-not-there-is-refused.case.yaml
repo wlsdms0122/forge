@@ -1,0 +1,9 @@
+name: a-schedule-that-is-not-there-is-refused
+note: >-
+  To be enabled, to be deleted, and with nothing named.
+steps:
+- { call: schedule.set_enabled, params: { id: a, enabled: true }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.delete, params: { id: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.set_enabled, params: { enabled: true }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.set_enabled, params: { id: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.delete, expect: { error: { type: ProtocolError, message: !present } } }

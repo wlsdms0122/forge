@@ -1,0 +1,23 @@
+name: a-schedule-has-one-trigger
+note: >-
+  None, two, and a field of one trigger beside another.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { workflow: ran.yaml }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d, after: 1d }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d, at: "09:00", timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d, timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d, days: [ mon ] }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, after: 1d, timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, once: "2999-01-01 00:00:00", timezone: UTC, days: [ mon ] }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, once: "2999-01-01 00:00:00" }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, at: "09:00" }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.list, expect: { result: { schedules: [] } } }

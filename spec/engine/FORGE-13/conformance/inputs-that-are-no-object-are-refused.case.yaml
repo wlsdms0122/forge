@@ -1,0 +1,10 @@
+name: inputs-that-are-no-object-are-refused
+note: >-
+  A list names no parameter. The run would start without the inputs it was handed.
+files:
+  document/main.yaml: |
+    procedures: { main: { access: public, parameters: [ v: Int? ], returns: Int?, result: { ref: v } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: [ 1 ] }
+  expect: { error: { type: ProtocolError, message: !matching inputs } }

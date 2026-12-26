@@ -1,0 +1,46 @@
+name: a-file-that-is-no-text-is-refused
+note: >-
+  The byte 255 stands in no text of UTF-8. `locate` does not read the file and finds it.
+files:
+  document/make.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'cd "$0" && printf "\\377" > bytes', <home>/document ] }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { value: { shell: [ /usr/bin/true ] } }, { set: told, value: { resource: bytes } } ]
+                catch: [ { set: told, value: { ref: tried.type } } ]
+        result: { ref: told }
+  document/where.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { locate: bytes }
+steps:
+- call: workflow.dispatch
+  params: { path: make.yaml }
+  expect: { result: { status: ok } }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: ResourceError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: where.yaml }
+  expect: { result: { output: !matching '/document/bytes$' } }

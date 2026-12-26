@@ -1,0 +1,23 @@
+name: a-schedule-is-disabled-enabled-and-deleted
+note: >-
+  Each is answered with what it is now, and holds after the daemon is started again.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1d } }
+- { call: schedule.create, params: { id: b, workflow: ran.yaml, every: 1d } }
+- { call: schedule.set_enabled, params: { id: a, enabled: false }, expect: { result: !only { id: a, enabled: false } } }
+- { call: schedule.set_enabled, params: { id: a, enabled: false }, expect: { result: !only { id: a, enabled: false } } }
+- { restart: killed }
+- { call: schedule.list, expect: { result: { schedules: !holding [ { id: a, enabled: false }, { id: b, enabled: true } ] } } }
+- { call: schedule.set_enabled, params: { id: a, enabled: true }, expect: { result: !only { id: a, enabled: true } } }
+- { call: schedule.delete, params: { id: b }, expect: { result: !only { id: b, deleted: true } } }
+- { restart: true }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: true } ] } } }

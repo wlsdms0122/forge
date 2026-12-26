@@ -1,0 +1,24 @@
+name: a-limit-of-no-tokens-is-refused
+note: >-
+  A limit is above 0. The invoke fails before its body runs.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              compact: { case: { limit: { tokens: 0 } } }
+              body: { closure: { returns: String, result: { agent: 'on' } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: AgentValidationError } } }
+- read: turns
+  expect: !absent

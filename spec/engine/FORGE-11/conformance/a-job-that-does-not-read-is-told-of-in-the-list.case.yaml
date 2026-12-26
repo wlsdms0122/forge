@@ -1,0 +1,7 @@
+name: a-job-that-does-not-read-is-told-of-in-the-list
+note: >-
+  The list of jobs says what it leaves out, as the lists of schedules and of the policy do.
+files:
+  state/jobs/a.json: '{"id": 1}'
+steps:
+- { call: job.list, expect: { result: { jobs: [], failures: [ !only { path: a.json, reason: !present , mtime: !present } ] } } }

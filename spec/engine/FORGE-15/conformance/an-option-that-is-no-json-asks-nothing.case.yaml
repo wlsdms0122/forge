@@ -1,0 +1,13 @@
+name: an-option-that-is-no-json-asks-nothing
+note: >-
+  One text is no JSON and the other is JSON and no object.
+files:
+  document/main.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- run: [workflow, dispatch, main.yaml, --inputs, '{v']
+  expect: { exit: 4, output: "", error: !matching '--inputs' }
+- run: [workflow, dispatch, main.yaml, --inputs, '[1]']
+  expect: { exit: 4 }
+- call: workflow.watch
+  expect: { result: { runs: [] } }

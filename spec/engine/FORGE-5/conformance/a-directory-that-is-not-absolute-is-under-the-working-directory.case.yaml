@@ -1,0 +1,20 @@
+name: a-directory-that-is-not-absolute-is-under-the-working-directory
+note: >-
+  A path is read as every other path of a workflow is.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments: { cwd: sub, body: { closure: { returns: String, result: { agent: '[{"tell": "directory"}]' } } } }
+  document/sub/.keep: ''
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '/document/sub$' } }

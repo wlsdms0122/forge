@@ -1,0 +1,12 @@
+name: a-file-is-not-read-by-an-absolute-path
+note: >-
+  The file is under the working directory, and is named by its path under it.
+files:
+  document/a.txt: |
+    a
+  document/part/.kept/b.txt: |
+    b
+steps:
+- call: resource.read
+  params: { path: <home>/document/a.txt }
+  expect: { error: { type: ResourceError, message: !present } }

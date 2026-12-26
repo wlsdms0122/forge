@@ -1,0 +1,22 @@
+name: an-admin-issues-a-token
+note: >-
+  Each of the three an admin may ask for, by the daemon's first token and by one issued from it. The
+  token that comes is one to speak with.
+steps:
+- call: token.issue
+  params: { principal: admin:Me_1.a-b }
+  expect: { result: !only { principal: admin:Me_1.a-b, token: !present } }
+  keep: { me: result.token }
+- call: token.issue
+  as: <me>
+  params: { principal: system:runner }
+  expect: { result: !only { principal: system:runner, token: !present } }
+- call: token.issue
+  as: <me>
+  params: { principal: system:admin }
+  expect: { result: !only { principal: system:admin, token: !present } }
+  keep: { admin: result.token }
+- call: token.issue
+  as: <admin>
+  params: { principal: admin:other }
+  expect: { result: { principal: admin:other } }

@@ -1,0 +1,17 @@
+name: the-name-of-the-whole-text-is-taken
+note: >-
+  `_raw` is no name an extractor may have.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: 'a', outputs: { _raw: { line: 0 } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }

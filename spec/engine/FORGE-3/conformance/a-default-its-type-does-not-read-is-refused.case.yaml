@@ -1,0 +1,21 @@
+name: a-default-its-type-does-not-read-is-refused
+note: >-
+  The text holds the value, so the default is not come to, and it is refused as it would be were the
+  value missing.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"a":1}', outputs: { v: { path: $.a, type: int, default: x } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: { path: $.a, type: int, default: x } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }

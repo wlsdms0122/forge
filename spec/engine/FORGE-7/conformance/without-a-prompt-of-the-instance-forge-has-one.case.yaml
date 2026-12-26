@@ -1,0 +1,27 @@
+name: without-a-prompt-of-the-instance-forge-has-one
+note: >-
+  The configuration names none, and the conversation is asked for its summary all the same.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              compact_mode: { case: builtin }
+              body: { closure: { returns: Bool, body: [ { value: { agent: one } } ], result: { call: { procedure: compact } } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: true } }
+- read: turns
+  expect: !matching |-
+    ^new one
+    resume [^/].+
+    $

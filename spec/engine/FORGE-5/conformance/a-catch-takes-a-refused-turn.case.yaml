@@ -1,0 +1,32 @@
+name: a-catch-takes-a-refused-turn
+note: >-
+  It is read as `nonzero_exit`, with the same three.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: said, type: String, value: '' }
+          - let: tried
+            value:
+              try:
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          body: { closure: { returns: String, result: { agent: '[{"fail": "no such model", "exit": 3}]' } } }
+                catch:
+                  - set: said
+                    value:
+                      format: '${code} ${text}'
+                      with: { code: { ref: 'tried.details["exit_code"]' }, text: { ref: 'tried.details["stderr"]' } }
+        result: { ref: said }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: '3 no such model' } }

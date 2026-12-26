@@ -1,0 +1,20 @@
+name: a-program-is-named-from-the-folder-it-runs-in
+note: >-
+  `./tell` is the program in `cwd`, and there is none in the folder the daemon runs in.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ ./tell ], cwd: <home>/tool } } }
+executables:
+  tool/tell: |
+    #!/bin/sh
+    echo told
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "told\n" } }

@@ -1,0 +1,32 @@
+name: a-run-is-cancelled
+note: >-
+  Its command is ended, and the run fails with a failure its `catch` does not take. Cancelling it once
+  more finds nothing.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo $$ > "$0"; while :; do sleep 0.02; done', <home>/pid ] } } } } }
+  document/alive.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/alive.sh ] } } } } }
+  alive.sh: |
+    kill -0 "$(cat <home>/pid)" 2> /dev/null && echo alive || echo gone
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: stream
+  keep: { run: result.run_id }
+- read: pid
+  within: 10
+  expect: !matching '\d'
+- call: workflow.cancel
+  params: { run_id: <run> }
+  expect: { result: !only { run_id: <run>, cancelled: true } }
+- seek: stream
+  expect: { kind: workflow.result, result: { status: failed, error: { type: RunCancelled } } }
+- call: workflow.dispatch
+  params: { path: alive.yaml }
+  expect: { result: { output: !matching gone } }
+- call: workflow.cancel
+  params: { run_id: <run> }
+  expect: { result: !only { run_id: <run>, cancelled: false } }

@@ -1,0 +1,12 @@
+name: a-file-outside-is-not-read
+note: >-
+  The path leads up and out, to a file that is there.
+files:
+  document/a.txt: |
+    a
+  document/part/.kept/b.txt: |
+    b
+steps:
+- call: resource.read
+  params: { path: ../policy/all.yaml }
+  expect: { error: { type: ResourceError, message: !present } }

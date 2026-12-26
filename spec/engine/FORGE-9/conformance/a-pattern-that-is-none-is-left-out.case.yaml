@@ -1,0 +1,13 @@
+name: a-pattern-that-is-none-is-left-out
+note: >-
+  A star where no pattern has one, in a principal and in a workflow. The rest of the file is
+  granted, and each is told.
+files:
+  policy/a.yaml: |
+    "cli:bot/*": [a]
+    "two": ["*.yaml", b]
+steps:
+- call: policy.list
+  expect: { result: { policy: !only { two: [ b ] }, failures: [ { path: a.yaml }, { path: a.yaml } ] } }
+- { call: policy.check, params: { principal: "cli:bot/x.yaml", workflow: a }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: two, workflow: x.yaml }, expect: { result: { allowed: false } } }

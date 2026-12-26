@@ -1,0 +1,15 @@
+name: a-runner-issues-nothing
+note: >-
+  Not even a token as its own.
+steps:
+- call: token.issue
+  params: { principal: system:runner }
+  keep: { runner: result.token }
+- call: token.issue
+  as: <runner>
+  params: { principal: system:runner }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: token.issue
+  as: <runner>
+  params: { principal: system:admin }
+  expect: { error: { type: ProtocolError, message: !present } }

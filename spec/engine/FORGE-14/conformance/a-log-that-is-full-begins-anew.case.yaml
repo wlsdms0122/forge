@@ -1,0 +1,16 @@
+name: a-log-that-is-full-begins-anew
+note: >-
+  A log of one byte is full with every line, so each line stands alone and the one before it is under `.1`.
+config: |
+  [log]
+  maximum_bytes = 1
+steps:
+- read: log/forge.log.jsonl
+  within: 10
+  expect: !matching '^[^\n]*\n$'
+- send: 'no request'
+- read: log/forge.log.jsonl
+  within: 10
+  expect: !matching '^[^\n]*rpc\.malformed[^\n]*\n$'
+- read: log/forge.log.jsonl.1
+  expect: !matching '^[^\n]*\n$'

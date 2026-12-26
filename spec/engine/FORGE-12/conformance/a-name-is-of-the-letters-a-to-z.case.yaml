@@ -1,0 +1,6 @@
+name: a-name-is-of-the-letters-a-to-z
+note: >-
+  A letter of another script is not one a name may have. The command ends before it looks for a socket.
+steps:
+- run: [workflow, active, --instance, 가]
+  expect: { exit: 4 }

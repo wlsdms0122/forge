@@ -1,0 +1,6 @@
+name: a-request-without-a-method-is-answered-under-its-id
+note: >-
+  The line is no request and has an id that reads.
+steps:
+- send: '{"id":"a","params":{}}'
+  expect: !only { id: a, error: { type: ProtocolError } }

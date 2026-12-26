@@ -1,0 +1,9 @@
+name: the-least-positive-number-is-a-cap
+note: >-
+  One is just inside what the key takes.
+config: |
+  [pool]
+  maximum_active_runs = 1
+steps:
+- call: workflow.health
+  expect: { result: { runs: { cap: 1 } } }

@@ -1,0 +1,19 @@
+name: a-runner-does-what-is-an-operators
+note: >-
+  It controls services and reloads the configuration as an admin does.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [service.one]
+  command = ["/bin/sleep", "300"]
+  auto_spawn = false
+steps:
+- call: token.issue
+  params: { principal: system:runner }
+  keep: { runner: result.token }
+- { call: service.run, as: <runner>, params: { name: one }, expect: { result: { state: running } } }
+- { call: service.shutdown, as: <runner>, params: { name: one }, expect: { result: { state: stopped } } }
+- { call: service.register, as: <runner>, open: line, params: { service: any }, expect: { result: { registered: true } } }
+- { call: daemon.reload, as: <runner>, expect: { result: !present , error: !absent } }

@@ -1,0 +1,46 @@
+name: a-run-does-not-say-where-its-requests-come-from
+note: >-
+  A command of a run hands an `origin` and a `root` with the token of the run, and what it starts
+  names the run all the same.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: told
+            value: { shell: [ /usr/bin/python3, <home>/ask.py ] }
+          - let: read
+            value: { call: { procedure: extract, arguments: { text: { ref: told }, outputs: { dictionary: { kind: $.result.output.origin.kind, id: $.result.output.origin.id, root: $.result.output.run.root_id } } } } }
+        result: { ref: read }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { dictionary: { run: { call: { procedure: run } }, origin: { call: { procedure: origin } } } }
+  ask.py: |
+    import json, os, socket
+    connection = socket.socket(socket.AF_UNIX)
+    connection.connect(os.environ["FORGE_SOCKET"])
+    asked = {"id": "1", "method": "workflow.dispatch", "params": {
+        "token": os.environ["FORGE_ACCESS_TOKEN"], "path": "child.yaml",
+        "origin": {"kind": "button", "id": "7"}, "root": {"root_id": "chain"}}}
+    connection.sendall(json.dumps(asked).encode() + b"\n")
+    print(connection.makefile().readline())
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: run
+  expect: { result: { status: streaming } }
+  keep: { first: result.run_id }
+- seek: run
+  expect: { kind: workflow.result, result: { output: { kind: workflow, id: <first>, root: <first> } } }

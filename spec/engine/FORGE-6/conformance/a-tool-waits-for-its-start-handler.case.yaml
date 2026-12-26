@@ -1,0 +1,60 @@
+name: a-tool-waits-for-its-start-handler
+note: >-
+  The handler writes before the tool does, and the end comes after.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse } ]
+                        returns: 'Forge.ToolDecision?'
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments:
+                                  command:
+                                    - /bin/sh
+                                    - '-c'
+                                    - 'echo "$@" >> "$0"'
+                                    - <home>/seen
+                                    - start
+                                    - { ref: use.id }
+                                    - { ref: use.name }
+                        result: null
+                    tool_end:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                        returns: 'String?'
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, end ] }
+                        result: null
+              body:
+                closure:
+                  returns: String
+                  result: { agent: '[{"tool": "Bash", "input": {"command": "echo tool >> <home>/seen"}, "run": true}]' }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: seen
+  expect: |
+    start call-1 Bash
+    tool
+    end

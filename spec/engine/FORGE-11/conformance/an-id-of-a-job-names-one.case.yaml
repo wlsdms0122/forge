@@ -1,0 +1,9 @@
+name: an-id-of-a-job-names-one
+note: >-
+  A taken id and what is no id. What there was is as it was.
+steps:
+- { call: job.create, params: { id: A-1_b.c, title: A } }
+- { call: job.create, params: { id: A-1_b.c, title: B }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.create, params: { id: .a, title: B }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.create, params: { id: a/b, title: B }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.list, expect: { result: { jobs: [ { id: A-1_b.c, title: A } ] } } }

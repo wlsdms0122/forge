@@ -1,0 +1,12 @@
+name: a-name-with-a-part-of-a-path-is-no-instance
+note: >-
+  Neither a client nor a daemon takes it.
+environment: { FORGE_SOCKET: "" }
+steps:
+- run: [workflow, active, --instance, a/b]
+  expect: { exit: 4, error: !matching a/b }
+- run: [workflow, active, --instance, ..]
+  expect: { exit: 4 }
+- run: [serve, --instance, a/b]
+  as: null
+  expect: { exit: 1 }

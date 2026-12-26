@@ -1,0 +1,10 @@
+name: a-service-registers-and-is-listed
+note: >-
+  A name with a schema and one without, by name in the list. The schema is given back as it came.
+steps:
+- { call: service.list, expect: { result: !only { services: [] } } }
+- { call: service.register, open: b, params: { service: b, schema: { any: [ 1, { x: null } ] } }, expect: { result: !only { registered: true, service: b } } }
+- { call: service.register, open: a, params: { service: a }, expect: { result: { service: a } } }
+- call: service.list
+  within: 5
+  expect: { result: { services: [ !only { service: a }, !only { service: b, schema: { any: [ 1, { x: null } ] } } ] } }

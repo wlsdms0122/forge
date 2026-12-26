@@ -1,0 +1,19 @@
+name: a-replacing-fire-ends-the-one-before
+note: >-
+  The first run would wait for ever. The next slot cancels it and runs in its place.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: s } } }
+steps:
+- { call: service.register, open: s, params: { service: s } }
+- { call: schedule.create, params: { id: a, workflow: main.yaml, every: 1s, concurrency: replace } }
+- { from: s, expect: { kind: service.message }, keep: { first: message_id } }
+- { from: s, expect: { kind: service.message_cancelled, message_id: <first> } }
+- { from: s, expect: { kind: service.message, message_id: !other <first> } }

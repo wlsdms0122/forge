@@ -1,0 +1,16 @@
+name: a-log-without-a-limit-goes-on
+note: >-
+  Zero is no limit, and the lines stand one after another.
+config: |
+  [log]
+  maximum_bytes = 0
+steps:
+- read: log/forge.log.jsonl
+  within: 10
+  expect: !matching runtime\.boot
+- send: 'no request'
+- read: log/forge.log.jsonl
+  within: 10
+  expect: !matching 'runtime\.boot(.|\n)*rpc\.malformed'
+- read: log/forge.log.jsonl.1
+  expect: !absent

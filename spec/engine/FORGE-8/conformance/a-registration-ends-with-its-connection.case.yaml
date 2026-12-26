@@ -1,0 +1,8 @@
+name: a-registration-ends-with-its-connection
+note: >-
+  The connection is closed, and the name is nobody's.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { close: a }
+- { call: service.list, within: 5, expect: { result: { services: [] } } }

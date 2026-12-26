@@ -1,0 +1,39 @@
+name: a-kept-session-is-shown
+note: >-
+  It was made without a model, no turn told a size, and no one holds it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: session.show
+  params: { name: KEPT }
+  expect:
+    result: !only
+      session: !only
+        name: kept
+        provider: claude
+        handle: {}
+        permission: null
+        created_at: !present
+        used_at: !present
+        turns: 1
+        compact: auto
+        compact_mode: auto
+        compactions: 0
+        needs_session_start: true
+        needs_context_start: true
+        waiting: 0

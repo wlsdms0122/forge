@@ -1,0 +1,14 @@
+name: a-policy-file-that-does-not-read-grants-nothing
+note: >-
+  The file that granted is made one that does not read. What it granted is gone, the other file
+  holds, and the failure is told with the file's path.
+files:
+  policy/a.yaml: '{"one": [a]}'
+  policy/deep/b.yaml: '{"two": [b]}'
+steps:
+- { call: policy.check, params: { principal: two, workflow: b }, expect: { result: { allowed: true } } }
+- write: { policy/deep/b.yaml: '{"two": b, "three": [c]}' }
+- { call: policy.check, params: { principal: two, workflow: b }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: three, workflow: c }, expect: { result: { allowed: false } } }
+- call: policy.list
+  expect: { result: { policy: !only { one: [ a ] }, failures: [ !only { path: deep/b.yaml, reason: !present , mtime: !present } ] } }

@@ -45,7 +45,7 @@ The inputs of a workflow are the parameters of `main`, handed by name as a JSON 
 | with a `default` | the default | null, which is the default too, or a `T` |
 | any other | the run fails | a `T` |
 
-A JSON number is an `Int` or a `Double` as the parameter asks, and a number that is not whole is no `Int`. A name `main` does not declare, a value of another type, and an input that is missing fail the run with `InputValidationError`, before any statement of it runs.
+A JSON number is an `Int` or a `Double` as the parameter asks, and a number that is not whole is no `Int`. A value of an enum is handed in the form [it is answered in](#what-it-answers). A name `main` does not declare, a value of another type, and an input that is missing fail the run with `InputValidationError`, before any statement of it runs.
 
 ### What it answers
 
@@ -69,6 +69,8 @@ A returned value is written as JSON:
 | an array | an array |
 | a dictionary | an object, each key spelled as text |
 | a struct | an object of its fields |
+| a value of an enum whose case carries nothing | the name of the case, a string |
+| a value of an enum whose case carries fields | an object with one field, which has the name of the case and holds an object of the fields it carries |
 | bytes | an array of numbers |
 
 A value that holds a procedure, or a dictionary two of whose keys are spelled as one text, has no such form, and a run that returns one fails with `UnwritableValue`.
@@ -106,6 +108,7 @@ A `path` and a `<inline>` are what a principal is granted, and a run acts as the
 
 - **A name written in the file.** Two files can write one name, and moving a file would leave the name behind while whatever reads files by path has lost it.
 - **A register of workflows, filled as the daemon starts.** A file that is wrong would be found by whoever starts the daemon and not by whoever names the file, and a file written since would not be there.
+- **A value of an enum as the object of its fields alone.** Two cases that carry the same would be written as one, and every case that carries nothing as `{}`.
 - **Refusing a request whose run fails.** Whoever asked could not tell a run that did its work badly from a daemon that did not take it.
 - **Handing a wrong input on as it is.** The run would fail at the first statement that reads it, after the statements before it have done theirs.
 

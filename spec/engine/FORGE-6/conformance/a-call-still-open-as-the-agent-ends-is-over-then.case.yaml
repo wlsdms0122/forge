@@ -1,0 +1,57 @@
+name: a-call-still-open-as-the-agent-ends-is-over-then
+note: >-
+  The agent leaves without the end of the call, and the handler is called once with a failed one.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_end:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                        returns: 'String?'
+                        body:
+                          - { var: word, type: String, value: other }
+                          - value:
+                              switch:
+                                of: { ref: outcome.status }
+                                cases:
+                                  succeeded: { then: [ { set: word, value: succeeded } ] }
+                                  failed: { then: [ { set: word, value: failed } ] }
+                                  denied: { then: [ { set: word, value: denied } ] }
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments:
+                                  command:
+                                    - /bin/sh
+                                    - '-c'
+                                    - 'echo "$@" >> "$0"'
+                                    - <home>/seen
+                                    - { ref: use.id }
+                                    - { ref: word }
+                                    - { ref: outcome.output }
+                        result: null
+              body:
+                closure:
+                  returns: String
+                  result: { agent: '[{"tool": "Bash", "id": "a", "input": {"command": "sleep 9"}, "open": true}, {"say": "bye"}]' }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: bye } }
+- read: seen
+  expect: !matching |-
+    ^a failed .+
+    $

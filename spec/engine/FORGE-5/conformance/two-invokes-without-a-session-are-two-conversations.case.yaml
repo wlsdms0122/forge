@@ -1,0 +1,22 @@
+name: two-invokes-without-a-session-are-two-conversations
+note: >-
+  Each opens its own, which ends with it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        failing: anything
+        body:
+          - value: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: one } } } } } }
+          - value: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: two } } } } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new one
+    new two

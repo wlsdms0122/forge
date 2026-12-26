@@ -1,0 +1,8 @@
+name: an-update-leaves-what-it-does-not-write
+note: >-
+  One field, then none, and the rest stays.
+steps:
+- { call: job.create, params: { id: a, title: A, brief: old, plan: [ { desc: first, status: open } ], status: new } }
+- { call: job.update, params: { id: a, item: 1, item_desc: other }, expect: { result: { status: new } } }
+- { call: job.update, params: { id: a }, expect: { result: !only { id: a, status: new } } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { title: A, brief: old, status: new, comments: [], plan: [ !only { id: 1, desc: other, status: open } ] } } } }

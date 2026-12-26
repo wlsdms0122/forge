@@ -1,0 +1,13 @@
+name: a-field-of-another-type-is-refused
+note: >-
+  `async` takes a bool and is given a text. The workflow would leave a file, and does not run.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /usr/bin/touch, <home>/ran ] } } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: "true" }
+  expect: { error: { type: ProtocolError, message: !matching async } }
+- read: ran
+  expect: !absent
