@@ -105,7 +105,7 @@ enum CodexEventStream {
             return CodexEventStreamResult(
                 threadIdentifier: threadIdentifier,
                 finalText: finalText,
-                toolEvents: toolEvents,
+                toolEvents: toolEvents.map { event in event.settled() },
                 usage: usage,
                 failure: failure,
                 sawThreadStarted: sawThreadStarted,

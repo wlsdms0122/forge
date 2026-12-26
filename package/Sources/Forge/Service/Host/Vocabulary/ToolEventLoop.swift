@@ -248,7 +248,7 @@ struct ToolEventLoop: Sendable {
             case let .success(result) = result,
             let event = result.toolEvents.first(where: { event in event.id == use.id })
         else {
-            return ToolOutcome(status: .failed, output: "the turn ended before the tool did")
+            return ToolOutcome(status: .failed, output: ToolOutcome.unended)
         }
         
         return ToolOutcome(event)

@@ -53,5 +53,17 @@ struct ToolEvent: Sendable, Equatable {
     }
     
     // MARK: - Public
+    /// The call as the record of a turn that is over holds it: one that was
+    /// never told as ended did not do what it was called for.
+    func settled() -> ToolEvent {
+        guard completedAt == nil else { return self }
+        
+        var event = self
+        event.isError = true
+        event.result = ToolOutcome.unended
+        
+        return event
+    }
+    
     // MARK: - Private
 }
