@@ -1,6 +1,7 @@
 # FORGE-6: Handlers of a session's events
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

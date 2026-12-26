@@ -1,6 +1,7 @@
 # FORGE-11: Jobs
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

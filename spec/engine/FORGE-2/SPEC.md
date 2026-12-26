@@ -1,6 +1,7 @@
 # FORGE-2: A workflow and its run
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

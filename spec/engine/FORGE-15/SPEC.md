@@ -1,6 +1,7 @@
 # FORGE-15: The command line
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

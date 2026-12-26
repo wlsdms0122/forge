@@ -1,6 +1,7 @@
 # FORGE-3: The verbs, and the commands a run runs
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

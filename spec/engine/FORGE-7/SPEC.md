@@ -1,6 +1,7 @@
 # FORGE-7: Compacting a conversation
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 
