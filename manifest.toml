@@ -9,7 +9,8 @@ version = "0.12.0"
 description = "A daemon that runs workflows written in Warp: shell work, LLM agent sessions and dispatch between workflows, behind one CLI"
 requires = ["swift", "bash", "python3", "git", "plumb", "plumb-diff"]
 
-# `build` is what this package is for: the `forge` binary, at .build/forge.
+# `build` is what this package is for: the `forge` binary, at .build/forge, and
+# the services that come with it, `inbox` and `mailbox`, beside it.
 [command]
 build = "tool/build.sh"
 test = "swift test --package-path package"

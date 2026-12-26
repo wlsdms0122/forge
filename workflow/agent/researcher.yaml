@@ -1,0 +1,21 @@
+uses: [Forge]
+procedures:
+  main:
+    description: An agent that reads and answers, and hears the letters other agents write to it.
+    access: public
+    parameters: [ prompt: String, session: String ]
+    returns: String
+    failing: anything
+    result:
+      call:
+        procedure: invoke
+        arguments:
+          permission: correspond
+          session: { case: { named: { name: { ref: session } } } }
+          body:
+            closure:
+              returns: String
+              body:
+                - let: answer
+                  value: { call: { procedure: dispatch, arguments: { path: mailbox/listen.yaml, inputs: { dictionary: { to: { ref: session }, prompt: { ref: prompt } } } } } }
+              result: { as: { of: { ref: answer }, type: String } }

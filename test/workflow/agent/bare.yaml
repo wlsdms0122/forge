@@ -1,0 +1,14 @@
+uses: [Forge]
+procedures:
+  main:
+    access: public
+    parameters: [ prompt: String, session: String ]
+    returns: String
+    failing: anything
+    result:
+      call:
+        procedure: invoke
+        arguments:
+          permission: correspond
+          session: { case: { named: { name: { ref: session } } } }
+          body: { closure: { returns: String, result: { agent: { ref: prompt } } } }

@@ -180,6 +180,24 @@ struct WorkflowPoolSlotTests {
         #expect(result["queued_waiters"] == 0)
     }
     
+    @Test("Runs are listed in the order they came, though the wall clock steps back")
+    func wallClockThatStepsBackKeepsTheOrder() async throws {
+        // Given
+        let sut = WorkflowPool(maximumConcurrentSteps: 1)
+        
+        for (run, seconds) in [("first", 30.0), ("second", 20.0), ("third", 10.0)] {
+            try await sut.register(
+                runID: run, workflowName: "wf", rootID: run, parentRunID: nil, origin: .manual, principal: "t",
+                mode: .awaited, at: Date(timeIntervalSince1970: seconds))
+        }
+        
+        // When
+        let listed = await sut.snapshot().map(\.runID)
+        
+        // Then
+        #expect(listed == ["first", "second", "third"])
+    }
+    
     // MARK: - Public
     // MARK: - Private
     private func makePool(runs: [String], maximumConcurrentSteps: Int = 1) async throws -> WorkflowPool {

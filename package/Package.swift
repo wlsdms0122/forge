@@ -10,7 +10,9 @@ let package = Package(
     ],
     products: [
         .library(name: "Forge", targets: ["Forge"]),
-        .executable(name: "forge", targets: ["ForgeCLI"])
+        .executable(name: "forge", targets: ["ForgeCLI"]),
+        .executable(name: "inbox", targets: ["InboxCLI"]),
+        .executable(name: "mailbox", targets: ["MailboxCLI"])
     ],
     dependencies: [
         .package(url: "https://github.com/wlsdms0122/warp-runtime-swift.git", exact: "0.1.0"),
@@ -39,6 +41,30 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
             ]
         ),
+        .target(name: "TerminalText"),
+        .target(name: "ForgeService"),
+        .target(name: "Inbox"),
+        .executableTarget(
+            name: "InboxCLI",
+            dependencies: [
+                "ForgeService",
+                "Inbox",
+                "TerminalText",
+                .product(name: "ArgumentParser", package: "swift-argument-parser")
+            ],
+            plugins: ["PackageVersion"]
+        ),
+        .target(name: "Mailbox"),
+        .executableTarget(
+            name: "MailboxCLI",
+            dependencies: [
+                "ForgeService",
+                "Mailbox",
+                "TerminalText",
+                .product(name: "ArgumentParser", package: "swift-argument-parser")
+            ],
+            plugins: ["PackageVersion"]
+        ),
         .executableTarget(
             name: "PackageVersionTool",
             dependencies: [
@@ -59,6 +85,47 @@ let package = Package(
             dependencies: [
                 "Forge",
                 "ForgeCLI"
+            ]
+        ),
+        .testTarget(
+            name: "TerminalTextTests",
+            dependencies: ["TerminalText"]
+        ),
+        .target(
+            name: "TestSupport",
+            path: "Tests/TestSupport"
+        ),
+        .testTarget(
+            name: "ForgeServiceTests",
+            dependencies: [
+                "ForgeService",
+                "TestSupport"
+            ]
+        ),
+        .testTarget(
+            name: "InboxTests",
+            dependencies: ["Inbox"]
+        ),
+        .testTarget(
+            name: "InboxCLITests",
+            dependencies: [
+                "ForgeService",
+                "Inbox",
+                "InboxCLI",
+                "TestSupport"
+            ]
+        ),
+        .testTarget(
+            name: "MailboxTests",
+            dependencies: ["Mailbox"]
+        ),
+        .testTarget(
+            name: "MailboxCLITests",
+            dependencies: [
+                "ForgeService",
+                "Mailbox",
+                "MailboxCLI",
+                "TestSupport"
             ]
         )
     ],

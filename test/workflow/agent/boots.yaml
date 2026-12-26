@@ -1,0 +1,22 @@
+uses: [Forge]
+procedures:
+  main:
+    description: An agent with a turn of its own before the first words of a conversation.
+    access: public
+    parameters: [ prompt: String, session: String ]
+    returns: String
+    failing: anything
+    result:
+      call:
+        procedure: invoke
+        arguments:
+          permission: correspond
+          session: { case: { named: { name: { ref: session } } } }
+          on: { call: { procedure: events, arguments: { context_start: { closure: { body: [ { let: booted, value: { agent: 'DO {"tools": ["-"], "mark": "booted"}' } } ] } } } } }
+          body:
+            closure:
+              returns: String
+              body:
+                - let: answer
+                  value: { call: { procedure: dispatch, arguments: { path: mailbox/listen.yaml, inputs: { dictionary: { to: { ref: session }, prompt: { ref: prompt } } } } } }
+              result: { as: { of: { ref: answer }, type: String } }
