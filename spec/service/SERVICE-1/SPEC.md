@@ -5,7 +5,7 @@ Release: 0.14.0
 
 ## Summary
 
-Two services are built with Forge and carry its version: the [inbox](../SERVICE-3/SPEC.md), which holds the questions programs ask a person, and the [mailbox](../SERVICE-2/SPEC.md), which holds the letters agents leave each other. Beside them stand workflows and policies to copy into an instance. This spec says what belongs there and what the services do alike.
+Two services are built with Forge and carry its version: the [inbox](../SERVICE-4/SPEC.md), which holds the questions programs ask a person, and the [mailbox](../SERVICE-2/SPEC.md), which holds the letters agents leave each other. Beside them stand workflows and policies to copy into an instance. This spec says what belongs there and what the services do alike.
 
 ## Motivation
 
