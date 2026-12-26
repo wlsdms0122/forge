@@ -52,10 +52,10 @@ enum OutputExtractor {
         stdout: String,
         parsedJSON: JSONValue?
     ) throws -> JSONValue {
-        let raw: JSONValue?
+        let found: JSONValue?
         
         switch spec.extractor {
-        case .path(let path):
+        case let .path(path):
             guard let parsed = parsedJSON else {
                 throw OutputResolutionError(
                     "outputs.\(key): path `\(path.expression)` reads JSON, and stdout is not"
@@ -64,33 +64,53 @@ enum OutputExtractor {
             }
             
             do {
-                raw = try path.evaluate(on: parsed)
+                found = try path.evaluate(on: parsed)
             } catch JSONPath.EvalError.notFound(let message) {
-                if spec.canOmit {
-                    raw = nil
-                } else {
-                    throw OutputResolutionError("outputs.\(key): \(message)")
-                }
+                guard spec.canOmit else { throw OutputResolutionError("outputs.\(key): \(message)") }
+                
+                found = nil
             }
         
-        case .regex(let regex):
-            raw = try matchRegex(regex, in: stdout, key: key, canOmit: spec.canOmit)
+        case let .regex(regex):
+            found = try matchRegex(regex, in: stdout, key: key, canOmit: spec.canOmit)
+                .map { text in try value(of: text, as: spec.type, key: key) }
         
-        case .line(let line):
-            raw = matchLine(line, in: stdout)
+        case let .line(line):
+            found = try matchLine(line, in: stdout)
+                .map { text in try value(of: text, as: spec.type, key: key) }
         }
         
-        if raw == nil || raw == .null {
-            if let fallback = spec.default {
-                return fallback == .null ? .null : try coerce(fallback, to: spec.type, key: key)
+        guard let found, found != .null else {
+            guard let fallback = spec.default else {
+                throw OutputResolutionError(
+                    "outputs.\(key): no value (declare a `default` — e.g. `null` — to allow)"
+                )
             }
             
-            throw OutputResolutionError(
-                "outputs.\(key): no value (declare a `default` — e.g. `null` — to allow)"
-            )
+            return fallback
         }
         
-        return try coerce(raw!, to: spec.type, key: key)
+        guard let read = spec.type.read(found) else {
+            throw OutputResolutionError("outputs.\(key): \(Self.shown(found)) is no \(spec.type.rawValue)")
+        }
+        
+        return read
+    }
+    
+    /// What a text found outside of JSON is a value of: the JSON it writes
+    /// where that is asked for, and itself otherwise.
+    private static func value(
+        of text: String,
+        as type: OutputSpec.CoerceType,
+        key: String
+    ) throws -> JSONValue {
+        guard type == .json else { return .string(text) }
+        
+        do {
+            return try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
+        } catch {
+            throw OutputResolutionError("outputs.\(key): \(shown(.string(text))) is no json")
+        }
     }
     
     private static func matchRegex(
@@ -98,7 +118,7 @@ enum OutputExtractor {
         in stdout: String,
         key: String,
         canOmit: Bool
-    ) throws -> JSONValue? {
+    ) throws -> String? {
         let range = NSRange(stdout.startIndex..<stdout.endIndex, in: stdout)
         
         guard let match = regex.firstMatch(in: stdout, options: [], range: range) else {
@@ -121,10 +141,10 @@ enum OutputExtractor {
             )
         }
         
-        return .string(String(stdout[swiftRange]))
+        return String(stdout[swiftRange])
     }
     
-    private static func matchLine(_ line: Int, in stdout: String) -> JSONValue? {
+    private static func matchLine(_ line: Int, in stdout: String) -> String? {
         var body = stdout
         
         if body.last?.isNewline == true { body.removeLast() }
@@ -134,180 +154,11 @@ enum OutputExtractor {
         
         guard actual >= 0, actual < lines.count else { return nil }
         
-        return .string(lines[actual])
+        return lines[actual]
     }
     
-    private static func coerce(
-        _ value: JSONValue,
-        to type: OutputSpec.CoerceType,
-        key: String
-    ) throws -> JSONValue {
-        switch type {
-        case .json:
-            return value
-        
-        case .string:
-            switch value {
-            case .string:
-                return value
-            
-            case .int(let integer):
-                return .string(String(integer))
-            
-            case .double(let double):
-                return .string(String(double))
-            
-            case .bool(let bool):
-                return .string(bool ? "true" : "false")
-            
-            case .null:
-                return .null
-            
-            case .array, .object:
-                return .string(Self.jsonText(value))
-            }
-        
-        case .int:
-            switch value {
-            case .int:
-                return value
-            
-            case .double(let double):
-                guard let integer = Int(exactly: double) else {
-                    throw OutputResolutionError(
-                        "outputs.\(key): cannot coerce \(double) to int"
-                            + " (non-integer or out of range)"
-                    )
-                }
-                
-                return .int(integer)
-            
-            case .string(let string):
-                let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-                
-                guard let integer = Int(trimmed) else {
-                    throw OutputResolutionError(
-                        "outputs.\(key): cannot coerce \"\(trimmed)\" to int"
-                    )
-                }
-                
-                return .int(integer)
-            
-            case .bool(let bool):
-                return .int(bool ? 1 : 0)
-            
-            default:
-                throw OutputResolutionError(
-                    "outputs.\(key): cannot coerce \(typeName(value)) to int"
-                )
-            }
-        
-        case .float:
-            switch value {
-            case .double:
-                return value
-            
-            case .int(let integer):
-                return .double(Double(integer))
-            
-            case .string(let string):
-                let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-                
-                guard let double = Double(trimmed) else {
-                    throw OutputResolutionError(
-                        "outputs.\(key): cannot coerce \"\(trimmed)\" to float"
-                    )
-                }
-                
-                guard double.isFinite else {
-                    throw OutputResolutionError(
-                        "outputs.\(key): cannot coerce \"\(trimmed)\" to float (non-finite)"
-                    )
-                }
-                
-                return .double(double)
-            
-            default:
-                throw OutputResolutionError(
-                    "outputs.\(key): cannot coerce \(typeName(value)) to float"
-                )
-            }
-        
-        case .bool:
-            switch value {
-            case .bool:
-                return value
-            
-            case .string(let string):
-                let lower = string
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                    .lowercased()
-                
-                switch lower {
-                case "true", "1", "yes":
-                    return .bool(true)
-                
-                case "false", "0", "no":
-                    return .bool(false)
-                
-                default:
-                    throw OutputResolutionError(
-                        "outputs.\(key): cannot coerce \"\(string)\" to bool"
-                    )
-                }
-            
-            case .int(let integer):
-                switch integer {
-                case 0:
-                    return .bool(false)
-                
-                case 1:
-                    return .bool(true)
-                
-                default:
-                    throw OutputResolutionError(
-                        "outputs.\(key): cannot coerce int \(integer) to bool (must be 0 or 1)"
-                    )
-                }
-            
-            default:
-                throw OutputResolutionError(
-                    "outputs.\(key): cannot coerce \(typeName(value)) to bool"
-                )
-            }
-        }
-    }
-    
-    private static func typeName(_ value: JSONValue) -> String {
-        switch value {
-        case .null:
-            return "null"
-        
-        case .bool:
-            return "bool"
-        
-        case .int:
-            return "int"
-        
-        case .double:
-            return "float"
-        
-        case .string:
-            return "string"
-        
-        case .array:
-            return "array"
-        
-        case .object:
-            return "object"
-        }
-    }
-}
-
-extension OutputExtractor {
-    static func jsonText(_ value: JSONValue) -> String {
-        guard let data = try? JSONEncoder().encode(value) else { return "" }
-
-        return String(decoding: data, as: UTF8.self)
+    /// A value as a message shows it: its JSON, cut to its first 200 characters.
+    private static func shown(_ value: JSONValue) -> String {
+        String(((try? value.text()) ?? "").prefix(200))
     }
 }

@@ -137,35 +137,16 @@ struct OutputExtractorTests {
         #expect(object["b"] == .string("fallback"))
     }
     
-    @Test("Defaults also pass through the type-coercion gate")
-    func defaultGoesThroughCoerceGate() throws {
+    @Test("A default is read by its type as the declaration is")
+    func defaultIsReadByItsType() throws {
         // Given
-        let stdout = #"{"a":1}"#
-        let declarations = ["b": OutputSpec(extractor: .path(try JSONPath("$.b")), type: .int,
-                default: .string("0"))]
+        let json = #"{"path":"$.b","type":"int","default":"0"}"#
 
         // When
-        let output = try OutputExtractor.extract(stdout: stdout, declarations: declarations)
+        let sut = try JSONDecoder().decode(OutputSpec.self, from: Data(json.utf8))
 
         // Then
-        let object = try #require(output.objectValue)
-        
-        #expect(object["b"] == .int(0), "The default should also be coerced to the declared type")
-    }
-    
-    @Test("An uncoercible default fails instead of passing silently")
-    func uncoercibleDefaultFailsLoud() throws {
-        // Given
-        let stdout = #"{"a":1}"#
-        let declarations = ["b": OutputSpec(extractor: .path(try JSONPath("$.b")), type: .int,
-                default: .string("nope"))]
-
-        // Then
-        let error = try #require(throws: (any Error).self) {
-            try OutputExtractor.extract(stdout: stdout, declarations: declarations)
-        }
-        
-        #expect(error is OutputResolutionError, "A mismatched-type default is fail-loud, not a silent pass")
+        #expect(sut.default == .int(0))
     }
     
     @Test("A null default remains an absence marker")
@@ -270,19 +251,19 @@ struct OutputExtractorTests {
         #expect(object["f"] == .double(3.14))
     }
     
-    @Test("Infinity and NaN are rejected")
-    func coerceFloatRejectsNonFinite() throws {
+    @Test("A float is a finite number spelled in tens")
+    func coerceFloatRejectsAnyOtherSpelling() throws {
         // Given
-        for token in ["inf", "Inf", "infinity", "-inf", "nan", "NaN", "1e999"] {
+        for token in ["inf", "Inf", "infinity", "-inf", "nan", "NaN", "1e999", "0x10", "0x1p4"] {
             let declarations = ["f": OutputSpec(extractor: .line(0), type: .float)]
 
             // Then
-            let error = try #require(throws: (any Error).self, "non-finite '\(token)' must fail-loud") {
+            let error = try #require(throws: (any Error).self, "'\(token)' must fail-loud") {
                 try OutputExtractor.extract(stdout: "\(token)\n", declarations: declarations)
             }
             
             #expect(error is OutputResolutionError, "got \(error)")
-            #expect("\(error)".contains("non-finite"), "The message should carry the reason: \(error)")
+            #expect("\(error)".contains(token), "The message should name what was found: \(error)")
         }
     }
     
@@ -418,6 +399,7 @@ struct OutputExtractorTests {
         (#"{"count": {"path": "$.a", "hint": "total"}}"#, "outputs.count: unknown key(s) hint"),
         (#"{"count": {"line": "first"}}"#, "outputs.count: `line` is an integer"),
         (#"{"count": {"path": "$.a", "type": "number"}}"#, "outputs.count: `type` is one of string, int, float, bool and json"),
+        (#"{"count": {"path": "$.a", "type": "int", "default": "x"}}"#, "outputs.count: `default` is no int"),
         (#"{"count": "a.b"}"#, "outputs.count: JSONPath syntax: expression must start with `$`"),
         (#"{"count": {"regex": "("}}"#, "outputs.count: `(` is no regular expression")
     ])
@@ -498,7 +480,6 @@ struct OutputExtractorTests {
         let object = try #require(output.objectValue)
         #expect(object["mid"] == .string("second"))
     }
-
 
     // MARK: - Private
 }
