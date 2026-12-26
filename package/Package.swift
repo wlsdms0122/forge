@@ -11,7 +11,8 @@ let package = Package(
     products: [
         .library(name: "Forge", targets: ["Forge"]),
         .executable(name: "forge", targets: ["ForgeCLI"]),
-        .executable(name: "inbox", targets: ["InboxCLI"])
+        .executable(name: "inbox", targets: ["InboxCLI"]),
+        .executable(name: "mailbox", targets: ["MailboxCLI"])
     ],
     dependencies: [
         .package(url: "https://github.com/wlsdms0122/warp-runtime-swift.git", exact: "0.1.0"),
@@ -48,6 +49,17 @@ let package = Package(
             dependencies: [
                 "ForgeService",
                 "Inbox",
+                "TerminalText",
+                .product(name: "ArgumentParser", package: "swift-argument-parser")
+            ],
+            plugins: ["PackageVersion"]
+        ),
+        .target(name: "Mailbox"),
+        .executableTarget(
+            name: "MailboxCLI",
+            dependencies: [
+                "ForgeService",
+                "Mailbox",
                 "TerminalText",
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
             ],
@@ -100,6 +112,19 @@ let package = Package(
                 "ForgeService",
                 "Inbox",
                 "InboxCLI",
+                "TestSupport"
+            ]
+        ),
+        .testTarget(
+            name: "MailboxTests",
+            dependencies: ["Mailbox"]
+        ),
+        .testTarget(
+            name: "MailboxCLITests",
+            dependencies: [
+                "ForgeService",
+                "Mailbox",
+                "MailboxCLI",
                 "TestSupport"
             ]
         )
