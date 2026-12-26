@@ -1,10 +1,11 @@
-"""An isolated Forge daemon with the workflows of `resource/workflow/`, declared as Mailbox.md declares it."""
+"""An isolated Forge daemon with the workflows of `resource/workflow/`, declared as Mailbox.md and Ember.md declare it."""
 import json, os, pathlib, re, shutil, signal, subprocess, sys, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
 CONTRACT = (PROJECT / "document/Mailbox.md").read_text()
 CORRESPOND = json.loads(re.search(r"\[permission\.correspond\]\nclaude-cli = (.*)", CONTRACT)[1])
+EMBER = re.search(r"\[permission\.ember\]\nclaude-cli = .*\n", (PROJECT / "document/Ember.md").read_text())[0]
 
 
 def until(ready, seconds=30, every=0.05):
@@ -24,7 +25,7 @@ class Instance:
         shutil.rmtree(self.root, ignore_errors=True)
         self.home, self.room = self.root / "forge/x", self.root / "room"
         for folder in (self.home / "policy", self.home / "state", self.room): folder.mkdir(parents=True)
-        for folder in ("mailbox", "agent"): shutil.copytree(PROJECT / "resource/workflow" / folder, self.home / "document" / folder)
+        shutil.copytree(PROJECT / "resource/workflow", self.home / "document")
         for file in pathlib.Path(agents).iterdir():
             text = file.read_text()
             for word, value in ({"__ROOM__": self.room, "__PATH__": f"{self.room}/bin:{os.path.dirname(self.forge_path)}:{os.environ['PATH']}"} | fill).items(): text = text.replace(word, str(value))
@@ -37,7 +38,7 @@ class Instance:
             stand_in.write_text(f'#!/bin/sh\nFAKE_ROOM="{self.room}" exec python3 -B "{claude}" "$@"\n'); stand_in.chmod(0o755)
         provider = f'executable = "{self.root}/claude"\n' if claude else ""
         services = {name: [os.path.abspath(binary), "serve", "--file", f"{name}.json"] for name, binary in services.items()}
-        self.config = f'[provider.claude]\nkind = "claude-cli"\n{provider}[permission.correspond]\nclaude-cli = {json.dumps(permission)}\n' + "".join(
+        self.config = f'[provider.claude]\nkind = "claude-cli"\n{provider}[permission.correspond]\nclaude-cli = {json.dumps(permission)}\n{EMBER}' + "".join(
             f'[service.{name}]\ncommand = {json.dumps(command)}\nworking_directory = "state"\nrestart_backoff_initial_milliseconds = 100\nrestart_backoff_maximum_milliseconds = 200\n' for name, command in services.items())
         (self.home / "config.toml").write_text(self.config)
         self.services = list(services)

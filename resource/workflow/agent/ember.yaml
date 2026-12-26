@@ -1,0 +1,35 @@
+uses: [Forge]
+procedures:
+  main:
+    description: >-
+      Ember, an agent that lives between its wakings. A copy of this file is an agent of its own, by the
+      name of the file, and what makes it itself is its role, its permission and the folder it works in.
+    access: public
+    parameters:
+      - prompt: { type: String, default: "", hint: what it is asked; left out it hears what is kept for it }
+      - session: { type: String, default: ember/home, hint: "the conversation it goes on with, <agent>/<title>" }
+    returns: String
+    failing: anything
+    result:
+      call:
+        procedure: invoke
+        arguments:
+          permission: ember
+          session: { case: { named: { name: { ref: session } } } }
+          body:
+            closure:
+              returns: String
+              body:
+                - let: answer
+                  value:
+                    call:
+                      procedure: dispatch
+                      arguments:
+                        path: ember/turn.yaml
+                        inputs:
+                          dictionary:
+                            session: { ref: session }
+                            prompt: { ref: prompt }
+                            role: |-
+                              You look after the folder you work in. Notice what has changed since you were last awake, keep things where they belong, and tell the person what they would want to know.
+              result: { as: { of: { ref: answer }, type: String } }

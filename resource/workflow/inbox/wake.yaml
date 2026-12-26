@@ -1,0 +1,72 @@
+uses: [Forge]
+procedures:
+  main:
+    description: >-
+      Wakes the sessions whose questions were answered, for as long as it runs. A session <agent>/<title> is opened by
+      agent/<agent>.yaml, which takes its answers. One run is enough for an instance, and a schedule brings it back.
+    access: public
+    failing: anything
+    body:
+      # The revision up to which every answer was told of.
+      - var: told
+        type: Int
+        value: -1
+      - let: watching
+        value:
+          loop:
+            while: true
+            body:
+              - let: known
+                value: { call: { procedure: look, arguments: { revision: { ref: told } } } }
+              - let: answered
+                value: { as: { of: { ref: 'known["answered"]' }, type: "Array<Dictionary<String, Any>>" } }
+              - var: woken
+                type: Array<String>
+                value: []
+              - let: waking
+                value:
+                  each:
+                    of: { ref: answered }
+                    as: entry
+                    body:
+                      - let: group
+                        value: { as: { of: { ref: 'entry["group"]' }, type: String } }
+                      - let: revision
+                        value: { as: { of: { ref: 'entry["revision"]' }, type: Int } }
+                      - value:
+                          conditional:
+                            when: { all_of: [ { of: { ref: revision }, greater_than: { ref: told } }, { not: { of: { ref: group }, one_of: { ref: woken } } } ] }
+                            then:
+                              - set: woken
+                                value: { of: { ref: woken }, appending: { ref: group } }
+                              - let: called
+                                value: { call: { procedure: wake, arguments: { group: { ref: group } } } }
+              - set: told
+                value: { as: { of: { ref: 'known["revision"]' }, type: Int } }
+  look:
+    description: The inbox as it stands, once it is past the revision.
+    isolated: true
+    parameters: [ revision: Int ]
+    returns: "Dictionary<String, Any>"
+    failing: anything
+    body:
+      - let: answer
+        value: { call: { procedure: send, arguments: { service: inbox, payload: { dictionary: { wait: { dictionary: { revision: { ref: revision } } } } } } } }
+    result: { as: { of: { ref: answer }, type: "Dictionary<String, Any>" } }
+  wake:
+    description: Starts the workflow of the session a group names, and passes over a group that names none.
+    isolated: true
+    parameters: [ group: String ]
+    failing: anything
+    body:
+      - let: parts
+        value: { of: { ref: group }, split: "/" }
+      - var: passed
+        type: Bool
+        value: false
+      - let: started
+        value:
+          try:
+            body:
+              - value: { call: { procedure: shell, arguments: { command: [ forge, workflow, dispatch, --async, --inputs, { text: { dictionary: { prompt: "", session: { ref: group } } } }, --, { format: "agent/${agent}.yaml", with: { agent: { ref: 'parts[0]' } } } ] } } }
+            catch: [ { set: passed, value: true } ]

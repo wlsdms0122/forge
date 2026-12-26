@@ -207,7 +207,7 @@ Two services are built with Forge and carry its version. Each is a program of it
 
 What belongs here, and why the two are two, is decided in [SERVICE-1](spec/service/SERVICE-1/SPEC.md).
 
-`resource/` holds what to copy into an instance. Of its workflows, `resource/workflow/mailbox` has an agent's session hear its letters and tell others, and `resource/workflow/agent` has two agents to begin from. [Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other) says how to set them up.
+`resource/` holds what to copy into an instance. **Ember** is an agent to use as it is or to make your own of: it sleeps until a clock, a person, an answer or a letter wakes it, and asks a person what only a person can decide. [Ember.md](document/Ember.md) says how to light it. Under it, `resource/workflow/mailbox` has an agent's session hear its letters and tell others, `resource/workflow/inbox` has it leave a question and be woken by the answer, and `resource/workflow/agent` has, beside Ember, two smaller agents to begin from ([Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other)).
 
 ## Documents
 
@@ -218,6 +218,7 @@ What is decided about Forge is kept as specs in [spec/](spec/README.md). A spec 
 | [Spec.md](document/Spec.md) | what Forge adds over the Warp language and its YAML front end: the workflow file, its inputs and result, and the verbs of the `Forge` library |
 | [API.md](document/API.md) | the binary: CLI subcommands, configuration, instances, and the JSON-RPC methods underneath |
 | [Inbox.md](document/Inbox.md) | the `inbox` service: running it, answering, and asking from a workflow |
+| [Ember.md](document/Ember.md) | the agent that comes with Forge: lighting it, and making others of it |
 | [Mailbox.md](document/Mailbox.md) | the `mailbox` service: running it, and the workflows of agents that write to each other |
 
 `DocumentTests` holds Spec.md to the `Forge` library and runs its tour.
@@ -274,13 +275,13 @@ lib/            what the binary carries a copy of
                              it is written over
   prompt                     the prompt of Forge's compaction
 resource/       what to copy into an instance
-  workflow                   letters between agents, and two agents to begin from
+  workflow                   Ember, and what it and the smaller agents are made of
   policy                     who may start those
 tool/           build.sh (the binaries) and embed-library.sh (the library copy)
 plumb.toml      what plumb is told of this repository
 spec/           what is decided about Forge, as a series of specs
 document/       Spec.md (workflows and verbs), API.md (CLI and RPC), and how to
-                use each service
+                use each service and Ember
 test/           the release e2e gate, `test/run <binary>`, and the rounds of the
                 services it calls
 ```
