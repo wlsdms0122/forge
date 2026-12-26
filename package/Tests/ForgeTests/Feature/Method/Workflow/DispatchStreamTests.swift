@@ -17,6 +17,29 @@ struct DispatchStreamTests {
         func snapshot() -> [JSONValue] { collected }
     }
     
+    /// Notes, as it is told of a run, whether the run is in the pool.
+    private actor PoolCheckingSink: EventSink {
+        // MARK: - Property
+        private(set) var namedRuns: [Bool] = []
+        
+        private let pool: WorkflowPool
+        
+        // MARK: - Initializer
+        init(pool: WorkflowPool) {
+            self.pool = pool
+        }
+        
+        // MARK: - Lifecycle
+        func emit(_ frame: JSONValue) async {
+            guard let runID = frame["result"]?["run_id"]?.stringValue, frame["kind"] == nil else { return }
+            
+            namedRuns.append(await pool.snapshot().contains { run in run.runID == runID })
+        }
+        
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
@@ -100,6 +123,31 @@ struct DispatchStreamTests {
         
         let lines = await sink.snapshot()
         #expect(lines.isEmpty, "No stream lines should be emitted on denial: \(lines)")
+    }
+    
+    @Test("The run a stream's first line names is in the pool by then")
+    func namedRunIsInThePool() async throws {
+        // Given
+        let (sut, _, _) = try makeMethod()
+        let pool = await sut.dispatchMethod.runner.pool
+        let sink = PoolCheckingSink(pool: pool)
+        
+        // When
+        for _ in 0..<20 {
+            try await sut.handle(
+                RPCRequest(
+                    id: "r-named",
+                    method: "workflow.dispatch_stream",
+                    params: ["spec": ["returns": "Int", "result": 1]]
+                ),
+                claims: TokenClaims(principal: "system:rpc"),
+                sink: sink
+            )
+        }
+        
+        // Then
+        #expect(await sink.namedRuns == Array(repeating: true, count: 20))
+        #expect(await pool.snapshot().isEmpty)
     }
     
     @Test("Filters out foreign-node events even under the same root")
@@ -326,6 +374,7 @@ struct DispatchStreamTests {
         let lines = await sink.snapshot()
         
         // Then
+        #expect(lines.first?["result"]?["status"] == "streaming", "the refusal comes after the first line")
         let terminal = try #require(lines.last)
         #expect(terminal["kind"]?.stringValue == "workflow.result")
         let result = try #require(terminal["result"]?.objectValue)

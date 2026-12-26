@@ -98,11 +98,8 @@ struct WorkflowDispatchMethod: Sendable {
         )
     }
     
-    func runDispatch(
-        _ prepared: Prepared,
-        mode: DispatchMode
-    ) async throws -> WorkflowRunResult {
-        try await runner.dispatch(
+    func admit(_ prepared: Prepared, mode: DispatchMode) async throws -> WorkflowRunner.Admission {
+        try await runner.admit(
             prepared.workflow,
             inputs: try prepared.workflow.inputs(prepared.inputs),
             principal: prepared.principal,
@@ -119,59 +116,21 @@ struct WorkflowDispatchMethod: Sendable {
     
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
         let prepared = try await prepare(request, claims: claims)
-        let isAsync = request.params["async"]?.boolValue ?? false
-        let principal = prepared.principal
-        let runID = prepared.runID
         
-        if !isAsync {
-            return try await runDispatch(prepared, mode: .awaited).jsonValue
-        } else {
-            try await DispatchAuthorization.requireDispatch(
-                principal: principal,
-                workflow: prepared.workflow.path,
-                policyStore: runner.policyStore,
-                context: "dispatch"
-            )
-            
-            let path = prepared.workflow.path
-            let selfLocal = self
-            
-            // The answer names a run, so the run is in the pool by then: a
-            // cancel of the id finds it, and the cap refuses it here. The
-            // dispatch below registers it again to no effect.
-            try await runner.pool.register(
-                runID: runID,
-                workflowName: path,
-                rootID: prepared.effectiveRootID,
-                origin: prepared.origin,
-                principal: principal
-            )
-            
-            Task.detached {
-                do {
-                    _ = try await selfLocal.runDispatch(prepared, mode: .unawaited)
-                } catch {
-                    await selfLocal.runner.pool.unregister(runID: runID)
-                    await Log.shared.append(
-                        "dispatch.failed",
-                        LogPayload([
-                            "workflow":    path,
-                            "run_id": runID,
-                            "principal":   principal,
-                            "error":       String(describing: error)
-                        ]),
-                        level: .error,
-                        category: "workflow"
-                    )
-                }
-            }
-            
-            return [
-                "run_id": .string(runID),
-                "path":        .string(path),
-                "status":      "running"
-            ]
+        guard request.params["async"]?.boolValue ?? false else {
+            return try await runner.run(try await admit(prepared, mode: .awaited)).jsonValue
         }
+        
+        let admission = try await admit(prepared, mode: .unawaited)
+        let runner = runner
+        
+        Task.detached { await runner.run(admission) }
+        
+        return [
+            "run_id": .string(admission.runID),
+            "path": .string(prepared.workflow.path),
+            "status": "running"
+        ]
     }
     
     // MARK: - Private

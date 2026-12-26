@@ -26,12 +26,17 @@ struct WorkflowDispatchStreamMethod: Sendable {
     ) async throws {
         let prepared = try await dispatchMethod.prepare(request, claims: claims)
         
-        try await DispatchAuthorization.requireDispatch(
-            principal: prepared.principal,
-            workflow: prepared.workflow.path,
-            policyStore: dispatchMethod.runner.policyStore,
-            context: "dispatch"
-        )
+        let admission: Result<WorkflowRunner.Admission, any Error>
+        
+        // The policy refuses the call, and anything else the run, whose stream
+        // ends with the refusal.
+        do {
+            admission = .success(try await dispatchMethod.admit(prepared, mode: .awaited))
+        } catch let refusal as PolicyDenied {
+            throw refusal
+        } catch {
+            admission = .failure(error)
+        }
         
         let (token, stream) = await eventBus.subscribe()
         let expectedRoot = prepared.effectiveRootID
@@ -47,15 +52,13 @@ struct WorkflowDispatchStreamMethod: Sendable {
         
         await sink.emit(acknowledgement)
         
-        let dispatchMethodLocal = dispatchMethod
+        let runner = dispatchMethod.runner
         let eventBusLocal = eventBus
         let runTask = Task<Result<JSONValue, Error>, Never> {
             let result: Result<JSONValue, Error>
             
             do {
-                result = .success(
-                    try await dispatchMethodLocal.runDispatch(prepared, mode: .awaited).jsonValue
-                )
+                result = .success(try await runner.run(try admission.get()).jsonValue)
             } catch {
                 result = .failure(error)
                 

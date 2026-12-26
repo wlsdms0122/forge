@@ -12,9 +12,29 @@ import Warp
 /// daemon: its identity, its token, the work registry, its pool slot, its
 /// started, completed and failed events, and the boundary of a child run. Every
 /// entrance (RPC method, scheduler, a `dispatch` step) comes in through
-/// `dispatch(_:...)`, which authorizes, registers in the pool and adopts the
-/// log before a run begins.
+/// `admit(_:...)`, which authorizes and registers in the pool.
 actor WorkflowRunner: RunDispatching {
+    /// A run that was let in: it is in the pool from here on, until it has run.
+    struct Admission: Sendable {
+        // MARK: - Property
+        let runID: String
+        
+        fileprivate let workflow: Workflow
+        fileprivate let inputs: [String: Warp.Value]
+        fileprivate let principal: String
+        fileprivate let origin: DispatchOrigin
+        fileprivate let rootID: String?
+        fileprivate let parentNodeID: String?
+        fileprivate let parentRunID: String?
+        fileprivate let parameters: [String: JSONValue]?
+        fileprivate let correlator: String?
+        fileprivate let mode: DispatchMode
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
     // MARK: - Property
     let workflows: WorkflowReader
     let eventBus: WorkflowEventBus
@@ -49,10 +69,76 @@ actor WorkflowRunner: RunDispatching {
     // MARK: - Public
     static func newRunID() -> String { "wf-\(UUID().uuidString.prefix(8))" }
     
-    /// The one dispatch door: policy, pool registration and log adoption happen
-    /// here for every caller (RPC, scheduler and child steps alike). It throws
-    /// where the run is refused, and `onAdmission` is called where it is not,
-    /// before the run starts.
+    /// The one dispatch door: policy and pool registration happen here for every
+    /// caller (RPC, scheduler and child steps alike). It throws where the run is
+    /// refused. Whoever tells of the run's id before the run is over tells of it
+    /// once the run is admitted, so that a run someone knows is in the pool.
+    func admit(
+        _ workflow: Workflow,
+        inputs: [String: Warp.Value],
+        principal: String,
+        origin: DispatchOrigin,
+        rootID: String? = nil,
+        parentNodeID: String? = nil,
+        parentRunID: String? = nil,
+        parameters: [String: JSONValue]? = nil,
+        correlator: String? = nil,
+        runID: String? = nil,
+        mode: DispatchMode
+    ) async throws -> Admission {
+        try await DispatchAuthorization.requireDispatch(
+            principal: principal,
+            workflow: workflow.path,
+            policyStore: policyStore,
+            context: "dispatch"
+        )
+        
+        let runID = runID ?? Self.newRunID()
+        
+        try await pool.register(
+            runID: runID,
+            workflowName: workflow.path,
+            rootID: rootID ?? runID,
+            origin: origin,
+            principal: principal
+        )
+        
+        return Admission(
+            runID: runID,
+            workflow: workflow,
+            inputs: inputs,
+            principal: principal,
+            origin: origin,
+            rootID: rootID,
+            parentNodeID: parentNodeID,
+            parentRunID: parentRunID,
+            parameters: parameters,
+            correlator: correlator,
+            mode: mode
+        )
+    }
+    
+    /// Runs an admitted run to its end and takes it out of the pool.
+    func run(_ admission: Admission) async -> WorkflowRunResult {
+        let result = await LogContext.adoptRun(
+            runID: admission.runID,
+            parentRootID: admission.rootID,
+            parentNodeID: admission.parentNodeID,
+            parentRunID: admission.parentRunID
+        ) {
+            await LogContext.$asyncDispatch.withValue(admission.mode.isUnawaited) {
+                await LogContext.$parameters.withValue(admission.parameters) {
+                    await execute(admission)
+                }
+            }
+        }
+        
+        await pool.unregister(runID: admission.runID)
+        
+        return result
+    }
+    
+    /// Admits a run and runs it.
     func dispatch(
         _ workflow: Workflow,
         inputs: [String: Warp.Value],
@@ -64,53 +150,23 @@ actor WorkflowRunner: RunDispatching {
         parameters: [String: JSONValue]? = nil,
         correlator: String? = nil,
         runID: String? = nil,
-        mode: DispatchMode,
-        onAdmission: @Sendable () async -> Void = {}
+        mode: DispatchMode
     ) async throws -> WorkflowRunResult {
-        let path = workflow.path
-        
-        try await DispatchAuthorization.requireDispatch(
-            principal: principal,
-            workflow: path,
-            policyStore: policyStore,
-            context: "dispatch"
+        await run(
+            try await admit(
+                workflow,
+                inputs: inputs,
+                principal: principal,
+                origin: origin,
+                rootID: rootID,
+                parentNodeID: parentNodeID,
+                parentRunID: parentRunID,
+                parameters: parameters,
+                correlator: correlator,
+                runID: runID,
+                mode: mode
+            )
         )
-        
-        let runID = runID ?? Self.newRunID()
-        
-        try await pool.register(
-            runID: runID,
-            workflowName: path,
-            rootID: rootID ?? runID,
-            origin: origin,
-            principal: principal
-        )
-        await onAdmission()
-        
-        let result = await LogContext.adoptRun(
-            runID: runID,
-            parentRootID: rootID,
-            parentNodeID: parentNodeID,
-            parentRunID: parentRunID
-        ) {
-            await LogContext.$asyncDispatch.withValue(mode.isUnawaited) {
-                await LogContext.$parameters.withValue(parameters) {
-                    await run(
-                        workflow,
-                        inputs: inputs,
-                        origin: origin,
-                        principal: principal,
-                        parameters: parameters,
-                        correlator: correlator,
-                        runID: runID
-                    )
-                }
-            }
-        }
-        
-        await pool.unregister(runID: runID)
-        
-        return result
     }
     
     /// A `dispatch` step lands here: the workflow read at its path, then
@@ -161,47 +217,37 @@ actor WorkflowRunner: RunDispatching {
     }
     
     // MARK: - Private
-    /// Every run enters through `dispatch`: pool admission and identity live
-    /// there, once; this frame owns tokens, registry and event framing.
-    private func run(
-        _ workflow: Workflow,
-        inputs: [String: Warp.Value] = [:],
-        origin: DispatchOrigin = .manual,
-        principal: String? = nil,
-        parameters: [String: JSONValue]? = nil,
-        correlator: String? = nil,
-        runID: String? = nil
-    ) async -> WorkflowRunResult {
-        let path = workflow.path
-        let runID = runID ?? Self.newRunID()
+    /// The frame of an admitted run: its token, its registry record and its
+    /// events.
+    private func execute(_ admission: Admission) async -> WorkflowRunResult {
+        let runID = admission.runID
         let context = WorkflowExecutionContext(
             runID: runID,
-            workflowName: path,
-            origin: origin
+            workflowName: admission.workflow.path,
+            origin: admission.origin
         )
-        let principal = principal ?? "cli:\(path)"
-        let claims = TokenClaims(principal: principal, runID: runID)
+        let claims = TokenClaims(principal: admission.principal, runID: runID)
         let token = tokenAuthority.mint(claims)
         
         await workRegistry.register(WorkRecord(
             runID: runID,
-            workflowName: path,
-            principal: principal,
-            origin: origin,
+            workflowName: admission.workflow.path,
+            principal: admission.principal,
+            origin: admission.origin,
             rootID: LogContext.rootID,
             nodeID: LogContext.nodeID,
-            correlator: correlator,
-            parameters: parameters
+            correlator: admission.correlator,
+            parameters: admission.parameters
         ))
         
         let result = await WorkflowExecutionState.$context.withValue(context) {
             await LogContext.$metadata.withValue(LogPayload(context.asPayload)) {
-                await LogContext.$parameters.withValue(parameters) {
+                await LogContext.$parameters.withValue(admission.parameters) {
                     await WorkflowExecutionState.$accessToken.withValue(token) {
                         await runBody(
-                            workflow,
-                            inputs: inputs,
-                            origin: origin,
+                            admission.workflow,
+                            inputs: admission.inputs,
+                            origin: admission.origin,
                             runID: runID
                         )
                     }

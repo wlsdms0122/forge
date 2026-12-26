@@ -427,41 +427,27 @@ actor WorkflowScheduler {
     ) async -> (any Error)? {
         let principal = firePrincipal(id)
         let runID = WorkflowRunner.newRunID()
-        
-        await Log.shared.append(
-            "schedule.fired",
-            LogPayload([
-                "schedule_id":  id,
-                "workflow":    target.path,
-                "run_id": runID,
-                "principal":   principal
-            ]),
-            level: .info,
-            category: "schedule"
-        )
+        let admission: WorkflowRunner.Admission
         
         do {
-            _ = try await runner.dispatch(
+            admission = try await runner.admit(
                 target,
                 inputs: try target.inputs(inputs),
                 principal: principal,
                 origin: .schedule(id),
                 runID: runID,
-                mode: .awaited,
-                onAdmission: onAdmission
+                mode: .awaited
             )
-            
-            return nil
         } catch {
             await Log.shared.append(
                 "schedule.denied",
                 LogPayload([
-                    "schedule_id":  id,
-                    "workflow":    target.path,
+                    "schedule_id": id,
+                    "workflow": target.path,
                     "run_id": runID,
-                    "principal":   principal,
-                    "stage":       "dispatch",
-                    "error":       String(describing: error)
+                    "principal": principal,
+                    "stage": "dispatch",
+                    "error": String(describing: error)
                 ]),
                 level: .error,
                 category: "schedule"
@@ -469,5 +455,22 @@ actor WorkflowScheduler {
             
             return error
         }
+        
+        await Log.shared.append(
+            "schedule.fired",
+            LogPayload([
+                "schedule_id": id,
+                "workflow": target.path,
+                "run_id": runID,
+                "principal": principal
+            ]),
+            level: .info,
+            category: "schedule"
+        )
+        await onAdmission()
+        
+        _ = await runner.run(admission)
+        
+        return nil
     }
 }
