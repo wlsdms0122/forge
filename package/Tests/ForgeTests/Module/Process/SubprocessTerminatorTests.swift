@@ -52,7 +52,7 @@ struct SubprocessTerminatorTests {
         )
         
         // Then
-        #expect(result.exitCode == SIGTERM)
+        #expect(result.exitCode == 128 + SIGTERM)
     }
     
     @Test("a stdin kept open has no end for the process to read")

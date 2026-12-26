@@ -259,7 +259,7 @@ struct CodexToolHookTests {
         #expect(start.output.contains(#""permissionDecisionReason":"no""#) == (event == "PreToolUse"), "\(start.output)")
         #expect(end == BackendHookReply())
         #expect((await sut.failure as? BackendProtocolViolation)?.message == "no")
-        #expect(process.exitCode == SIGTERM)
+        #expect(process.exitCode == 128 + SIGTERM)
     }
     
     @Test("an end tells what the tool returned, and how it ended as the thread's rollout has it", arguments: [

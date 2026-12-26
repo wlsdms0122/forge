@@ -12,7 +12,7 @@ import Foundation
 final class SubprocessTerminator: @unchecked Sendable {
     // MARK: - Property
     private let lock = NSLock()
-    private var process: Process?
+    private var process: ChildProcess?
     private var isAsked = false
     
     // MARK: - Initializer
@@ -30,7 +30,7 @@ final class SubprocessTerminator: @unchecked Sendable {
     }
     
     /// The process started.
-    func attach(_ process: Process) {
+    func attach(_ process: ChildProcess) {
         let isAsked = lock.withLock {
             self.process = process
             
@@ -41,7 +41,7 @@ final class SubprocessTerminator: @unchecked Sendable {
     }
     
     // MARK: - Private
-    private func signal(_ process: Process) {
+    private func signal(_ process: ChildProcess) {
         guard process.isRunning else { return }
         
         Subprocess.signalTree(pid: process.processIdentifier, signal: SIGTERM)

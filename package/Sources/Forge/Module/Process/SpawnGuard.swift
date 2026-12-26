@@ -7,32 +7,32 @@
 
 import Foundation
 
+/// Has the process ended by whichever comes second, its start or the
+/// cancellation of the task that starts it.
 final class SpawnGuard: @unchecked Sendable {
     // MARK: - Property
     private let lock = NSLock()
-    private var cancelled = false
-    private var started = false
+    private var isCancelled = false
+    private var process: ChildProcess?
 
     // MARK: - Initializer
     // MARK: - Public
-    func markStarted() -> Bool {
-        lock.lock()
+    /// Whether the task was cancelled already, and the process is to end.
+    func start(_ process: ChildProcess) -> Bool {
+        lock.withLock {
+            self.process = process
 
-        defer { lock.unlock() }
-
-        started = true
-
-        return cancelled
+            return isCancelled
+        }
     }
 
-    func markCancelled() -> Bool {
-        lock.lock()
+    /// The process that is to end, where it has started.
+    func cancel() -> ChildProcess? {
+        lock.withLock {
+            isCancelled = true
 
-        defer { lock.unlock() }
-
-        cancelled = true
-
-        return started
+            return process
+        }
     }
 
     // MARK: - Private

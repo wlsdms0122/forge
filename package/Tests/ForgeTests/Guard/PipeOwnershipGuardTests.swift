@@ -20,7 +20,7 @@ struct PipeOwnershipGuardTests {
         // Given
         let source = try Self.subprocessSource()
         let assignment = try NSRegularExpression(
-            pattern: #"process\.(standardOutput|standardError)\s*=\s*(\S+)"#)
+            pattern: #"(standardOutput|standardError):\s*([^\s,]+)"#)
 
         // When
         let text = source as String
@@ -37,7 +37,7 @@ struct PipeOwnershipGuardTests {
         // Then
         #expect(attachments.count == 2, "if the child output wiring cannot be found, this guard is meaningless, not passing")
         #expect(
-            attachments.allSatisfy { target in target.hasSuffix("Reader.writingHandle") },
+            attachments.allSatisfy { target in target.hasSuffix("Reader.writingHandle.fileDescriptor") },
             "child output must go only through PipeReader-owned write ends — actual wiring: \(attachments)")
     }
 

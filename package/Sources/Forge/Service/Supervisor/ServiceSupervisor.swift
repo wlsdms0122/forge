@@ -16,7 +16,7 @@ actor ServiceSupervisor {
         // MARK: - Property
         var desiredRunning = false
         var state: State = .stopped
-        var process: Process?
+        var process: ChildProcess?
         var startedAt: Date?
         var consecutiveCrashes = 0
         var lastExitCode: Int32?
@@ -227,7 +227,7 @@ actor ServiceSupervisor {
         
         while instance.desiredRunning, let spec = specs[name] {
             let exitBox = ExitBox()
-            let process: Process
+            let process: ChildProcess
             
             do {
                 process = try spawn(spec, exitBox: exitBox)
@@ -342,26 +342,7 @@ actor ServiceSupervisor {
         instance.loop = nil
     }
     
-    private func spawn(_ spec: ServiceConfig, exitBox: ExitBox) throws -> Process {
-        let process = Process()
-        let executable = spec.command[0]
-        let arguments = Array(spec.command.dropFirst())
-        
-        if executable.contains("/") {
-            if !executable.hasPrefix("/"), let cwd = spec.workingDirectory {
-                process.executableURL = cwd.appendingPathComponent(executable).standardizedFileURL
-            } else {
-                process.executableURL = URL(fileURLWithPath: executable)
-            }
-            
-            process.arguments = arguments
-        } else {
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-            process.arguments = [executable] + arguments
-        }
-        
-        if let cwd = spec.workingDirectory { process.currentDirectoryURL = cwd }
-        
+    private func spawn(_ spec: ServiceConfig, exitBox: ExitBox) throws -> ChildProcess {
         var environment = ProcessInfo.processInfo.environment
         
         for (key, value) in spec.environment { environment[key] = value }
@@ -372,18 +353,20 @@ actor ServiceSupervisor {
         
         for (key, value) in SubprocessEnv.forgeBinEnv(path: environment["PATH"]) { environment[key] = value }
         
-        process.environment = environment
+        let log = try openLogFile(spec)
         
-        let logHandle = try openLogFile(spec)
-        process.standardOutput = logHandle
-        process.standardError = logHandle
-        process.standardInput = FileHandle.nullDevice
-        process.terminationHandler = { process in
-            try? logHandle.close()
-            exitBox.complete(process.terminationStatus)
-        }
+        defer { try? log.close() }
         
-        try process.run()
+        let process = try ChildProcess(
+            command: spec.command,
+            cwd: spec.workingDirectory?.path,
+            environment: environment,
+            standardInput: nil,
+            standardOutput: log.fileDescriptor,
+            standardError: log.fileDescriptor
+        )
+        
+        process.onExit { exitCode in exitBox.complete(exitCode) }
         
         return process
     }
