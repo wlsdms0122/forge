@@ -60,9 +60,20 @@ final class Instance {
             "FORGE_INSTANCE": Self.name
         ].merging(setting.environment.mapValues { value in value.filled(with: words) }) { _, written in written }
         
+        if setting.isShipped {
+            try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+            
+            for (shipped, folder) in [("workflow", "document"), ("policy", "policy")] {
+                try FileManager.default.copyItem(
+                    at: Series.specification.appending(path: "../resource/\(shipped)").standardizedFileURL,
+                    to: home.appending(path: folder)
+                )
+            }
+        }
+        
         try write(["policy/.keep": "", "document/.keep": "", "config.toml": setting.configuration])
         
-        if !setting.files.keys.contains(where: { path in path.hasPrefix("policy/") }) {
+        if !setting.isShipped, !setting.files.keys.contains(where: { path in path.hasPrefix("policy/") }) {
             try write(["policy/all.yaml": "\"system:admin\": [\"*\"]\n"])
         }
         

@@ -61,7 +61,8 @@ What says where a thing belongs, FORGE-1 whole and the first of SERVICE-1, is ju
 | key | |
 |---|---|
 | `name`, `note` | the name, and which rule is measured and how |
-| `files` | the files under the home of the instance, the text of each at its path. `document/` is the working directory and `policy/` holds the policy, by which `system:admin` may start everything where the case writes none |
+| `shipped` | `true` where the workflows and the policies that come with Forge are in `document/` and `policy/` |
+| `files` | the files under the home of the instance, the text of each at its path. `document/` is the working directory and `policy/` holds the policy, by which `system:admin` may start everything where neither the case nor what is shipped says more |
 | `executables` | files as well, written as programs |
 | `config` | `config.toml`. Left out, it declares one backend, `claude`, that is `<agent>` |
 | `environment` | variables of the daemon and of the commands beside those every instance has |

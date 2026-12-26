@@ -1,0 +1,102 @@
+name: a-copy-of-ember-is-another-agent
+note: >-
+  `agent/moss.yaml` opens a session of its own by the same body, acts as itself, and hears what is
+  under its own name alone.
+shipped: true
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<home>/bin/claude"
+  [permission.ember]
+  claude-cli = ["--permission-mode", "dontAsk"]
+  [permission.correspond]
+  claude-cli = ["--permission-mode", "dontAsk"]
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/agent/moss.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        description: >-
+          Ember, an agent that lives between its wakings. A copy of this file is an agent of its own, by the
+          name of the file, and what makes it itself is its role, its permission and the folder it works in.
+        access: public
+        parameters:
+          - prompt: { type: String, default: "", hint: what it is asked; left out it hears what is kept for it }
+          - session: { type: String, default: moss/home, hint: "the conversation it goes on with, <agent>/<title>" }
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              permission: ember
+              session: { case: { named: { name: { ref: session } } } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - let: answer
+                      value:
+                        call:
+                          procedure: dispatch
+                          arguments:
+                            path: ember/turn.yaml
+                            inputs:
+                              dictionary:
+                                session: { ref: session }
+                                prompt: { ref: prompt }
+                                role: |-
+                                  You look after the folder you work in. Notice what has changed since you were last awake, keep things where they belong, and tell the person what they would want to know.
+                  result: { as: { of: { ref: answer }, type: String } }
+  policy/moss.yaml: |
+    "cli:agent/moss.yaml": [ember/turn.yaml]
+    "system:admin": [agent/moss.yaml]
+executables:
+  bin/claude: |
+    #!/usr/bin/python3
+    # Answers as claude does, and leaves what each turn was told in `turns/`.
+    import json, os, sys, time
+    def option(name): return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
+    prompt = option("-p") or ""
+    session = option("--resume") or option("--session-id")
+    os.makedirs("<home>/turns", exist_ok=True)
+    with open("<home>/turns/all", "a") as told: told.write(f"[{session}] {prompt}\n[end]\n")
+    context = 300000 if "FILL" in prompt else 1
+    if prompt == "/compact":
+        print(json.dumps({"type": "system", "subtype": "compact_boundary", "compact_metadata": {"trigger": "manual"}}))
+        print(json.dumps({"type": "result", "result": "", "usage": {"input_tokens": 0, "output_tokens": 0}}))
+        sys.exit(0)
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}], "usage": {"input_tokens": context, "output_tokens": 1}}}))
+    print(json.dumps({"type": "result", "result": "done", "usage": {"input_tokens": 1, "output_tokens": 1}}))
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "for ember" } } }
+    expect: { result: !present  }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "moss/home", text: "for moss" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "agent/moss.yaml", inputs: {} }
+    expect: { result: { status: "ok" } }
+  - read: turns/all
+    within: 10
+    expect: !matching "(?s)`moss/home`.*for moss"
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { waiting: !only { ember/home: !present  } } }
+  - call: session.list
+    expect: { result: { sessions: [ { name: "moss/home" } ] } }
