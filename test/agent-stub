@@ -1,14 +1,43 @@
 #!/usr/bin/env python3
-# Fake claude CLI for the release e2e scenario. Speaks just enough of the
-# stream-json protocol for StreamJSON.Reader: one assistant frame, one terminal
-# result frame, exit 0. The reply embeds the session mode (new vs resume) and
-# the session id so workflows can assert session inheritance from the outside.
+# Fake claude CLI for the release e2e scenario and the cases of the
+# specification. Speaks just enough of the stream-json protocol for
+# StreamJSON.Reader: one assistant frame, one terminal result frame, exit 0.
+# The reply embeds the session mode (new vs resume) and the session id so
+# workflows can assert session inheritance from the outside.
 # AGENT_STUB_CONTEXT_TOKENS is the conversation size a turn reports, and a
 # `/compact` prompt answers as claude's compact turn does. An `arguments` prompt
 # answers with the arguments the turn was run with.
+#
+# A prompt whose last line is a JSON list of objects is what the agent does in
+# the turn, one after another, in place of replying:
+#
+#   {"say": text}         says the text; the last text of a turn is its answer
+#   {"tell": what}        says what the turn was given: `prompt`, `arguments`,
+#                         `directory`, `attachments`, `$NAME` of its environment,
+#                         `read`, what the agent read at the calls it made, or
+#                         `subagent`, what a subagent read at its own
+#   {"answer": text}      answers and goes on, as with work left behind
+#   {"tool": name, ...}   calls a tool, with the hooks it was handed around it
+#   {"together": [...]}   calls tools at once
+#   {"do": command}       runs a shell command that is no tool call
+#   {"tokens": size}      the conversation is this large from here on
+#   {"compact": true}     compacts the conversation inside the turn
+#   {"fail": text}        writes the text to stderr and exits with `exit`, or 1
+#
+# A tool has an `id` and an `input`, and one of these for its end: `output`,
+# `error`, `run` (runs the input's `command` and returns what it printed),
+# `refused` (its own permission rules refuse the call, unless a hook allows it)
+# or `open` (the process ends before the call does). `subagent` is the name of
+# the subagent that makes the call.
+#
+# AGENT_STUB_LOG is a file each run adds a line to: its session mode and the
+# first line of its prompt. AGENT_STUB_LOST is a file whose presence makes the
+# next resume fail as claude does where it has no such conversation.
 import json
 import os
+import subprocess
 import sys
+import threading
 
 arguments = sys.argv[1:]
 
@@ -18,17 +47,190 @@ def option(name):
 
 
 prompt = option("-p") or ""
+attachments = []
+
+# `-p` takes no value: claude reads the word after it as any other, and one that
+# begins as an option is an option it does not know.
+if prompt[:1] == "-" and len(prompt) > 1:
+    sys.exit(f"error: unknown option '{prompt}'")
+
+if option("--input-format") == "stream-json":
+    for block in json.loads(sys.stdin.readline())["message"]["content"]:
+        if block["type"] == "text":
+            prompt = block["text"]
+        else:
+            attachments.append({"type": block["type"], **block["source"]})
+
 resumed = option("--resume")
 fresh = option("--session-id")
 mode, session = ("resume", resumed) if resumed else ("new", fresh or "none")
 text = " ".join(arguments) if prompt == "arguments" else f"stub[{mode}:{session}] {prompt[:80]}"
 
+if "AGENT_STUB_LOG" in os.environ:
+    with open(os.environ["AGENT_STUB_LOG"], "a") as log:
+        log.write(f"{mode} {prompt.splitlines()[0] if prompt else ''}\n")
+
+if resumed and os.path.exists(os.environ.get("AGENT_STUB_LOST", "")):
+    os.remove(os.environ["AGENT_STUB_LOST"])
+    sys.exit(f"No conversation found with session ID: {resumed}")
+
+BOUNDARY = {
+    "type": "system",
+    "subtype": "compact_boundary",
+    "compact_metadata": {"trigger": "manual"},
+}
+
+
+def script():
+    last = prompt.strip().splitlines()[-1:] or [""]
+
+    try:
+        steps = json.loads(last[0])
+    except ValueError:
+        return None
+
+    return steps if isinstance(steps, list) and all(isinstance(step, dict) for step in steps) else None
+
+
+class Turn:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.tokens = os.environ.get("AGENT_STUB_CONTEXT_TOKENS")
+        self.said = ""
+        self.read = []
+        self.read_by_subagents = []
+        self.calls = 0
+        self.stopped = False
+        hooks = json.loads(option("--settings") or "{}").get("hooks", {})
+        self.hooks = {event: entries[0]["hooks"][0]["command"] for event, entries in hooks.items()}
+
+    def write(self, frame):
+        with self.lock:
+            print(json.dumps(frame), flush=True)
+
+    def say(self, text):
+        message = {"content": [{"type": "text", "text": text}]}
+
+        if self.tokens is not None:
+            message["usage"] = {"input_tokens": int(self.tokens), "output_tokens": 1}
+
+        self.said = text
+        self.write({"type": "assistant", "message": message})
+
+    def answer(self):
+        self.write({"type": "result", "result": self.said, "usage": {"input_tokens": 1, "output_tokens": 1}})
+
+    def hook(self, event, **payload):
+        """What the hook decided, or an empty answer where the turn has none."""
+        if event not in self.hooks:
+            return {}
+
+        ran = subprocess.run(
+            ["/bin/sh", "-c", self.hooks[event]],
+            input=json.dumps({"hook_event_name": event, "session_id": session, **payload}),
+            capture_output=True, text=True,
+        )
+
+        if ran.returncode == 2:
+            return {"hookSpecificOutput": {"permissionDecision": "deny", "permissionDecisionReason": ran.stderr}}
+
+        return json.loads(ran.stdout or "{}")
+
+    def tool(self, step):
+        with self.lock:
+            self.calls += 1
+            identifier = step.get("id", f"call-{self.calls}")
+
+        subagent = step.get("subagent")
+        mine = {"parent_tool_use_id": f"task-{subagent}"} if subagent else {}
+        given = {"tool_use_id": identifier, "tool_name": step["tool"], "tool_input": step.get("input", {})}
+
+        if subagent:
+            given["agent_id"] = subagent
+
+        def end(output, is_error, *answers):
+            added = [
+                answer["hookSpecificOutput"]["additionalContext"] for answer in answers
+                if "additionalContext" in answer.get("hookSpecificOutput", {})
+            ]
+            entry = {"call": identifier, "output": output, "added": added}
+
+            with self.lock:
+                (self.read_by_subagents if subagent else self.read).append(entry)
+                self.stopped = self.stopped or any(answer.get("continue") is False for answer in answers)
+
+            result = {"type": "tool_result", "tool_use_id": identifier, "content": output, "is_error": is_error}
+            self.write({"type": "user", "message": {"content": [result]}, **mine})
+
+        use = {"type": "tool_use", "id": identifier, "name": step["tool"], "input": step.get("input", {})}
+        self.write({"type": "assistant", "message": {"content": [use]}, **mine})
+        before = self.hook("PreToolUse", **given)
+        decision = before.get("hookSpecificOutput", {}).get("permissionDecision")
+
+        if decision == "deny":
+            return end(before["hookSpecificOutput"].get("permissionDecisionReason", ""), True, before)
+
+        if step.get("refused") and decision != "allow":
+            return end("refused by the permission rules", True, before)
+
+        if step.get("open"):
+            return None
+
+        output, error = step.get("output", "done"), step.get("error")
+
+        if step.get("run"):
+            ran = subprocess.run(["/bin/sh", "-c", step["input"]["command"]], capture_output=True, text=True)
+            output, error = ran.stdout, ran.stderr if ran.returncode else None
+
+        if error is None:
+            return end(output, False, before, self.hook("PostToolUse", tool_response=output, **given))
+
+        end(error, True, before, self.hook("PostToolUseFailure", error=error, **given))
+
+    def told(self, what):
+        if what.startswith("$"):
+            return os.environ.get(what[1:], "")
+
+        given = {
+            "prompt": prompt, "arguments": arguments, "directory": os.getcwd(), "attachments": attachments,
+            "read": self.read, "subagent": self.read_by_subagents,
+        }[what]
+
+        return given if isinstance(given, str) else json.dumps(given, ensure_ascii=False)
+
+    def run(self, steps):
+        for step in steps:
+            if self.stopped:
+                break
+
+            if "say" in step:
+                self.say(step["say"])
+            elif "tell" in step:
+                self.say(self.told(step["tell"]))
+            elif "answer" in step:
+                self.say(step["answer"])
+                self.answer()
+            elif "tool" in step:
+                self.tool(step)
+            elif "together" in step:
+                calls = [threading.Thread(target=self.tool, args=(call,)) for call in step["together"]]
+                [call.start() for call in calls]
+                [call.join() for call in calls]
+            elif "do" in step:
+                subprocess.run(["/bin/sh", "-c", step["do"]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+            elif "tokens" in step:
+                self.tokens = step["tokens"]
+            elif "compact" in step:
+                self.write(BOUNDARY)
+            elif "fail" in step:
+                sys.stderr.write(step["fail"])
+                sys.exit(step.get("exit", 1))
+
+        self.answer()
+
+
 if prompt == "/compact":
-    print(json.dumps({
-        "type": "system",
-        "subtype": "compact_boundary",
-        "compact_metadata": {"trigger": "manual"},
-    }), flush=True)
+    print(json.dumps(BOUNDARY), flush=True)
     print(json.dumps({
         "type": "result",
         "result": "",
@@ -36,17 +238,4 @@ if prompt == "/compact":
     }), flush=True)
     sys.exit(0)
 
-message = {"content": [{"type": "text", "text": text}]}
-
-if "AGENT_STUB_CONTEXT_TOKENS" in os.environ:
-    message["usage"] = {"input_tokens": int(os.environ["AGENT_STUB_CONTEXT_TOKENS"]), "output_tokens": 1}
-
-print(json.dumps({
-    "type": "assistant",
-    "message": message,
-}), flush=True)
-print(json.dumps({
-    "type": "result",
-    "result": text,
-    "usage": {"input_tokens": 1, "output_tokens": 1},
-}), flush=True)
+Turn().run(script() or [{"say": text}])

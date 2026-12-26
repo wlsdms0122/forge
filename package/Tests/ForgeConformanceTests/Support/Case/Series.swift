@@ -45,6 +45,7 @@ enum Series {
                 
                 return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             }
+            .filter { file in file.lastPathComponent.hasSuffix(".case.yaml") }
             .filter { file in chosen.isEmpty || chosen.contains { part in file.path().contains(part) } }
             .sorted { left, right in left.path() < right.path() }
     }
