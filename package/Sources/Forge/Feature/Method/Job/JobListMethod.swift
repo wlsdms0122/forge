@@ -21,6 +21,10 @@ struct JobListMethod: Sendable {
         let status = try request.fields.text("status")
         let originKey = try request.fields.text("origin_key")
         let originValue = try request.fields.string("origin_value")
+        guard (originKey == nil) == (originValue == nil) else {
+            throw ProtocolError("job.list: 'origin_key' and 'origin_value' are written together")
+        }
+        
         let snapshot = await store.snapshot()
         var jobs = snapshot.jobs
 

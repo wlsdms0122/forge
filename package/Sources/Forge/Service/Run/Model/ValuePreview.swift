@@ -24,9 +24,8 @@ struct ValuePreview: Equatable, Sendable {
         if case let .string(string) = value {
             whole = string
         } else {
-            let data = (try? JSONEncoder().encode(value)) ?? Data()
 
-            whole = String(decoding: data, as: UTF8.self)
+            whole = (try? value.text()) ?? ""
         }
 
         self.text = String(whole.prefix(Self.limit))

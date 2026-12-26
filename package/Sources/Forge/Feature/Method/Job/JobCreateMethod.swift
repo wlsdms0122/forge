@@ -85,7 +85,7 @@ struct JobCreateMethod: Sendable {
             )
         }
 
-        var result: [String: JSONValue] = ["job_id": .string(id), "id": .string(id), "title": .string(title)]
+        var result: [String: JSONValue] = ["id": .string(id), "title": .string(title)]
 
         if let status { result["status"] = .string(status) }
 
@@ -138,6 +138,9 @@ struct JobCreateMethod: Sendable {
 
             guard let id = try? entry.integer("id") else {
                 throw ProtocolError("job.create: plan[\(index)].id must be an integer — omit it to auto-number")
+            }
+            guard id >= 1 else {
+                throw ProtocolError("job.create: plan[\(index)].id must be 1 or more: \(id)")
             }
 
             return .explicit(Job.PlanItem(id: id, desc: desc, status: status))

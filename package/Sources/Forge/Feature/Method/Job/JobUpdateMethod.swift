@@ -31,6 +31,16 @@ struct JobUpdateMethod: Sendable {
         let itemDescription = try fields.string("item_desc")
         let itemStatus = try fields.text("item_status")
         let status = try fields.text("status")
+        if ref == nil, refNote != nil {
+            throw ProtocolError("job.update: 'ref_note' is written with a 'ref'")
+        }
+        if item == nil, itemDescription != nil || itemStatus != nil {
+            throw ProtocolError("job.update: 'item_desc' and 'item_status' are written with an 'item'")
+        }
+        if let item, item < 1 {
+            throw ProtocolError("job.update: 'item' must be 1 or more: \(item)")
+        }
+        
         let by = claims.id
         let current = try await store.requireJob(id)
 

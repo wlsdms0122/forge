@@ -74,6 +74,11 @@ struct ScheduleCreateMethod: Sendable {
             throw ProtocolError("schedule.create: \(friendlyDecodingError(error, root: "trigger"))")
         }
         
+        if case let .every(interval) = trigger,
+            now.addingTimeInterval(Double(interval.seconds)) > Trigger.lastMoment {
+            throw ProtocolError("schedule.create: 'every' reaches past the year 9999: '\(Interval.format(interval.seconds))'")
+        }
+        
         if case let .once(fireAt, timezone) = trigger, fireAt <= now {
             throw ProtocolError(
                 "schedule.create: fire time must be in the future (\(Trigger.formatWallClock(fireAt, timezone: timezone)) \(timezone.name))")
@@ -89,6 +94,8 @@ struct ScheduleCreateMethod: Sendable {
     }
 
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
+        _ = try await workRegistry.requireLiveRecord(runID: claims.runID, context: "schedule.create")
+        
         let (workflowName, specJSON) = try await Self.resolveDispatchTarget(
             fields: request.fields,
             context: "schedule.create",
