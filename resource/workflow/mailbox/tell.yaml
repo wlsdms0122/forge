@@ -34,9 +34,8 @@ procedures:
     result: { ref: kept }
   session_name:
     description: The name of a session as forge holds it, in lowercase. Refuses what forge would take for none.
-    # A copy of the rule in FORGE-5, under "Which session". Forge applies its
-    # own only in the run that is woken, which the sender does not hear of.
-    # test/workflow holds the two against each other.
+    # The rule of FORGE-5, *Which session*. Forge applies its own only in the
+    # run that is woken, which the sender does not hear of.
     parameters: [ text: String ]
     returns: String
     failing: [aborted]
@@ -50,9 +49,9 @@ procedures:
       - let: characters
         value:
           each:
-            of: { call: { procedure: Standard.Text.characters, arguments: [ { ref: name } ] } }
+            of: { call: { procedure: Standard.Text.characters, arguments: [ { ref: text } ] } }
             as: character
-            body: [ { value: { conditional: { when: { of: { count: { of: "abcdefghijklmnopqrstuvwxyz0123456789._-/", split: { ref: character } } }, is: 1 }, then: [ { set: fits, value: false } ] } } } ]
+            body: [ { value: { conditional: { when: { of: { count: { of: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-/", split: { ref: character } } }, is: 1 }, then: [ { set: fits, value: false } ] } } } ]
       # An empty component, one that starts with a dot, and one that ends in .json.
       - let: marks
         value:

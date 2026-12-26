@@ -26,14 +26,14 @@ struct SessionName: Sendable, Hashable, CustomStringConvertible {
     init(_ text: String) throws {
         let name = text.lowercased()
         let components = name.split(separator: "/", omittingEmptySubsequences: false)
-        let isSafe = components.allSatisfy { component in
+        // Lowercasing makes an ASCII letter of some that are none.
+        let isSafe = text.allSatisfy(\.isASCII) && components.allSatisfy { component in
             !component.isEmpty
                 && component.utf8.count <= Self.maximumComponentLength
                 && !component.hasPrefix(".")
                 && !component.hasSuffix(".\(Self.recordExtension)")
                 && component.allSatisfy { character in
-                    character.isASCII
-                        && (character.isLetter || character.isNumber || character == "." || character == "_" || character == "-")
+                    character.isLetter || character.isNumber || character == "." || character == "_" || character == "-"
                 }
         }
         

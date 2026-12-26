@@ -49,6 +49,9 @@ steps:
   params: { path: main.yaml, inputs: { name: 'é' } }
   expect: { result: { status: failed, error: { type: SessionStoreError } } }
 - call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: "\u212a" } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
   params:
     path: main.yaml
     inputs:
