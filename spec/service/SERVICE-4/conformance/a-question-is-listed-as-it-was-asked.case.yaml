@@ -1,0 +1,32 @@
+name: a-question-is-listed-as-it-was-asked
+note: >-
+  Every field of an open question, asked by a run.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", async: true, inputs: { service: "inbox", payload: { ask: { title: "Which?", body: "b", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", subject: "s" } } } }
+    expect: { result: { status: "running" } }
+    keep: { run: "result.run_id" }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: !only { revision: !present , open: [ !only { id: !present , group: "g", title: "Which?", body: "b", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], subject: "s", from: !only { run_id: "<run>", root_id: "<run>", origin: { kind: "rpc" } }, asked_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", left: false } ], answered: [], closed: [], remembered: [] } }
+    within: 10

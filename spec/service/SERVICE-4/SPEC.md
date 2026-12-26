@@ -97,3 +97,5 @@ The inbox wakes no one when an answer comes ([SERVICE-1](../SERVICE-1/SPEC.md#be
 - **The inbox starting a run when an answer comes.** It would have to know whom to wake and be let start runs, and each agent wakes in its own way.
 
 ## Notes
+
+**Note.** The number of closed questions that are kept is measured by no case. That of the letters in [SERVICE-2](../SERVICE-2/SPEC.md#taking) is, and the two are kept in one way.

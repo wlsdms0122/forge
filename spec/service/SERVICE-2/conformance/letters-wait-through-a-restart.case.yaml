@@ -1,0 +1,29 @@
+name: letters-wait-through-a-restart
+note: >-
+  What waited waits, and the next id is another.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "x" } } }
+    expect: { result: { id: !present  } }
+    keep: { first: "result.id" }
+  - restart: true
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "y" } } }
+    expect: { result: { id: !other "<first>" } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [ { id: "<first>", text: "x" }, { text: "y" } ] } }

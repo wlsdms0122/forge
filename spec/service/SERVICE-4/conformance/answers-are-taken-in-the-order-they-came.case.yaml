@@ -1,0 +1,35 @@
+name: answers-are-taken-in-the-order-they-came
+note: >-
+  The second question is answered first, and is the first of the take.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "one", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g" } } }
+    expect: { result: { id: !present  } }
+    keep: { one: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "two", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g" } } }
+    expect: { result: { id: !present  } }
+    keep: { two: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<two>", choice: "yes" } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<one>", choice: "yes" } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { answered: [ { title: "two" }, { title: "one" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { take: { group: "g" } } }
+    expect: { result: { answers: [ { title: "two" }, { title: "one" } ], remaining: 0 } }

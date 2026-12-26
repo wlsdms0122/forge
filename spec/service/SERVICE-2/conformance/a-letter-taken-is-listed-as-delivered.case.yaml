@@ -1,0 +1,34 @@
+name: a-letter-taken-is-listed-as-delivered
+note: >-
+  It has whom it was for, when it was taken and by which run.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "x" } } }
+    expect: { result: { id: !present  } }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", inputs: { service: "mailbox", payload: { take: { name: "a" } } } }
+    expect: { result: { status: "ok" } }
+    keep: { run: "result.run_id" }
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { waiting: !only {}, delivered: [ !only { id: !present , to: "a", from: !present , sent_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", text: "x", taken_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", taken_from: !only { run: "<run>", root: "<run>", origin: { kind: "rpc" } } } ] } }

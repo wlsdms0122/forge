@@ -1,0 +1,41 @@
+name: a-wait-is-answered-with-the-next-change
+note: >-
+  It is asked at the revision there is, so it waits, and is told as the question comes.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { at: Any } ]
+        returns: Any
+        failing: anything
+        body:
+          - value: { call: { procedure: shell, arguments: { command: [ /usr/bin/touch, <home>/asked ] } } }
+        result: { call: { procedure: send, arguments: { service: inbox, payload: { dictionary: { wait: { dictionary: { revision: { ref: at } } } } } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { revision: !present  } }
+    keep: { at: "result.revision" }
+  - open: waiting
+    run: [ "workflow", "dispatch", "wait.yaml", "--json", "--inputs", "{\"at\": <at>}" ]
+  - read: asked
+    within: 10
+    expect: !present 
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - seek: waiting
+    expect: { status: "ok", output: { open: [ { id: "<id>" } ] } }

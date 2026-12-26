@@ -1,0 +1,33 @@
+name: what-waits-is-listed-with-its-origin
+note: >-
+  The list has what `take` gives and what started the sender's run, and shows it to no one as taken.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", inputs: { service: "mailbox", payload: { send: { to: "a", text: "x" } } } }
+    expect: { result: { status: "ok" } }
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: !only { waiting: !only { a: [ !only { id: !present , from: !only { run: !present , root: !present , origin: { kind: "rpc" } }, sent_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", text: "x" } ] }, delivered: [] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [ { text: "x" } ] } }

@@ -54,7 +54,7 @@ A spec may be measured. Where its rules can be checked, its cases hold them, and
 
 The cases are the rules written as data, each in a file `<name>.case.yaml` in the `conformance/` of its spec. A case has a name, found nowhere else in the specification, a note saying which rule it measures and how, a daemon of its own, and steps. Each step does one thing to the daemon as any client would, over its socket or by the command line, and says what has to come of it: an answer, or a refusal by its type. One case breaks one rule. The words of a refusal and of whatever else is said to a person are not measured, beyond that they name what was wrong where a rule asks it. An implementation that pins a version of this specification conforms to it when it passes the cases of every live spec at that version.
 
-FORGE-1 and SERVICE-1 say where a thing belongs, and are judged by their text alone. Every other spec is measured, and a sentence of one that no case can hold says why in a **Note.** What the tests of the repository hold beside the cases, how the parts of the program do their work, is the implementation's.
+What says where a thing belongs, FORGE-1 whole and the first of SERVICE-1, is judged by its text alone. Every other rule is measured, and one that no case can hold says why in a **Note.** What the tests of the repository hold beside the cases, how the parts of the program do their work, is the implementation's.
 
 ### What a case writes
 

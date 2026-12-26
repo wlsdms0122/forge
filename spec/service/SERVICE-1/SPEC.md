@@ -77,3 +77,5 @@ What a service is to the daemon, how it registers, is restarted and is answered 
 - **The services inside the daemon.** A change to how questions are kept would then be a change to the engine, and an instance that asks no one would hold them all the same.
 
 ## Notes
+
+**Note.** That a change is in the file before anyone hears of it, and that of two takes at once one gets a thing, no case can show to hold always. The cases show what is there after a crash, and the rest is the work of tests that try many times.

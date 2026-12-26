@@ -1,0 +1,27 @@
+name: a-question-whose-connection-closes-closes
+note: >-
+  The command that asked is ended.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - open: asked
+    run: [ "service", "send", "inbox", "--payload", "{\"ask\": {\"title\": \"Which?\", \"choices\": []}}" ]
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { title: "Which?" } ] } }
+    within: 10
+    keep: { id: "result.open.0.id" }
+  - close: asked
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [], closed: [ { id: "<id>", outcome: "unanswered" } ] } }
+    within: 10
