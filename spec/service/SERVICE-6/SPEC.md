@@ -44,7 +44,7 @@ What it may do is its permission's to say. Ember judges no command and asks for 
 
 ## Interactions
 
-It needs both services. Where one does not answer, the run fails and says so, and what is kept stays kept.
+It needs both services. Where the inbox does not answer, the run fails and says so. Where the mailbox does not, a waking that has something else to hear goes on without its letters, and one that has not fails and says so. What is kept stays kept.
 
 ## Alternatives considered
 
