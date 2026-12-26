@@ -107,6 +107,8 @@ struct InvokeAction: ForgeAction {
     private static func lifecycle(of invocation: Invocation<Self>) -> AgentSessionLifecycle {
         guard case let .struct(events) = invocation[.on] else { return AgentSessionLifecycle() }
         
+        // Tells the texts of this invoke's `tool_end` from those of one it joins.
+        let invoke = UUID()
         var onSessionStart: AgentSessionLifecycle.Handler?
         var onContextStart: AgentSessionLifecycle.Handler?
         var onTurnStart: AgentSessionLifecycle.TurnStartHandler?
@@ -127,7 +129,7 @@ struct InvokeAction: ForgeAction {
         }
         
         if let handler = closure(events["turn_end"]) {
-            onTurnEnd = { turn in _ = try await invocation.call(handler, handing: [try turn.value]) }
+            onTurnEnd = { turn in _ = try await invocation.call(handler, handing: [try turn.value(for: invoke)]) }
         }
         
         if let handler = closure(events["tool_start"]) {
@@ -137,8 +139,12 @@ struct InvokeAction: ForgeAction {
         }
         
         if let handler = closure(events["tool_end"]) {
-            onToolEnd = { use, outcome in
-                _ = try await invocation.call(handler, handing: [try use.value, try outcome.value])
+            onToolEnd = { use, outcome, add in
+                let returned = try await invocation.call(handler, handing: [try use.value, try outcome.value])
+                
+                guard case let .string(text) = returned, !text.isEmpty else { return }
+                
+                await add(AddedContext(invoke: invoke, text: text))
             }
         }
         

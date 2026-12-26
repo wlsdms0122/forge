@@ -63,7 +63,12 @@ struct EventBridge: Sendable {
             ))
         
         case let .toolStarted(use):
-            var tool: [String: JSONValue] = ["id": .string(use.id), "name": .string(use.name), "input": use.input]
+            var tool: [String: JSONValue] = [
+                "id": .string(use.id),
+                "name": .string(use.name),
+                "input": use.input,
+                "subagent": .bool(use.isSubagents)
+            ]
             
             if let command = use.command { tool["command"] = .string(command) }
             
@@ -84,6 +89,16 @@ struct EventBridge: Sendable {
                 output: .string(outcome.output),
                 tool: ["id": .string(use.id), "name": .string(use.name)],
                 status: outcome.status.rawValue
+            ))
+        
+        case let .contextAdded(use, text):
+            await publish(WorkflowEvent(
+                kind: .agentContextAdded,
+                runID: runID,
+                workflowName: workflowName,
+                stepID: step,
+                text: text,
+                tool: ["id": .string(use.id), "name": .string(use.name)]
             ))
         }
     }

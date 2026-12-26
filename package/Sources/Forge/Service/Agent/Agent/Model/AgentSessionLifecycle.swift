@@ -7,14 +7,20 @@
 
 import Foundation
 
-// The handlers an invoke brings for the events of its session, of the turns
-// its body sends and of the tool calls of every turn the session runs.
+/// The handlers an invoke brings for the events of its session, of the turns
+/// its body sends and of the tool calls of every turn the session runs.
 struct AgentSessionLifecycle: Sendable {
     typealias Handler = @Sendable () async throws -> Void
     typealias TurnStartHandler = @Sendable (String) async throws -> Void
     typealias TurnEndHandler = @Sendable (AgentTurn) async throws -> Void
     typealias ToolStartHandler = @Sendable (ToolUse) async throws -> ToolDecision?
-    typealias ToolEndHandler = @Sendable (ToolUse, ToolOutcome) async throws -> Void
+    /// `add` takes what the handler has for the agent that made the call.
+    typealias ToolEndHandler = @Sendable (
+        _ use: ToolUse,
+        _ outcome: ToolOutcome,
+        _ add: @escaping AddedContextHandler
+    ) async throws -> Void
+    typealias AddedContextHandler = @Sendable (AddedContext) async -> Void
     typealias DroppedFailureHandler = @Sendable (_ event: String, _ error: any Error) async -> Void
     
     // MARK: - Property
@@ -55,9 +61,9 @@ struct AgentSessionLifecycle: Sendable {
         }
     }
     
-    // The lifecycle of an invoke that joins a session an invoke around it
-    // holds: that one's handler of each event, then its own. An end event
-    // throws one failure, and `onDroppedFailure` is handed the other.
+    /// The lifecycle of an invoke that joins a session an invoke around it
+    /// holds: that one's handler of each event, then its own. An end event
+    /// throws one failure, and `onDroppedFailure` is handed the other.
     func joining(
         _ outer: AgentSessionLifecycle,
         onDroppedFailure: @escaping DroppedFailureHandler
@@ -102,14 +108,16 @@ struct AgentSessionLifecycle: Sendable {
         guard let second else { return first }
         
         return { turn in
-            try await ending({ try await first(turn) }, then: { try await second(turn) }) { error in
-                await onDroppedFailure("turn_end", error)
-            }
+            try await ending(
+                { try await first(turn) },
+                then: { try await second(turn) },
+                onDroppedFailure: { error in await onDroppedFailure("turn_end", error) }
+            )
         }
     }
     
-    // A denial stands whoever gave it, and the first is asked first: the
-    // second cannot run what the first denied.
+    /// A denial stands whoever gave it, and the first is asked first: the
+    /// second cannot run what the first denied.
     private static func chain(_ first: ToolStartHandler?, _ second: ToolStartHandler?) -> ToolStartHandler? {
         guard let first else { return second }
         guard let second else { return first }
@@ -130,16 +138,18 @@ struct AgentSessionLifecycle: Sendable {
         guard let first else { return second }
         guard let second else { return first }
         
-        return { use, outcome in
-            try await ending({ try await first(use, outcome) }, then: { try await second(use, outcome) }) { error in
-                await onDroppedFailure("tool_end", error)
-            }
+        return { use, outcome, add in
+            try await ending(
+                { try await first(use, outcome, add) },
+                then: { try await second(use, outcome, add) },
+                onDroppedFailure: { error in await onDroppedFailure("tool_end", error) }
+            )
         }
     }
     
-    // An end handler is owed its call whatever the one before it did, so the
-    // second runs past the first's failure, which is then the failure of
-    // both. A failure of the second there is dropped.
+    /// An end handler is owed its call whatever the one before it did, so the
+    /// second runs past the first's failure, which is then the failure of
+    /// both. A failure of the second there is dropped.
     private static func ending(
         _ first: Handler,
         then second: Handler,

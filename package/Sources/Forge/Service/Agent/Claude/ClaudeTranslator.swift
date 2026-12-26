@@ -20,12 +20,13 @@ struct ClaudeTranslator: AgentTranslator {
     
     // MARK: - Public
     /// One call of one of claude's tools, as the name and the input tell of it.
-    static func toolUse(id: String, name: String, input: JSONValue) -> ToolUse {
+    static func toolUse(id: String, name: String, input: JSONValue, isSubagents: Bool = false) -> ToolUse {
         ToolUse(
             id: id,
             name: name,
             input: input,
-            command: name == commandToolName ? input["command"]?.stringValue : nil
+            command: name == commandToolName ? input["command"]?.stringValue : nil,
+            isSubagents: isSubagents
         )
     }
     

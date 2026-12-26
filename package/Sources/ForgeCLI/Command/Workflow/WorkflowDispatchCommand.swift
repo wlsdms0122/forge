@@ -44,7 +44,8 @@ struct WorkflowDispatchCommand: ParsableCommand {
                 What an agent step's agent says and the tool calls it makes
                 come as they happen: `agent.message`, `agent.tool_started`
                 and `agent.tool_ended` events under the step that sent the
-                turn. Child workflows dispatched by the run share its
+                turn, and `agent.context_added` for a text a `tool_end`
+                handler hands it. Child workflows dispatched by the run share its
                 root and stream too. Disconnecting does NOT cancel the run
                 (use `workflow cancel`). --stream implies JSON output and is
                 mutually exclusive with --async.

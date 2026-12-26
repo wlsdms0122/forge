@@ -21,7 +21,7 @@ struct ToolEventLoopTests {
     func processWithoutToolHandlerHasNoObserver() async throws {
         // Given
         let slots = SingleStepSlot()
-        let sut = ToolEventLoop(lifecycle: AgentSessionLifecycle(), slots: slots)
+        let sut = ToolEventLoop(lifecycle: AgentSessionLifecycle(), slots: slots, onUnread: { _ in })
         
         // When
         let result = try await sut.run { toolCalls in
@@ -44,9 +44,10 @@ struct ToolEventLoopTests {
                     
                     return .allow
                 },
-                onToolEnd: { use, outcome in events.append("end \(use.id) \(outcome.status) \(outcome.output)") }
+                onToolEnd: { use, outcome, _ in events.append("end \(use.id) \(outcome.status) \(outcome.output)") }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -70,9 +71,10 @@ struct ToolEventLoopTests {
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(
                 onToolStart: { _ in .deny(reason: "not here") },
-                onToolEnd: { _, outcome in outcomes.append(outcome) }
+                onToolEnd: { _, outcome, _ in outcomes.append(outcome) }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -104,9 +106,10 @@ struct ToolEventLoopTests {
                     
                     return nil
                 },
-                onToolEnd: { _, _ in try await slots.withStepSlot {} }
+                onToolEnd: { _, _, _ in try await slots.withStepSlot {} }
             ),
-            slots: slots
+            slots: slots,
+            onUnread: { _ in }
         )
         
         // When
@@ -137,11 +140,12 @@ struct ToolEventLoopTests {
                     
                     return nil
                 },
-                onToolEnd: { use, _ in
+                onToolEnd: { use, _, _ in
                     if use.id == "b" { try await slots.withStepSlot {} }
                 }
             ),
-            slots: slots
+            slots: slots,
+            onUnread: { _ in }
         )
         
         // When
@@ -176,7 +180,8 @@ struct ToolEventLoopTests {
                     return nil
                 }
             ),
-            slots: slots
+            slots: slots,
+            onUnread: { _ in }
         )
         
         // When
@@ -208,9 +213,10 @@ struct ToolEventLoopTests {
         let ended = OrderedCollector<String>()
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(
-                onToolEnd: { use, outcome in ended.append("\(use.id) \(outcome.status) \(outcome.output)") }
+                onToolEnd: { use, outcome, _ in ended.append("\(use.id) \(outcome.status) \(outcome.output)") }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -248,7 +254,8 @@ struct ToolEventLoopTests {
                     return nil
                 }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -282,9 +289,10 @@ struct ToolEventLoopTests {
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(
                 onToolStart: { _ in throw HandlerFailed() },
-                onToolEnd: { _, outcome in outcomes.append(outcome) }
+                onToolEnd: { _, outcome, _ in outcomes.append(outcome) }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         let answers = OrderedCollector<Bool>()
         
@@ -332,7 +340,8 @@ struct ToolEventLoopTests {
                     throw BackendProtocolViolation("start-failure-\(use.id)")
                 }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -374,8 +383,9 @@ struct ToolEventLoopTests {
     func failingEndHandlerFailsTheTurn() async throws {
         // Given
         let sut = ToolEventLoop(
-            lifecycle: AgentSessionLifecycle(onToolEnd: { _, _ in throw HandlerFailed() }),
-            slots: FreeStepSlot()
+            lifecycle: AgentSessionLifecycle(onToolEnd: { _, _, _ in throw HandlerFailed() }),
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When, Then
@@ -396,9 +406,10 @@ struct ToolEventLoopTests {
         let outcomes = OrderedCollector<String>()
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(
-                onToolEnd: { use, outcome in outcomes.append("\(use.id) \(outcome.status) \(outcome.output)") }
+                onToolEnd: { use, outcome, _ in outcomes.append("\(use.id) \(outcome.status) \(outcome.output)") }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -422,8 +433,9 @@ struct ToolEventLoopTests {
         // Given
         let ended = OrderedCollector<String>()
         let sut = ToolEventLoop(
-            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _ in ended.append(use.id) }),
-            slots: FreeStepSlot()
+            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, _ in ended.append(use.id) }),
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -445,8 +457,9 @@ struct ToolEventLoopTests {
         let ended = OrderedCollector<String>()
         let (starts, started) = AsyncStream<Void>.makeStream()
         let sut = ToolEventLoop(
-            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _ in ended.append(use.id) }),
-            slots: FreeStepSlot()
+            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, _ in ended.append(use.id) }),
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         let turn = Task {
             try await sut.run { toolCalls in
@@ -478,7 +491,8 @@ struct ToolEventLoopTests {
             lifecycle: AgentSessionLifecycle(
                 onToolStart: { use in use.id == "a" ? .deny(reason: "not here") : nil }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -511,8 +525,9 @@ struct ToolEventLoopTests {
         // Given
         let events = OrderedCollector<AgentTurnEvent>()
         let sut = ToolEventLoop(
-            lifecycle: hasToolHandler ? AgentSessionLifecycle(onToolEnd: { _, _ in }) : AgentSessionLifecycle(),
-            slots: FreeStepSlot()
+            lifecycle: hasToolHandler ? AgentSessionLifecycle(onToolEnd: { _, _, _ in }) : AgentSessionLifecycle(),
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -546,9 +561,278 @@ struct ToolEventLoopTests {
         #expect(events.elements == [.message("one"), .message("two")])
     }
     
+    @Test("a text goes with the answer that ends its call, once, and one a denied call left with the denial")
+    func textGoesWithTheAnswerThatEndsItsCall() async throws {
+        // Given
+        let answers = OrderedCollector<String?>()
+        let unread = OrderedCollector<String>()
+        let sut = Self.loop(adding: ["a": "one", "b": "two"], denying: ["b"], unread: unread)
+        
+        // When
+        _ = try await Self.turn(sut) { toolCalls in
+            _ = try await toolCalls.toolWillStart(Self.use("a"))
+            try await toolCalls.toolDidEnd(Self.use("a"), outcome: ToolOutcome(output: ""))
+            answers.append(await toolCalls.takeContext(endedBy: Self.use("a")))
+            answers.append(await toolCalls.takeContext(endedBy: Self.use("a")))
+            
+            _ = try await toolCalls.toolWillStart(Self.use("b"))
+            answers.append(await toolCalls.takeContext(endedBy: Self.use("b")))
+        }
+        
+        // Then
+        #expect(answers.elements == ["one", nil, "two"])
+        #expect(unread.elements.isEmpty)
+    }
+    
+    @Test("a text no answer waited for goes with the next that ends a call of the turn's agent, before that call's own")
+    func textNoAnswerWaitedForGoesWithTheNext() async throws {
+        // Given
+        let answers = OrderedCollector<String?>()
+        let unread = OrderedCollector<String>()
+        let sut = Self.loop(adding: ["a": "refused", "b": "ran"], unread: unread)
+        
+        // When
+        _ = try await Self.turn(sut) { toolCalls in
+            _ = try await toolCalls.toolWillStart(Self.use("a"))
+            try await toolCalls.toolDidEnd(id: "a", outcome: ToolOutcome(status: .failed, output: "no"))
+            
+            _ = try await toolCalls.toolWillStart(Self.use("b"))
+            try await toolCalls.toolDidEnd(Self.use("b"), outcome: ToolOutcome(output: ""))
+            answers.append(await toolCalls.takeContext(endedBy: Self.use("b")))
+        }
+        
+        // Then
+        #expect(answers.elements == ["refused\n\nran"])
+        #expect(unread.elements.isEmpty)
+    }
+    
+    @Test("a subagent's answer carries its own call's text alone, and one it cannot carry is unread")
+    func subagentReadsItsOwnCallsTextAlone() async throws {
+        // Given
+        let answers = OrderedCollector<String?>()
+        let unread = OrderedCollector<String>()
+        let sut = Self.loop(
+            adding: ["main": "for main", "left": "for the first", "sub": "for the second"],
+            unread: unread
+        )
+        
+        // When
+        _ = try await Self.turn(sut) { toolCalls in
+            for use in [Self.use("main"), Self.use("left", isSubagents: true)] {
+                _ = try await toolCalls.toolWillStart(use)
+                try await toolCalls.toolDidEnd(id: use.id, outcome: ToolOutcome(status: .failed, output: "no"))
+            }
+            
+            for use in [Self.use("sub", isSubagents: true), Self.use("last")] {
+                _ = try await toolCalls.toolWillStart(use)
+                try await toolCalls.toolDidEnd(use, outcome: ToolOutcome(output: ""))
+                answers.append(await toolCalls.takeContext(endedBy: use))
+            }
+        }
+        
+        // Then
+        #expect(answers.elements == ["for the second", "for main"])
+        #expect(unread.elements == ["for the first"])
+    }
+    
+    @Test("a text handed over is told, and stands in the turn's record at the call it was returned at")
+    func handedTextIsToldAndRecorded() async throws {
+        // Given
+        let events = OrderedCollector<AgentTurnEvent>()
+        let sut = ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, add in
+                for text in ["first of \(use.id)", "second of \(use.id)"] {
+                    await add(AddedContext(invoke: UUID(), text: text))
+                }
+            }),
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
+        )
+        
+        // When
+        let result = try await sut.run(
+            telling: { event in events.append(event) },
+            { toolCalls, onEvent in
+                for id in ["a", "b", "c"] { _ = try await toolCalls?.toolWillStart(Self.use(id)) }
+                
+                try await toolCalls?.toolDidEnd(id: "a", outcome: ToolOutcome(output: ""))
+                try await toolCalls?.toolDidEnd(Self.use("b"), outcome: ToolOutcome(output: ""))
+                _ = await toolCalls?.takeContext(endedBy: Self.use("b"))
+                onEvent(.message("done"))
+                
+                return AgentInvocationResult(
+                    text: "done",
+                    toolEvents: ["a", "b", "c"].map { id in ToolEvent(id: id, name: "Bash") },
+                    durationMs: 0
+                )
+            }
+        )
+        
+        // Then
+        #expect(events.elements == [
+            .contextAdded(Self.use("a"), "first of a"), .contextAdded(Self.use("a"), "second of a"),
+            .contextAdded(Self.use("b"), "first of b"), .contextAdded(Self.use("b"), "second of b"),
+            .message("done")
+        ])
+        #expect(
+            result.toolEvents.map(\.addedContext) == ["first of a\n\nsecond of a", "first of b\n\nsecond of b", nil]
+        )
+    }
+    
+    @Test("a text returned as the process is over is unread")
+    func textReturnedAsTheProcessIsOverIsUnread() async throws {
+        // Given
+        let unread = OrderedCollector<String>()
+        let sut = Self.loop(adding: ["a": "late"], unread: unread)
+        
+        // When
+        _ = try await Self.turn(sut) { toolCalls in _ = try await toolCalls.toolWillStart(Self.use("a")) }
+        
+        // Then
+        #expect(unread.elements == ["late"])
+    }
+    
+    @Test("every text of a turn that failed is unread, one handed over among them")
+    func everyTextOfAFailedTurnIsUnread() async throws {
+        // Given
+        let unread = OrderedCollector<String>()
+        let sut = Self.loop(adding: ["a": "handed", "b": "kept"], failing: ["c"], unread: unread)
+        
+        // When
+        for failsItself in [true, false] {
+            await #expect(throws: (any Error).self) {
+                try await Self.turn(sut) { toolCalls in
+                    _ = try await toolCalls.toolWillStart(Self.use("a"))
+                    try await toolCalls.toolDidEnd(Self.use("a"), outcome: ToolOutcome(output: ""))
+                    _ = await toolCalls.takeContext(endedBy: Self.use("a"))
+                    
+                    _ = try await toolCalls.toolWillStart(Self.use("b"))
+                    try await toolCalls.toolDidEnd(id: "b", outcome: ToolOutcome(output: ""))
+                    
+                    if failsItself { throw BackendProtocolViolation("gone") }
+                    
+                    _ = try await toolCalls.toolWillStart(Self.use("c"))
+                    try? await toolCalls.toolDidEnd(Self.use("c"), outcome: ToolOutcome(output: ""))
+                }
+            }
+        }
+        
+        // Then
+        #expect(unread.elements == ["handed", "kept", "handed", "kept"])
+    }
+    
+    @Test("a process that runs no turn is handed no text")
+    func compactionIsHandedNoText() async throws {
+        // Given
+        let answers = OrderedCollector<String?>()
+        let unread = OrderedCollector<String>()
+        let sut = Self.loop(adding: ["a": "one"], unread: unread)
+        
+        // When
+        _ = try await sut.run { toolCalls in
+            _ = try await toolCalls?.toolWillStart(Self.use("a"))
+            try await toolCalls?.toolDidEnd(Self.use("a"), outcome: ToolOutcome(output: ""))
+            answers.append(await toolCalls?.takeContext(endedBy: Self.use("a")))
+            
+            return AgentInvocationResult(text: "", durationMs: 0)
+        }
+        
+        // Then
+        #expect(answers.elements == [nil])
+        #expect(unread.elements == ["one"])
+    }
+    
+    @Test("an answer carries 10,000 characters: what does not fit waits for the next, and a longer text is unread")
+    func answerCarriesNoMoreThanItsLimit() async throws {
+        // Given
+        let whole = String(repeating: "가", count: 10_000)
+        let long = String(repeating: "a", count: 10_001)
+        // Two UTF-16 units each, so past the limit by one.
+        let pairs = String(repeating: "😀", count: 5_000) + "a"
+        let answers = OrderedCollector<String?>()
+        let unread = OrderedCollector<String>()
+        let sut = Self.loop(adding: ["a": "short", "b": long, "c": pairs, "d": whole, "e": "last"], unread: unread)
+        
+        // When
+        _ = try await Self.turn(sut) { toolCalls in
+            for id in ["a", "b", "c"] {
+                _ = try await toolCalls.toolWillStart(Self.use(id))
+                try await toolCalls.toolDidEnd(id: id, outcome: ToolOutcome(output: ""))
+            }
+            
+            for id in ["d", "e", "f"] {
+                _ = try await toolCalls.toolWillStart(Self.use(id))
+                try await toolCalls.toolDidEnd(Self.use(id), outcome: ToolOutcome(output: ""))
+                answers.append(await toolCalls.takeContext(endedBy: Self.use(id)))
+            }
+        }
+        
+        // Then
+        #expect(answers.elements == ["short", whole, "last"])
+        #expect(unread.elements == [long, pairs])
+    }
+    
+    @Test("a text no agent is known to have read is logged", .exclusive(.logSink))
+    func unreadTextIsLogged() async throws {
+        // Given
+        let text = "unread-\(UUID().uuidString)" + String(repeating: "x", count: 3000)
+        let sut = Self.loop(adding: ["a": text], unread: OrderedCollector<String>())
+        
+        // When
+        let logged = try await LogSinkCapture.capture("context-unread") { capture in
+            _ = try await Self.turn(sut) { toolCalls in _ = try await toolCalls.toolWillStart(Self.use("a")) }
+            
+            return capture.records(kind: "session.context_unread")
+        }
+        
+        // Then
+        let mine = logged.filter { record in record.payload["text_preview"]?.stringValue == String(text.prefix(2000)) }
+        
+        #expect(mine.count == 1)
+        #expect(mine.first?.payload["text_len"]?.intValue == text.count)
+        #expect(mine.first?.payload["tool_id"]?.stringValue == "a")
+    }
+    
     // MARK: - Public
     // MARK: - Private
-    private static func use(_ id: String) -> ToolUse {
-        ToolUse(id: id, name: "Bash", input: .object([:]))
+    private static func use(_ id: String, isSubagents: Bool = false) -> ToolUse {
+        ToolUse(id: id, name: "Bash", input: .object([:]), isSubagents: isSubagents)
+    }
+    
+    /// A loop whose end handler returns the text `adding` has for the call.
+    private static func loop(
+        adding: [String: String],
+        denying: Set<String> = [],
+        failing: Set<String> = [],
+        unread: OrderedCollector<String>
+    ) -> ToolEventLoop {
+        ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(
+                onToolStart: { use in denying.contains(use.id) ? .deny(reason: "not here") : nil },
+                onToolEnd: { use, _, add in
+                    if failing.contains(use.id) { throw HandlerFailed() }
+                    if let text = adding[use.id] { await add(AddedContext(invoke: UUID(), text: text)) }
+                }
+            ),
+            slots: FreeStepSlot(),
+            onUnread: { contexts in
+                for context in contexts { unread.append(context.text) }
+            }
+        )
+    }
+    
+    /// The process of a turn that tells of the calls `calls` makes.
+    private static func turn(
+        _ sut: ToolEventLoop,
+        _ calls: @escaping @Sendable (any ToolCallObserving) async throws -> Void
+    ) async throws -> AgentInvocationResult {
+        try await sut.run(
+            telling: { _ in },
+            { toolCalls, _ in
+                try await calls(try #require(toolCalls))
+                
+                return AgentInvocationResult(text: "", durationMs: 0)
+            }
+        )
     }
 }

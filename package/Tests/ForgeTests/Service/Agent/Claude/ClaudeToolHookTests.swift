@@ -62,6 +62,27 @@ struct ClaudeToolHookTests {
         )
     }
     
+    @Test("a call is a subagent's where the hook names one, and a type alone is the turn's own agent's")
+    func subagentsCallIsToldApart() async throws {
+        // Given
+        let observer = StubToolCallObserver()
+        let sut = ClaudeToolHook(toolCalls: observer)
+        var typed: [String: JSONValue] = Self.payload("PreToolUse", tool: "Bash", input: ["command": "ls"])
+        
+        typed["agent_type"] = "reviewer"
+        
+        var named = typed
+        
+        named["agent_id"] = "a364878795bd71fc0"
+        
+        // When
+        _ = await sut.answer(.object(typed))
+        _ = await sut.answer(.object(named))
+        
+        // Then
+        #expect(observer.started.map(\.isSubagents) == [false, true])
+    }
+    
     @Test(
         "the observer's decision is written as claude's permission decision",
         arguments: [
@@ -125,6 +146,41 @@ struct ClaudeToolHookTests {
                 ToolOutcome(output: #"{"stderr":"","stdout":"a"}"#)
             ]
         )
+    }
+    
+    @Test(
+        "what a call's end adds is the hook's context, under the event it answers",
+        arguments: ["PostToolUse", "PostToolUseFailure"]
+    )
+    func contextGoesWithTheEnd(event: String) async throws {
+        // Given
+        let sut = ClaudeToolHook(toolCalls: StubToolCallObserver(adding: ["toolu_1": "a word"]))
+        
+        // When
+        let reply = await sut.answer(Self.payload(event, tool: "Bash", input: ["command": "ls"]))
+        
+        // Then
+        #expect(try Self.json(reply.output) == ["hookSpecificOutput": [
+            "hookEventName": .string(event), "additionalContext": "a word"
+        ]])
+        #expect(reply.exitCode == 0)
+    }
+    
+    @Test("what a denied call's end adds goes with the denial")
+    func contextGoesWithTheDenial() async throws {
+        // Given
+        let sut = ClaudeToolHook(
+            toolCalls: StubToolCallObserver(decision: .deny(reason: "not here"), adding: ["toolu_1": "a word"])
+        )
+        
+        // When
+        let reply = await sut.answer(Self.payload("PreToolUse", tool: "Bash", input: ["command": "ls"]))
+        
+        // Then
+        #expect(try Self.json(reply.output) == ["hookSpecificOutput": [
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": "not here", "additionalContext": "a word"
+        ]])
     }
     
     @Test("a tool's failure tells the observer of a failed end with the error")

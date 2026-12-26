@@ -265,6 +265,8 @@ struct ClaudeBackend: CompactingBackend {
             onStdoutLine: lineHandler
         )
         
+        await toolCalls?.processDidEnd()
+        
         session?.established = true
         
         try Task.checkCancellation()

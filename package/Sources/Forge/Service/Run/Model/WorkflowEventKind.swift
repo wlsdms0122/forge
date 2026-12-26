@@ -17,4 +17,5 @@ enum WorkflowEventKind: String, Sendable, Codable {
     case agentMessage = "agent.message"
     case agentToolStarted = "agent.tool_started"
     case agentToolEnded = "agent.tool_ended"
+    case agentContextAdded = "agent.context_added"
 }

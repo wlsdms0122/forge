@@ -94,19 +94,23 @@ struct ForgeVocabularyTests {
         #expect(sut.procedures.mapValues(\.signature) == interface.procedures.mapValues(\.signature))
     }
     
-    @Test("a tool call is handed to a handler as its id, its name, its input and its command line")
-    func aToolCallIsHandedAsFourFields() throws {
+    @Test("a tool call is handed to a handler as its id, its name, its input, its command line and whose it is")
+    func aToolCallIsHandedAsItsFields() throws {
         // Given
-        let use = ToolUse(id: "c1", name: "Agent", input: ["prompt": "look"])
+        let use = ToolUse(id: "c1", name: "Agent", input: ["prompt": "look"], isSubagents: true)
         
         // When
         let sut = try #require(try ForgeVocabulary.natives().types[ForgeVocabulary.toolUseType])
         
         // Then
-        #expect(sut == .struct(["id": .string, "name": .string, "input": .any, "command": .optional(.string)]))
+        #expect(
+            sut == .struct(
+                ["id": .string, "name": .string, "input": .any, "command": .optional(.string), "subagent": .bool]
+            )
+        )
         #expect(
             try ValueBridge.json(use.value)
-                == ["id": "c1", "name": "Agent", "input": ["prompt": "look"], "command": .null]
+                == ["id": "c1", "name": "Agent", "input": ["prompt": "look"], "command": .null, "subagent": true]
         )
     }
     

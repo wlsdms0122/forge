@@ -19,4 +19,13 @@ protocol ToolCallObserving: Sendable {
     /// The backend's record shows the call of this name over. It says nothing
     /// new of a call whose end was told, and a failure ends the turn.
     func toolDidEnd(id: String, outcome: ToolOutcome) async throws
+    
+    /// What the answer that ends this call adds for its agent to read, nil
+    /// where there is nothing. A backend that asks hands it over: the answer
+    /// is the call's end, or its denial.
+    func takeContext(endedBy use: ToolUse) async -> String?
+    
+    /// The backend's process is over, so no answer reaches its agent any more.
+    /// It may still tell of the ends of calls the process left open.
+    func processDidEnd() async
 }
