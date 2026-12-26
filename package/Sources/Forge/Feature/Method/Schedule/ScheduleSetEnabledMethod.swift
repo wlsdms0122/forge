@@ -22,6 +22,8 @@ struct ScheduleSetEnabledMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
+        _ = try await workRegistry.requireLiveRecord(runID: claims.runID, context: "schedule.set_enabled")
+        
         let id = try request.fields.requiredText("id")
 
         guard let enabled = try? request.fields.bool("enabled") else {

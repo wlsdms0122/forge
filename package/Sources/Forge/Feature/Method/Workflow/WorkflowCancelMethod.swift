@@ -22,6 +22,8 @@ struct WorkflowCancelMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
+        _ = try await workRegistry.requireLiveRecord(runID: claims.runID, context: "workflow.cancel")
+        
         let id = try request.fields.requiredText("run_id")
 
         try await DispatchAuthorization.requireRunControl(

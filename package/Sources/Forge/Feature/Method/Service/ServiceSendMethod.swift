@@ -18,6 +18,8 @@ struct ServiceSendMethod: Sendable {
     
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
+        _ = try await messenger.workRegistry.requireLiveRecord(runID: claims.runID, context: "service.send")
+        
         let service = try request.fields.requiredText("service")
         
         let payload = try request.fields.object("payload") ?? [:]

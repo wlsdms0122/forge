@@ -70,9 +70,10 @@ struct TokenIssueMethod: Sendable {
             )
         }
         
-        let token = authority.mint(TokenClaims(principal: principal, runID: nil))
+        let issued = TokenClaims(principal: principal)
+        let token = authority.mint(issued)
         
-        return ["token": .string(token), "principal": .string(principal)]
+        return ["token": .string(token), "id": .string(issued.id), "principal": .string(principal)]
     }
     
     // MARK: - Private
