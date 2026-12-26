@@ -200,23 +200,25 @@ The operational surface (instances, config, tokens, schedules, services, jobs, R
 
 Two services are built with Forge and carry its version. Each is a program of its own that an instance runs only where its `config.toml` declares it, and registers as any service does: Forge knows neither, and neither knows Forge beyond its CLI.
 
-| Service | Holds | Contract |
+| Service | Holds | How to use it |
 |---------|-------|----------|
 | `inbox` | the questions programs ask a person, until the person answers from a terminal or a screen | [Inbox.md](document/Inbox.md) |
 | `mailbox` | the letters agents leave each other, until someone takes them | [Mailbox.md](document/Mailbox.md) |
 
-What belongs here works on what Forge itself knows of a call, which is its run, that run's root and its origin, and means the same on every instance. A service that needs an account or a product of someone else's is not among them.
+What belongs here, and why the two are two, is decided in [SERVICE-1](spec/service/SERVICE-1/SPEC.md).
 
 `resource/` holds what to copy into an instance. Of its workflows, `resource/workflow/mailbox` has an agent's session hear its letters and tell others, and `resource/workflow/agent` has two agents to begin from. [Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other) says how to set them up.
 
 ## Documents
 
+What is decided about Forge is kept as specs in [spec/](spec/README.md). A spec is not rewritten when a decision changes: a new one replaces it, and the old one stays. The specs hold Forge's role and its services so far, and the documents below hold the rest.
+
 | Document | Covers |
 |----------|--------|
 | [Spec.md](document/Spec.md) | what Forge adds over the Warp language and its YAML front end: the workflow file, its inputs and result, and the verbs of the `Forge` library |
 | [API.md](document/API.md) | the binary: CLI subcommands, configuration, instances, and the JSON-RPC methods underneath |
-| [Inbox.md](document/Inbox.md) | the `inbox` service: its commands, its payloads and what to expect of it |
-| [Mailbox.md](document/Mailbox.md) | the `mailbox` service: the same, and the workflows of agents that write to each other |
+| [Inbox.md](document/Inbox.md) | the `inbox` service: running it, answering, and asking from a workflow |
+| [Mailbox.md](document/Mailbox.md) | the `mailbox` service: running it, and the workflows of agents that write to each other |
 
 `DocumentTests` holds Spec.md to the `Forge` library and runs its tour.
 
@@ -274,8 +276,9 @@ resource/       what to copy into an instance
   policy                     who may start those
 tool/           build.sh (the binaries) and embed-library.sh (the library copy)
 plumb.toml      what plumb is told of this repository
-document/       Spec.md (workflows and verbs), API.md (CLI and RPC), and a
-                contract for each service
+spec/           what is decided about Forge, as a series of specs
+document/       Spec.md (workflows and verbs), API.md (CLI and RPC), and how to
+                use each service
 test/           the release e2e gate, `test/run <binary>`, and the rounds of the
                 services it calls
 ```
