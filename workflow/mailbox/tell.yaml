@@ -1,0 +1,82 @@
+uses: [Forge]
+procedures:
+  main:
+    description: >-
+      Leaves a letter for a name and wakes who reads it. Answers once the letter is kept and the reader's run is
+      started, and does not wait for it to be read.
+    access: public
+    parameters:
+      - to: { type: String, hint: "the name of the reader's session, <agent>/<title>" }
+      - text: { type: String, hint: what the letter says }
+      - name: { type: String?, hint: "what the sender calls itself, the name of its own session where it has one" }
+      - workflow: { type: String?, hint: "the workflow that opens the reader's session and takes prompt and session, agent/<agent>.yaml where left out" }
+    returns: Any
+    failing: anything
+    body:
+      - let: reader
+        value: { call: { procedure: session_name, arguments: { text: { ref: to } } } }
+      - let: opener
+        value: { call: { procedure: opener, arguments: { reader: { ref: reader }, workflow: { ref: workflow } } } }
+      - let: kept
+        value: { call: { procedure: send, arguments: { service: mailbox, payload: { dictionary: { send: { dictionary: { to: { ref: reader }, text: { ref: text }, name: { ref: name } } } } } } } }
+      - let: inputs
+        value: { text: { dictionary: { prompt: "", session: { ref: reader } } } }
+      # After the letter is kept, so the run finds it, or finds that a turn
+      # before it took it. A `dispatch` step would wait for the reader.
+      - let: woken
+        value:
+          try:
+            body:
+              - let: started
+                value: { call: { procedure: shell, arguments: { command: [ forge, workflow, dispatch, --async, --inputs, { ref: inputs }, --, { ref: opener } ] } } }
+            catch:
+              - value: { abort: { format: "the letter is kept, so do not send it again, but there may be no one to read it: '${opener}' could not be started, and it waits until something else opens '${reader}'. ${why}", with: { opener: { ref: opener }, reader: { ref: reader }, why: { ref: woken.message } } } }
+    result: { ref: kept }
+  session_name:
+    description: The name of a session as forge holds it, in lowercase. Refuses what forge would take for none.
+    # A copy of the rule in forge's Spec.md, under `invoke`. Forge applies its
+    # own only in the run that is woken, which the sender does not hear of.
+    # test/workflow holds the two against each other.
+    parameters: [ text: String ]
+    returns: String
+    failing: [aborted]
+    body:
+      - let: name
+        value: { call: { procedure: Standard.Text.lowercased, arguments: [ { ref: text } ] } }
+      - var: fits
+        type: Bool
+        value: true
+      # A text is split in one where it does not hold the separator.
+      - let: characters
+        value:
+          each:
+            of: { call: { procedure: Standard.Text.characters, arguments: [ { ref: name } ] } }
+            as: character
+            body: [ { value: { conditional: { when: { of: { count: { of: "abcdefghijklmnopqrstuvwxyz0123456789._-/", split: { ref: character } } }, is: 1 }, then: [ { set: fits, value: false } ] } } } ]
+      # An empty component, one that starts with a dot, and one that ends in .json.
+      - let: marks
+        value:
+          each:
+            of: [ "//", "/.", ".json/" ]
+            as: mark
+            body: [ { value: { conditional: { when: { of: { count: { of: { format: "/${name}/", with: { name: { ref: name } } }, split: { ref: mark } } }, is_not: 1 }, then: [ { set: fits, value: false } ] } } } ]
+      - let: components
+        value:
+          each:
+            of: { of: { ref: name }, split: "/" }
+            as: component
+            body: [ { value: { conditional: { when: { of: { count: { call: { procedure: Standard.Text.characters, arguments: [ { ref: component } ] } } }, greater_than: 250 }, then: [ { set: fits, value: false } ] } } } ]
+      - value: { conditional: { when: { of: { ref: fits }, is: false }, then: [ { value: { abort: { format: "'${text}' cannot name a session, and no letter was sent: a name is <agent>/<title>, in letters a to z, digits, '.', '_' and '-', and no part of it starts with a dot, ends in .json or is longer than 250", with: { text: { ref: text } } } } } ] } }
+    result: { ref: name }
+  opener:
+    description: The workflow that opens the session of a name.
+    parameters: [ reader: String, workflow: String? ]
+    returns: String
+    failing: [aborted]
+    body:
+      - let: given
+        value: { unwrap: { of: { ref: workflow }, then: [ { value: { return: { ref: given } } } ] } }
+      - let: parts
+        value: { of: { ref: reader }, split: "/" }
+      - value: { conditional: { when: { of: { count: { ref: parts } }, is: 1 }, then: [ { value: { abort: { format: "'${reader}' names no agent: write <agent>/<title>, or say the workflow that opens it", with: { reader: { ref: reader } } } } } ] } }
+    result: { format: "agent/${agent}.yaml", with: { agent: { ref: 'parts[0]' } } }
