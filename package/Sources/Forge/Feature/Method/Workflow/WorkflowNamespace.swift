@@ -7,11 +7,11 @@
 
 import Foundation
 
-// The `workflow.*` methods and what each caller presents.
+/// The `workflow.*` methods and what each caller presents.
 struct WorkflowNamespace: Sendable {
     // MARK: - Property
     let methods: [RPCMethod]
-
+    
     // MARK: - Initializer
     init(
         runner: WorkflowRunner,
@@ -27,7 +27,7 @@ struct WorkflowNamespace: Sendable {
         let listActive = WorkflowListActiveMethod(pool: pool)
         let health = WorkflowHealthMethod(pool: pool)
         let cancel = WorkflowCancelMethod(pool: pool, policyStore: policyStore, workRegistry: workRegistry)
-
+        
         self.methods = [
             RPCMethod("workflow.dispatch", .unary(.token) { request, claims in
                 try await dispatch.handle(request, claims: claims)
@@ -49,7 +49,7 @@ struct WorkflowNamespace: Sendable {
             })
         ]
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

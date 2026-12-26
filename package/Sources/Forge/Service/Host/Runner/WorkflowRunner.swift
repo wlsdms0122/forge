@@ -8,12 +8,12 @@
 import Foundation
 import Warp
 
-// Runs a workflow on the language's executor and owns what a run is to the
-// daemon: its identity, its token, the work registry, its pool slot, its
-// started, completed and failed events, and the boundary of a child run. Every
-// entrance (RPC method, scheduler, a `dispatch` step) comes in through
-// `dispatch(_:...)`, which authorizes, registers in the pool and adopts the
-// log before a run begins.
+/// Runs a workflow on the language's executor and owns what a run is to the
+/// daemon: its identity, its token, the work registry, its pool slot, its
+/// started, completed and failed events, and the boundary of a child run. Every
+/// entrance (RPC method, scheduler, a `dispatch` step) comes in through
+/// `dispatch(_:...)`, which authorizes, registers in the pool and adopts the
+/// log before a run begins.
 actor WorkflowRunner {
     // MARK: - Property
     let workflows: WorkflowReader
@@ -24,7 +24,7 @@ actor WorkflowRunner {
     let tokenAuthority: TokenAuthority
     let jobStore: JobStore?
     let capabilities: CapabilitySet
-
+    
     // MARK: - Initializer
     init(
         workflows: WorkflowReader,
@@ -45,14 +45,14 @@ actor WorkflowRunner {
         self.jobStore = jobStore
         self.capabilities = capabilities
     }
-
+    
     // MARK: - Public
     static func newRunID() -> String { "wf-\(UUID().uuidString.prefix(8))" }
-
-    // The one dispatch door: policy, pool registration and log adoption happen
-    // here for every caller (RPC, scheduler and child steps alike). It throws
-    // where the run is refused, and `onAdmission` is called where it is not,
-    // before the run starts.
+    
+    /// The one dispatch door: policy, pool registration and log adoption happen
+    /// here for every caller (RPC, scheduler and child steps alike). It throws
+    /// where the run is refused, and `onAdmission` is called where it is not,
+    /// before the run starts.
     func dispatch(
         _ workflow: Workflow,
         inputs: [String: Warp.Value],
@@ -68,16 +68,16 @@ actor WorkflowRunner {
         onAdmission: @Sendable () async -> Void = {}
     ) async throws -> WorkflowRunResult {
         let path = workflow.path
-
+        
         try await DispatchAuthorization.requireDispatch(
             principal: principal,
             workflow: path,
             policyStore: policyStore,
             context: "dispatch"
         )
-
+        
         let runID = runID ?? Self.newRunID()
-
+        
         try await pool.register(
             runID: runID,
             workflowName: path,
@@ -86,7 +86,7 @@ actor WorkflowRunner {
             principal: principal
         )
         await onAdmission()
-
+        
         let result = await LogContext.adoptRun(
             runID: runID,
             parentRootID: rootID,
@@ -107,15 +107,15 @@ actor WorkflowRunner {
                 }
             }
         }
-
+        
         await pool.unregister(runID: runID)
-
+        
         return result
     }
-
+    
     // MARK: - Private
-    // Every run enters through `dispatch`: pool admission and identity live
-    // there, once; this frame owns tokens, registry and event framing.
+    /// Every run enters through `dispatch`: pool admission and identity live
+    /// there, once; this frame owns tokens, registry and event framing.
     private func run(
         _ workflow: Workflow,
         inputs: [String: Warp.Value] = [:],
@@ -135,7 +135,7 @@ actor WorkflowRunner {
         let principal = principal ?? "cli:\(path)"
         let claims = TokenClaims(principal: principal, runID: runID)
         let token = tokenAuthority.mint(claims)
-
+        
         await workRegistry.register(WorkRecord(
             runID: runID,
             workflowName: path,
@@ -146,7 +146,7 @@ actor WorkflowRunner {
             correlator: correlator,
             parameters: parameters
         ))
-
+        
         let result = await WorkflowExecutionState.$context.withValue(context) {
             await LogContext.$metadata.withValue(LogPayload(context.asPayload)) {
                 await LogContext.$parameters.withValue(parameters) {
@@ -161,26 +161,26 @@ actor WorkflowRunner {
                 }
             }
         }
-
+        
         await workRegistry.beginClose(runID: runID)
-
+        
         if let jobStore {
             let failure: String? = switch result.outcome {
             case .returned:
                 nil
-
+            
             case let .failed(failure):
                 "\(failure.object.type): \(failure.object.message)"
             }
-
+            
             await jobStore.closeRun(run: claims.id, failure: failure)
         }
-
+        
         await workRegistry.release(runID: runID)
-
+        
         return result
     }
-
+    
     private func runBody(
         _ workflow: Workflow,
         inputs: [String: Warp.Value],
@@ -189,7 +189,7 @@ actor WorkflowRunner {
     ) async -> WorkflowRunResult {
         let path = workflow.path
         let started = ContinuousClock.now
-
+        
         await pool.markStarted(runID: runID)
         await eventBus.publish(WorkflowEvent(
             kind: .workflowStarted,
@@ -199,9 +199,9 @@ actor WorkflowRunner {
             parameters: LogContext.parameters,
             inputs: inputs.isEmpty ? nil : try? inputs.mapValues(ValueBridge.json)
         ))
-
+        
         let eventBus = self.eventBus
-
+        
         do {
             // Building is inside the do-block on purpose: an inline spec that
             // does not build is a run that failed, and it reports through the
@@ -232,7 +232,7 @@ actor WorkflowRunner {
             }
             let output = try ValueBridge.json(returned)
             let duration = (ContinuousClock.now - started).milliseconds
-
+            
             await eventBus.publish(WorkflowEvent(
                 kind: .workflowCompleted,
                 runID: runID,
@@ -241,7 +241,7 @@ actor WorkflowRunner {
                 output: output,
                 durationMs: duration
             ))
-
+            
             return WorkflowRunResult(
                 runID: runID,
                 workflowName: path,
@@ -257,16 +257,16 @@ actor WorkflowRunner {
             let error: any Error = switch error {
             case is CancellationError:
                 RunCancelled("run '\(runID)' was cancelled")
-
+            
             case let refused as DoorRefused where refused.trace == nil:
                 InputValidationError(refused.message)
-
+            
             default:
                 error
             }
             let duration = (ContinuousClock.now - started).milliseconds
             let failure = ErrorObject(failure: error)
-
+            
             await eventBus.publish(WorkflowEvent(
                 kind: .workflowFailed,
                 runID: runID,
@@ -276,7 +276,7 @@ actor WorkflowRunner {
                 errorMessage: failure.message,
                 durationMs: duration
             ))
-
+            
             return WorkflowRunResult(
                 runID: runID,
                 workflowName: path,
@@ -285,63 +285,63 @@ actor WorkflowRunner {
             )
         }
     }
-
+    
     private func withCancelSignal<T: Sendable>(
         runID: String,
         operation: @escaping @Sendable () async throws -> T
     ) async throws -> T {
         let pool = self.pool
-
+        
         return try await withThrowingTaskGroup(of: T.self) { group in
             group.addTask { try await operation() }
             group.addTask {
                 await pool.awaitCancellation(runID: runID)
-
+                
                 throw RunCancelled("run '\(runID)' was cancelled")
             }
-
+            
             defer { group.cancelAll() }
-
+            
             guard let first = try await group.next() else {
                 throw CancellationError()
             }
-
+            
             return first
         }
     }
-
-    // The inputs a caller handed, by name, and null for every optional
-    // parameter it left out: the language takes every argument from its
-    // caller, and a caller that holds nothing there says so.
+    
+    /// The inputs a caller handed, by name, and null for every optional
+    /// parameter it left out: the language takes every argument from its
+    /// caller, and a caller that holds nothing there says so.
     private static func arguments(
         _ inputs: [String: Warp.Value],
         for signature: Signature?
     ) throws -> [Name: Warp.Value] {
         var arguments: [Name: Warp.Value] = [:]
-
+        
         for (name, value) in inputs {
             // A key that cannot be a name is one `main` cannot declare.
             guard let parameter = try? Name(name) else {
                 throw InputValidationError("entry 'main' declares no parameter '\(name)'")
             }
-
+            
             arguments[parameter] = value
         }
-
+        
         for parameter in signature?.parameters ?? [] where arguments[parameter.name] == nil {
             guard case .optional = parameter.type else { continue }
-
+            
             arguments[parameter.name] = .null
         }
-
+        
         return arguments
     }
-
+    
     private static func failureKind(of error: any Error) -> WorkflowRunResult.RunFailure.Kind {
         if error is RunCancelled { return .cancelled }
         if error is any WorkFailure { return .work }
         if error is any Warp.RecoverableFailure { return .work }
-
+        
         return .fault
     }
 }
@@ -351,14 +351,14 @@ actor WorkflowRunner {
 extension WorkflowRunner: RunDispatching {
     func dispatch(path: String, inputs: [String: Warp.Value]) async throws -> Warp.Value {
         let workflow = try await workflows.workflow(at: path)
-
+        
         let parentName = WorkflowExecutionState.context?.workflowName ?? "unknown"
         var correlator: String?
-
+        
         if let parentRunID = WorkflowExecutionState.context?.runID {
             correlator = await workRegistry.lookup(runID: parentRunID)?.correlator
         }
-
+        
         let result = try await dispatch(
             workflow,
             inputs: inputs,
@@ -371,21 +371,21 @@ extension WorkflowRunner: RunDispatching {
             correlator: correlator,
             mode: .awaited
         )
-
+        
         switch result.outcome {
         case let .returned(value):
             return value
-
+        
         case let .failed(failure):
             let summary = "dispatch '\(path)' failed: \(failure.object.type): \(failure.object.message)"
-
+            
             switch failure.kind {
             case .work:
                 throw ChildRunFailed(summary)
-
+            
             case .fault:
                 throw ChildRunFaulted(summary)
-
+            
             case .cancelled:
                 throw ChildRunCancelled(
                     "dispatch '\(path)' cancelled: \(failure.object.message)"

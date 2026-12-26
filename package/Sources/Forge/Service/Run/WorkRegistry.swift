@@ -33,7 +33,7 @@ actor WorkRegistry {
         guard let record = byRun[runID] else {
             throw TokenRejected(
                 "\(context): workflow token for finished run '\(runID)'"
-                    + " — a run-scoped token dies with its run"
+                    + ": a run-scoped token dies with its run"
             )
         }
         

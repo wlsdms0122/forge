@@ -15,7 +15,7 @@ struct MessageEnvelope: Sendable {
     let nodeID: String?
     let correlator: String?
     
-
+    
     
     // MARK: - Initializer
     init(

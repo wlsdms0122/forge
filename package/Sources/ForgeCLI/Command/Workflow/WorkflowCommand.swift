@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct WorkflowCommand: ParsableCommand {
     // MARK: - Property
@@ -20,7 +20,7 @@ struct WorkflowCommand: ParsableCommand {
             WorkflowActiveCommand.self,
             WorkflowHealthCommand.self,
             WorkflowCancelCommand.self,
-            WorkflowCheckCommand.self,
+            WorkflowCheckCommand.self
         ]
     )
     

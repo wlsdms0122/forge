@@ -10,12 +10,12 @@ import Foundation
 struct WorkflowListActiveMethod: Sendable {
     // MARK: - Property
     let pool: WorkflowPool
-
+    
     // MARK: - Initializer
     init(pool: WorkflowPool) {
         self.pool = pool
     }
-
+    
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
         let snapshot = await pool.snapshot()
@@ -32,14 +32,14 @@ struct WorkflowListActiveMethod: Sendable {
                 "enqueued_at":   .int(Int(info.enqueuedAt.timeIntervalSince1970)),
                 "held_slots":    .int(info.heldSlots)
             ]
-
+            
             if let startedAt = info.startedAt {
                 row["started_at"] = .int(Int(startedAt.timeIntervalSince1970))
             }
-
+            
             return .object(row)
         }
-
+        
         return [
             "runs":                     .array(rows),
             "maximum_concurrent_steps": .int(slots),
@@ -47,6 +47,6 @@ struct WorkflowListActiveMethod: Sendable {
             "queued_waiters":           .int(queued)
         ]
     }
-
+    
     // MARK: - Private
 }
