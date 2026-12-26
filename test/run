@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # The release e2e gate. Boots a real daemon from the binary under test against
 # the in-repo instance home (stub agent, stub service, a few workflows), then walks
-# every user-facing feature shallowly, checking that each one answers.
+# every user-facing feature shallowly, checking that each one answers. The services
+# built beside that binary, `inbox` and `mailbox`, are walked by `test/live.py`,
+# and the workflows of `workflow/` by `test/workflow/round.py`.
 #
 # Usage, from the repository root (`open-package e2e` runs both):
 #   tool/build.sh
@@ -192,6 +194,31 @@ def next_frame(process):
     return json.loads(process.stdout.readline()) if readable else {}
 
 
+# Walks the services over the binaries beside `executable`. Each round has a daemon
+# of its own, so they go at once, and each is shown whole as it is waited for.
+def walk_services(executable, root):
+    folder = os.path.dirname(os.path.abspath(executable))
+    binaries = [os.path.join(folder, name) for name in ("inbox", "mailbox")]
+    missing = [binary for binary in binaries if not os.path.isfile(binary)]
+    check(not missing, "the services stand beside the binary", ", ".join(missing))
+    if missing:
+        return
+    rounds = []
+    for name, path in (("live", "live.py"), ("round", os.path.join("workflow", "round.py"))):
+        work = os.path.join(root, name)
+        os.makedirs(work)
+        log = open(os.path.join(root, f"{name}.log"), "w+")
+        rounds.append((path, log, subprocess.Popen(
+            [sys.executable, "-B", os.path.join(KIT, path), os.path.abspath(executable), *binaries, work, "--brief"],
+            stdout=log, stderr=log)))
+    for path, log, process in rounds:
+        process.wait()
+        log.seek(0)
+        print(f"\n{path}\n{log.read()}", flush=True)
+        log.close()
+        check(process.returncode == 0, f"{path} holds")
+
+
 def main():
     executable = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("FORGE_E2E_EXECUTABLE", "")
     if not executable:
@@ -325,6 +352,38 @@ def main():
         parent = harness.forge("workflow", "dispatch", "parent.yaml")
         check("child:from-dispatch" in parent, "dispatch chain reaches the child", parent)
 
+        # Watch: a run started apart is followed to its end, and one that has
+        # ended is answered with how it did.
+        apart = json.loads(harness.forge("workflow", "dispatch", "forbidden.yaml", "--async", "--json"))["run_id"]
+        for when in ["to its end", "after it"]:
+            lines = [json.loads(line) for line in harness.forge("workflow", "watch", apart).splitlines()]
+            told = lines[-1].get("run") or next(
+                (run for run in lines[0]["result"]["runs"] if run["run_id"] == apart), {})
+            check(told.get("run_id") == apart and told.get("state") == "ended"
+                  and told.get("status") == "failed" and "PolicyDenied" in json.dumps(told.get("error")),
+                  f"workflow watch tells how a run ended, followed {when}", json.dumps(lines))
+        every = subprocess.Popen(
+            [harness.executable, "workflow", "watch"],
+            env=harness.environment(),
+            stdout=subprocess.PIPE,
+            # Lines come together, and one left in a buffer is none to `select`.
+            bufsize=0,
+        )
+        known = next_frame(every).get("result", {}).get("runs", [])
+        harness.forge("workflow", "dispatch", "parent.yaml")
+        rows = []
+        while not rows or rows[-1].get("workflow_name") != "parent.yaml" or rows[-1]["state"] != "ended":
+            line = next_frame(every)
+            if not line:
+                break
+            rows.append(line["run"])
+        every.terminate()
+        every.wait(timeout=10)
+        child = next((row for row in rows if row["workflow_name"] == "child.yaml"), {})
+        check(apart in [run["run_id"] for run in known] and rows
+              and child.get("parent_run_id") == rows[-1]["run_id"] == child.get("root_id"),
+              "workflow watch without an id tells of every run and its place in the tree", json.dumps(rows))
+
         # Policy denial fails the run and is not swallowed by catch.
         denied = harness.forge("workflow", "dispatch", "forbidden.yaml")
         check("status: failed" in denied, "denied dispatch fails the run", denied)
@@ -439,6 +498,8 @@ def main():
             frame, output, _ = send_to_echo(answer(result={"echo": "hi"}))
             check(frame.get("kind") == "service.message" and frame["payload"] == {"text": "hi"},
                   "a registered service receives a message", json.dumps(frame))
+            check(frame.get("envelope", {}).get("principal") == "system:admin",
+                  "the envelope names who sent it", json.dumps(frame))
             check("echo" in output and "hi" in output, "service send answers the service's ack", output)
             _, output, code = send_to_echo(answer(error={"message": "boom"}))
             check(code == 5 and "boom" in output, "service send fails with the service's error", output)
@@ -619,6 +680,9 @@ def main():
         check(harness.second_daemon_exit() == 1,
               "a second daemon refuses to start though the first one's socket is gone")
         check(harness.boots_without_its_launcher(), "a daemon boots though its launcher left the token unread")
+
+        harness.stop()
+        walk_services(executable, harness.root)
     finally:
         harness.tear_down()
 

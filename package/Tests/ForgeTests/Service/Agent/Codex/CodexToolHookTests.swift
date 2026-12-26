@@ -72,6 +72,24 @@ struct CodexToolHookTests {
         )
     }
     
+    @Test("a call is a subagent's where the hook names one, at its start and in the turn's calls")
+    func subagentsCallIsToldApart() async throws {
+        // Given
+        let thread = try CodexHookFixture()
+        defer { thread.remove() }
+        let observer = StubToolCallObserver()
+        let sut = CodexToolHook(toolCalls: observer, terminator: SubprocessTerminator())
+        
+        // When
+        _ = await sut.answer(thread.start("c1"))
+        _ = await sut.answer(thread.start("c2", isSubagents: true))
+        let calls = await sut.finish([])
+        
+        // Then
+        #expect(observer.started.map(\.isSubagents) == [false, true])
+        #expect(calls.map(\.isSubagents) == [false, true])
+    }
+    
     @Test("a patch is a call without a command line, though its input names its text one")
     func patchHasNoCommandLine() async throws {
         // Given
@@ -105,6 +123,91 @@ struct CodexToolHookTests {
             )
         )
         #expect(await sut.failure == nil)
+    }
+    
+    @Test("what a call's end adds is the hook's context, and a denied call's goes with the denial")
+    func contextGoesWithTheAnswerThatEndsTheCall() async throws {
+        // Given
+        let thread = try CodexHookFixture()
+        defer { thread.remove() }
+        let observer = StubToolCallObserver(denying: ["c1": "not here"], adding: ["c1": "one", "c2": "two"])
+        let sut = CodexToolHook(toolCalls: observer, terminator: SubprocessTerminator())
+        
+        // When
+        let denied = await sut.answer(thread.start("c1"))
+        let started = await sut.answer(thread.start("c2"))
+        let ended = await sut.answer(thread.end("c2"))
+        
+        // Then
+        #expect(
+            denied == BackendHookReply(
+                output: #"{"hookSpecificOutput":{"additionalContext":"one","hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"not here"}}"#
+            )
+        )
+        #expect(started == BackendHookReply())
+        #expect(
+            ended == BackendHookReply(
+                output: #"{"hookSpecificOutput":{"additionalContext":"two","hookEventName":"PostToolUse"}}"#
+            )
+        )
+        #expect(observer.contextLimits == [nil, nil])
+    }
+    
+    @Test("a text returned once codex is over is unread, though calls it left open still end")
+    func textReturnedOnceCodexIsOverIsUnread() async throws {
+        // Given
+        let thread = try CodexHookFixture()
+        defer { thread.remove() }
+        let unread = OrderedCollector<String>()
+        let replies = OrderedCollector<BackendHookReply>()
+        let (waits, waiting) = AsyncStream<Void>.makeStream()
+        let (ends, ending) = AsyncStream<Void>.makeStream()
+        let (answers, answered) = AsyncStream<Void>.makeStream()
+        let loop = ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, add in
+                guard use.id == "k1" else {
+                    // Left open, so it ends as codex is over, and holds the turn until `k1` is answered.
+                    ending.finish()
+                    
+                    for await _ in answers {}
+                    
+                    return
+                }
+                
+                waiting.finish()
+                
+                for await _ in ends {}
+                
+                await add(AddedContext(invoke: UUID(), text: "late"))
+            }),
+            slots: FreeStepSlot(),
+            onUnread: { contexts in
+                for context in contexts { unread.append(context.text) }
+            }
+        )
+        
+        // When
+        _ = try await loop.run(
+            telling: { _ in },
+            { toolCalls, _ in
+                let sut = CodexToolHook(toolCalls: try #require(toolCalls), terminator: SubprocessTerminator())
+                _ = await sut.answer(thread.start("k1", isSubagents: true))
+                _ = await sut.answer(thread.start("c1"))
+                
+                Task {
+                    replies.append(await sut.answer(thread.end("k1", isSubagents: true)))
+                    answered.finish()
+                }
+                
+                for await _ in waits {}
+                
+                return AgentInvocationResult(text: "", toolEvents: await sut.finish([]), durationMs: 0)
+            }
+        )
+        
+        // Then
+        #expect(replies.elements == [BackendHookReply()])
+        #expect(unread.elements == ["late"])
     }
     
     @Test("an allow, which codex has no answer for, denies the tool, ends the call and fails the turn")

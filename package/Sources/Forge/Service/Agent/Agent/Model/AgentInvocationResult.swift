@@ -13,11 +13,11 @@ struct AgentInvocationResult: Sendable, Equatable {
     let usage: AgentUsage?
     let toolEvents: [ToolEvent]
     let durationMs: Int
-    // The conversation's size as the turn ended, where the backend reports it.
+    /// The conversation's size as the turn ended, where the backend reports it.
     let contextTokens: Int?
-    // Whether the backend compacted the conversation during the turn.
+    /// Whether the backend compacted the conversation during the turn.
     let isCompacted: Bool
-
+    
     // MARK: - Initializer
     init(
         text: String,
@@ -34,7 +34,7 @@ struct AgentInvocationResult: Sendable, Equatable {
         self.contextTokens = contextTokens
         self.isCompacted = isCompacted
     }
-
+    
     init(_ response: BackendResponse, durationMs: Int) {
         self.init(
             text: response.text,
@@ -45,20 +45,25 @@ struct AgentInvocationResult: Sendable, Equatable {
             isCompacted: response.isCompacted
         )
     }
-
+    
     // MARK: - Public
-    // The result with the calls of these names marked as denied.
-    func denying(_ calls: Set<String>) -> AgentInvocationResult {
-        guard !calls.isEmpty else { return self }
-
+    /// The result with the calls of these names marked as denied, and what the
+    /// agent was handed at the end of each, by the call's name.
+    func denying(_ calls: Set<String>, adding contexts: [String: String]) -> AgentInvocationResult {
+        guard !calls.isEmpty || !contexts.isEmpty else { return self }
+        
         return AgentInvocationResult(
             text: text,
             usage: usage,
             toolEvents: toolEvents.map { event in
+                guard let id = event.id else { return event }
+                
                 var event = event
-
-                if let id = event.id, calls.contains(id) { event.isDenied = true }
-
+                
+                if calls.contains(id) { event.isDenied = true }
+                
+                event.addedContext = contexts[id]
+                
                 return event
             },
             durationMs: durationMs,
@@ -66,6 +71,6 @@ struct AgentInvocationResult: Sendable, Equatable {
             isCompacted: isCompacted
         )
     }
-
+    
     // MARK: - Private
 }

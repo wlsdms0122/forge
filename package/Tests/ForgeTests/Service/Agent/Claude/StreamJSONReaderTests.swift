@@ -60,6 +60,7 @@ struct StreamJSONReaderTests {
         
         #expect(events.map(\.name) == ["Agent", "Bash", "Read"])
         #expect(events.map(\.command) == [nil, "ls", nil])
+        #expect(events.map(\.isSubagents) == [false, true, false])
     }
     
     @Test("what a subagent wrote is not the answer of a turn whose result has none")
@@ -126,7 +127,7 @@ struct StreamJSONReaderTests {
         )
         
         // Then
-        #expect(events.elements == [.toolStarted(ToolUse(id: "t2", name: "Read", input: [:]))])
+        #expect(events.elements == [.toolStarted(ToolUse(id: "t2", name: "Read", input: [:], isSubagents: true))])
         #expect(sut.snapshot().toolEvents.map(\.id) == ["t2"])
     }
     

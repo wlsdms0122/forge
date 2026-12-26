@@ -15,6 +15,8 @@ struct AgentLoopBackend: Backend {
     private static let commandToolName = "run_command"
     /// What answers a call the turn failed before.
     private static let notRun = "not run: the turn failed before this call"
+    /// What opens a message Forge adds to the conversation in the user's place.
+    private static let additionNote = "The workflow that runs this turn added this. The user did not write it."
     
     let transport: any ChatTransport
     let translator: OpenAICompatibleTranslator
@@ -231,12 +233,15 @@ struct AgentLoopBackend: Backend {
                 )
             )
             
+            var additions: [String] = []
+            var failure: (any Error)?
+            
             for (sequence, call) in toolCalls.enumerated() {
                 let use = Self.use(of: call)
                 
                 invocation.onEvent?(.toolStarted(use))
                 
-                let (outcome, failure) = await Self.run(
+                let (outcome, addition, callFailure) = await Self.run(
                     call,
                     as: use,
                     observedBy: invocation.toolCalls,
@@ -273,7 +278,11 @@ struct AgentLoopBackend: Backend {
                 event.isDenied = outcome.status == .denied
                 toolEvents.append(event)
                 
-                if let failure {
+                if let addition { additions.append(addition) }
+                
+                if let callFailure {
+                    failure = callFailure
+                    
                     // A conversation the model reads again answers every
                     // call its assistant message made.
                     for call in toolCalls.dropFirst(sequence + 1) {
@@ -282,21 +291,30 @@ struct AgentLoopBackend: Backend {
                         )
                     }
                     
-                    await recordTurn()
-                    
-                    throw failure
+                    break
                 }
             }
             
+            // The answers to the calls of one message stand together, so what
+            // goes beside them comes after the last.
+            if !additions.isEmpty {
+                session.messages.append(
+                    ChatMessage(role: .user, content: ([Self.additionNote] + additions).joined(separator: "\n\n"))
+                )
+            }
+            
             await recordTurn()
+            
+            if let failure { throw failure }
         }
     }
     
     // MARK: - Private
     /// One call between the turn's observer's two ends, where there is one:
-    /// how the call ended, and what failed the turn at it. A call the observer
-    /// denies or fails at does not run, and one it allows runs whether the
-    /// session's permission lets it or not.
+    /// how the call ended, what its end adds for the model to read, and what
+    /// failed the turn at it. A call the observer denies or fails at does not
+    /// run, and one it allows runs whether the session's permission lets it or
+    /// not.
     private static func run(
         _ call: ChatToolCall,
         as use: ToolUse,
@@ -304,17 +322,21 @@ struct AgentLoopBackend: Backend {
         commandAuthorization: CommandAuthorizationPolicy,
         workingDirectory: String?,
         environment: [String: String]?
-    ) async -> (outcome: ToolOutcome, failure: (any Error)?) {
+    ) async -> (outcome: ToolOutcome, addition: String?, failure: (any Error)?) {
         let decision: ToolDecision?
         
         do {
             decision = try await toolCalls?.toolWillStart(use)
         } catch {
-            return (ToolOutcome(status: .failed, output: message(of: error)), error)
+            return (ToolOutcome(status: .failed, output: message(of: error)), nil, error)
         }
         
         if case let .deny(reason) = decision {
-            return (ToolOutcome(status: .denied, output: reason), nil)
+            return (
+                ToolOutcome(status: .denied, output: reason),
+                await toolCalls?.takeContext(endedBy: use, limit: nil),
+                nil
+            )
         }
         
         let outcome = await execute(
@@ -327,10 +349,10 @@ struct AgentLoopBackend: Backend {
         do {
             try await toolCalls?.toolDidEnd(use, outcome: outcome)
         } catch {
-            return (outcome, error)
+            return (outcome, nil, error)
         }
         
-        return (outcome, nil)
+        return (outcome, await toolCalls?.takeContext(endedBy: use, limit: nil), nil)
     }
     
     private static func use(of call: ChatToolCall) -> ToolUse {

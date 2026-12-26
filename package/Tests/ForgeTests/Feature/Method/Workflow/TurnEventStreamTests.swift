@@ -141,7 +141,7 @@ struct TurnEventStreamTests {
             invocation.onEvent?(.message(long))
             invocation.onEvent?(.toolStarted(use))
             invocation.onEvent?(.toolEnded(use, ToolOutcome(status: .failed, output: long)))
-            invocation.onEvent?(.toolStarted(ToolUse(id: "t2", name: "Read", input: .null)))
+            invocation.onEvent?(.toolStarted(ToolUse(id: "t2", name: "Read", input: .null, isSubagents: true)))
             invocation.onEvent?(.message("done"))
             
             return "done"
@@ -171,14 +171,81 @@ struct TurnEventStreamTests {
         #expect(lines[1]["text"] == .string(long))
         #expect(lines[1]["text_preview"] == .string(String(long.prefix(2000))))
         #expect(lines[1]["text_len"] == 2500)
-        #expect(lines[2]["tool"] == ["id": "t1", "name": "Bash", "input": ["command": "ls"], "command": "ls"])
+        #expect(
+            lines[2]["tool"] == [
+                "id": "t1", "name": "Bash", "input": ["command": "ls"], "command": "ls", "subagent": false
+            ]
+        )
         #expect(lines[3]["tool"] == ["id": "t1", "name": "Bash"])
         #expect(lines[3]["status"] == "failed")
         #expect(lines[3]["output"] == .string(long))
         #expect(lines[3]["output_preview"] == .string(String(long.prefix(2000))))
         #expect(lines[3]["output_len"] == 2500)
-        #expect(lines[4]["tool"] == ["id": "t2", "name": "Read", "input": .null])
+        #expect(lines[4]["tool"] == ["id": "t2", "name": "Read", "input": .null, "subagent": true])
         #expect(lines[5]["text"] == lines[6]["output"])
+    }
+    
+    @Test("a text the agent is handed is an event of the turn's step, and one it is not handed has none")
+    func handedTextStandsWhereItWasHanded() async throws {
+        // Given
+        let sink = CollectingSink()
+        let sut = try makeHarness(["told.yaml": """
+            returns: String
+            failing: anything
+            result:
+              call:
+                procedure: invoke
+                arguments:
+                  model: claude
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        tool_end:
+                          closure:
+                            parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                            result: { format: "after ${id}", with: { id: { ref: use.id } } }
+                  body:
+                    closure:
+                      returns: String
+                      body: [ { let: reply, value: { agent: hello } } ]
+                      result: { ref: reply }
+            """]) { invocation in
+            let calls = try #require(invocation.toolCalls)
+            
+            for id in ["t1", "t2"] {
+                let use = ToolUse(id: id, name: "Bash", input: .null)
+                
+                invocation.onEvent?(.toolStarted(use))
+                _ = try await calls.toolWillStart(use)
+                
+                guard id == "t1" else { break }
+                
+                try await calls.toolDidEnd(use, outcome: ToolOutcome(output: "ran"))
+                invocation.onEvent?(.message(await calls.takeContext(endedBy: use, limit: nil) ?? "nothing"))
+            }
+            
+            return "done"
+        }
+        
+        // When
+        try await sut.stream("told.yaml", into: sink)
+        
+        // Then
+        let lines = await sink.lines.filter { line in line["step"] == "reply" }
+        
+        #expect(lines.map { line in line["event"] } == [
+            "step.started", "agent.tool_started", "agent.context_added", "agent.message", "agent.tool_started",
+            "step.completed"
+        ])
+        
+        let added = try #require(lines.first { line in line["event"] == "agent.context_added" })
+        
+        #expect(added["text"] == "after t1")
+        #expect(added["text_preview"] == "after t1")
+        #expect(added["text_len"] == 8)
+        #expect(added["tool"] == ["id": "t1", "name": "Bash"])
+        #expect(added["node_id"] == lines.first?["node_id"])
     }
     
     @Test("a turn a handler sends stands under the handler's step, and the body's under the body's")

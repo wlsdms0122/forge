@@ -69,7 +69,7 @@ procedures:
       - turn_start: { type: "((String) throws -> Null)?", hint: "run before each turn the body sends, handed its prompt" }
       - turn_end: { type: "((Forge.Turn) throws -> Null)?", hint: "run after each turn the body sends, returned or failed, handed the turn" }
       - tool_start: { type: "(isolated (Forge.ToolUse) throws -> Forge.ToolDecision?)?", hint: "run before each tool call of the session's turns, handed the call; returns allow, deny with a reason, or null for no decision" }
-      - tool_end: { type: "(isolated (Forge.ToolUse, Forge.ToolOutcome) throws -> Null)?", hint: "run after each tool call of the session's turns, handed the call and how it ended: succeeded, failed or denied" }
+      - tool_end: { type: "(isolated (Forge.ToolUse, Forge.ToolOutcome) throws -> String?)?", hint: "run after each tool call of the session's turns, handed the call and how it ended: succeeded, failed or denied; returns a text the agent that made the call reads next, or null for none" }
     returns: Forge.Events
     result:
       call:

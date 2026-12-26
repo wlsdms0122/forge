@@ -30,10 +30,14 @@ actor WorkRegistry {
     func requireLiveRecord(runID: String?, context: String) throws -> WorkRecord? {
         guard let runID else { return nil }
         
+        return try liveRecord(of: runID, context: context)
+    }
+    
+    func liveRecord(of runID: String, context: String) throws -> WorkRecord {
         guard let record = byRun[runID] else {
             throw TokenRejected(
                 "\(context): workflow token for finished run '\(runID)'"
-                    + " — a run-scoped token dies with its run"
+                    + ": a run-scoped token dies with its run"
             )
         }
         

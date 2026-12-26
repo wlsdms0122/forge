@@ -9,18 +9,24 @@ import Foundation
 import Warp
 
 extension AgentTurn {
-    // The `Forge.Turn` a `turn_end` handler is handed.
-    var value: Warp.Value {
-        get throws {
-            try Value.holding(
-                [
-                    (name: "prompt", value: .string(prompt)),
-                    (name: "failed", value: .bool(isFailed)),
-                    (name: "text", value: .string(text)),
-                    (name: "tools", value: .array(try tools.map { call in try call.value }))
-                ],
-                named: ForgeVocabulary.turnType
-            )
-        }
+    /// The `Forge.Turn` the `turn_end` handler of this invoke is handed.
+    func value(for invoke: UUID) throws -> Warp.Value {
+        try Value.holding(
+            [
+                (name: "prompt", value: .string(prompt)),
+                (name: "failed", value: .bool(isFailed)),
+                (name: "text", value: .string(text)),
+                (name: "tools", value: .array(try tools.map { call in try call.value })),
+                (
+                    name: "unread",
+                    value: .array(
+                        unread
+                            .filter { context in context.invoke == invoke }
+                            .map { context in .string(context.text) }
+                    )
+                )
+            ],
+            named: ForgeVocabulary.turnType
+        )
     }
 }

@@ -17,7 +17,8 @@ extension ToolUse {
                 (name: "id", value: .string(id)),
                 (name: "name", value: .string(name)),
                 (name: "input", value: input),
-                (name: "command", value: command.map { command in .string(command) } ?? .null)
+                (name: "command", value: command.map { command in .string(command) } ?? .null),
+                (name: "subagent", value: .bool(isSubagents))
             ]
             
             return try Value.holding(fields, named: ForgeVocabulary.toolUseType)

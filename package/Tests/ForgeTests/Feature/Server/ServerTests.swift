@@ -22,6 +22,7 @@ struct ServerTests {
         "workflow.dispatch_stream": "token",
         "workflow.describe": "token",
         "workflow.list_active": "token",
+        "workflow.watch": "token",
         "workflow.health": "token",
         "workflow.cancel": "token",
         "schedule.list": "token",

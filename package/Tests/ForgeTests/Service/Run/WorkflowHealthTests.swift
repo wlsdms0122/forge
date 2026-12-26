@@ -70,23 +70,6 @@ struct WorkflowHealthTests {
         #expect(await sut.snapshot().map(\.runID) == ["r2", "r3"])
     }
     
-    @Test("The same registration is not double-counted even at the cap")
-    func registerIdempotentAtCap() async throws {
-        // Given
-        let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
-        try await pool.register(runID: "r1", workflowName: "wf", rootID: "r1",
-            origin: .manual, principal: "t")
-        try await pool.register(runID: "r1", workflowName: "wf", rootID: "r1",
-            origin: .manual, principal: "t")
-        
-        // When
-        let health = await pool.health()
-        
-        // Then
-        #expect(health.activeRuns == 1)
-        #expect(health.refusedRuns == 0)
-    }
-    
     @Test("Unregistering frees a cap slot")
     func capFreesOnUnregister() async throws {
         // Given

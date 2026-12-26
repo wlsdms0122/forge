@@ -1,0 +1,83 @@
+uses: [Forge]
+procedures:
+  main:
+    description: >-
+      An agent whose commands a person allows one by one, through the inbox. It hears the letters other agents write
+      to it, and a turn a letter starts asks the person as any other does.
+    access: public
+    parameters: [ prompt: String, session: String ]
+    returns: String
+    failing: anything
+    result:
+      call:
+        procedure: invoke
+        arguments:
+          permission: correspond
+          session: { case: { named: { name: { ref: session } } } }
+          on:
+            call:
+              procedure: events
+              arguments:
+                tool_start:
+                  closure:
+                    parameters: [ use: Forge.ToolUse ]
+                    returns: Forge.ToolDecision?
+                    body:
+                      - let: command
+                        value: { unwrap: { of: { ref: use.command }, else: [ { value: { return: null } } ] } }
+                    result: { call: { procedure: permit, arguments: { command: { ref: command }, group: { ref: session } } } }
+          body:
+            closure:
+              returns: String
+              body:
+                - let: answer
+                  value: { call: { procedure: dispatch, arguments: { path: mailbox/listen.yaml, inputs: { dictionary: { to: { ref: session }, prompt: { ref: prompt } } } } } }
+              result: { as: { of: { ref: answer }, type: String } }
+  permit:
+    description: Ask a person whether a command may run. Where no one can be asked, it may not.
+    isolated: true
+    parameters: [ command: String, group: String ]
+    returns: Forge.ToolDecision
+    failing: anything
+    body:
+      - var: choice
+        type: String
+        value: deny
+      - var: reason
+        type: String
+        value: denied by a person
+      - let: asked
+        value:
+          try:
+            body:
+              - let: sent
+                value:
+                  call:
+                    procedure: send
+                    arguments:
+                      service: inbox
+                      payload:
+                        dictionary:
+                          ask:
+                            dictionary:
+                              title: Run a command?
+                              body: { ref: command }
+                              choices:
+                                - { dictionary: { id: allow, title: Allow } }
+                                - { dictionary: { id: deny, title: Deny } }
+                              group: { ref: group }
+                              subject: { ref: command }
+              - let: answer
+                value: { as: { of: { ref: sent }, type: "Dictionary<String, Any>" } }
+              - set: choice
+                value: { as: { of: { ref: 'answer["choice"]' }, type: String } }
+              - let: text
+                value: { unwrap: { of: { as?: { of: { ref: 'answer?["text"]' }, type: String } }, then: [ { set: reason, value: { ref: text } } ] } }
+            catch:
+              - set: reason
+                value: { format: "no one could be asked: ${why}", with: { why: { ref: asked.message } } }
+      - value:
+          conditional:
+            when: { of: { ref: choice }, is: allow }
+            then: [ { value: { return: { case: allow } } } ]
+    result: { case: { deny: { reason: { ref: reason } } } }

@@ -19,6 +19,7 @@ It exists for one recurring situation: an operator (human or LLM runtime) who ne
   - [The language owns structure; Forge owns the world](#the-language-owns-structure-forge-owns-the-world)
 - [A complete example](#a-complete-example)
 - [Using it](#using-it)
+- [What comes with it](#what-comes-with-it)
 - [Documents](#documents)
 - [Development](#development)
 
@@ -92,7 +93,7 @@ What the agent is let do is a name, the `permission` of the `invoke`. The instan
 
 Given a `session` name, the dialogue outlives the `invoke`: the next one with the same name continues it, from this run or another, and across a daemon restart. Invokes of one name take turns, so parallel runs can share a reviewer or a chat thread without talking over each other. A process outside the daemon takes its turn the same way with `forge session hold <name>`, which holds the session while a command given after `--` runs, or until interrupted, so a person can open the backend's conversation by hand between the invokes.
 
-A kept dialogue grows, so the daemon compacts it as an `invoke` takes it up once it is past a size, or past a smaller one when the backend's cache of it has gone cold. The turns of one `invoke` are left whole. The backend's own compaction does it where there is one, and Forge's where there is none or the `invoke` asks for it with `compact_mode`: the dialogue summarizes itself and a new one opens with the summary. An `invoke` may bring handlers for the events of its session under `on`. The `context_start` handler holds the turns that build the session's context; the daemon runs it when the dialogue is new or was compacted, and the workflow never asks which. `session_start` runs once for each session the backend opens, and `turn_start` and `turn_end` around every turn the body sends. `tool_start` and `tool_end` run around each tool the agent calls, on every backend, and a `tool_start` may deny the call.
+A kept dialogue grows, so the daemon compacts it as an `invoke` takes it up once it is past a size, or past a smaller one when the backend's cache of it has gone cold. The turns of one `invoke` are left whole. The backend's own compaction does it where there is one, and Forge's where there is none or the `invoke` asks for it with `compact_mode`: the dialogue summarizes itself and a new one opens with the summary. An `invoke` may bring handlers for the events of its session under `on`. The `context_start` handler holds the turns that build the session's context; the daemon runs it when the dialogue is new or was compacted, and the workflow never asks which. `session_start` runs once for each session the backend opens, and `turn_start` and `turn_end` around every turn the body sends. `tool_start` and `tool_end` run around each tool the agent calls, on every backend. A `tool_start` may deny the call, and a text a `tool_end` returns is what the agent reads next, in the same turn.
 
 ## Philosophy
 
@@ -183,7 +184,7 @@ Every piece is doing declared work: the session persists across retries, the fai
 
 ## Using it
 
-Forge ships as one binary, `forge`, built by `open-package build` to `.build/forge` (see [Development](#development)); put it on `PATH`. The CLI is the single surface: every consumer invokes `forge` as a subprocess, and clients speak JSON-RPC to the daemon's Unix socket underneath.
+`open-package build` leaves `forge` in `.build` (see [Development](#development)), and beside it the services that [come with it](#what-comes-with-it). Put that folder on `PATH`, or copy what is in it to one that is, and keep the binaries together, links to them as well. The `forge` CLI is the single surface: every consumer invokes `forge` as a subprocess, and clients speak JSON-RPC to the daemon's Unix socket underneath.
 
 ```sh
 forge serve --instance dev           # the daemon (one per instance)
@@ -195,12 +196,27 @@ forge status
 
 The operational surface (instances, config, tokens, schedules, services, jobs, RPC methods) is documented in [API.md](document/API.md).
 
+## What comes with it
+
+Two services are built with Forge and carry its version. Each is a program of its own that an instance runs only where its `config.toml` declares it, and registers as any service does: Forge knows neither, and neither knows Forge beyond its CLI.
+
+| Service | Holds | Contract |
+|---------|-------|----------|
+| `inbox` | the questions programs ask a person, until the person answers from a terminal or a screen | [Inbox.md](document/Inbox.md) |
+| `mailbox` | the letters agents leave each other, until someone takes them | [Mailbox.md](document/Mailbox.md) |
+
+What belongs here works on what Forge itself knows of a call, which is its run, that run's root and its origin, and means the same on every instance. A service that needs an account or a product of someone else's is not among them.
+
+`workflow/` holds workflows to copy into an instance: `workflow/mailbox` has an agent's session hear its letters and tell others, and `workflow/agent` has two agents to begin from. [Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other) says how to set them up.
+
 ## Documents
 
 | Document | Covers |
 |----------|--------|
 | [Spec.md](document/Spec.md) | what Forge adds over the Warp language and its YAML front end: the workflow file, its inputs and result, and the verbs of the `Forge` library |
 | [API.md](document/API.md) | the binary: CLI subcommands, configuration, instances, and the JSON-RPC methods underneath |
+| [Inbox.md](document/Inbox.md) | the `inbox` service: its commands, its payloads and what to expect of it |
+| [Mailbox.md](document/Mailbox.md) | the `mailbox` service: the same, and the workflows of agents that write to each other |
 
 `DocumentTests` holds Spec.md to the `Forge` library and runs its tour.
 
@@ -209,7 +225,7 @@ The operational surface (instances, config, tokens, schedules, services, jobs, R
 The repository is an [open-package](https://github.com/wlsdms0122/open-package): `manifest.toml` names what it can run, and `open-package` with no command lists it.
 
 ```sh
-open-package build           # the release binary, at .build/forge
+open-package build           # the release binaries, .build/forge and the services beside it
 open-package test            # unit and integration suites
 open-package e2e             # build, then the release e2e gate on .build/forge
 open-package embed-library   # after editing a file in lib
@@ -218,9 +234,18 @@ open-package lint            # the style of the files this branch changes
 
 `open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb) and its `plumb-diff` on `PATH`. What the repository tells it, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop` mends what plumb can mend in the same files.
 
-The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It is the last gate before a binary ships.
+The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It then has the `inbox` and `mailbox` beside that binary walked through a daemon of their own by `test/live.py`, and the workflows of `workflow/` by `test/workflow/round.py`, with a stand-in for `claude`. It is the last gate before a binary ships.
 
-The version is `[package] version` in `manifest.toml`. The `PackageVersion` build plugin writes it into the binary at every build, so `forge --version`, `forge status` and `runtime.json` report the manifest's number.
+The gate runs those two with `--brief`, which makes every check and repeats fewer times those that look for a rare interleaving. Without it they repeat hundreds of times and measure what a call costs, which is worth the minutes after a change to a service or to how Forge cancels a call:
+
+```sh
+python3 test/live.py .build/forge .build/inbox .build/mailbox <work directory>
+python3 test/workflow/round.py .build/forge .build/inbox .build/mailbox <work directory>
+```
+
+Each empties what it uses of its work directory first. The path has to be short for the first, since a socket's path is limited to 103 characters.
+
+The version is `[package] version` in `manifest.toml`. The `PackageVersion` build plugin writes it into the binary at every build, so `forge --version`, `forge status` and `runtime.json` report the manifest's number, and so do `inbox --version` and `mailbox --version`.
 
 The library is edited in `lib/Forge.yaml`. The binary carries a copy of it, `Library.swift`, which `tool/embed-library.sh` writes; run it after an edit. `ForgeVocabularyTests` holds the copy to the file, so an edit that was not embedded is a red test. The prompt Forge's compaction asks a conversation for its summary with is `lib/Compaction.prompt.md` and ships the same way, as `CompactionPrompt.swift`. A daemon reads its own from the file `[session] compaction_prompt` names.
 
@@ -230,11 +255,21 @@ package/        Swift package
   Sources/Forge              the host: daemon, shell, agent sessions, policy,
                              config, and the embedded copy of the library
   Sources/ForgeCLI           the `forge` command
+  Sources/TerminalText       a text a program wrote, as a terminal may show it
+  Sources/ForgeService       what the services do alike: registering, answering,
+                             keeping a file
+  Sources/Inbox, InboxCLI
+                             the `inbox` service: what it decides, and its command
+  Sources/Mailbox, MailboxCLI
+                             the same of `mailbox`
   Sources/PackageVersionTool reads the manifest's version for the plugin
-  Plugins/PackageVersion     the build plugin that hands Forge its version
+  Plugins/PackageVersion     the build plugin that hands the binaries their version
 lib/            Forge.yaml, the library the verbs are written in
-tool/           build.sh (the binary) and embed-library.sh (the library copy)
+workflow/       workflows to copy into an instance: letters between agents
+tool/           build.sh (the binaries) and embed-library.sh (the library copy)
 plumb.toml      what plumb is told of this repository
-document/       Spec.md (workflows and verbs) and API.md (CLI and RPC)
-test/           the release e2e gate, `test/run <binary>`
+document/       Spec.md (workflows and verbs), API.md (CLI and RPC), and a
+                contract for each service
+test/           the release e2e gate, `test/run <binary>`, and the rounds of the
+                services it calls
 ```

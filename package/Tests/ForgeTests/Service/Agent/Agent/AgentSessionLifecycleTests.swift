@@ -56,17 +56,54 @@ struct AgentSessionLifecycleTests {
     func joinedToolEndCallsBoth() async throws {
         // Given
         let called = OrderedCollector<String>()
-        let sut = AgentSessionLifecycle(onToolEnd: { _, _ in called.append("inner") })
-            .joining(AgentSessionLifecycle(onToolEnd: { _, _ in called.append("outer") }), onDroppedFailure: { _, _ in })
+        let sut = AgentSessionLifecycle(onToolEnd: { _, _, _ in called.append("inner") })
+            .joining(
+                AgentSessionLifecycle(onToolEnd: { _, _, _ in called.append("outer") }),
+                onDroppedFailure: { _, _ in }
+            )
         
         // When
         try await sut.onToolEnd?(
             ToolUse(id: "call", name: "Bash", input: .null),
             ToolOutcome(status: .succeeded, output: "")
-        )
+        ) { _ in }
         
         // Then
         #expect(called.elements == ["outer", "inner"])
+    }
+    
+    @Test(
+        "a joined tool_end has the texts of both, the holding invoke's first, one's kept where the other fails",
+        arguments: [
+            (nil, ["outer", "inner"]),
+            ("outer", ["inner"]),
+            ("inner", ["outer"])
+        ] as [(String?, [String])]
+    )
+    func joinedToolEndHasTheTextsOfBoth(failing: String?, expected: [String]) async throws {
+        // Given
+        let added = OrderedCollector<String>()
+        let handler = { (name: String) -> AgentSessionLifecycle in
+            AgentSessionLifecycle(onToolEnd: { _, _, add in
+                guard name != failing else { throw HandlerFailed() }
+                
+                await add(AddedContext(invoke: UUID(), text: name))
+            })
+        }
+        let sut = handler("inner").joining(handler("outer"), onDroppedFailure: { _, _ in })
+        
+        // When
+        do {
+            try await sut.onToolEnd?(
+                ToolUse(id: "call", name: "Bash", input: .null),
+                ToolOutcome(output: "")
+            ) { context in added.append(context.text) }
+        } catch is HandlerFailed {
+            #expect(failing != nil)
+        }
+        
+        // Then
+        #expect(added.elements == expected)
     }
     
     @Test("a joined end handler runs past the failure of the holding invoke's, and that failure is thrown")
@@ -75,10 +112,10 @@ struct AgentSessionLifecycleTests {
         let called = OrderedCollector<String>()
         let sut = AgentSessionLifecycle(
             onTurnEnd: { _ in called.append("inner turn") },
-            onToolEnd: { _, _ in called.append("inner tool") }
+            onToolEnd: { _, _, _ in called.append("inner tool") }
         ).joining(AgentSessionLifecycle(
             onTurnEnd: { _ in throw HandlerFailed() },
-            onToolEnd: { _, _ in throw HandlerFailed() }
+            onToolEnd: { _, _, _ in throw HandlerFailed() }
         ), onDroppedFailure: { _, _ in })
         
         // When
@@ -89,7 +126,7 @@ struct AgentSessionLifecycleTests {
             try await sut.onToolEnd?(
                 ToolUse(id: "call", name: "Bash", input: .null),
                 ToolOutcome(status: .succeeded, output: "")
-            )
+            ) { _ in }
         }
         
         // Then
@@ -102,11 +139,11 @@ struct AgentSessionLifecycleTests {
         let dropped = OrderedCollector<String>()
         let sut = AgentSessionLifecycle(
             onTurnEnd: { _ in throw JoiningHandlerFailed() },
-            onToolEnd: { _, _ in throw JoiningHandlerFailed() }
+            onToolEnd: { _, _, _ in throw JoiningHandlerFailed() }
         ).joining(
             AgentSessionLifecycle(
                 onTurnEnd: { _ in throw HandlerFailed() },
-                onToolEnd: { _, _ in throw HandlerFailed() }
+                onToolEnd: { _, _, _ in throw HandlerFailed() }
             ),
             onDroppedFailure: { event, error in dropped.append("\(event): \(error is JoiningHandlerFailed)") }
         )
@@ -119,7 +156,7 @@ struct AgentSessionLifecycleTests {
             try await sut.onToolEnd?(
                 ToolUse(id: "call", name: "Bash", input: .null),
                 ToolOutcome(status: .succeeded, output: "")
-            )
+            ) { _ in }
         }
         
         // Then

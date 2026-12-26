@@ -164,6 +164,7 @@ enum StreamJSON {
                             input: inputJSON
                         )
                         event.startedAt = now
+                        event.isSubagents = isSubagents
                         
                         if let id = event.id, let name = event.name {
                             let input = block["input"].flatMap { input in try? JSONValue(jsonObject: input) }

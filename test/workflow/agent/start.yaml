@@ -1,0 +1,8 @@
+uses: [Forge]
+procedures:
+  main:
+    access: public
+    parameters: [ prompt: String, session: String ]
+    returns: Any
+    failing: anything
+    result: { call: { procedure: dispatch, arguments: { path: agent/researcher.yaml, inputs: { dictionary: { prompt: { ref: prompt }, session: { ref: session } } } } } }

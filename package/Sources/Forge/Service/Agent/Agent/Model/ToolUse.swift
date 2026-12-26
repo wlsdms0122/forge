@@ -18,18 +18,22 @@ struct ToolUse: Sendable, Equatable {
     let input: JSONValue
     /// The command line, where the call runs one.
     let command: String?
+    /// A subagent made the call, not the agent of the turn.
+    let isSubagents: Bool
     
     // MARK: - Initializer
     init(
         id: String,
         name: String,
         input: JSONValue,
-        command: String? = nil
+        command: String? = nil,
+        isSubagents: Bool = false
     ) {
         self.id = id
         self.name = name
         self.input = input
         self.command = command
+        self.isSubagents = isSubagents
     }
     
     /// What a turn's record holds of the start of one of its calls. A record
@@ -43,7 +47,8 @@ struct ToolUse: Sendable, Equatable {
             id: event.id ?? "",
             name: event.name ?? "",
             input: input ?? event.input.map { input in .string(input) } ?? .null,
-            command: event.command
+            command: event.command,
+            isSubagents: event.isSubagents
         )
     }
     

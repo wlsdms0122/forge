@@ -67,6 +67,80 @@ struct WorkflowRunnerTests {
         // MARK: - Private
     }
     
+    /// A backend whose every turn makes two calls named after its prompt. It
+    /// answers the end of `<prompt> ran`, and leaves `<prompt> left` open, whose
+    /// end is told once the turn is over.
+    private final class CallingBackend: Backend, @unchecked Sendable {
+        final class Session: BackendSession, @unchecked Sendable {
+            // MARK: - Property
+            let id: String
+            
+            // MARK: - Initializer
+            init(id: String) {
+                self.id = id
+            }
+            
+            // MARK: - Public
+            // MARK: - Private
+        }
+        
+        /// A turn, with what came of the call it ended.
+        struct Turn: Sendable {
+            // MARK: - Property
+            let prompt: String
+            let session: String?
+            let decision: ToolDecision?
+            let context: String?
+            
+            // MARK: - Initializer
+            // MARK: - Public
+            // MARK: - Private
+        }
+        
+        // MARK: - Property
+        let turns = OrderedCollector<Turn>()
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            let (ran, left) = (Self.use("\(invocation.prompt) ran"), Self.use("\(invocation.prompt) left"))
+            let decision = try await invocation.toolCalls?.toolWillStart(ran)
+            
+            if decision == nil { try await invocation.toolCalls?.toolDidEnd(ran, outcome: ToolOutcome(output: "")) }
+            
+            turns.append(
+                Turn(
+                    prompt: invocation.prompt,
+                    session: (invocation.session as? Session)?.id,
+                    decision: decision,
+                    context: await invocation.toolCalls?.takeContext(endedBy: ran, limit: nil)
+                )
+            )
+            
+            _ = try await invocation.toolCalls?.toolWillStart(left)
+            
+            return BackendResponse(
+                text: "said \(invocation.prompt)",
+                toolEvents: [ran, left].map { use in ToolEvent(id: use.id, name: use.name) }
+            )
+        }
+        
+        func openSession() -> any BackendSession { Session(id: UUID().uuidString) }
+        
+        func record(of session: any BackendSession) throws -> JSONValue {
+            .string((session as? Session)?.id ?? "")
+        }
+        
+        func session(from record: JSONValue) throws -> any BackendSession {
+            Session(id: record.stringValue ?? "")
+        }
+        
+        // MARK: - Private
+        private static func use(_ id: String) -> ToolUse {
+            ToolUse(id: id, name: "Bash", input: .null)
+        }
+    }
+    
     // MARK: - Property
     private let temporary = TemporaryDirectory("spec-runner")
     
@@ -1061,6 +1135,148 @@ struct WorkflowRunnerTests {
             ContinuousClock.now - started >= .milliseconds(350),
             "with one slot, the two shells must run serially"
         )
+    }
+    
+    @Test("a turn_end handler reads what each call's tool_end returned and the agent was handed, and what went unread")
+    func turnEndReadsTheAddedContextAndTheUnread() async throws {
+        // Given
+        let sut = try makeRunner(
+            workflows: [
+                "reads.yaml": """
+                returns: "Dictionary<String, Any>"
+                failing: anything
+                body:
+                  - var: tools
+                    type: "Array<Forge.ToolCall>"
+                    value: []
+                  - var: unread
+                    type: "Array<String>"
+                    value: []
+                  - let: said
+                    value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          model: claude
+                          on:
+                            call:
+                              procedure: events
+                              arguments:
+                                tool_end:
+                                  closure:
+                                    parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                                    result: { format: "after ${id}", with: { id: { ref: use.id } } }
+                                turn_end:
+                                  closure:
+                                    parameters: [ turn: Forge.Turn ]
+                                    body:
+                                      - { set: tools, value: { ref: turn.tools } }
+                                      - { set: unread, value: { ref: turn.unread } }
+                          body: { closure: { returns: String, result: { agent: it } } }
+                result: { dictionary: { tools: { ref: tools }, unread: { ref: unread } } }
+                """
+            ],
+            backend: CallingBackend()
+        )
+        
+        // When
+        let result = try await sut.dispatch(try await sut.reader.workflow(at: "reads.yaml"))
+        
+        // Then
+        #expect(result.failure == nil)
+        #expect(
+            result.output?["tools"]?.arrayValue?.map { call in call["added_context"] } == ["after it ran", .null]
+        )
+        #expect(result.output?["unread"] == ["after it left"])
+    }
+    
+    @Test("a child dispatched from an invoke's body has that invoke around it: its session, joined, and its handlers")
+    func dispatchedChildJoinsTheSessionAroundIt() async throws {
+        // Given
+        let backend = CallingBackend()
+        let joining = { (name: String, session: String) in
+            """
+            returns: String
+            failing: anything
+            result:
+              call:
+                procedure: invoke
+                arguments:
+                  \(session)
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        tool_end:
+                          closure:
+                            parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                            result: child
+                  body: { closure: { returns: String, result: { agent: \(name) } } }
+            """
+        }
+        let sut = try makeRunner(
+            workflows: [
+                "parent.yaml": """
+                failing: anything
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          model: claude
+                          session: { case: { named: { name: held } } }
+                          on:
+                            call:
+                              procedure: events
+                              arguments:
+                                tool_start:
+                                  closure:
+                                    parameters: [ use: Forge.ToolUse ]
+                                    returns: Forge.ToolDecision?
+                                    result: { case: { deny: { reason: not here } } }
+                                tool_end:
+                                  closure:
+                                    parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                                    result: parent
+                          body:
+                            closure:
+                              body:
+                                - let: shared
+                                  value: { call: { procedure: dispatch, arguments: { path: shared.yaml } } }
+                                - let: named
+                                  value: { call: { procedure: dispatch, arguments: { path: named.yaml } } }
+                                - let: bare
+                                  value: { call: { procedure: dispatch, arguments: { path: bare.yaml } } }
+                                - let: own
+                                  value: { call: { procedure: dispatch, arguments: { path: own.yaml } } }
+                                - let: last
+                                  value: { agent: last }
+                """,
+                "shared.yaml": joining("shared", "session: { case: shared }"),
+                "named.yaml": joining("named", "session: { case: { named: { name: held } } }"),
+                "own.yaml": joining("own", "model: claude"),
+                "bare.yaml": """
+                returns: String
+                failing: anything
+                result: { agent: bare }
+                """
+            ],
+            backend: backend
+        )
+        
+        // When
+        let result = try await sut.dispatch(try await sut.reader.workflow(at: "parent.yaml"))
+        
+        // Then
+        let turns = backend.turns.elements
+        let denied = ToolDecision.deny(reason: "not here")
+        let held = turns.last?.session
+        
+        #expect(result.failure == nil)
+        #expect(turns.map(\.prompt) == ["shared", "named", "bare", "own", "last"])
+        #expect(turns.map { turn in turn.session == held } == [true, true, true, false, true])
+        #expect(turns.map(\.decision) == [denied, denied, denied, nil, denied])
+        #expect(turns.map(\.context) == ["parent\n\nchild", "parent\n\nchild", "parent", "child", "parent"])
     }
     
     // MARK: - Public

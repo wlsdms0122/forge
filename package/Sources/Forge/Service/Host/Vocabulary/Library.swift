@@ -82,7 +82,7 @@ enum Library {
               - turn_start: { type: "((String) throws -> Null)?", hint: "run before each turn the body sends, handed its prompt" }
               - turn_end: { type: "((Forge.Turn) throws -> Null)?", hint: "run after each turn the body sends, returned or failed, handed the turn" }
               - tool_start: { type: "(isolated (Forge.ToolUse) throws -> Forge.ToolDecision?)?", hint: "run before each tool call of the session's turns, handed the call; returns allow, deny with a reason, or null for no decision" }
-              - tool_end: { type: "(isolated (Forge.ToolUse, Forge.ToolOutcome) throws -> Null)?", hint: "run after each tool call of the session's turns, handed the call and how it ended: succeeded, failed or denied" }
+              - tool_end: { type: "(isolated (Forge.ToolUse, Forge.ToolOutcome) throws -> String?)?", hint: "run after each tool call of the session's turns, handed the call and how it ended: succeeded, failed or denied; returns a text the agent that made the call reads next, or null for none" }
             returns: Forge.Events
             result:
               call:
@@ -199,7 +199,7 @@ enum Library {
         (struct Forge.Events
           (field context_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
           (field session_start (optional (procedure (parameters) (failing (anything)) (returns Null))))
-          (field tool_end (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns Null))))
+          (field tool_end (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns (optional String)))))
           (field tool_start (optional (procedure (isolated) (parameters Forge.ToolUse) (failing (anything)) (returns (optional Forge.ToolDecision)))))
           (field turn_end (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null))))
           (field turn_start (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
@@ -217,6 +217,7 @@ enum Library {
           (case shared))
         
         (struct Forge.ToolCall
+          (field added_context (optional String))
           (field outcome Forge.ToolOutcome)
           (field use Forge.ToolUse))
         
@@ -237,13 +238,15 @@ enum Library {
           (field command (optional String))
           (field id String)
           (field input Any)
-          (field name String))
+          (field name String)
+          (field subagent Bool))
         
         (struct Forge.Turn
           (field failed Bool)
           (field prompt String)
           (field text String)
-          (field tools (array Forge.ToolCall)))
+          (field tools (array Forge.ToolCall))
+          (field unread (array String)))
         """
     
     static let nativeInterface = """
@@ -276,7 +279,7 @@ enum Library {
           (parameter turn_start (type (optional (procedure (parameters String) (failing (anything)) (returns Null)))))
           (parameter turn_end (type (optional (procedure (parameters Forge.Turn) (failing (anything)) (returns Null)))))
           (parameter tool_start (type (optional (procedure (isolated) (parameters Forge.ToolUse) (failing (anything)) (returns (optional Forge.ToolDecision))))))
-          (parameter tool_end (type (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns Null)))))
+          (parameter tool_end (type (optional (procedure (isolated) (parameters Forge.ToolUse Forge.ToolOutcome) (failing (anything)) (returns (optional String))))))
           (returns Forge.Events))
         
         (procedure Forge.Native.extract
