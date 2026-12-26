@@ -12,7 +12,7 @@ struct ClaudeBackend: CompactingBackend {
     /// The options this backend writes itself, for the prompt, the model, the
     /// output it reads, the conversation and the hooks.
     static let ownOptions: Set<String> = [
-        "-p", "--print", "--model", "--input-format", "--output-format", "--session-id", "--resume", "--settings"
+        "-p", "--print", "--", "--model", "--input-format", "--output-format", "--session-id", "--resume", "--settings"
     ]
     
     /// What claude writes to stderr when `--resume` names a conversation it does not have.
@@ -76,7 +76,7 @@ struct ClaudeBackend: CompactingBackend {
     ) -> [String] {
         var arguments: [String] = ["--print"]
         
-        arguments += user.map { user in ["-p", user] } ?? ["--input-format", "stream-json"]
+        if user == nil { arguments += ["--input-format", "stream-json"] }
         
         if let model = configuration.model { arguments += ["--model", model] }
         
@@ -86,6 +86,9 @@ struct ClaudeBackend: CompactingBackend {
         
         arguments += configuration.permissionArguments
         arguments += extra
+        
+        // Past `--` a prompt is one whatever it begins with.
+        if let user { arguments += ["--", user] }
         
         return arguments
     }

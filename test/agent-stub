@@ -46,13 +46,8 @@ def option(name):
     return arguments[arguments.index(name) + 1] if name in arguments else None
 
 
-prompt = option("-p") or ""
+prompt = arguments[arguments.index("--") + 1] if "--" in arguments else ""
 attachments = []
-
-# `-p` takes no value: claude reads the word after it as any other, and one that
-# begins as an option is an option it does not know.
-if prompt[:1] == "-" and len(prompt) > 1:
-    sys.exit(f"error: unknown option '{prompt}'")
 
 if option("--input-format") == "stream-json":
     for block in json.loads(sys.stdin.readline())["message"]["content"]:

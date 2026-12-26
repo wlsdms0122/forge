@@ -144,6 +144,7 @@ struct PermissionConfigTests {
     @Test("an option Forge writes itself is refused, naming the permission, the kind and the option", arguments: [
         ("claude-cli", "-p"),
         ("claude-cli", "--print"),
+        ("claude-cli", "--"),
         ("claude-cli", "--model"),
         ("claude-cli", "--input-format"),
         ("claude-cli", "--output-format"),

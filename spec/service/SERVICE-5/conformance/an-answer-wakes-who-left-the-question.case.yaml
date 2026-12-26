@@ -28,7 +28,7 @@ executables:
     # Answers as claude does, and leaves what each turn was told in `turns/`.
     import json, os, sys, time
     def option(name): return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
-    prompt = option("-p") or ""
+    prompt = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else ""
     session = option("--resume") or option("--session-id")
     os.makedirs("<home>/turns", exist_ok=True)
     with open("<home>/turns/all", "a") as told: told.write(f"[{session}] {prompt}\n[end]\n")

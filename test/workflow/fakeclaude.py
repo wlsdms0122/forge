@@ -14,7 +14,8 @@ began = time.time()
 ROOM = pathlib.Path(os.environ["FAKE_ROOM"])
 arguments = sys.argv[1:]
 def option(name): return arguments[arguments.index(name) + 1] if name in arguments else None
-prompt, settings = option("-p") or "", json.loads(option("--settings") or "{}")
+prompt = arguments[arguments.index("--") + 1] if "--" in arguments else ""
+settings = json.loads(option("--settings") or "{}")
 session = option("--resume") or option("--session-id")
 turn = {"session": session, "resumed": "--resume" in arguments, "prompt": prompt, "read": [], "malformed": [], "tools": [], "hook_ms": [], "began": began}
 todo, orders = [], {}
