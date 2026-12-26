@@ -538,6 +538,61 @@ struct AgentLoopBackendTests {
         #expect(answered == ["c1", "c2"])
     }
     
+    @Test("a text told as handed over is in the conversation, though a later call of its round failed the turn")
+    func textOfAFailedRoundStaysInTheConversation() async throws {
+        // Given
+        let calls = ["c1", "c2", "c3"].flatMap { id in commandCall("echo \(id)", id: id).toolCalls }
+        let transport = StubChatTransport([
+            ChatCompletion(text: "", toolCalls: calls, finishReason: .toolCalls),
+            ChatCompletion(text: "recovered")
+        ])
+        let events = OrderedCollector<AgentTurnEvent>()
+        let unread = OrderedCollector<String>()
+        let sut = Self.backend(transport)
+        let agent = agent("echo")
+        let session = sut.openSession()
+        let loop = ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, add in
+                if use.id == "c2" { throw BackendProtocolViolation("no") }
+                
+                await add(AddedContext(invoke: UUID(), text: "after \(use.id)"))
+            }),
+            slots: FreeStepSlot(),
+            onUnread: { contexts in
+                for context in contexts { unread.append(context.text) }
+            }
+        )
+        
+        // When
+        await #expect(throws: BackendProtocolViolation.self) {
+            try await loop.run(
+                telling: { event in events.append(event) },
+                { toolCalls, _ in
+                    _ = try await sut.invoke(
+                        AgentInvocation(id: "t", agent: agent, prompt: "go", session: session, toolCalls: toolCalls)
+                    )
+                    
+                    return AgentInvocationResult(text: "", durationMs: 0)
+                }
+            )
+        }
+        
+        _ = try await sut.invoke(AgentInvocation(id: "next", agent: agent, prompt: "again", session: session))
+        
+        // Then
+        let messages = await transport.lastMessages
+        let told = events.elements.compactMap { event -> String? in
+            guard case let .contextAdded(_, text) = event else { return nil }
+            
+            return text
+        }
+        
+        #expect(told == ["after c1"])
+        #expect(messages.map(\.role) == [.user, .assistant, .tool, .tool, .tool, .user, .user])
+        #expect(messages.dropLast().last?.content.plainText?.hasSuffix("\n\nafter c1") == true)
+        #expect(unread.elements == ["after c1"])
+    }
+    
     // MARK: - Public
     // MARK: - Private
     /// A backend whose permissions `echo`, `ls` and `every` run what they are named after.

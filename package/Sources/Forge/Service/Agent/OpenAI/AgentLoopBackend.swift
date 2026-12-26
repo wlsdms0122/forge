@@ -234,13 +234,14 @@ struct AgentLoopBackend: Backend {
             )
             
             var additions: [String] = []
+            var failure: (any Error)?
             
             for (sequence, call) in toolCalls.enumerated() {
                 let use = Self.use(of: call)
                 
                 invocation.onEvent?(.toolStarted(use))
                 
-                let (outcome, addition, failure) = await Self.run(
+                let (outcome, addition, callFailure) = await Self.run(
                     call,
                     as: use,
                     observedBy: invocation.toolCalls,
@@ -279,7 +280,9 @@ struct AgentLoopBackend: Backend {
                 
                 if let addition { additions.append(addition) }
                 
-                if let failure {
+                if let callFailure {
+                    failure = callFailure
+                    
                     // A conversation the model reads again answers every
                     // call its assistant message made.
                     for call in toolCalls.dropFirst(sequence + 1) {
@@ -288,9 +291,7 @@ struct AgentLoopBackend: Backend {
                         )
                     }
                     
-                    await recordTurn()
-                    
-                    throw failure
+                    break
                 }
             }
             
@@ -303,6 +304,8 @@ struct AgentLoopBackend: Backend {
             }
             
             await recordTurn()
+            
+            if let failure { throw failure }
         }
     }
     
