@@ -22,8 +22,10 @@ protocol ToolCallObserving: Sendable {
     
     /// What the answer that ends this call adds for its agent to read, nil
     /// where there is nothing. A backend that asks hands it over: the answer
-    /// is the call's end, or its denial.
-    func takeContext(endedBy use: ToolUse) async -> String?
+    /// is the call's end, or its denial. `limit` is the most its answer carries,
+    /// in UTF-16 units, nil where the backend sets none. A text that does not
+    /// fit is not taken.
+    func takeContext(endedBy use: ToolUse, limit: Int?) async -> String?
     
     /// The backend's process is over, so no answer reaches its agent any more.
     /// It may still tell of the ends of calls the process left open.

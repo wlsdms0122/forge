@@ -222,7 +222,7 @@ struct TurnEventStreamTests {
                 guard id == "t1" else { break }
                 
                 try await calls.toolDidEnd(use, outcome: ToolOutcome(output: "ran"))
-                invocation.onEvent?(.message(await calls.takeContext(endedBy: use) ?? "nothing"))
+                invocation.onEvent?(.message(await calls.takeContext(endedBy: use, limit: nil) ?? "nothing"))
             }
             
             return "done"

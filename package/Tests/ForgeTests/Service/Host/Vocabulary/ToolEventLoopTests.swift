@@ -572,11 +572,11 @@ struct ToolEventLoopTests {
         _ = try await Self.turn(sut) { toolCalls in
             _ = try await toolCalls.toolWillStart(Self.use("a"))
             try await toolCalls.toolDidEnd(Self.use("a"), outcome: ToolOutcome(output: ""))
-            answers.append(await toolCalls.takeContext(endedBy: Self.use("a")))
-            answers.append(await toolCalls.takeContext(endedBy: Self.use("a")))
+            answers.append(await toolCalls.takeContext(endedBy: Self.use("a"), limit: nil))
+            answers.append(await toolCalls.takeContext(endedBy: Self.use("a"), limit: nil))
             
             _ = try await toolCalls.toolWillStart(Self.use("b"))
-            answers.append(await toolCalls.takeContext(endedBy: Self.use("b")))
+            answers.append(await toolCalls.takeContext(endedBy: Self.use("b"), limit: nil))
         }
         
         // Then
@@ -598,7 +598,7 @@ struct ToolEventLoopTests {
             
             _ = try await toolCalls.toolWillStart(Self.use("b"))
             try await toolCalls.toolDidEnd(Self.use("b"), outcome: ToolOutcome(output: ""))
-            answers.append(await toolCalls.takeContext(endedBy: Self.use("b")))
+            answers.append(await toolCalls.takeContext(endedBy: Self.use("b"), limit: nil))
         }
         
         // Then
@@ -626,7 +626,7 @@ struct ToolEventLoopTests {
             for use in [Self.use("sub", isSubagents: true), Self.use("last")] {
                 _ = try await toolCalls.toolWillStart(use)
                 try await toolCalls.toolDidEnd(use, outcome: ToolOutcome(output: ""))
-                answers.append(await toolCalls.takeContext(endedBy: use))
+                answers.append(await toolCalls.takeContext(endedBy: use, limit: nil))
             }
         }
         
@@ -657,7 +657,7 @@ struct ToolEventLoopTests {
                 
                 try await toolCalls?.toolDidEnd(id: "a", outcome: ToolOutcome(output: ""))
                 try await toolCalls?.toolDidEnd(Self.use("b"), outcome: ToolOutcome(output: ""))
-                _ = await toolCalls?.takeContext(endedBy: Self.use("b"))
+                _ = await toolCalls?.takeContext(endedBy: Self.use("b"), limit: nil)
                 onEvent(.message("done"))
                 
                 return AgentInvocationResult(
@@ -704,7 +704,7 @@ struct ToolEventLoopTests {
                 try await Self.turn(sut) { toolCalls in
                     _ = try await toolCalls.toolWillStart(Self.use("a"))
                     try await toolCalls.toolDidEnd(Self.use("a"), outcome: ToolOutcome(output: ""))
-                    _ = await toolCalls.takeContext(endedBy: Self.use("a"))
+                    _ = await toolCalls.takeContext(endedBy: Self.use("a"), limit: nil)
                     
                     _ = try await toolCalls.toolWillStart(Self.use("b"))
                     try await toolCalls.toolDidEnd(id: "b", outcome: ToolOutcome(output: ""))
@@ -732,7 +732,7 @@ struct ToolEventLoopTests {
         _ = try await sut.run { toolCalls in
             _ = try await toolCalls?.toolWillStart(Self.use("a"))
             try await toolCalls?.toolDidEnd(Self.use("a"), outcome: ToolOutcome(output: ""))
-            answers.append(await toolCalls?.takeContext(endedBy: Self.use("a")))
+            answers.append(await toolCalls?.takeContext(endedBy: Self.use("a"), limit: nil))
             
             return AgentInvocationResult(text: "", durationMs: 0)
         }
@@ -742,7 +742,7 @@ struct ToolEventLoopTests {
         #expect(unread.elements == ["one"])
     }
     
-    @Test("an answer carries 10,000 characters: what does not fit waits for the next, and a longer text is unread")
+    @Test("an answer carries as much as its limit: what does not fit waits for the next, and a longer text is unread")
     func answerCarriesNoMoreThanItsLimit() async throws {
         // Given
         let whole = String(repeating: "가", count: 10_000)
@@ -763,7 +763,7 @@ struct ToolEventLoopTests {
             for id in ["d", "e", "f"] {
                 _ = try await toolCalls.toolWillStart(Self.use(id))
                 try await toolCalls.toolDidEnd(Self.use(id), outcome: ToolOutcome(output: ""))
-                answers.append(await toolCalls.takeContext(endedBy: Self.use(id)))
+                answers.append(await toolCalls.takeContext(endedBy: Self.use(id), limit: 10_000))
             }
         }
         

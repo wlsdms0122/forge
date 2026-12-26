@@ -332,7 +332,11 @@ struct AgentLoopBackend: Backend {
         }
         
         if case let .deny(reason) = decision {
-            return (ToolOutcome(status: .denied, output: reason), await toolCalls?.takeContext(endedBy: use), nil)
+            return (
+                ToolOutcome(status: .denied, output: reason),
+                await toolCalls?.takeContext(endedBy: use, limit: nil),
+                nil
+            )
         }
         
         let outcome = await execute(
@@ -348,7 +352,7 @@ struct AgentLoopBackend: Backend {
             return (outcome, nil, error)
         }
         
-        return (outcome, await toolCalls?.takeContext(endedBy: use), nil)
+        return (outcome, await toolCalls?.takeContext(endedBy: use, limit: nil), nil)
     }
     
     private static func use(of call: ChatToolCall) -> ToolUse {

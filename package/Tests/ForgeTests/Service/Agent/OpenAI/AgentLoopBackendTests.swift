@@ -460,6 +460,7 @@ struct AgentLoopBackendTests {
             messages.last?.content.plainText
                 == "The workflow that runs this turn added this. The user did not write it.\n\na word\n\nanother"
         )
+        #expect(observer.contextLimits == [nil, nil])
     }
     
     @Test("a call the observer allows runs though the session's permission leaves it out")

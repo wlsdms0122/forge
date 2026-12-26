@@ -113,7 +113,7 @@ struct WorkflowRunnerTests {
                     prompt: invocation.prompt,
                     session: (invocation.session as? Session)?.id,
                     decision: decision,
-                    context: await invocation.toolCalls?.takeContext(endedBy: ran)
+                    context: await invocation.toolCalls?.takeContext(endedBy: ran, limit: nil)
                 )
             )
             
