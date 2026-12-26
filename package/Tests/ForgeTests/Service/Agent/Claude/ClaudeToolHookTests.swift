@@ -154,7 +154,8 @@ struct ClaudeToolHookTests {
     )
     func contextGoesWithTheEnd(event: String) async throws {
         // Given
-        let sut = ClaudeToolHook(toolCalls: StubToolCallObserver(adding: ["toolu_1": "a word"]))
+        let observer = StubToolCallObserver(adding: ["toolu_1": "a word"])
+        let sut = ClaudeToolHook(toolCalls: observer)
         
         // When
         let reply = await sut.answer(Self.payload(event, tool: "Bash", input: ["command": "ls"]))
@@ -164,14 +165,14 @@ struct ClaudeToolHookTests {
             "hookEventName": .string(event), "additionalContext": "a word"
         ]])
         #expect(reply.exitCode == 0)
+        #expect(observer.contextLimits == [10_000])
     }
     
     @Test("what a denied call's end adds goes with the denial")
     func contextGoesWithTheDenial() async throws {
         // Given
-        let sut = ClaudeToolHook(
-            toolCalls: StubToolCallObserver(decision: .deny(reason: "not here"), adding: ["toolu_1": "a word"])
-        )
+        let observer = StubToolCallObserver(decision: .deny(reason: "not here"), adding: ["toolu_1": "a word"])
+        let sut = ClaudeToolHook(toolCalls: observer)
         
         // When
         let reply = await sut.answer(Self.payload("PreToolUse", tool: "Bash", input: ["command": "ls"]))
@@ -181,6 +182,7 @@ struct ClaudeToolHookTests {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
             "permissionDecisionReason": "not here", "additionalContext": "a word"
         ]])
+        #expect(observer.contextLimits == [10_000])
     }
     
     @Test("a tool's failure tells the observer of a failed end with the error")

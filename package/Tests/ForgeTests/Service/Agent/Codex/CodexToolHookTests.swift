@@ -150,6 +150,7 @@ struct CodexToolHookTests {
                 output: #"{"hookSpecificOutput":{"additionalContext":"two","hookEventName":"PostToolUse"}}"#
             )
         )
+        #expect(observer.contextLimits == [nil, nil])
     }
     
     @Test("a text returned once codex is over is unread, though calls it left open still end")

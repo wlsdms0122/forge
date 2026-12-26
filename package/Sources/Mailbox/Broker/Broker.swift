@@ -11,8 +11,8 @@ import Foundation
 /// whether anyone takes under it, is not known here.
 public struct Broker {
     // MARK: - Property
-    /// Forge counts the texts it hands an agent in the same units, up to 10,000
-    /// for one text: a letter at the limit fits with what is written around it.
+    /// An agent on claude reads 10,000 of the same units at once, the least of
+    /// the backends: a letter at the limit fits with what is written around it.
     private static let textLimit = 8_000
     private static let nameLimit = 1_000
     /// What the letters of one take come to. It leaves room within the same

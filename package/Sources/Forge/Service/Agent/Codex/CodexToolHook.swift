@@ -159,7 +159,7 @@ actor CodexToolHook {
             case let .deny(reason):
                 close(index, ToolOutcome(status: .denied, output: reason))
                 
-                return Self.denial(reason, context: await toolCalls.takeContext(endedBy: use))
+                return Self.denial(reason, context: await toolCalls.takeContext(endedBy: use, limit: nil))
             
             case .allow:
                 let refusal = BackendHookUnsupported(
@@ -198,7 +198,7 @@ actor CodexToolHook {
             )
         )
         
-        guard failure == nil, let context = await toolCalls.takeContext(endedBy: calls[index].use) else {
+        guard failure == nil, let context = await toolCalls.takeContext(endedBy: calls[index].use, limit: nil) else {
             return BackendHookReply()
         }
         

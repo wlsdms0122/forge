@@ -28,7 +28,7 @@ struct ToolCallLedgerTests {
             await sut.finish()
         }
         
-        let answer = await sut.takeContext(endedBy: Self.use("b"))
+        let answer = await sut.takeContext(endedBy: Self.use("b"), limit: 10_000)
         
         // Then
         #expect(answer == nil)
@@ -45,13 +45,16 @@ struct ToolCallLedgerTests {
         await Self.add([("a", first), ("b", second), ("c", "short")], to: sut)
         
         // When
-        let answers = [await sut.takeContext(endedBy: Self.use("d")), await sut.takeContext(endedBy: Self.use("e"))]
+        let answers = [
+            await sut.takeContext(endedBy: Self.use("d"), limit: 10_000),
+            await sut.takeContext(endedBy: Self.use("e"), limit: 10_000)
+        ]
         
         // Then
         #expect(answers == [first, "\(second)\n\nshort"])
     }
     
-    @Test("the blank line between two texts counts against the 10,000 characters of an answer", arguments: [
+    @Test("the blank line between two texts counts against the limit of an answer", arguments: [
         (4998, true), (4999, false), (5000, false)
     ])
     func blankLineCountsAgainstTheLimit(length: Int, isTogether: Bool) async throws {
@@ -61,10 +64,25 @@ struct ToolCallLedgerTests {
         await Self.add([("a", first), ("b", second)], to: sut)
         
         // When
-        let answer = await sut.takeContext(endedBy: Self.use("c"))
+        let answer = await sut.takeContext(endedBy: Self.use("c"), limit: 10_000)
         
         // Then
         #expect(answer == (isTogether ? "\(first)\n\n\(second)" : first))
+    }
+    
+    @Test("an answer without a limit carries every text that waits")
+    func answerWithoutLimitCarriesAll() async throws {
+        // Given
+        let (first, second) = (String(repeating: "a", count: 10_001), String(repeating: "b", count: 10_001))
+        let sut = ToolCallLedger(slots: FreeStepSlot(), telling: { _ in })
+        await Self.add([("a", first), ("b", second)], to: sut)
+        
+        // When
+        let answer = await sut.takeContext(endedBy: Self.use("c"), limit: nil)
+        
+        // Then
+        #expect(answer == "\(first)\n\n\(second)")
+        #expect(await sut.unread(isFailed: false).isEmpty)
     }
     
     // MARK: - Public
@@ -82,7 +100,7 @@ struct ToolCallLedgerTests {
         for (id, text) in texts {
             await ledger.add(AddedContext(invoke: UUID(), text: text), at: use(id))
             
-            if id == handed { _ = await ledger.takeContext(endedBy: use(id)) }
+            if id == handed { _ = await ledger.takeContext(endedBy: use(id), limit: 10_000) }
         }
     }
 }

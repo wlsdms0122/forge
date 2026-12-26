@@ -52,9 +52,6 @@ actor ToolCallLedger: ToolCallObserving {
     }
     
     // MARK: - Property
-    // The most one answer adds, in UTF-16 units. claude puts a longer text in
-    // a file its agent may not read, and shows the start of it.
-    private static let additionLimit = 10_000
     private static let additionSeparator = "\n\n"
     
     // What the agent was handed of what was returned at each call, by the backend's name for it.
@@ -145,19 +142,20 @@ actor ToolCallLedger: ToolCallObserving {
     
     /// The answer to a subagent's call is read by that subagent, so it carries
     /// what was returned at the call alone. One to the turn's own agent carries
-    /// what still waits from its earlier calls too, as much as fits.
-    func takeContext(endedBy use: ToolUse) -> String? {
+    /// what still waits from its earlier calls too, as much as `limit` lets it.
+    func takeContext(endedBy use: ToolUse, limit: Int?) -> String? {
         guard !isProcessOver, let tell else { return nil }
         
         var taken: [String] = []
-        var room = Self.additionLimit
+        let limit = limit ?? .max
+        var room = limit
         
         for index in additions.indices where !additions[index].isHandedOver {
             let addition = additions[index]
             let isForReader = use.isSubagents ? addition.use.id == use.id : !addition.use.isSubagents
             let length = addition.context.text.utf16.count
             
-            guard isForReader, length <= Self.additionLimit else { continue }
+            guard isForReader, length <= limit else { continue }
             guard length <= room else { break }
             
             additions[index].isHandedOver = true

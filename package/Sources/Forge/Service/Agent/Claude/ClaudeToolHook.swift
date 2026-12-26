@@ -15,6 +15,9 @@ struct ClaudeToolHook: Sendable {
     // The wait for a step slot counts against a hook, so the limit is a day
     // where claude's own is ten minutes.
     private static let timeoutSeconds = 86_400
+    // claude puts a longer text of a hook in a file its agent may not read, and
+    // shows the start of it. It counts in UTF-16 units.
+    private static let contextLimit = 10_000
     private static let events = ["PreToolUse", "PostToolUse", "PostToolUseFailure"]
     
     let toolCalls: any ToolCallObserving
@@ -92,7 +95,7 @@ struct ClaudeToolHook: Sendable {
                         "hookSpecificOutput": Self.decision(
                             "deny",
                             reason: reason,
-                            context: await toolCalls.takeContext(endedBy: use)
+                            context: await toolCalls.takeContext(endedBy: use, limit: Self.contextLimit)
                         )
                     ]
                 )
@@ -115,7 +118,9 @@ struct ClaudeToolHook: Sendable {
         do {
             try await toolCalls.toolDidEnd(use, outcome: outcome)
             
-            guard let context = await toolCalls.takeContext(endedBy: use) else { return BackendHookReply() }
+            guard let context = await toolCalls.takeContext(endedBy: use, limit: Self.contextLimit) else {
+                return BackendHookReply()
+            }
             
             return BackendHookReply(
                 json: ["hookSpecificOutput": ["hookEventName": .string(event), "additionalContext": .string(context)]]
