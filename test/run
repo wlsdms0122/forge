@@ -275,7 +275,7 @@ def main():
 
         # Status speaks the current config vocabulary.
         status = harness.forge("status")
-        check("working_directory" in status, "status speaks the config vocabulary", status)
+        check("directory.working" in status, "status speaks the config vocabulary", status)
         check(version in status, "status reports the daemon's version", status)
         check('permission.read.claude-cli' in status and "dontAsk" in status,
               "status shows what each permission is on each backend", status)

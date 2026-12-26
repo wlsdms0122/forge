@@ -16,24 +16,22 @@ struct ConfigLoaderTests {
     
     // MARK: - Initializer
     // MARK: - Test
-    @Test("An invalid numeric env var is reported with builtin source, not env")
-    func invalidEnvironmentNumberReportsBuiltin() throws {
+    @Test("A numeric env var that is not the number its key takes is refused by its name")
+    func invalidEnvironmentNumberIsRefused() throws {
         // Given
         let home = try temporary.make("home")
         defer { try? FileManager.default.removeItem(at: home) }
-        let invalidEnvironment = try ConfigLoader.loadWithSources(configPath: nil, instanceHome: home,
-            environment: ["FORGE_LOG_MAXIMUM_BYTES": "abc"])
         
         // When
+        for (name, text) in [("FORGE_LOG_MAXIMUM_BYTES", "abc"), ("FORGE_POOL_MAXIMUM_CONCURRENT_STEPS", "0")] {
+            let error = #expect(throws: ConfigError.self) {
+                try ConfigLoader.loadWithSources(configPath: nil, instanceHome: home, environment: [name: text])
+            }
+            
+            // Then
+            #expect(error?.message.contains(name) == true)
+        }
         
-        // Then
-        let maxBytes = try #require(invalidEnvironment.entries.first { entry in entry.key == "log_maximum_bytes" })
-        #expect(maxBytes.source.label == "default", "invalid env falsely reported as source=env")
-        #expect(maxBytes.value == String(50 * 1024 * 1024))
-        let zeroConcurrency = try ConfigLoader.loadWithSources(configPath: nil, instanceHome: home,
-            environment: ["FORGE_POOL_MAXIMUM_CONCURRENT_STEPS": "0"])
-        let zeroed = try #require(zeroConcurrency.entries.first { entry in entry.key == "pool.maximum_concurrent_steps" })
-        #expect(zeroed.source.label == "default", "0 fails the >0 gate so builtin applies, yet source=env is falsely reported")
         let validConcurrency = try ConfigLoader.loadWithSources(configPath: nil, instanceHome: home,
             environment: ["FORGE_POOL_MAXIMUM_CONCURRENT_STEPS": "8"])
         let concurrency = try #require(validConcurrency.entries.first { entry in entry.key == "pool.maximum_concurrent_steps" })
@@ -45,23 +43,18 @@ struct ConfigLoaderTests {
         #expect(runtimeOverride.entries.first { entry in entry.key == "socket" } == nil)
     }
     
-    @Test("An invalid TOML value falls through to the next source, not to 0")
-    func invalidTOMLPoolValueFallsThroughNotToZero() throws {
+    @Test("A number of the file that is not positive is refused by its key")
+    func numberThatIsNotPositiveIsRefused() throws {
         // Given
         let directory = try temporary.make("poolzero")
-        let home = try temporary.make("poolzero-home")
-        defer { for folder in [directory, home] { try? FileManager.default.removeItem(at: folder) } }
+        defer { try? FileManager.default.removeItem(at: directory) }
         let url = try writeTOML("[pool]\nmaximum_concurrent_steps = 0\n", in: directory)
-        let configuration = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
         
         // When
+        let error = #expect(throws: ConfigError.self) { try ConfigLoader.parse(url) }
         
         // Then
-        #expect(configuration.pool.maximumConcurrentSteps == 10, "an invalid toml value (0) must fall through to the builtin default")
-        let report = try ConfigLoader.loadWithSources(configPath: url.path, instanceHome: home, environment: [:])
-        let entry = try #require(report.entries.first { entry in entry.key == "pool.maximum_concurrent_steps" })
-        #expect(entry.source.label == "default", "invalid toml must not be falsely reported as source=toml")
-        #expect(entry.value == "10", "the report value must match the actual build value (10) so daemon.status/workflow.list_active do not diverge")
+        #expect(error?.message.contains("maximum_concurrent_steps") == true)
     }
     
     @Test("The session sizes are read from the file, and are none where it is silent")
