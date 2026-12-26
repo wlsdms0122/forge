@@ -218,7 +218,7 @@ The absolute path of the file at `path`, which is not read. A path with no file 
 
 `run() -> Forge.Run`, where `Forge.Run` is `{ run_id: String, root_id: String }`.
 
-This run's id, and the id of the run that started the chain.
+This run's id, and the id of the run that started the chain. The `run_id` is the one `forge workflow watch` takes, so a workflow that hands it on lets another program learn how the run ends.
 
 ### `Forge.origin`
 

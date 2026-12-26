@@ -211,7 +211,7 @@ forge workflow dispatch [<path>] [--spec <spec>] [--inputs <json>]
 | `--async` | return as soon as dispatched (fire-and-forget) |
 | `--stream` | stream the run's progress as JSONL (mutually exclusive with `--async`) |
 
-Without `--async`, the command blocks until the workflow completes and returns the full result. The run belongs to that wait: if the command's connection drops before the result, as when it is interrupted, the run is cancelled. With `--async`, it returns immediately with `{run_id, path, status:"running"}`; the run continues in the background and is observable in the forge log.
+Without `--async`, the command blocks until the workflow completes and returns the full result. The run belongs to that wait: if the command's connection drops before the result, as when it is interrupted, the run is cancelled. With `--async`, it returns immediately with `{run_id, path, status:"running"}`; the run continues in the background, and `forge workflow watch <run-id>` tells how it ends.
 
 With `--stream`, the command keeps the connection open and prints the run's progress as JSONL, one object per line (RPC: `workflow.dispatch_stream`): first the ack (`{id, result:{run_id, path, status:"streaming"}}`), then `{"kind":"workflow.event", ...}` lines, then a terminal `{"kind":"workflow.result","result":{...}}` with the result shape of a blocking dispatch. What the agent of an `agent` step says and the tool calls it makes come as they happen, as `agent.message`, `agent.tool_started` and `agent.tool_ended` events, and so does a text Forge hands it on the way, as `agent.context_added`. Child workflows dispatched by the run share its root and stream too. Disconnecting does not cancel the run (use `workflow cancel`). `--stream` implies JSON output.
 
@@ -238,6 +238,16 @@ Show runs the pool is currently tracking (queued / running / cancelling). RPC: `
 ```
 forge workflow active [--json]
 ```
+
+#### `forge workflow watch`
+
+Follow the states of runs, whoever started them: a schedule, another session, a service. RPC: `workflow.watch`.
+
+```
+forge workflow watch [<run-id>]
+```
+
+Prints JSONL, one object per line, the lines of the RPC as they come: first the runs as they stand, then a run each time its state changes. With `<run-id>`, only that run and the runs below it are told of, and the command exits 0 once the run has ended, however it ended, or at once where the first line does not hold it. Without one it goes on until it is interrupted, which stops no run. It exits 5 where the daemon closes the connection.
 
 #### `forge workflow health`
 
@@ -504,7 +514,7 @@ Auth column: `token` means a valid bearer token is required in `params.token`; `
 | `workflow.dispatch_stream` | token | **yes** | `workflow dispatch --stream` |
 | `workflow.describe` | token | no | `workflow describe` |
 | `workflow.list_active` | token | no | `workflow active` |
-| `workflow.watch` | token | **yes** | none |
+| `workflow.watch` | token | **yes** | `workflow watch` |
 | `workflow.health` | token | no | `workflow health` |
 | `workflow.cancel` | token | no | `workflow cancel` |
 | `schedule.list` | token | no | `schedule list` |

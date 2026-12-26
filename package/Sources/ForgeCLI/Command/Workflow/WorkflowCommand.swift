@@ -18,6 +18,7 @@ struct WorkflowCommand: ParsableCommand {
             WorkflowDispatchCommand.self,
             WorkflowDescribeCommand.self,
             WorkflowActiveCommand.self,
+            WorkflowWatchCommand.self,
             WorkflowHealthCommand.self,
             WorkflowCancelCommand.self,
             WorkflowCheckCommand.self

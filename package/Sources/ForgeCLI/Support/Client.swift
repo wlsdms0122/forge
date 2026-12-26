@@ -59,6 +59,38 @@ struct Client {
         return RPC.call(socketPath: socketPath, method: method, params: parameters)
     }
     
+    /// Opens the stream of a method and answers with its connection and its
+    /// first line, the acknowledgement, as the daemon wrote it.
+    func open(
+        _ method: String,
+        _ parameters: [String: JSONValue]
+    ) -> (socket: StreamSocket, acknowledgement: Data) {
+        var parameters = parameters
+        parameters["token"] = .string(token)
+        
+        guard let request = RPC.requestLine(method: method, params: parameters) else {
+            die("\(context): encode request failed", code: 4)
+        }
+        
+        guard let socket = StreamSocket(path: socketPath) else {
+            die("\(context): connect failed (socket=\(socketPath))", code: 5)
+        }
+        
+        guard socket.writeLine(request) else {
+            die("\(context): write failed", code: 5)
+        }
+        
+        guard let acknowledgement = socket.readFrame() else {
+            die("\(context): no ack from daemon", code: 5)
+        }
+        
+        if case let .err(type, message) = RPC.parseFrame(acknowledgement) {
+            fail(type: type, message: message)
+        }
+        
+        return (socket, acknowledgement)
+    }
+    
     func fail(type: String, message: String) -> Never {
         die("\(context): \(message)", code: type == "TokenRejected" ? 6 : 5)
     }
