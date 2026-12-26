@@ -222,16 +222,9 @@ open-package lint            # the style of the files this branch changes
 
 `open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb), its `plumb-diff` and the style it is linted by, `plumb-jsilver`, on `PATH`. What the repository tells it, which plugin it is judged with, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop --plugin "$(command -v plumb-jsilver)"` mends what plumb can mend in the same files.
 
-The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It then has the `inbox` and `mailbox` beside that binary walked through a daemon of their own by `test/live.py`, and the workflows of `resource/workflow/` by `test/workflow/round.py`, with a stand-in for `claude`. It is the last gate before a binary ships.
+The e2e gate, `test/run <forge binary>`, holds that binary and the `inbox` and `mailbox` beside it to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
 
-The gate runs those two with `--brief`, which makes every check and repeats fewer times those that look for a rare interleaving. Without it they repeat hundreds of times and measure what a call costs, which is worth the minutes after a change to a service or to how Forge cancels a call:
-
-```sh
-python3 test/live.py .build/forge .build/inbox .build/mailbox <work directory>
-python3 test/workflow/round.py .build/forge .build/inbox .build/mailbox <work directory>
-```
-
-Each empties what it uses of its work directory first. The path has to be short for the first, since a socket's path is limited to 103 characters.
+`python3 test/round.py <folder of the binaries> <work directory> [section ...]` runs the rounds alone, or the sections named. The path of the work directory has to be short, since a socket's path is limited to 103 characters.
 
 The version is `[package] version` in `manifest.toml`. The `PackageVersion` build plugin writes it into the binary at every build, so `forge --version`, `forge status` and `runtime.json` report the manifest's number, and so do `inbox --version` and `mailbox --version`.
 
@@ -265,8 +258,8 @@ resource/       what to copy into an instance
 tool/           build.sh (the binaries) and embed-library.sh (the library copy)
 plumb.toml      what plumb is told of this repository
 spec/           what is decided about Forge, as a series of specs
-document/       Spec.md (workflows and verbs), API.md (CLI and RPC), and how to
-                use each service and Ember
-test/           the release e2e gate, `test/run <binary>`, and the rounds of the
-                services it calls
+document/       how to write a workflow, run an instance, and use each service
+                and Ember
+test/           the release e2e gate, `test/run <binary>`, the rounds it runs
+                beside the cases, and the agent both speak to
 ```

@@ -1,5 +1,0 @@
-procedures:
-  main:
-    access: public
-    returns: String
-    result: ran

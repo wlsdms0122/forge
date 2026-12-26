@@ -23,19 +23,21 @@ files:
                         parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
                         returns: 'String?'
                         body:
+                          - let: text
+                            value:
+                              call:
+                                procedure: shell
+                                arguments:
+                                  command:
+                                    - /usr/bin/python3
+                                    - '-c'
+                                    - 'import sys; print(sys.argv[1] * 6000, end='''')'
+                                    - { ref: use.id }
                           - value:
                               call:
                                 procedure: shell
                                 arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, { ref: use.id } ] }
-                        result:
-                          call:
-                            procedure: shell
-                            arguments:
-                              command:
-                                - /usr/bin/python3
-                                - '-c'
-                                - 'import sys; print(sys.argv[1] * 6000, end='''')'
-                                - { ref: use.id }
+                        result: { ref: text }
               body:
                 closure:
                   returns: String
