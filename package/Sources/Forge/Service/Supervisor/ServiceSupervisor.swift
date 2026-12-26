@@ -343,9 +343,11 @@ actor ServiceSupervisor {
     }
     
     private func spawn(_ spec: ServiceConfig, exitBox: ExitBox) throws -> ChildProcess {
-        var environment = ProcessInfo.processInfo.environment
+        let daemon = ProcessInfo.processInfo.environment
+        var environment = daemon.merging(spec.environment) { _, written in written }
         
-        for (key, value) in spec.environment { environment[key] = value }
+        // What leads to the daemon is not the table's to say.
+        for key in ["FORGE_SOCKET", "FORGE_STATE"] { environment[key] = daemon[key] }
         
         environment["FORGE_ACCESS_TOKEN"] = tokenAuthority.mint(
             TokenClaims(principal: "service:\(spec.name)")

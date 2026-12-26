@@ -565,8 +565,18 @@ enum ConfigLoader {
     }
     
     // MARK: - Private
+    /// The name of a table goes into a path or a variable, so it is written as
+    /// the name of an instance is.
+    private static func requireName(_ name: String, of table: String) throws {
+        guard name.wholeMatch(of: /[A-Za-z0-9._-]+/) != nil, name != ".", name != ".." else {
+            throw ConfigError("config [\(table).\(name)]: a name is letters, digits, '.', '_' and '-'")
+        }
+    }
+    
     /// Every key but `kind` is a setting, which the provider's kind admits.
     private static func provider(_ name: String, _ block: ConfigTable) throws -> PartialProvider {
+        try requireName(name, of: "provider")
+        
         var provider = PartialProvider(name: name)
         
         for key in block.keys {
@@ -589,6 +599,8 @@ enum ConfigLoader {
     }
     
     private static func service(_ name: String, _ block: ConfigTable) throws -> PartialService {
+        try requireName(name, of: "service")
+        
         try block.admit([
             "command",
             "working_directory",
