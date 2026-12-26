@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # The release e2e gate. Boots a real daemon from the binary under test against
 # the in-repo instance home (stub agent, stub service, a few workflows), then walks
-# every user-facing feature shallowly, checking that each one answers.
+# every user-facing feature shallowly, checking that each one answers. The services
+# built beside that binary, `inbox` and `mailbox`, are walked by `test/live.py`,
+# and the workflows of `workflow/` by `test/workflow/round.py`.
 #
 # Usage, from the repository root (`open-package e2e` runs both):
 #   tool/build.sh
@@ -190,6 +192,31 @@ def stub_sessions(text):
 def next_frame(process):
     readable, _, _ = select.select([process.stdout], [], [], 10)
     return json.loads(process.stdout.readline()) if readable else {}
+
+
+# Walks the services over the binaries beside `executable`. Each round has a daemon
+# of its own, so they go at once, and each is shown whole as it is waited for.
+def walk_services(executable, root):
+    folder = os.path.dirname(os.path.abspath(executable))
+    binaries = [os.path.join(folder, name) for name in ("inbox", "mailbox")]
+    missing = [binary for binary in binaries if not os.path.isfile(binary)]
+    check(not missing, "the services stand beside the binary", ", ".join(missing))
+    if missing:
+        return
+    rounds = []
+    for name, path in (("live", "live.py"), ("round", os.path.join("workflow", "round.py"))):
+        work = os.path.join(root, name)
+        os.makedirs(work)
+        log = open(os.path.join(root, f"{name}.log"), "w+")
+        rounds.append((path, log, subprocess.Popen(
+            [sys.executable, "-B", os.path.join(KIT, path), os.path.abspath(executable), *binaries, work, "--brief"],
+            stdout=log, stderr=log)))
+    for path, log, process in rounds:
+        process.wait()
+        log.seek(0)
+        print(f"\n{path}\n{log.read()}", flush=True)
+        log.close()
+        check(process.returncode == 0, f"{path} holds")
 
 
 def main():
@@ -653,6 +680,9 @@ def main():
         check(harness.second_daemon_exit() == 1,
               "a second daemon refuses to start though the first one's socket is gone")
         check(harness.boots_without_its_launcher(), "a daemon boots though its launcher left the token unread")
+
+        harness.stop()
+        walk_services(executable, harness.root)
     finally:
         harness.tear_down()
 
