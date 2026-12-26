@@ -615,11 +615,12 @@ On `codex` the calls are told by its hooks where the `invoke` brings a tool hand
 
 ```json
 {"runs":[{"run_id","workflow_name","origin","principal","state",
-          "enqueued_at","started_at","held_slots"}],
+          "root_id","parent_run_id"?,"async",
+          "enqueued_at","started_at"?,"held_slots"}],
  "maximum_concurrent_steps":N,"free_slots":N,"queued_waiters":N}
 ```
 
-`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. `maximum_concurrent_steps` is the cap in force, and `free_slots` is 0 while the steps that run hold as many slots or more, as after a reload that lowered it. Times are epoch seconds. `started_at` is omitted while queued.
+`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. `maximum_concurrent_steps` is the cap in force, and `free_slots` is 0 while the steps that run hold as many slots or more, as after a reload that lowered it. Times are epoch seconds. `started_at` is omitted until the run's body starts. `root_id` is the root the run shares with the runs of its tree, `parent_run_id` the run that started it, omitted where none did, and `async` whether it was started without being awaited.
 
 ### `workflow.health`
 

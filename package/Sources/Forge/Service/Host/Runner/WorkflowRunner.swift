@@ -99,8 +99,10 @@ actor WorkflowRunner: RunDispatching {
             runID: runID,
             workflowName: workflow.path,
             rootID: rootID ?? runID,
+            parentRunID: parentRunID,
             origin: origin,
-            principal: principal
+            principal: principal,
+            mode: mode
         )
         
         return Admission(
@@ -133,7 +135,15 @@ actor WorkflowRunner: RunDispatching {
             }
         }
         
-        await pool.unregister(runID: admission.runID)
+        let failure: ErrorObject? = switch result.outcome {
+        case .returned:
+            nil
+        
+        case let .failed(failure):
+            failure.object
+        }
+        
+        await pool.unregister(runID: admission.runID, durationMs: result.durationMs, failure: failure)
         
         return result
     }

@@ -8,10 +8,37 @@
 import Foundation
 
 actor WorkflowPool {
-    enum RunState: String, Sendable {
+    enum RunState: Sendable, Equatable {
+        struct End: Sendable, Equatable {
+            // MARK: - Property
+            let date: Date
+            let durationMs: Int
+            /// Nil for a run that returned.
+            let failure: ErrorObject?
+            
+            // MARK: - Initializer
+            // MARK: - Public
+            // MARK: - Private
+        }
+        
         case queued
         case running
         case cancelling
+        case ended(End)
+        
+        // MARK: - Property
+        var name: String {
+            switch self {
+            case .queued: "queued"
+            case .running: "running"
+            case .cancelling: "cancelling"
+            case .ended: "ended"
+            }
+        }
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
     }
     
     struct RunInfo: Sendable {
@@ -19,8 +46,13 @@ actor WorkflowPool {
         let runID: String
         let workflowName: String
         let rootID: String
+        let parentRunID: String?
+        /// The runs above this one that the pool knew as this one was
+        /// registered, the parent last.
+        let ancestors: [String]
         let origin: DispatchOrigin
         let principal: String
+        let mode: DispatchMode
         
         var state: RunState
         
@@ -30,8 +62,46 @@ actor WorkflowPool {
         var startedAt: Date?
         var heldSlots: Int
         
+        var isEnded: Bool {
+            guard case .ended = state else { return false }
+            
+            return true
+        }
+        
+        /// The run as the wire tells it.
+        var fields: [String: JSONValue] {
+            var fields: [String: JSONValue] = [
+                "run_id": .string(runID),
+                "workflow_name": .string(workflowName),
+                "state": .string(state.name),
+                "origin": origin.jsonValue,
+                "principal": .string(principal),
+                "root_id": .string(rootID),
+                "async": .bool(mode.isUnawaited),
+                "enqueued_at": .int(Int(enqueuedAt.timeIntervalSince1970))
+            ]
+            
+            if let parentRunID { fields["parent_run_id"] = .string(parentRunID) }
+            if let startedAt { fields["started_at"] = .int(Int(startedAt.timeIntervalSince1970)) }
+            
+            if case let .ended(end) = state {
+                fields["ended_at"] = .int(Int(end.date.timeIntervalSince1970))
+                fields["duration_ms"] = .int(end.durationMs)
+                fields["status"] = end.failure == nil ? "ok" : "failed"
+                
+                if let failure = end.failure { fields["error"] = failure.jsonValue }
+            }
+            
+            return fields
+        }
+        
         // MARK: - Initializer
         // MARK: - Public
+        /// Whether this run is the one of the id or one below it.
+        func isWithin(_ runID: String) -> Bool {
+            self.runID == runID || ancestors.contains(runID)
+        }
+        
         // MARK: - Private
     }
     
@@ -120,7 +190,33 @@ actor WorkflowPool {
         // MARK: - Private
     }
     
+    /// The last runs that ended.
+    private struct EndedRuns {
+        // MARK: - Property
+        private static let capacity = 1_024
+        
+        private var runs: [String: RunInfo] = [:]
+        private var order: [String] = []
+        
+        var values: Dictionary<String, RunInfo>.Values { runs.values }
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        subscript(runID: String) -> RunInfo? { runs[runID] }
+        
+        /// Keeps the run, in place of the first one where there is no room.
+        mutating func append(_ run: RunInfo) {
+            runs[run.runID] = run
+            order.append(run.runID)
+            
+            if order.count > Self.capacity { runs.removeValue(forKey: order.removeFirst()) }
+        }
+        
+        // MARK: - Private
+    }
+    
     // MARK: - Property
+    private static let failureMessageCap = 300
     private static let recentRingCap = 512
     private static let recentWindow: Duration = .seconds(60)
     
@@ -136,6 +232,8 @@ actor WorkflowPool {
     private var waiters: [Waiter] = []
     private var stepWaiterSequence: UInt64 = 0
     private var runs: [String: RunInfo] = [:]
+    /// Apart from `runs`, which the cap, the health and the drain count.
+    private var endedRuns = EndedRuns()
     private var cancelled: Set<String> = []
     private var cancelWaiters: [String: [CancelWaiter]] = [:]
     private var cancelWaiterSequence: UInt64 = 0
@@ -199,8 +297,10 @@ actor WorkflowPool {
         runID: String,
         workflowName: String,
         rootID: String,
+        parentRunID: String?,
         origin: DispatchOrigin,
-        principal: String
+        principal: String,
+        mode: DispatchMode
     ) throws {
         guard !shuttingDown else {
             throw DaemonShuttingDown("register: daemon is draining for shutdown: no new runs")
@@ -230,8 +330,11 @@ actor WorkflowPool {
             runID: runID,
             workflowName: workflowName,
             rootID: rootID,
+            parentRunID: parentRunID,
+            ancestors: lineage(from: parentRunID),
             origin: origin,
             principal: principal,
+            mode: mode,
             state: .queued,
             enqueuedAt: Date(),
             enqueuedInstant: ContinuousClock.now,
@@ -246,8 +349,24 @@ actor WorkflowPool {
         }
     }
     
-    func unregister(runID: String) {
-        runs.removeValue(forKey: runID)
+    /// Takes a run that is over out of the active ones and keeps how it ended.
+    func unregister(runID: String, durationMs: Int, failure: ErrorObject?) {
+        if var info = runs.removeValue(forKey: runID) {
+            info.state = .ended(RunState.End(
+                date: Date(),
+                durationMs: durationMs,
+                failure: failure.map { failure in
+                    ErrorObject(
+                        type: failure.type,
+                        message: String(failure.message.prefix(Self.failureMessageCap)),
+                        details: [:]
+                    )
+                }
+            ))
+            
+            endedRuns.append(info)
+        }
+        
         cancelled.remove(runID)
         
         var remaining: [Waiter] = []
@@ -322,13 +441,18 @@ actor WorkflowPool {
     }
     
     /// A run is running from the start of its body, whether or not a step of it
-    /// holds a slot.
+    /// holds a slot. One cancelled before that starts as cancelling.
     func markStarted(runID: String) {
-        guard var info = runs[runID], info.state == .queued else { return }
+        guard var info = runs[runID], info.startedAt == nil else { return }
         
-        info.state = .running
+        let isQueued = info.state == .queued
+        
+        if isQueued { info.state = .running }
+        
         info.startedAt = Date()
         runs[runID] = info
+        
+        guard isQueued else { return }
         
         for waiter in runningWaiters.removeValue(forKey: runID) ?? [] {
             waiter.continuation.resume()
@@ -340,8 +464,11 @@ actor WorkflowPool {
         guard var info = runs[runID] else { return false }
         
         cancelled.insert(runID)
-        info.state = .cancelling
-        runs[runID] = info
+        
+        if info.state != .cancelling {
+            info.state = .cancelling
+            runs[runID] = info
+        }
         
         var remaining: [Waiter] = []
         
@@ -425,7 +552,7 @@ actor WorkflowPool {
                 HealthSnapshot.RunAge(
                     runID: info.runID,
                     workflowName: info.workflowName,
-                    state: info.state.rawValue,
+                    state: info.state.name,
                     ageMs: elapsedMs(info.enqueuedInstant)
                 )
             }
@@ -470,7 +597,22 @@ actor WorkflowPool {
         runs.values.sorted { left, right in left.enqueuedAt < right.enqueuedAt }
     }
     
+    /// The active run of the id, or the ended one while the pool keeps it.
+    func run(_ runID: String) -> RunInfo? {
+        runs[runID] ?? endedRuns[runID]
+    }
+    
     // MARK: - Private
+    /// The ancestors of a run under the parent. One the pool has forgotten is
+    /// left out, so a chain of runs that each start the next stays bounded.
+    private func lineage(from parentRunID: String?) -> [String] {
+        guard let parentRunID else { return [] }
+        
+        let above = run(parentRunID)?.ancestors ?? []
+        
+        return above.filter { ancestor in run(ancestor) != nil } + [parentRunID]
+    }
+    
     /// Hands the free slots to the steps that wait, in the order they came.
     private func grantFreeSlots() {
         while freeSlots > 0, !waiters.isEmpty {

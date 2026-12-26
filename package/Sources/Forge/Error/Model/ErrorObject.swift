@@ -10,7 +10,7 @@ import Foundation
 /// A failure as a client meets it: its type, its message and the fields it
 /// carries beside them. An error that is not a `ForgeError` is carried as an
 /// `InternalError` with the error's text.
-struct ErrorObject: Sendable {
+struct ErrorObject: Sendable, Equatable {
     // MARK: - Property
     let type: String
     let message: String

@@ -23,19 +23,8 @@ struct WorkflowListActiveMethod: Sendable {
         let free   = await pool.freeSlots
         let queued = await pool.queuedWaiters
         let rows: [JSONValue] = snapshot.map { info in
-            var row: [String: JSONValue] = [
-                "run_id":        .string(info.runID),
-                "workflow_name": .string(info.workflowName),
-                "origin":        info.origin.jsonValue,
-                "principal":     .string(info.principal),
-                "state":         .string(info.state.rawValue),
-                "enqueued_at":   .int(Int(info.enqueuedAt.timeIntervalSince1970)),
-                "held_slots":    .int(info.heldSlots)
-            ]
-            
-            if let startedAt = info.startedAt {
-                row["started_at"] = .int(Int(startedAt.timeIntervalSince1970))
-            }
+            var row = info.fields
+            row["held_slots"] = .int(info.heldSlots)
             
             return .object(row)
         }
