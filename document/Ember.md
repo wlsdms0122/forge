@@ -8,7 +8,7 @@ It is made of workflows and of the two services that come with Forge, and the da
 
 The [inbox](Inbox.md#run-it) and the [mailbox](Mailbox.md#run-it) have to run.
 
-1. Copy `resource/workflow` into the instance's `document/`, and `resource/policy/ember.yaml` into its `policy/`.
+1. Copy `resource/workflow` into the instance's `document/`, and `resource/policy/ember.yaml` into its `policy/`. In `agent/ember.yaml`, give its `invoke` a `cwd`, the folder it looks after. Without one it works in the working directory, among the workflows.
 2. Say in `config.toml` what it may do. What is not named here it cannot do, and it cannot ask to be let:
 
 ```toml
