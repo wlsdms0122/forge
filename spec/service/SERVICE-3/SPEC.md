@@ -1,6 +1,7 @@
 # SERVICE-3: The inbox
 
 Status: accepted
+Superseded-By: SERVICE-4
 Release: 0.14.0
 
 ## Summary

@@ -1,6 +1,6 @@
 # SERVICE-4: The inbox
 
-Status: draft
+Status: accepted
 Supersedes: SERVICE-3
 
 ## Summary

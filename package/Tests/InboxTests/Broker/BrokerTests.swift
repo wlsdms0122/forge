@@ -219,7 +219,7 @@ struct BrokerTests {
         let left = earlier.open(.permission(subject: "git pull"), as: "second")
         
         // When
-        let sut = Broker(resuming: earlier.ledger, at: now)
+        let sut = Broker.fresh(resuming: earlier.ledger, at: now)
         
         // Then
         #expect(sut.ledger.open.isEmpty)
@@ -236,7 +236,7 @@ struct BrokerTests {
         _ = earlier.answer(earlier.open(), Answer(choice: "allow"))
         
         // When
-        let sut = Broker(resuming: earlier.ledger, at: now)
+        let sut = Broker.fresh(resuming: earlier.ledger, at: now)
         
         // Then
         #expect(sut.ledger == earlier.ledger)
@@ -515,7 +515,7 @@ struct BrokerTests {
     func idIsUnused() {
         // Given
         let ids = IDSequence(["same", "same", "other"])
-        var sut = Broker(resuming: Ledger(), at: now) { ids.next() }
+        var sut = Broker(resuming: Ledger(), at: now, size: { _ in 1 }, makeID: { ids.next() })
         
         // When
         let first = sut.open(as: "first")

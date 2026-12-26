@@ -14,7 +14,7 @@ struct ListCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "list",
-        abstract: "Show the answers remembered, the questions lately closed and those still open."
+        abstract: "Show the answers remembered or not taken yet, and the questions lately closed or open."
     )
     
     @Flag(help: "Print what the service answered, as JSON.")

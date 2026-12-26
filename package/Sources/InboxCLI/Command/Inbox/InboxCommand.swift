@@ -13,7 +13,7 @@ struct InboxCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "inbox",
-        abstract: "Holds the questions programs ask a person, and hands the answer back.",
+        abstract: "Holds the questions programs ask a person, and hands the answers back.",
         discussion: """
             `serve` is the service, which a forge daemon runs. The others speak to
             it through `forge service send`, with the instance and the token the
@@ -26,7 +26,8 @@ struct InboxCommand: ParsableCommand {
         subcommands: [
             ServeCommand.self,
             ListCommand.self,
-            AnswerCommand.self
+            AnswerCommand.self,
+            WithdrawCommand.self
         ]
     )
     

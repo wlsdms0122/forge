@@ -17,6 +17,15 @@ extension ForgeService.Reply {
                 result: AnswerResult(choice: answer.choice, text: answer.text, remembered: remembered)
             )
         
+        case let .left(id):
+            self.init(to: reply.calls, result: ["id": id])
+        
+        case let .answers(answers, remaining):
+            self.init(
+                to: reply.calls,
+                result: TakeResult(answers: answers.map(TakenAnswer.init), remaining: remaining)
+            )
+        
         case let .ledger(ledger):
             self.init(to: reply.calls, result: ledger)
         

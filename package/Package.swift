@@ -44,7 +44,10 @@ let package = Package(
         .target(name: "TerminalText"),
         .target(name: "ForgeService"),
         .target(name: "Handover"),
-        .target(name: "Inbox"),
+        .target(
+            name: "Inbox",
+            dependencies: ["Handover"]
+        ),
         .executableTarget(
             name: "InboxCLI",
             dependencies: [

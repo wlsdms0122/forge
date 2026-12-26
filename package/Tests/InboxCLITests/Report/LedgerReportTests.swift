@@ -45,6 +45,26 @@ struct LedgerReportTests {
             """)
     }
     
+    @Test("an answer no one has taken stands before what is open, and a question that was left says so")
+    func showsAnswered() throws {
+        // Given
+        let sut = LedgerReport(try Ledger.left(), timeZone: .gmt)
+        
+        // When
+        let text = sut.text
+        
+        // Then
+        #expect(text == """
+            answered, not taken yet
+              kept  01-01 00:01  Which?  "this"  group night
+
+            open
+              open  01-01 00:00  Which?
+                  group night
+                  left by run r-1
+            """)
+    }
+    
     @Test("an empty ledger says that nothing is open")
     func emptyLedger() {
         // Given

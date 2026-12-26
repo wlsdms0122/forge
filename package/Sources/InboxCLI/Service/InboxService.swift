@@ -27,7 +27,9 @@ struct InboxService: Service {
     init(file: ReplacedFile<Ledger>, now: @escaping () -> Date = { Date() }) throws {
         self.file = file
         self.now = now
-        self.broker = Broker(resuming: try file.read() ?? Ledger(), at: now())
+        self.broker = Broker(resuming: try file.read() ?? Ledger(), at: now()) { entry in
+            TakenAnswer(entry).size
+        }
         
         try file.write(broker.ledger)
     }

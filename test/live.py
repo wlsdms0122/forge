@@ -145,7 +145,7 @@ try:
     print("start")
     check(registered() and registered("mailbox"), "the daemon starts both by their bare names, and they register", (HOME / "daemon.log").read_text())
     described = forge("service", "describe", "inbox").stdout
-    check(all(kind in described for kind in ("ask", "list", "wait", "answer", "forget")), "describe shows the five payloads", described)
+    check(all(kind in described for kind in ("ask", "leave", "take", "withdraw", "list", "wait", "answer", "forget")), "describe shows the eight payloads", described)
     checked = forge("workflow", "check", str(HOME / "document/agent.yaml"))
     check(checked.returncode == 0, "the workflow of Inbox.md builds", checked.stdout + checked.stderr)
 
@@ -217,6 +217,25 @@ for i in $(seq 100); do id=$({INBOX} list --json | python3 -c 'import json,sys; 
     question = opened("killed")
     killed.kill(); killed.communicate()
     check((closed(question["id"]) or {}).get("outcome") == "unanswered", "and a caller that is gone")
+
+    print("a question no one waits for")
+    def leave(title, **more): return json.loads(send({"leave": {"title": title, "choices": [{"id": "yes", "title": "Yes"}], "group": "night", **more}}).stdout)["id"]
+    def answers(): return json.loads(send({"take": {"group": "night"}}).stdout)
+    first, second, third = leave("first", body="more of it"), leave("second"), leave("third")
+    run(INBOX, "answer", first, "yes")
+    os.kill(service_pid(), signal.SIGKILL)
+    until(lambda: (service_pid() or 0) and registered() and ledger().get("open"))
+    check([q["id"] for q in ledger()["open"]] == [second, third] and [q["id"] for q in ledger()["answered"]] == [first], "a killed inbox comes back with what is open and what is answered", ledger()["open"])
+    check(run(INBOX, "withdraw", third).returncode == 0 and closed(third)["outcome"] == "unanswered", "the terminal withdraws one")
+    run(INBOX, "answer", second, "yes", "--text", "but late")
+    check("answered, not taken yet" in run(INBOX, "list").stdout, "the terminal shows what waits to be taken")
+    gone = start(FORGE, "service", "send", "inbox", "--payload", json.dumps({"take": {"group": "night"}}))
+    gone.kill(); gone.communicate(); time.sleep(0.3)
+    taken = answers()
+    # The caller that was killed may have been given both before it was gone.
+    check([a["title"] for a in taken["answers"]] in (["first", "second"], []) and answers()["answers"] == [], "each answer goes to one take, in the order they came", taken)
+    done = closed(second)
+    check(done["outcome"] == "answered" and done["left"] and done["answered_at"] and done["taken_from"], "and the question is closed with who took it", done)
 
     print("down and up again")
     asked = dispatch("ask.yaml", command="kept", group="g")
