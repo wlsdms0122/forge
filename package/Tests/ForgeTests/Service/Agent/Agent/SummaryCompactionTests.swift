@@ -67,5 +67,17 @@ struct SummaryCompactionTests {
         }
     }
 
+    @Test("a conversation opens with the summary and the prompt, and no word beside them")
+    func openingIsTheSummaryAndThePrompt() {
+        // Given
+        let sut = SummaryCompaction()
+
+        // When
+        let opening = sut.opening("go on", after: "1. Request: ship it")
+
+        // Then
+        #expect(opening == "<summary>\n1. Request: ship it\n</summary>\n\ngo on")
+    }
+
     // MARK: - Private
 }
