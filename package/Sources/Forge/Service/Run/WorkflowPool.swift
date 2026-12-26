@@ -339,7 +339,8 @@ actor WorkflowPool {
         parentRunID: String?,
         origin: DispatchOrigin,
         principal: String,
-        mode: DispatchMode
+        mode: DispatchMode,
+        at date: Date = Date()
     ) throws {
         guard !shuttingDown else {
             throw DaemonShuttingDown("register: daemon is draining for shutdown: no new runs")
@@ -375,7 +376,7 @@ actor WorkflowPool {
             principal: principal,
             mode: mode,
             state: .queued,
-            enqueuedAt: Date(),
+            enqueuedAt: date,
             enqueuedInstant: ContinuousClock.now,
             startedAt: nil,
             heldSlots: 0
@@ -641,7 +642,7 @@ actor WorkflowPool {
     }
     
     func snapshot() -> [RunInfo] {
-        runs.values.sorted { left, right in left.enqueuedAt < right.enqueuedAt }
+        runs.values.sorted { left, right in left.enqueuedInstant < right.enqueuedInstant }
     }
     
     /// The active run of the id, or the ended one while the pool keeps it.
