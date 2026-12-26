@@ -325,6 +325,38 @@ def main():
         parent = harness.forge("workflow", "dispatch", "parent.yaml")
         check("child:from-dispatch" in parent, "dispatch chain reaches the child", parent)
 
+        # Watch: a run started apart is followed to its end, and one that has
+        # ended is answered with how it did.
+        apart = json.loads(harness.forge("workflow", "dispatch", "forbidden.yaml", "--async", "--json"))["run_id"]
+        for when in ["to its end", "after it"]:
+            lines = [json.loads(line) for line in harness.forge("workflow", "watch", apart).splitlines()]
+            told = lines[-1].get("run") or next(
+                (run for run in lines[0]["result"]["runs"] if run["run_id"] == apart), {})
+            check(told.get("run_id") == apart and told.get("state") == "ended"
+                  and told.get("status") == "failed" and "PolicyDenied" in json.dumps(told.get("error")),
+                  f"workflow watch tells how a run ended, followed {when}", json.dumps(lines))
+        every = subprocess.Popen(
+            [harness.executable, "workflow", "watch"],
+            env=harness.environment(),
+            stdout=subprocess.PIPE,
+            # Lines come together, and one left in a buffer is none to `select`.
+            bufsize=0,
+        )
+        known = next_frame(every).get("result", {}).get("runs", [])
+        harness.forge("workflow", "dispatch", "parent.yaml")
+        rows = []
+        while not rows or rows[-1].get("workflow_name") != "parent.yaml" or rows[-1]["state"] != "ended":
+            line = next_frame(every)
+            if not line:
+                break
+            rows.append(line["run"])
+        every.terminate()
+        every.wait(timeout=10)
+        child = next((row for row in rows if row["workflow_name"] == "child.yaml"), {})
+        check(apart in [run["run_id"] for run in known] and rows
+              and child.get("parent_run_id") == rows[-1]["run_id"] == child.get("root_id"),
+              "workflow watch without an id tells of every run and its place in the tree", json.dumps(rows))
+
         # Policy denial fails the run and is not swallowed by catch.
         denied = harness.forge("workflow", "dispatch", "forbidden.yaml")
         check("status: failed" in denied, "denied dispatch fails the run", denied)
@@ -439,6 +471,8 @@ def main():
             frame, output, _ = send_to_echo(answer(result={"echo": "hi"}))
             check(frame.get("kind") == "service.message" and frame["payload"] == {"text": "hi"},
                   "a registered service receives a message", json.dumps(frame))
+            check(frame.get("envelope", {}).get("principal") == "system:admin",
+                  "the envelope names who sent it", json.dumps(frame))
             check("echo" in output and "hi" in output, "service send answers the service's ack", output)
             _, output, code = send_to_echo(answer(error={"message": "boom"}))
             check(code == 5 and "boom" in output, "service send fails with the service's error", output)
