@@ -195,16 +195,6 @@ actor WorkflowPool {
         // MARK: - Private
     }
     
-    private struct RunningWaiter {
-        // MARK: - Property
-        let id: UInt64
-        let continuation: CheckedContinuation<Void, Never>
-        
-        // MARK: - Initializer
-        // MARK: - Public
-        // MARK: - Private
-    }
-    
     private struct Watcher {
         // MARK: - Property
         /// The run whose tree is watched, or nil for every run.
@@ -272,8 +262,6 @@ actor WorkflowPool {
     private var cancelled: Set<String> = []
     private var cancelWaiters: [String: [CancelWaiter]] = [:]
     private var cancelWaiterSequence: UInt64 = 0
-    private var runningWaiters: [String: [RunningWaiter]] = [:]
-    private var runningWaiterSequence: UInt64 = 0
     private var watchers: [UInt64: Watcher] = [:]
     private var watcherSequence: UInt64 = 0
     
@@ -346,7 +334,7 @@ actor WorkflowPool {
             throw DaemonShuttingDown("register: daemon is draining for shutdown: no new runs")
         }
         
-        if runs[runID] != nil { return }
+        assert(runs[runID] == nil, "register: run \(runID) is registered already")
         
         guard runs.count < maximumActiveRuns else {
             refusedRuns += 1
@@ -428,10 +416,6 @@ actor WorkflowPool {
         for waiter in cancelWaiters.removeValue(forKey: runID) ?? [] {
             waiter.continuation.resume()
         }
-        
-        for waiter in runningWaiters.removeValue(forKey: runID) ?? [] {
-            waiter.continuation.resume()
-        }
     }
     
     func acquireStepSlot(runID: String) async throws {
@@ -489,20 +473,12 @@ actor WorkflowPool {
     func markStarted(runID: String) {
         guard var info = runs[runID], info.startedAt == nil else { return }
         
-        let isQueued = info.state == .queued
-        
-        if isQueued { info.state = .running }
+        if info.state == .queued { info.state = .running }
         
         info.startedAt = Date()
         runs[runID] = info
         
         noteChange(of: runID)
-        
-        guard isQueued else { return }
-        
-        for waiter in runningWaiters.removeValue(forKey: runID) ?? [] {
-            waiter.continuation.resume()
-        }
     }
     
     @discardableResult
@@ -555,27 +531,6 @@ actor WorkflowPool {
             }
         } onCancel: {
             Task { await self.dropCancelWaiter(runID: runID, id: id) }
-        }
-    }
-    
-    func awaitRunning(runID: String) async {
-        if runs[runID]?.state == .running { return }
-        
-        let id = runningWaiterSequence
-        runningWaiterSequence &+= 1
-        
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                if runs[runID]?.state == .running {
-                    continuation.resume()
-                } else {
-                    runningWaiters[runID, default: []].append(
-                        RunningWaiter(id: id, continuation: continuation)
-                    )
-                }
-            }
-        } onCancel: {
-            Task { await self.dropRunningWaiter(runID: runID, id: id) }
         }
     }
     
@@ -750,19 +705,6 @@ actor WorkflowPool {
         
         let waiter = pending.remove(at: index)
         cancelWaiters[runID] = pending.isEmpty ? nil : pending
-        waiter.continuation.resume()
-    }
-    
-    private func dropRunningWaiter(runID: String, id: UInt64) {
-        guard
-            var pending = runningWaiters[runID],
-            let index = pending.firstIndex(where: { waiter in waiter.id == id })
-        else {
-            return
-        }
-        
-        let waiter = pending.remove(at: index)
-        runningWaiters[runID] = pending.isEmpty ? nil : pending
         waiter.continuation.resume()
     }
 }

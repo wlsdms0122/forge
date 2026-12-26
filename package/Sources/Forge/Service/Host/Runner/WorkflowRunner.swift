@@ -252,15 +252,13 @@ actor WorkflowRunner: RunDispatching {
         
         let result = await WorkflowExecutionState.$context.withValue(context) {
             await LogContext.$metadata.withValue(LogPayload(context.asPayload)) {
-                await LogContext.$parameters.withValue(admission.parameters) {
-                    await WorkflowExecutionState.$accessToken.withValue(token) {
-                        await runBody(
-                            admission.workflow,
-                            inputs: admission.inputs,
-                            origin: admission.origin,
-                            runID: runID
-                        )
-                    }
+                await WorkflowExecutionState.$accessToken.withValue(token) {
+                    await runBody(
+                        admission.workflow,
+                        inputs: admission.inputs,
+                        origin: admission.origin,
+                        runID: runID
+                    )
                 }
             }
         }
