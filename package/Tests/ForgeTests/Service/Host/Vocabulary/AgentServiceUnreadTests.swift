@@ -14,6 +14,7 @@ import Warp
 struct AgentServiceUnreadTests {
     /// A backend whose turn makes one call, named after the prompt, and leaves
     /// it open: it ends with the process, so no answer carries what its end adds.
+    /// The turn that asks for a summary is named `summary`.
     private struct LeavingBackend: Backend {
         // MARK: - Property
         let failingPrompt: String?
@@ -21,7 +22,11 @@ struct AgentServiceUnreadTests {
         // MARK: - Initializer
         // MARK: - Public
         func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-            let use = ToolUse(id: invocation.prompt, name: "Bash", input: .null)
+            let use = ToolUse(
+                id: invocation.isSummaryRequest ? "summary" : invocation.prompt,
+                name: "Bash",
+                input: .null
+            )
             
             _ = try await invocation.toolCalls?.toolWillStart(use)
             
@@ -75,6 +80,27 @@ struct AgentServiceUnreadTests {
         
         // Then
         #expect(turns.elements.map { turn in turn.unread.map(\.text) } == [["outer boot", "outer one"]])
+    }
+    
+    @Test("what a compaction's calls returned is handed to the turn_end of the body's next turn")
+    func unreadOfACompactionWaitsForTheBodys() async throws {
+        // Given
+        let sut = AgentService(backend: LeavingBackend(failingPrompt: nil))
+        let turns = OrderedCollector<AgentTurn>()
+        
+        // When
+        _ = try await sut.withSession(AgentSessionSettings(), lifecycle: Self.lifecycle(of: Self.outer, into: turns)) {
+            _ = try await sut.send(prompt: "one")
+            _ = try await sut.compact()
+            
+            return .string(try await sut.send(prompt: "two"))
+        }
+        
+        // Then
+        let unread = turns.elements.map { turn in turn.unread.map(\.text) }
+        
+        #expect(unread.map(\.count) == [1, 2])
+        #expect(unread.last?.first == "outer summary")
     }
     
     @Test("the turn an invoke's turn_end reads holds the unread texts of its own tool_end alone")

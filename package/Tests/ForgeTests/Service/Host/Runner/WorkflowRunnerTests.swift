@@ -67,6 +67,80 @@ struct WorkflowRunnerTests {
         // MARK: - Private
     }
     
+    /// A backend whose every turn makes two calls named after its prompt. It
+    /// answers the end of `<prompt> ran`, and leaves `<prompt> left` open, whose
+    /// end is told once the turn is over.
+    private final class CallingBackend: Backend, @unchecked Sendable {
+        final class Session: BackendSession, @unchecked Sendable {
+            // MARK: - Property
+            let id: String
+            
+            // MARK: - Initializer
+            init(id: String) {
+                self.id = id
+            }
+            
+            // MARK: - Public
+            // MARK: - Private
+        }
+        
+        /// A turn, with what came of the call it ended.
+        struct Turn: Sendable {
+            // MARK: - Property
+            let prompt: String
+            let session: String?
+            let decision: ToolDecision?
+            let context: String?
+            
+            // MARK: - Initializer
+            // MARK: - Public
+            // MARK: - Private
+        }
+        
+        // MARK: - Property
+        let turns = OrderedCollector<Turn>()
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            let (ran, left) = (Self.use("\(invocation.prompt) ran"), Self.use("\(invocation.prompt) left"))
+            let decision = try await invocation.toolCalls?.toolWillStart(ran)
+            
+            if decision == nil { try await invocation.toolCalls?.toolDidEnd(ran, outcome: ToolOutcome(output: "")) }
+            
+            turns.append(
+                Turn(
+                    prompt: invocation.prompt,
+                    session: (invocation.session as? Session)?.id,
+                    decision: decision,
+                    context: await invocation.toolCalls?.takeContext(endedBy: ran)
+                )
+            )
+            
+            _ = try await invocation.toolCalls?.toolWillStart(left)
+            
+            return BackendResponse(
+                text: "said \(invocation.prompt)",
+                toolEvents: [ran, left].map { use in ToolEvent(id: use.id, name: use.name) }
+            )
+        }
+        
+        func openSession() -> any BackendSession { Session(id: UUID().uuidString) }
+        
+        func record(of session: any BackendSession) throws -> JSONValue {
+            .string((session as? Session)?.id ?? "")
+        }
+        
+        func session(from record: JSONValue) throws -> any BackendSession {
+            Session(id: record.stringValue ?? "")
+        }
+        
+        // MARK: - Private
+        private static func use(_ id: String) -> ToolUse {
+            ToolUse(id: id, name: "Bash", input: .null)
+        }
+    }
+    
     // MARK: - Property
     private let temporary = TemporaryDirectory("spec-runner")
     
@@ -1061,6 +1135,59 @@ struct WorkflowRunnerTests {
             ContinuousClock.now - started >= .milliseconds(350),
             "with one slot, the two shells must run serially"
         )
+    }
+    
+    @Test("a turn_end handler reads what each call's tool_end returned and the agent was handed, and what went unread")
+    func turnEndReadsTheAddedContextAndTheUnread() async throws {
+        // Given
+        let sut = try makeRunner(
+            workflows: [
+                "reads.yaml": """
+                returns: "Dictionary<String, Any>"
+                failing: anything
+                body:
+                  - var: tools
+                    type: "Array<Forge.ToolCall>"
+                    value: []
+                  - var: unread
+                    type: "Array<String>"
+                    value: []
+                  - let: said
+                    value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          model: claude
+                          on:
+                            call:
+                              procedure: events
+                              arguments:
+                                tool_end:
+                                  closure:
+                                    parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                                    result: { format: "after ${id}", with: { id: { ref: use.id } } }
+                                turn_end:
+                                  closure:
+                                    parameters: [ turn: Forge.Turn ]
+                                    body:
+                                      - { set: tools, value: { ref: turn.tools } }
+                                      - { set: unread, value: { ref: turn.unread } }
+                          body: { closure: { returns: String, result: { agent: it } } }
+                result: { dictionary: { tools: { ref: tools }, unread: { ref: unread } } }
+                """
+            ],
+            backend: CallingBackend()
+        )
+        
+        // When
+        let result = try await sut.dispatch(try await sut.reader.workflow(at: "reads.yaml"))
+        
+        // Then
+        #expect(result.failure == nil)
+        #expect(
+            result.output?["tools"]?.arrayValue?.map { call in call["added_context"] } == ["after it ran", .null]
+        )
+        #expect(result.output?["unread"] == ["after it left"])
     }
     
     // MARK: - Public

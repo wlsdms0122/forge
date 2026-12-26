@@ -37,6 +37,36 @@ struct ToolCallLedgerTests {
         #expect(events.elements == [.contextAdded(Self.use("a"), "in time")])
     }
     
+    @Test("a text that fits does not go before an earlier one that waits for room")
+    func textsGoInTheOrderReturned() async throws {
+        // Given
+        let (first, second) = (String(repeating: "a", count: 6000), String(repeating: "b", count: 6000))
+        let sut = ToolCallLedger(slots: FreeStepSlot(), telling: { _ in })
+        await Self.add([("a", first), ("b", second), ("c", "short")], to: sut)
+        
+        // When
+        let answers = [await sut.takeContext(endedBy: Self.use("d")), await sut.takeContext(endedBy: Self.use("e"))]
+        
+        // Then
+        #expect(answers == [first, "\(second)\n\nshort"])
+    }
+    
+    @Test("the blank line between two texts counts against the 10,000 characters of an answer", arguments: [
+        (4998, true), (4999, false), (5000, false)
+    ])
+    func blankLineCountsAgainstTheLimit(length: Int, isTogether: Bool) async throws {
+        // Given
+        let (first, second) = (String(repeating: "a", count: 5000), String(repeating: "b", count: length))
+        let sut = ToolCallLedger(slots: FreeStepSlot(), telling: { _ in })
+        await Self.add([("a", first), ("b", second)], to: sut)
+        
+        // When
+        let answer = await sut.takeContext(endedBy: Self.use("c"))
+        
+        // Then
+        #expect(answer == (isTogether ? "\(first)\n\n\(second)" : first))
+    }
+    
     // MARK: - Public
     // MARK: - Private
     private static func use(_ id: String) -> ToolUse {
