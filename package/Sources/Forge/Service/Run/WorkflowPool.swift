@@ -150,11 +150,11 @@ actor WorkflowPool {
     
     // MARK: - Initializer
     init(maximumConcurrentSteps: Int, maximumActiveRuns: Int = 256) {
-        precondition(
+        assert(
             maximumConcurrentSteps > 0,
             "maximumConcurrentSteps must be > 0, got \(maximumConcurrentSteps)"
         )
-        precondition(maximumActiveRuns > 0, "maximumActiveRuns must be > 0, got \(maximumActiveRuns)")
+        assert(maximumActiveRuns > 0, "maximumActiveRuns must be > 0, got \(maximumActiveRuns)")
         
         self.maximumConcurrentSteps = maximumConcurrentSteps
         self.maximumActiveRuns = maximumActiveRuns
