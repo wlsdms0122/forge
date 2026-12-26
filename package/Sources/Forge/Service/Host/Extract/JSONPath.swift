@@ -36,7 +36,7 @@ struct JSONPath: Sendable, Equatable {
     
     // MARK: - Initializer
     init(_ expression: String) throws {
-        let text = expression.trimmingCharacters(in: .whitespaces)
+        let text = expression.trimmingBlanks()
         
         guard !text.isEmpty else { throw EvalError.syntax("empty expression") }
         
@@ -86,11 +86,11 @@ struct JSONPath: Sendable, Equatable {
                 }
                 
                 let inner = text[text.index(after: index)..<close]
-                    .trimmingCharacters(in: .whitespaces)
+                    .trimmingBlanks()
                 
                 if inner == "*" {
                     tokens.append(.wildcardIndex)
-                } else if let position = Int(inner) {
+                } else if !inner.hasPrefix("+"), let position = Int(inner) {
                     tokens.append(.index(position))
                 } else {
                     throw EvalError.syntax(

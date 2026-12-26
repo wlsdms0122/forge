@@ -63,7 +63,7 @@ struct OutputSpec: Sendable, Equatable {
         }
         
         private static func word(of value: JSONValue) -> String {
-            text(of: value).trimmingCharacters(in: .whitespacesAndNewlines)
+            text(of: value).trimmingBlanks()
         }
         
         private static func text(of value: JSONValue) -> String {
