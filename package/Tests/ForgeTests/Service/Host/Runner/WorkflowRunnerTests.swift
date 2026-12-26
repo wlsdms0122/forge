@@ -1190,6 +1190,95 @@ struct WorkflowRunnerTests {
         #expect(result.output?["unread"] == ["after it left"])
     }
     
+    @Test("a child dispatched from an invoke's body has that invoke around it: its session, joined, and its handlers")
+    func dispatchedChildJoinsTheSessionAroundIt() async throws {
+        // Given
+        let backend = CallingBackend()
+        let joining = { (name: String, session: String) in
+            """
+            returns: String
+            failing: anything
+            result:
+              call:
+                procedure: invoke
+                arguments:
+                  \(session)
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        tool_end:
+                          closure:
+                            parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                            result: child
+                  body: { closure: { returns: String, result: { agent: \(name) } } }
+            """
+        }
+        let sut = try makeRunner(
+            workflows: [
+                "parent.yaml": """
+                failing: anything
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          model: claude
+                          session: { case: { named: { name: held } } }
+                          on:
+                            call:
+                              procedure: events
+                              arguments:
+                                tool_start:
+                                  closure:
+                                    parameters: [ use: Forge.ToolUse ]
+                                    returns: Forge.ToolDecision?
+                                    result: { case: { deny: { reason: not here } } }
+                                tool_end:
+                                  closure:
+                                    parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                                    result: parent
+                          body:
+                            closure:
+                              body:
+                                - let: shared
+                                  value: { call: { procedure: dispatch, arguments: { path: shared.yaml } } }
+                                - let: named
+                                  value: { call: { procedure: dispatch, arguments: { path: named.yaml } } }
+                                - let: bare
+                                  value: { call: { procedure: dispatch, arguments: { path: bare.yaml } } }
+                                - let: own
+                                  value: { call: { procedure: dispatch, arguments: { path: own.yaml } } }
+                                - let: last
+                                  value: { agent: last }
+                """,
+                "shared.yaml": joining("shared", "session: { case: shared }"),
+                "named.yaml": joining("named", "session: { case: { named: { name: held } } }"),
+                "own.yaml": joining("own", "model: claude"),
+                "bare.yaml": """
+                returns: String
+                failing: anything
+                result: { agent: bare }
+                """
+            ],
+            backend: backend
+        )
+        
+        // When
+        let result = try await sut.dispatch(try await sut.reader.workflow(at: "parent.yaml"))
+        
+        // Then
+        let turns = backend.turns.elements
+        let denied = ToolDecision.deny(reason: "not here")
+        let held = turns.last?.session
+        
+        #expect(result.failure == nil)
+        #expect(turns.map(\.prompt) == ["shared", "named", "bare", "own", "last"])
+        #expect(turns.map { turn in turn.session == held } == [true, true, true, false, true])
+        #expect(turns.map(\.decision) == [denied, denied, denied, nil, denied])
+        #expect(turns.map(\.context) == ["parent\n\nchild", "parent\n\nchild", "parent", "child", "parent"])
+    }
+    
     // MARK: - Public
     // MARK: - Private
     private func makeRunner(

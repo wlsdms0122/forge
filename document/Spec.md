@@ -183,6 +183,8 @@ Compacts the conversation of the session the enclosing `invoke` opened, holding 
 
 Runs the workflow at `path` as a run of its own, with its own policy check, slot and ledger, and returns the value the child returns, as it is. The child is checked against the policy as `cli:<this workflow's path>`, and shares this run's root, `parameters` and correlator. The value reads as `Any`, so a parent reads a part of it through a cast. A child that fails at its work fails with `child_run_failed`, which a catch may take. A child the policy refuses, or one that faults or is cancelled, fails the parent past any catch.
 
+A child dispatched from the body of an `invoke` has that `invoke` around it, as a step written in the body has: an `agent` of the child outside any `invoke` of its own speaks to that session, and an `invoke` of the child joins it with `{ case: shared }` or by its name, the handlers of both standing (see `Forge.events`), so the parent's `tool_start` decides on the tool calls of the child's turns too. An `invoke` of the child that leaves `session` out has a session and handlers of its own alone.
+
 ### `Forge.send`
 
 `send(service: String, payload: Dictionary<String, Any>, timeout: Double?) -> Any`, failing `service_failed`, `service_unavailable`, `timeout`. `payload` defaults to an empty dictionary.
