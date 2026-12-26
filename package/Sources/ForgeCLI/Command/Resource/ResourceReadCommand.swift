@@ -21,7 +21,7 @@ struct ResourceReadCommand: ParsableCommand {
     @Argument(help: "Path relative to the working directory.")
     var path: String
     
-    @Option(help: "Truncation cap in bytes; bytes beyond it are dropped and the result has truncated=true.")
+    @Option(help: "The most bytes to print, in whole characters. Standard error says where the file holds more.")
     var maxBytes: Int?
     
     @Flag(help: "Emit JSON (path/body/size/truncated). Default prints body only.")
@@ -45,6 +45,13 @@ struct ResourceReadCommand: ParsableCommand {
         }
         
         print(result["body"]?.stringValue ?? "")
+        
+        if result["truncated"]?.boolValue == true {
+            FileHandle.standardError.write(
+                line: "forge: \(path) holds \(result["size"]?.intValue ?? 0) bytes, and only its beginning is"
+                    + " written; --max-bytes sets how much"
+            )
+        }
     }
     
     // MARK: - Private

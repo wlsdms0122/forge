@@ -23,7 +23,7 @@ struct ResourceReadMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        guard let path = request.params["path"]?.stringValue, !path.isEmpty else {
+        guard let path = request.params["path"]?.stringValue else {
             throw ProtocolError("resource.read: 'path' (string) required")
         }
 
@@ -40,16 +40,18 @@ struct ResourceReadMethod: Sendable {
         }
 
         let body = try await workingDirectory.readInside(path)
-        let truncated = body.utf8.count > cap
-        let payload = truncated
-            ? String(decoding: body.utf8.prefix(cap), as: UTF8.self) + "\n... (truncated)"
-            : body
+        var room = cap
+        let shown = body.prefix { character in
+            room -= character.utf8.count
+
+            return room >= 0
+        }
 
         return [
             "path": .string(path),
-            "body": .string(payload),
+            "body": .string(String(shown)),
             "size": .int(body.utf8.count),
-            "truncated": .bool(truncated)
+            "truncated": .bool(shown.endIndex < body.endIndex)
         ]
     }
 
