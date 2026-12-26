@@ -9,7 +9,6 @@ import Foundation
 
 struct DispatchOrigin: Sendable {
     // MARK: - Property
-    static let manual = DispatchOrigin(kind: "manual")
     static let rpc = DispatchOrigin(kind: "rpc")
     
     let kind: String
@@ -31,6 +30,9 @@ struct DispatchOrigin: Sendable {
     
     // MARK: - Public
     static func schedule(_ id: String) -> DispatchOrigin { .init(kind: "schedule", id: id) }
+    
+    /// A run started by the run of the id.
+    static func workflow(_ runID: String?) -> DispatchOrigin { .init(kind: "workflow", id: runID) }
     
     // MARK: - Private
 }

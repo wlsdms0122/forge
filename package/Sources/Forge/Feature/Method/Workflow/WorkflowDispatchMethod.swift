@@ -67,7 +67,7 @@ struct WorkflowDispatchMethod: Sendable {
             parentRunID  = record.runID
             correlator   = record.correlator
             parameters   = record.parameters
-            origin      = DispatchOrigin(kind: "workflow", id: record.runID)
+            origin      = .workflow(record.runID)
         } else {
             let rootField = request.params["root"]
             rootID      = rootField?["root_id"]?.stringValue

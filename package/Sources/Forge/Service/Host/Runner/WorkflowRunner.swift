@@ -194,7 +194,7 @@ actor WorkflowRunner: RunDispatching {
             workflow,
             inputs: inputs,
             principal: Principal.run(of: parentName),
-            origin: .manual,
+            origin: .workflow(WorkflowExecutionState.context?.runID),
             rootID: LogContext.rootID,
             parentNodeID: LogContext.nodeID,
             parentRunID: WorkflowExecutionState.context?.runID,
