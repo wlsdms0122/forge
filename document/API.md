@@ -215,7 +215,7 @@ Without `--async`, the command blocks until the workflow completes and returns t
 
 With `--stream`, the command keeps the connection open and prints the run's progress as JSONL, one object per line (RPC: `workflow.dispatch_stream`): first the ack (`{id, result:{run_id, path, status:"streaming"}}`), then `{"kind":"workflow.event", ...}` lines, then a terminal `{"kind":"workflow.result","result":{...}}` with the result shape of a blocking dispatch. What the agent of an `agent` step says and the tool calls it makes come as they happen, as `agent.message`, `agent.tool_started` and `agent.tool_ended` events, and so does a text Forge hands it on the way, as `agent.context_added`. Child workflows dispatched by the run share its root and stream too. Disconnecting does not cancel the run (use `workflow cancel`). `--stream` implies JSON output.
 
-Events of runs this stream's root does not await carry `"unawaited": true`. A run is unawaited when the path from the root to it crosses at least one `--async` dispatch edge. The run above that edge does not wait for it, so once the root finishes and the subscription closes, this stream relays no more events from below the edge. A consumer must not wait forever on a `started` it saw for such a run; it observes the run's completion by streaming that run itself, or through `workflow.list_active`.
+Events of runs this stream's root does not await carry `"unawaited": true`. A run is unawaited when the path from the root to it crosses at least one `--async` dispatch edge. The run above that edge does not wait for it, so once the root finishes and the subscription closes, this stream relays no more events from below the edge. A consumer must not wait forever on a `started` it saw for such a run; it learns how such a run ended with `workflow.watch`.
 
 The flag holds in one direction only. Its presence means the terminal event may never arrive on this stream. Its absence does not promise delivery: a cancelled parent, a crash or a dropped connection can still cut a stream short, so a consumer needs a closing rule of its own for those cases.
 
@@ -488,7 +488,7 @@ Response on error:
 
 A line that is no request (not a JSON object, or without a string `id` or `method`) is answered with a `ProtocolError` under the `id` it carries, or `"id": null` where it carries none that reads.
 
-**Streaming methods** (`service.register`, `workflow.dispatch_stream`, `session.hold`) keep the connection open and emit multiple lines: first an ack envelope, then a stream of frames.
+**Streaming methods** (`service.register`, `workflow.dispatch_stream`, `workflow.watch`, `session.hold`) keep the connection open and emit multiple lines: first an ack envelope, then a stream of frames.
 
 The CLI flattens this: a `--json` command prints the `result` object; an RPC error becomes a non-zero exit (code 5, or 6 for `TokenRejected`) with the message on stderr.
 
@@ -504,6 +504,7 @@ Auth column: `token` means a valid bearer token is required in `params.token`; `
 | `workflow.dispatch_stream` | token | **yes** | `workflow dispatch --stream` |
 | `workflow.describe` | token | no | `workflow describe` |
 | `workflow.list_active` | token | no | `workflow active` |
+| `workflow.watch` | token | **yes** | none |
 | `workflow.health` | token | no | `workflow health` |
 | `workflow.cancel` | token | no | `workflow cancel` |
 | `schedule.list` | token | no | `schedule list` |
@@ -621,6 +622,27 @@ On `codex` the calls are told by its hooks where the `invoke` brings a tool hand
 ```
 
 `state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. `maximum_concurrent_steps` is the cap in force, and `free_slots` is 0 while the steps that run hold as many slots or more, as after a reload that lowered it. Times are epoch seconds. `started_at` is omitted until the run's body starts. `root_id` is the root the run shares with the runs of its tree, `parent_run_id` the run that started it, omitted where none did, and `async` whether it was started without being awaited.
+
+### `workflow.watch` (streaming)
+
+Follow the states of runs, whoever started them.
+
+**params** `{"token","run_id"?}`. With `run_id`, the run and every run below it. Without it, every run the caller may see.
+
+```json
+{"id":"<client-id>","result":{"runs":[{...run...}]}}
+{"kind":"workflow.run","run":{...run...}}
+```
+
+The ack carries the runs as they stand: the active ones and the last 1,024 that ended. A `workflow.run` line, with the whole row, follows when a run's state changes, and when the body of one cancelled while queued starts. A watcher that reads slowly is told the latest state of a run, not each one it passed through, and slows no run.
+
+A row is `{"run_id","workflow_name","state","origin","principal","root_id","parent_run_id"?,"async","enqueued_at","started_at"?,"ended_at"?,"duration_ms"?,"status"?,"error"?}`, its fields those of `workflow.list_active`. `state` ∈ `queued|running|cancelling|ended`. An ended run has an `ended_at`, a `duration_ms` and a `status`, `ok` or `failed`, and a failed one an `error` of `type` and `message`, the message cut to its first 300 characters. The value a run returned is not in its row.
+
+A run that is not among the rows of an ack is over, and the daemon no longer knows how it ended: it ended long ago, or before this daemon started, or it was refused as it was admitted. The daemon tells of a run once it is among these rows, so one just started is never missing. A `run_id` the daemon does not know is answered with no rows. Where the daemon forgets an end a watcher has not read, it closes that watcher's connection, and the ack of the next watch answers.
+
+With `run_id`, nothing follows the `ended` row of that run, or an ack without it. Runs below it that it did not await may still be running. Without `run_id` the stream lasts until the connection closes. Closing it stops no run.
+
+A run's token sees its own run and the runs below it, and naming another run the daemon knows is refused with `ProtocolError`. A run started below it once the daemon has forgotten the token's own run is not among them. Any other token sees every run. What the limit keeps from a run's token is the runs that ended and why they failed, and how much a watch sends it: the active runs are open to every token, in `workflow.list_active` and `workflow.health`.
 
 ### `workflow.health`
 

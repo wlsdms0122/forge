@@ -105,6 +105,21 @@ actor WorkflowPool {
         // MARK: - Private
     }
     
+    struct Watch: Sendable {
+        // MARK: - Property
+        let id: UInt64
+        /// The runs as the watch began, the active ones and the ended ones the
+        /// pool keeps, oldest first.
+        let runs: [RunInfo]
+        /// Wakes the watcher to take what `nextChange(of:)` has for it. It ends
+        /// where the pool has forgotten an end the watcher did not take.
+        let changes: AsyncStream<Void>
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
     struct HealthSnapshot: Sendable {
         struct WaiterWait: Sendable {
             // MARK: - Property
@@ -190,6 +205,21 @@ actor WorkflowPool {
         // MARK: - Private
     }
     
+    private struct Watcher {
+        // MARK: - Property
+        /// The run whose tree is watched, or nil for every run.
+        let scope: String?
+        let wake: AsyncStream<Void>.Continuation
+        
+        /// The runs that changed since the watcher took them, the last to
+        /// change last. A run's state is read as it is taken.
+        var changed: [String] = []
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
     /// The last runs that ended.
     private struct EndedRuns {
         // MARK: - Property
@@ -204,12 +234,17 @@ actor WorkflowPool {
         // MARK: - Public
         subscript(runID: String) -> RunInfo? { runs[runID] }
         
-        /// Keeps the run, in place of the first one where there is no room.
-        mutating func append(_ run: RunInfo) {
+        /// Keeps the run, and answers the id of the one forgotten for it.
+        mutating func append(_ run: RunInfo) -> String? {
             runs[run.runID] = run
             order.append(run.runID)
             
-            if order.count > Self.capacity { runs.removeValue(forKey: order.removeFirst()) }
+            guard order.count > Self.capacity else { return nil }
+            
+            let forgotten = order.removeFirst()
+            runs.removeValue(forKey: forgotten)
+            
+            return forgotten
         }
         
         // MARK: - Private
@@ -239,12 +274,16 @@ actor WorkflowPool {
     private var cancelWaiterSequence: UInt64 = 0
     private var runningWaiters: [String: [RunningWaiter]] = [:]
     private var runningWaiterSequence: UInt64 = 0
+    private var watchers: [UInt64: Watcher] = [:]
+    private var watcherSequence: UInt64 = 0
     
     var configuredSlots: Int { maximumConcurrentSteps }
     
     var freeSlots: Int { max(0, maximumConcurrentSteps - takenSlots) }
     
     var queuedWaiters: Int { waiters.count }
+    
+    var watcherCount: Int { watchers.count }
     
     // MARK: - Initializer
     init(maximumConcurrentSteps: Int, maximumActiveRuns: Int = 256) {
@@ -342,6 +381,8 @@ actor WorkflowPool {
             heldSlots: 0
         )
         
+        noteChange(of: runID)
+        
         recentDispatches.append(ContinuousClock.now)
         
         if recentDispatches.count > Self.recentRingCap {
@@ -364,7 +405,9 @@ actor WorkflowPool {
                 }
             ))
             
-            endedRuns.append(info)
+            if let forgotten = endedRuns.append(info) { endWatches(missing: forgotten) }
+            
+            noteChange(of: runID)
         }
         
         cancelled.remove(runID)
@@ -452,6 +495,8 @@ actor WorkflowPool {
         info.startedAt = Date()
         runs[runID] = info
         
+        noteChange(of: runID)
+        
         guard isQueued else { return }
         
         for waiter in runningWaiters.removeValue(forKey: runID) ?? [] {
@@ -468,6 +513,8 @@ actor WorkflowPool {
         if info.state != .cancelling {
             info.state = .cancelling
             runs[runID] = info
+            
+            noteChange(of: runID)
         }
         
         var remaining: [Waiter] = []
@@ -602,7 +649,53 @@ actor WorkflowPool {
         runs[runID] ?? endedRuns[runID]
     }
     
+    /// Begins a watch of the run and those below it, or of every run. The runs
+    /// it answers and the changes that follow leave no gap between them.
+    func watch(within scope: String?) -> Watch {
+        let id = watcherSequence
+        watcherSequence &+= 1
+        
+        let (changes, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let watcher = Watcher(scope: scope, wake: wake)
+        watchers[id] = watcher
+        
+        let known = Array(endedRuns.values) + Array(runs.values)
+        
+        return Watch(
+            id: id,
+            runs: known
+                .filter { info in scope.map(info.isWithin) ?? true }
+                .sorted { left, right in left.enqueuedInstant < right.enqueuedInstant },
+            changes: changes
+        )
+    }
+    
+    /// The next run that changed since the watcher took it, as it stands now.
+    func nextChange(of watchID: UInt64) -> RunInfo? {
+        guard let changed = watchers[watchID]?.changed, !changed.isEmpty else { return nil }
+        
+        watchers[watchID]?.changed.removeFirst()
+        
+        return run(changed[0])
+    }
+    
+    func unwatch(_ watchID: UInt64) {
+        watchers.removeValue(forKey: watchID)?.wake.finish()
+    }
+    
     // MARK: - Private
+    private func noteChange(of runID: String) {
+        guard let info = run(runID) else { return }
+        
+        for (id, watcher) in watchers where watcher.scope.map(info.isWithin) ?? true {
+            // Moved behind the others, so a run that awaited another is told
+            // of after it.
+            watchers[id]?.changed.removeAll { changed in changed == runID }
+            watchers[id]?.changed.append(runID)
+            watcher.wake.yield()
+        }
+    }
+    
     /// The ancestors of a run under the parent. One the pool has forgotten is
     /// left out, so a chain of runs that each start the next stays bounded.
     private func lineage(from parentRunID: String?) -> [String] {
@@ -611,6 +704,13 @@ actor WorkflowPool {
         let above = run(parentRunID)?.ancestors ?? []
         
         return above.filter { ancestor in run(ancestor) != nil } + [parentRunID]
+    }
+    
+    /// Ends the watches of whoever had not taken the end of the forgotten run.
+    private func endWatches(missing forgotten: String) {
+        for (id, watcher) in watchers where watcher.changed.contains(forgotten) {
+            unwatch(id)
+        }
     }
     
     /// Hands the free slots to the steps that wait, in the order they came.

@@ -25,6 +25,7 @@ struct WorkflowNamespace: Sendable {
         let dispatchStream = WorkflowDispatchStreamMethod(dispatchMethod: dispatch, eventBus: eventBus)
         let describe = WorkflowDescribeMethod(workflows: workflows)
         let listActive = WorkflowListActiveMethod(pool: pool)
+        let watch = WorkflowWatchMethod(pool: pool)
         let health = WorkflowHealthMethod(pool: pool)
         let cancel = WorkflowCancelMethod(pool: pool, policyStore: policyStore, workRegistry: workRegistry)
         
@@ -40,6 +41,9 @@ struct WorkflowNamespace: Sendable {
             }),
             RPCMethod("workflow.list_active", .unary(.token) { request, _ in
                 try await listActive.handle(request)
+            }),
+            RPCMethod("workflow.watch", .streaming(.token) { request, claims, sink in
+                try await watch.handle(request, claims: claims, sink: sink)
             }),
             RPCMethod("workflow.health", .unary(.token) { request, _ in
                 try await health.handle(request)
