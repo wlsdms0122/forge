@@ -57,7 +57,7 @@ enum ServiceSchema {
             {
               "kind": "answer",
               "description": "Answer an open question. The first answer stands, \
-        and none is taken from the run tree that asked.",
+        and none is taken from a run.",
               "params": {
                 "id": { "type": "string", "required": true, "description": "the question" },
                 "choice": {
@@ -73,7 +73,7 @@ enum ServiceSchema {
             },
             {
               "kind": "forget",
-              "description": "Drop the answers remembered in a group.",
+              "description": "Drop the answers remembered in a group. A run may not.",
               "params": {
                 "group": { "type": "string", "required": true, "description": "the group" },
                 "subject": { "type": "string", "description": "this subject alone" }

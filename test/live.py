@@ -185,7 +185,7 @@ try:
     check(send({"forget": {"group": "g"}}).returncode == 0 and not ledger()["remembered"], "forget drops the group")
     check(send({"forget": {"group": "g"}}).returncode == 5, "forgetting nothing is refused")
 
-    print("the tree that asked")
+    print("a run that answers")
     script = f"""
 {FORGE} workflow dispatch ask.yaml --async --inputs '{{"command": "rm -rf build", "group": "own"}}' > /dev/null
 for i in $(seq 100); do id=$({INBOX} list --json | python3 -c 'import json,sys; print(next((q["id"] for q in json.load(sys.stdin)["open"] if q.get("body") == "rm -rf build"), ""))'); [ -n "$id" ] && break; sleep 0.05; done
@@ -193,12 +193,16 @@ for i in $(seq 100); do id=$({INBOX} list --json | python3 -c 'import json,sys; 
 """
     own = result(dispatch("shell.yaml", script=script))
     question = opened("rm -rf build")
-    check("exit 5" in str(own.get("output")) and "from the run tree that asked it" in str(own.get("output")) and question, "a run cannot answer what a run of its tree asked", own)
+    check("exit 5" in str(own.get("output")) and "not settled by a run" in str(own.get("output")) and question, "a run cannot answer what a run of its tree asked", own)
     # A schedule made inside the tree fires as a run of a new one.
-    escape = f"""{FORGE} schedule create --after 1s --workflow shell.yaml --inputs '{{"script": "{INBOX} answer {question['id']} allow"}}'"""
+    told = WORK / "escape"
+    told.unlink(missing_ok=True)
+    escape = f"""{FORGE} schedule create --after 1s --workflow shell.yaml --inputs '{{"script": "{INBOX} answer {question['id']} allow > {told}.part 2>&1; mv {told}.part {told}"}}'"""
     result(dispatch("shell.yaml", script=escape))
-    way = until(lambda: next((q for q in ledger()["closed"] if q["id"] == question["id"]), None), 10)
-    print(f"  [note] an answer through a schedule: {json.dumps(way and {'outcome': way['outcome'], 'answered_from': way.get('answered_from')})}")
+    until(told.exists)
+    said = told.read_text() if told.exists() else "the schedule never fired"
+    check("not settled by a run" in said and any(q["id"] == question["id"] for q in ledger()["open"]), "nor through a schedule it makes", said)
+    check(run(INBOX, "answer", question["id"], "deny").returncode == 0, "and one outside every run still answers it")
 
     print("no one waits any more")
     asked = dispatch("ask.yaml", command="cancelled", group="g")

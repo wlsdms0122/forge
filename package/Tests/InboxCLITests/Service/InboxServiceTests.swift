@@ -71,7 +71,7 @@ struct InboxServiceTests {
         var sut = ServiceHost(try InboxService(file: file))
         
         // When
-        let lines = try sut.take(line: message("m-1", payload))
+        let lines = try sut.take(line: message("m-1", payload, run: nil))
         
         // Then
         let line = try #require(lines.first)
