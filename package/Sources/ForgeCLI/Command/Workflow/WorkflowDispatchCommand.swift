@@ -33,8 +33,8 @@ struct WorkflowDispatchCommand: ParsableCommand {
                 `dispatch` blocks until the workflow completes and returns
                 the full result. Pass --async to return as soon as the run
                 is dispatched: { run_id, path, status: "running" }.
-                Fire-and-forget: the run continues in the background and is
-                observable in the forge log.
+                Fire-and-forget: the run continues in the background, and
+                `forge workflow watch <run-id>` tells how it ends.
 
                 Pass --stream to keep the connection open and print the
                 run's progress as JSONL, one object per line:
@@ -148,34 +148,11 @@ struct WorkflowDispatchCommand: ParsableCommand {
     // MARK: - Private
     private func runStream(_ client: Client, requestParameters: [String: JSONValue]) -> Never {
         var streamParameters = requestParameters
-        streamParameters["token"] = .string(client.token)
         streamParameters.removeValue(forKey: "async")
         
-        guard let requestData = RPC.requestLine(
-            method: "workflow.dispatch_stream",
-            params: streamParameters
-        )
-        else {
-            die("workflow dispatch: encode request failed", code: 4)
-        }
-        
-        guard let socket = StreamSocket(path: client.socketPath) else {
-            die("workflow dispatch: connect failed (socket=\(client.socketPath))", code: 5)
-        }
+        let (socket, ackFrame) = client.open("workflow.dispatch_stream", streamParameters)
         
         defer { socket.close() }
-        
-        guard socket.writeLine(requestData) else {
-            die("workflow dispatch: write failed", code: 5)
-        }
-        
-        guard let ackFrame = socket.readFrame() else {
-            die("workflow dispatch: no ack from daemon", code: 5)
-        }
-        
-        if case let .err(type, message) = RPC.parseFrame(ackFrame) {
-            client.fail(type: type, message: message)
-        }
         
         FileHandle.standardOutput.write(line: String(decoding: ackFrame, as: UTF8.self))
         

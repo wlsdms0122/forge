@@ -211,11 +211,11 @@ forge workflow dispatch [<path>] [--spec <spec>] [--inputs <json>]
 | `--async` | return as soon as dispatched (fire-and-forget) |
 | `--stream` | stream the run's progress as JSONL (mutually exclusive with `--async`) |
 
-Without `--async`, the command blocks until the workflow completes and returns the full result. The run belongs to that wait: if the command's connection drops before the result, as when it is interrupted, the run is cancelled. With `--async`, it returns immediately with `{run_id, path, status:"running"}`; the run continues in the background and is observable in the forge log.
+Without `--async`, the command blocks until the workflow completes and returns the full result. The run belongs to that wait: if the command's connection drops before the result, as when it is interrupted, the run is cancelled. With `--async`, it returns immediately with `{run_id, path, status:"running"}`; the run continues in the background, and `forge workflow watch <run-id>` tells how it ends.
 
 With `--stream`, the command keeps the connection open and prints the run's progress as JSONL, one object per line (RPC: `workflow.dispatch_stream`): first the ack (`{id, result:{run_id, path, status:"streaming"}}`), then `{"kind":"workflow.event", ...}` lines, then a terminal `{"kind":"workflow.result","result":{...}}` with the result shape of a blocking dispatch. What the agent of an `agent` step says and the tool calls it makes come as they happen, as `agent.message`, `agent.tool_started` and `agent.tool_ended` events, and so does a text Forge hands it on the way, as `agent.context_added`. Child workflows dispatched by the run share its root and stream too. Disconnecting does not cancel the run (use `workflow cancel`). `--stream` implies JSON output.
 
-Events of runs this stream's root does not await carry `"unawaited": true`. A run is unawaited when the path from the root to it crosses at least one `--async` dispatch edge. The run above that edge does not wait for it, so once the root finishes and the subscription closes, this stream relays no more events from below the edge. A consumer must not wait forever on a `started` it saw for such a run; it observes the run's completion by streaming that run itself, or through `workflow.list_active`.
+Events of runs this stream's root does not await carry `"unawaited": true`. A run is unawaited when the path from the root to it crosses at least one `--async` dispatch edge. The run above that edge does not wait for it, so once the root finishes and the subscription closes, this stream relays no more events from below the edge. A consumer must not wait forever on a `started` it saw for such a run; it learns how such a run ended with `workflow.watch`.
 
 The flag holds in one direction only. Its presence means the terminal event may never arrive on this stream. Its absence does not promise delivery: a cancelled parent, a crash or a dropped connection can still cut a stream short, so a consumer needs a closing rule of its own for those cases.
 
@@ -238,6 +238,16 @@ Show runs the pool is currently tracking (queued / running / cancelling). RPC: `
 ```
 forge workflow active [--json]
 ```
+
+#### `forge workflow watch`
+
+Follow the states of runs, whoever started them: a schedule, another session, a service. RPC: `workflow.watch`.
+
+```
+forge workflow watch [<run-id>]
+```
+
+Prints JSONL, one object per line, the lines of the RPC as they come: first the runs as they stand, then a run each time its state changes. With `<run-id>`, only that run and the runs below it are told of, and the command exits 0 once the run has ended, however it ended, or at once where the first line does not hold it. Without one it goes on until it is interrupted, which stops no run. It exits 5 where the daemon closes the connection.
 
 #### `forge workflow health`
 
@@ -488,7 +498,7 @@ Response on error:
 
 A line that is no request (not a JSON object, or without a string `id` or `method`) is answered with a `ProtocolError` under the `id` it carries, or `"id": null` where it carries none that reads.
 
-**Streaming methods** (`service.register`, `workflow.dispatch_stream`, `session.hold`) keep the connection open and emit multiple lines: first an ack envelope, then a stream of frames.
+**Streaming methods** (`service.register`, `workflow.dispatch_stream`, `workflow.watch`, `session.hold`) keep the connection open and emit multiple lines: first an ack envelope, then a stream of frames.
 
 The CLI flattens this: a `--json` command prints the `result` object; an RPC error becomes a non-zero exit (code 5, or 6 for `TokenRejected`) with the message on stderr.
 
@@ -504,6 +514,7 @@ Auth column: `token` means a valid bearer token is required in `params.token`; `
 | `workflow.dispatch_stream` | token | **yes** | `workflow dispatch --stream` |
 | `workflow.describe` | token | no | `workflow describe` |
 | `workflow.list_active` | token | no | `workflow active` |
+| `workflow.watch` | token | **yes** | `workflow watch` |
 | `workflow.health` | token | no | `workflow health` |
 | `workflow.cancel` | token | no | `workflow cancel` |
 | `schedule.list` | token | no | `schedule list` |
@@ -568,7 +579,7 @@ Single entry point for all workflow dispatch. Operator/runner/admin fresh-root c
 {"run_id":"...","path":"...","status":"running"}
 ```
 
-`running` acknowledges acceptance, not completion. The policy gate and the run cap are evaluated before the call returns: a denied principal, or a run past the cap, gets the error synchronously, never a `running`, and a `workflow.cancel` of the `run_id` finds the run. A background failure after acceptance is recorded as a `dispatch.failed` event (error level) in the forge log.
+`running` acknowledges acceptance, not completion. The policy gate and the run cap are evaluated before the call returns: a denied principal, or a run past the cap, gets the error synchronously, never a `running`, and a `workflow.cancel` of the `run_id` finds the run. An accepted run starts, and what fails it after that is the run's own failure, a `workflow.failed` event in the forge log.
 
 ### `workflow.dispatch_stream`
 
@@ -587,7 +598,7 @@ Streaming variant of `workflow.dispatch`, with the same params (minus `async`) a
 {"kind":"workflow.result","result":{...same shape as blocking dispatch result...}}
 ```
 
-An event's `workflow_name`, like a run record's, is the workflow's path, or `<inline>`. Event lines are `WorkflowEvent` objects (`workflow.started/completed/failed`, `step.started/completed/failed`, `agent.message`, `agent.tool_started/tool_ended`, `agent.context_added`) filtered to this run's **root**. A step is a call of a verb that reaches outside the program, from its native's start to its return or throw, named by the statement that called the verb, and its `action` is the verb's full name, or the native's (`Forge.Native.<verb>`) where a workflow calls one directly. A `step.completed` event's `output` is the value the verb returned, in the JSON form a run's `output` takes, and is left out where JSON cannot hold it. `step.completed` and `workflow.completed` carry `output_preview` and `output_len` beside `output`, and `workflow.started` carries `input_preview` and `input_len` beside `inputs`: the preview is the value's JSON text, or a string's own text, cut to its first 2000 characters, and the length counts the characters of the whole text. A null previews as `null`. Where a value is left out, its preview and length are left out with it, so a `step.completed` without `output_preview` is a step whose value JSON cannot hold. The forge log writes the previews and leaves out `output`, `inputs` and a message's `text`. A `step.failed` event's `error_message` is the trace of the call, a colon, and the failure's sentence, whatever the failure and whether or not a catch takes it, and a refusal that carries a trace of its own keeps that deeper trace, so the rounds of a loop and the pieces of a fan-out, which share one `step`, differ there. Each call of a step is a node of its own: its `step.started` and its `step.completed` or `step.failed` carry one `node_id`, and its `parent_node_id` is the node it ran in, the run's or that of the step whose call ran it (an `invoke` running its body, an `agent` call running a handler). Child workflows dispatched by the run (a `dispatch` step) inherit the root and stream too, under the node of that step; `root_id`/`node_id`/`parent_node_id` let the consumer rebuild the tree. A policy denial is returned as a plain RPC error line (no stream). If the run fails to even start after the ack (e.g. run cap), the terminal `workflow.result` line carries the real error type in `error.type`, by the same mapping the blocking path's RPC error envelope uses. If the client disconnects mid-run the run continues (same semantics as `async=true`); interruption is `workflow.cancel`'s job.
+An event's `workflow_name`, like a run record's, is the workflow's path, or `<inline>`. Event lines are `WorkflowEvent` objects (`workflow.started/completed/failed`, `step.started/completed/failed`, `agent.message`, `agent.tool_started/tool_ended`, `agent.context_added`) filtered to this run's **root**. A step is a call of a verb that reaches outside the program, from its native's start to its return or throw, named by the statement that called the verb, and its `action` is the verb's full name, or the native's (`Forge.Native.<verb>`) where a workflow calls one directly. A `step.completed` event's `output` is the value the verb returned, in the JSON form a run's `output` takes, and is left out where JSON cannot hold it. `step.completed` and `workflow.completed` carry `output_preview` and `output_len` beside `output`, and `workflow.started` carries `input_preview` and `input_len` beside `inputs`: the preview is the value's JSON text, or a string's own text, cut to its first 2000 characters, and the length counts the characters of the whole text. A null previews as `null`. Where a value is left out, its preview and length are left out with it, so a `step.completed` without `output_preview` is a step whose value JSON cannot hold. The forge log writes the previews and leaves out `output`, `inputs` and a message's `text`. A `step.failed` event's `error_message` is the trace of the call, a colon, and the failure's sentence, whatever the failure and whether or not a catch takes it, and a refusal that carries a trace of its own keeps that deeper trace, so the rounds of a loop and the pieces of a fan-out, which share one `step`, differ there. Each call of a step is a node of its own: its `step.started` and its `step.completed` or `step.failed` carry one `node_id`, and its `parent_node_id` is the node it ran in, the run's or that of the step whose call ran it (an `invoke` running its body, an `agent` call running a handler). Child workflows dispatched by the run (a `dispatch` step) inherit the root and stream too, under the node of that step; `root_id`/`node_id`/`parent_node_id` let the consumer rebuild the tree. A policy denial is returned as a plain RPC error line (no stream). The run the ack names is in the pool by then, as one an `async` dispatch answers with is, unless it was refused. Where it was (e.g. run cap), the terminal `workflow.result` line carries the real error type in `error.type`, by the same mapping the blocking path's RPC error envelope uses. If the client disconnects mid-run the run continues (same semantics as `async=true`); interruption is `workflow.cancel`'s job.
 
 The `agent.*` events tell of an `agent` step's turn while it runs. They carry the `step` and the `node_id` of the step that sent the turn, so the turns a handler sends stand under the handler's own steps and a child run's under the child's. They come after that step's `step.started` and before its `step.completed` or `step.failed`, in the order the backend tells of them, and a turn that fails has told what came before it failed. The daemon relays every one and says only whose it is: what to display is the consumer's to decide. A compaction is no turn of a step, so neither the summary nor the tool calls of one are told. None is kept: a stream carries what happens while it is open, and what a dropped connection missed is not sent again.
 
@@ -615,11 +626,33 @@ On `codex` the calls are told by its hooks where the `invoke` brings a tool hand
 
 ```json
 {"runs":[{"run_id","workflow_name","origin","principal","state",
-          "enqueued_at","started_at","held_slots"}],
+          "root_id","parent_run_id"?,"async",
+          "enqueued_at","started_at"?,"held_slots"}],
  "maximum_concurrent_steps":N,"free_slots":N,"queued_waiters":N}
 ```
 
-`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. `maximum_concurrent_steps` is the cap in force, and `free_slots` is 0 while the steps that run hold as many slots or more, as after a reload that lowered it. Times are epoch seconds. `started_at` is omitted while queued.
+`state` ∈ `queued|running|cancelling`. A run is `queued` until its body starts and `running` from then on, also while a step of it waits for a slot, which `queued_waiters` counts. `maximum_concurrent_steps` is the cap in force, and `free_slots` is 0 while the steps that run hold as many slots or more, as after a reload that lowered it. Times are epoch seconds. `started_at` is omitted until the run's body starts. `root_id` is the root the run shares with the runs of its tree, `parent_run_id` the run that started it, omitted where none did, and `async` whether it was started without being awaited.
+
+### `workflow.watch` (streaming)
+
+Follow the states of runs, whoever started them.
+
+**params** `{"token","run_id"?}`. With `run_id`, the run and every run below it. Without it, every run the caller may see.
+
+```json
+{"id":"<client-id>","result":{"runs":[{...run...}]}}
+{"kind":"workflow.run","run":{...run...}}
+```
+
+The ack carries the runs as they stand: the active ones and the last 1,024 that ended. A `workflow.run` line, with the whole row, follows when a run's state changes, and when the body of one cancelled while queued starts. A watcher that reads slowly is told the latest state of a run, not each one it passed through, and slows no run.
+
+A row is `{"run_id","workflow_name","state","origin","principal","root_id","parent_run_id"?,"async","enqueued_at","started_at"?,"ended_at"?,"duration_ms"?,"status"?,"error"?}`, its fields those of `workflow.list_active`. `state` ∈ `queued|running|cancelling|ended`. An ended run has an `ended_at`, a `duration_ms` and a `status`, `ok` or `failed`, and a failed one an `error` of `type` and `message`, the message cut to its first 300 characters. The value a run returned is not in its row.
+
+A run that is not among the rows of an ack is over, and the daemon no longer knows how it ended: it ended long ago, or before this daemon started, or it was refused as it was admitted. The daemon tells of a run once it is among these rows, so one just started is never missing. A `run_id` the daemon does not know is answered with no rows. Where the daemon forgets an end a watcher has not read, it closes that watcher's connection, and the ack of the next watch answers.
+
+With `run_id`, nothing follows the `ended` row of that run, or an ack without it. Runs below it that it did not await may still be running. Without `run_id` the stream lasts until the connection closes. Closing it stops no run.
+
+A run's token sees its own run and the runs below it, and naming another run the daemon knows is refused with `ProtocolError`. A run started below it once the daemon has forgotten the token's own run is not among them. Any other token sees every run. What the limit keeps from a run's token is the runs that ended and why they failed, and how much a watch sends it: the active runs are open to every token, in `workflow.list_active` and `workflow.health`.
 
 ### `workflow.health`
 
@@ -653,7 +686,7 @@ One-shot pool health snapshot with advisory flags.
  "failures":[...],"flags":[{"kind":"schedule_denied","schedule_id","reason"?,"outcome_at"?}]}
 ```
 
-`trigger` is the trigger dict, one of `{"every":"1h"}`, `{"at":"09:20","days":["mon",…]?,"timezone":"Asia/Seoul"}`, or `{"once":"2026-06-20 09:00:00","timezone":"Asia/Seoul"}`. All schedules appear (repeating and one-shot). `next_fire_at` is a UTC ISO8601 display estimate (absent for a one-shot that is spent, or whose time passed while it was disabled). `last_attempt_at` is the last consumed fire slot, from the ledger. It is an attempt, recorded before dispatch for at-most-once, so it advances even when the fire could not launch. `last_outcome` is that slot's disposition: `launched` (the scheduler committed the slot to the run chain; the run's start is the `schedule.fired` log event with its run_id, and its success or failure is in the run's own record), `denied` (the fire could not start a run, with a machine-readable `reason`: `workflow_missing`, `workflow_invalid` or `spec_decode` when its target could not be resolved, `policy_denied` when the policy refuses its principal, and for a one-shot `run_cap_exceeded` or `daemon_shutting_down` when its run was refused as it was admitted), or `skipped` (the concurrency policy dropped it, a normal disposition and not a failure). A repeating fire is `launched` before its run is admitted, since it may wait behind an earlier run; one refused then, at the run cap or during shutdown, stays `launched` and logs `schedule.denied` with `stage: dispatch` and the run_id. `last_outcome: "unknown"` means the disposition cannot be known (a ledger entry from before an upgrade, or a crash between attempt and close); it is reported as a value so it stays distinct from a clean close. The field is absent only while an attempt is in flight. `last_attempt_at` is the wall-clock moment of the attempt (the phase anchor slot is internal, and after downtime catch-up the two differ). `spent` (one-shot only) is true when its slot was consumed and it will not fire again. An attempt consumes the slot even if it was denied, and a one-shot whose outcome is `denied` or `unknown` is not removed: it stays listed, a denied one with its flag, until it is deleted. `flags` follows the `workflow.health` advisory conventions: `schedule_denied` marks a schedule while its latest slot's outcome is `denied`. `failures` lists the schedule files left out, each with its refusal, a part of a directory the scan could not see among them at path `<scan>`.
+`trigger` is the trigger dict, one of `{"every":"1h"}`, `{"at":"09:20","days":["mon",…]?,"timezone":"Asia/Seoul"}`, or `{"once":"2026-06-20 09:00:00","timezone":"Asia/Seoul"}`. All schedules appear (repeating and one-shot). `next_fire_at` is a UTC ISO8601 display estimate (absent for a one-shot that is spent, or whose time passed while it was disabled). `last_attempt_at` is the last consumed fire slot, from the ledger. It is an attempt, recorded before dispatch for at-most-once, so it advances even when the fire could not launch. `last_outcome` is that slot's disposition: `launched` (the scheduler committed the slot to the run chain; the run's start is the `schedule.fired` log event with its run_id, written once the run is admitted, and its success or failure is in the run's own record), `denied` (the fire could not start a run, with a machine-readable `reason`: `workflow_missing`, `workflow_invalid` or `spec_decode` when its target could not be resolved, `policy_denied` when the policy refuses its principal, and for a one-shot `run_cap_exceeded` or `daemon_shutting_down` when its run was refused as it was admitted), or `skipped` (the concurrency policy dropped it, a normal disposition and not a failure). A repeating fire is `launched` before its run is admitted, since it may wait behind an earlier run; one refused then, at the run cap or during shutdown, stays `launched` and logs `schedule.denied` with `stage: dispatch` and the run_id in place of `schedule.fired`. `last_outcome: "unknown"` means the disposition cannot be known (a ledger entry from before an upgrade, or a crash between attempt and close); it is reported as a value so it stays distinct from a clean close. The field is absent only while an attempt is in flight. `last_attempt_at` is the wall-clock moment of the attempt (the phase anchor slot is internal, and after downtime catch-up the two differ). `spent` (one-shot only) is true when its slot was consumed and it will not fire again. An attempt consumes the slot even if it was denied, and a one-shot whose outcome is `denied` or `unknown` is not removed: it stays listed, a denied one with its flag, until it is deleted. `flags` follows the `workflow.health` advisory conventions: `schedule_denied` marks a schedule while its latest slot's outcome is `denied`. `failures` lists the schedule files left out, each with its refusal, a part of a directory the scan could not see among them at path `<scan>`.
 
 ### `schedule.set_enabled`
 
@@ -854,7 +887,7 @@ daemon → client : {"kind":"service.message_cancelled","service","message_id"} 
 client → daemon : {"method":"service.ack","params":{...}}                       ← same connection
 ```
 
-The `envelope` carries forge's server-side coordinates: `{run_id, origin, root_id?, id?, correlator?}`. The `payload` is caller-sent and opaque to forge. Closing the connection unregisters the service, and a call that waits for its answer fails with `ServiceUnavailable`. The last to register a name has it: the daemon closes the connection that had it.
+The `envelope` carries forge's server-side coordinates: `{run_id, origin, root_id?, id?, correlator?, principal}`. `principal` is who sent the message, the run's or an operator's, for whom `run_id` is empty. The `payload` is caller-sent and opaque to forge. Closing the connection unregisters the service, and a call that waits for its answer fails with `ServiceUnavailable`. The last to register a name has it: the daemon closes the connection that had it.
 
 A `service.message_cancelled` follows a `service.message` whose caller stopped waiting before the answer came: its run was cancelled, its `timeout` was over, or its connection closed. It comes once, after its message, and says only that no one reads the answer: whether to stop the work is the service's to decide. An ack that comes after it is taken and dropped. A message sent with `async` has no one waiting, so none follows it.
 

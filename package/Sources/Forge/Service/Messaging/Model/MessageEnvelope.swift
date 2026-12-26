@@ -14,8 +14,7 @@ struct MessageEnvelope: Sendable {
     let rootID: String?
     let nodeID: String?
     let correlator: String?
-    
-
+    let principal: String
     
     // MARK: - Initializer
     init(
@@ -23,13 +22,15 @@ struct MessageEnvelope: Sendable {
         origin: DispatchOrigin,
         rootID: String?,
         nodeID: String?,
-        correlator: String?
+        correlator: String?,
+        principal: String
     ) {
         self.runID = runID
         self.origin = origin
         self.rootID = rootID
         self.nodeID = nodeID
         self.correlator = correlator
+        self.principal = principal
     }
     
     // MARK: - Public

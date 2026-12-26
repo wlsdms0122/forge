@@ -20,19 +20,19 @@ struct WorkflowDispatchMethod: Sendable {
         let parentRunID: String?
         let parameters: [String: JSONValue]?
         let correlator: String?
-
+        
         var effectiveRootID: String { rootID ?? runID }
-
+        
         // MARK: - Initializer
         // MARK: - Public
         // MARK: - Private
     }
-
+    
     // MARK: - Property
     let runner: WorkflowRunner
     let workflows: WorkflowReader
     let workRegistry: WorkRegistry
-
+    
     // MARK: - Initializer
     init(
         runner: WorkflowRunner,
@@ -43,7 +43,7 @@ struct WorkflowDispatchMethod: Sendable {
         self.workflows = workflows
         self.workRegistry = workRegistry
     }
-
+    
     // MARK: - Public
     func prepare(_ request: RPCRequest, claims: TokenClaims) async throws -> Prepared {
         let principal = claims.principal
@@ -60,7 +60,7 @@ struct WorkflowDispatchMethod: Sendable {
         let correlator: String?
         let parameters: [String: JSONValue]?
         let origin: DispatchOrigin
-
+        
         if let record {
             rootID      = record.rootID
             parentNodeID = record.nodeID
@@ -75,7 +75,7 @@ struct WorkflowDispatchMethod: Sendable {
             parentRunID  = nil
             correlator   = request.params["correlator"]?.stringValue
             parameters   = request.params["parameters"]?.objectValue
-
+            
             if let originField = request.params["origin"],
                 let kind = originField["kind"]?.stringValue {
                 origin = DispatchOrigin(kind: kind, id: originField["id"]?.stringValue)
@@ -83,7 +83,7 @@ struct WorkflowDispatchMethod: Sendable {
                 origin = .rpc
             }
         }
-
+        
         return Prepared(
             workflow: workflow,
             inputs: inputs,
@@ -97,12 +97,9 @@ struct WorkflowDispatchMethod: Sendable {
             correlator: correlator
         )
     }
-
-    func runDispatch(
-        _ prepared: Prepared,
-        mode: DispatchMode
-    ) async throws -> WorkflowRunResult {
-        try await runner.dispatch(
+    
+    func admit(_ prepared: Prepared, mode: DispatchMode) async throws -> WorkflowRunner.Admission {
+        try await runner.admit(
             prepared.workflow,
             inputs: try prepared.workflow.inputs(prepared.inputs),
             principal: prepared.principal,
@@ -116,69 +113,31 @@ struct WorkflowDispatchMethod: Sendable {
             mode: mode
         )
     }
-
+    
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
         let prepared = try await prepare(request, claims: claims)
-        let isAsync = request.params["async"]?.boolValue ?? false
-        let principal = prepared.principal
-        let runID = prepared.runID
-
-        if !isAsync {
-            return try await runDispatch(prepared, mode: .awaited).jsonValue
-        } else {
-            try await DispatchAuthorization.requireDispatch(
-                principal: principal,
-                workflow: prepared.workflow.path,
-                policyStore: runner.policyStore,
-                context: "dispatch"
-            )
-
-            let path = prepared.workflow.path
-            let selfLocal = self
-
-            // The answer names a run, so the run is in the pool by then: a
-            // cancel of the id finds it, and the cap refuses it here. The
-            // dispatch below registers it again to no effect.
-            try await runner.pool.register(
-                runID: runID,
-                workflowName: path,
-                rootID: prepared.effectiveRootID,
-                origin: prepared.origin,
-                principal: principal
-            )
-
-            Task.detached {
-                do {
-                    _ = try await selfLocal.runDispatch(prepared, mode: .unawaited)
-                } catch {
-                    await selfLocal.runner.pool.unregister(runID: runID)
-                    await Log.shared.append(
-                        "dispatch.failed",
-                        LogPayload([
-                            "workflow":    path,
-                            "run_id": runID,
-                            "principal":   principal,
-                            "error":       String(describing: error),
-                        ]),
-                        level: .error,
-                        category: "workflow"
-                    )
-                }
-            }
-
-            return [
-                "run_id": .string(runID),
-                "path":        .string(path),
-                "status":      "running"
-            ]
+        
+        guard request.params["async"]?.boolValue ?? false else {
+            return try await runner.run(try await admit(prepared, mode: .awaited)).jsonValue
         }
+        
+        let admission = try await admit(prepared, mode: .unawaited)
+        let runner = runner
+        
+        Task.detached { await runner.run(admission) }
+        
+        return [
+            "run_id": .string(admission.runID),
+            "path": .string(prepared.workflow.path),
+            "status": "running"
+        ]
     }
-
+    
     // MARK: - Private
     private func resolveProgram(
-        _ params: [String: JSONValue]
+        _ parameters: [String: JSONValue]
     ) async throws -> Workflow {
-        switch (params["path"], params["spec"]) {
+        switch (parameters["path"], parameters["spec"]) {
         case let (nil, spec?):
             guard let spec = spec.objectValue else {
                 throw ProtocolError("workflow.dispatch: 'spec' is an object")
@@ -189,17 +148,17 @@ struct WorkflowDispatchMethod: Sendable {
             } catch {
                 throw ProtocolError("workflow.dispatch: malformed 'spec': \(error)")
             }
-
+        
         case let (path?, nil):
             guard let path = path.stringValue, !path.isEmpty else {
                 throw ProtocolError("workflow.dispatch: 'path' is a non-empty string")
             }
             
             return try await workflows.workflow(at: path)
-
+        
         case (.some, .some):
             throw ProtocolError("workflow.dispatch: 'path' and 'spec' are mutually exclusive; pass only one")
-
+        
         case (nil, nil):
             throw ProtocolError("workflow.dispatch: one of 'spec' or 'path' is required")
         }
