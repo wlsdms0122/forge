@@ -207,7 +207,7 @@ Two services are built with Forge and carry its version. Each is a program of it
 
 What belongs here works on what Forge itself knows of a call, which is its run, that run's root and its origin, and means the same on every instance. A service that needs an account or a product of someone else's is not among them.
 
-`workflow/` holds workflows to copy into an instance: `workflow/mailbox` has an agent's session hear its letters and tell others, and `workflow/agent` has two agents to begin from. [Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other) says how to set them up.
+`resource/` holds what to copy into an instance. Of its workflows, `resource/workflow/mailbox` has an agent's session hear its letters and tell others, and `resource/workflow/agent` has two agents to begin from. [Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other) says how to set them up.
 
 ## Documents
 
@@ -234,7 +234,7 @@ open-package lint            # the style of the files this branch changes
 
 `open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb), its `plumb-diff` and the style it is linted by, `plumb-jsilver`, on `PATH`. What the repository tells it, which plugin it is judged with, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop --plugin "$(command -v plumb-jsilver)"` mends what plumb can mend in the same files.
 
-The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It then has the `inbox` and `mailbox` beside that binary walked through a daemon of their own by `test/live.py`, and the workflows of `workflow/` by `test/workflow/round.py`, with a stand-in for `claude`. It is the last gate before a binary ships.
+The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It then has the `inbox` and `mailbox` beside that binary walked through a daemon of their own by `test/live.py`, and the workflows of `resource/workflow/` by `test/workflow/round.py`, with a stand-in for `claude`. It is the last gate before a binary ships.
 
 The gate runs those two with `--brief`, which makes every check and repeats fewer times those that look for a rare interleaving. Without it they repeat hundreds of times and measure what a call costs, which is worth the minutes after a change to a service or to how Forge cancels a call:
 
@@ -269,7 +269,8 @@ lib/            what the binary carries a copy of
   warp                       the interfaces of its types and of the native verbs
                              it is written over
   prompt                     the prompt of Forge's compaction
-workflow/       workflows to copy into an instance: letters between agents
+resource/       what to copy into an instance
+  workflow                   letters between agents, and two agents to begin from
 tool/           build.sh (the binaries) and embed-library.sh (the library copy)
 plumb.toml      what plumb is told of this repository
 document/       Spec.md (workflows and verbs), API.md (CLI and RPC), and a

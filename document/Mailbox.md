@@ -43,9 +43,9 @@ working_directory = "state"
 
 ## Agents that write to each other
 
-The repository's `workflow/` has agents hear their letters. `mailbox/listen.yaml` has a session hear them, between the tool calls of a turn and as turns of their own. `mailbox/tell.yaml` leaves a letter and starts the workflow that opens the reader's session, with an empty `prompt`. `agent/researcher.yaml` and `agent/builder.yaml` are two agents to begin from, and the commands of the second are allowed one by one through the [inbox](Inbox.md), which has to run for it.
+The repository's `resource/workflow/` has agents hear their letters. `mailbox/listen.yaml` has a session hear them, between the tool calls of a turn and as turns of their own. `mailbox/tell.yaml` leaves a letter and starts the workflow that opens the reader's session, with an empty `prompt`. `agent/researcher.yaml` and `agent/builder.yaml` are two agents to begin from, and the commands of the second are allowed one by one through the [inbox](Inbox.md), which has to run for it.
 
-1. Copy `workflow/mailbox` and `workflow/agent` into the instance's `document/`.
+1. Copy `resource/workflow/mailbox` and `resource/workflow/agent` into the instance's `document/`.
 2. Declare the permission the two agents name in `config.toml`. It lets `claude` run the one command that writes a letter, and nothing else:
 
 ```toml
