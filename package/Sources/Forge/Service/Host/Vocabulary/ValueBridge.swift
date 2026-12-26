@@ -61,11 +61,14 @@ enum ValueBridge {
         case let (.array(element), .array(array)):
             return .array(try array.map { item in try value(item, as: element, in: types) })
 
-        case let (.dictionary(_, entry), .object(object)):
+        case let (.variable(held), _):
+            return try value(json, as: held, in: types)
+
+        case let (.dictionary(name, entry), .object(object)):
             return .dictionary(
                 try Value.Dictionary(
                     try object.map { key, field in
-                        (key: Value.string(key), value: try value(field, as: entry, in: types))
+                        (key: self.key(key, as: name), value: try value(field, as: entry, in: types))
                     }
                 )
             )
@@ -78,7 +81,12 @@ enum ValueBridge {
             case let .enum(cases, _, _)?:
                 return try value(json, asCaseOf: name, among: cases, in: types)
 
-            case .struct?, nil:
+            case let .struct(fields, _, _)?:
+                guard case let .object(written) = json else { return try value(json) }
+
+                return try value(written, holding: fields, named: name, in: types) ?? value(json)
+
+            case nil:
                 return try value(json)
             }
 
@@ -237,19 +245,53 @@ enum ValueBridge {
             return try value(json)
         }
 
-        guard
-            let carried = cases.first(where: { carried in carried.key.spelling == label })?.value,
-            Set(carried.keys.map(\.spelling)) == Set(written.keys)
-        else {
+        guard let carried = cases.first(where: { carried in carried.key.spelling == label })?.value else {
             return try value(json)
         }
 
+        return try value(written, holding: carried, named: try Name("\(name).\(label)"), in: types) ?? value(json)
+    }
+
+    // The structure of this name with the fields written, or nil where they
+    // are not exactly the ones it declares.
+    private static func value(
+        _ written: [String: JSONValue],
+        holding fields: [Name: TypeExpression],
+        named name: Name,
+        in types: [Name: TypeDeclaration]
+    ) throws -> Warp.Value? {
+        guard Set(fields.keys.map(\.spelling)) == Set(written.keys) else { return nil }
+
         return try Value.holding(
-            try carried.map { field, type in
+            try fields.map { field, type in
                 (name: field, value: try value(written[field.spelling] ?? .null, as: type, in: types))
             },
-            named: try Name("\(name).\(label)")
+            named: name
         )
+    }
+
+    // The key a JSON name spells, in the spelling `json(_:in:)` writes one,
+    // or the name as it stands, which a slot of another type refuses.
+    private static func key(_ name: String, as type: TypeExpression) -> Warp.Value {
+        let key: Warp.Value?
+
+        switch type {
+        case .int:
+            key = Int(name).map(Value.int)
+
+        case .double:
+            key = Double(name).map(Value.double)
+
+        case .bool:
+            key = Bool(name).map(Value.bool)
+
+        default:
+            key = nil
+        }
+
+        guard let key, text(key) == name else { return .string(name) }
+
+        return key
     }
 
     // The name of the case a value under this name is of, or nil where it is a
