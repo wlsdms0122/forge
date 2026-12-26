@@ -1,6 +1,6 @@
 # FORGE-11: Jobs
 
-Status: draft
+Status: accepted
 
 ## Summary
 

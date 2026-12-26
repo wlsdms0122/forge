@@ -1,6 +1,6 @@
 # FORGE-8: Services
 
-Status: draft
+Status: accepted
 
 ## Summary
 

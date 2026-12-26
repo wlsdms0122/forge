@@ -1,6 +1,6 @@
 # SERVICE-5: The name of an agent, and who wakes it
 
-Status: draft
+Status: accepted
 
 ## Summary
 

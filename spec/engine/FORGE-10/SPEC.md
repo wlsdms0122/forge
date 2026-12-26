@@ -1,6 +1,6 @@
 # FORGE-10: Schedules
 
-Status: draft
+Status: accepted
 
 ## Summary
 

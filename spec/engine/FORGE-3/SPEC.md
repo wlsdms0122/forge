@@ -1,6 +1,6 @@
 # FORGE-3: The verbs, and the commands a run runs
 
-Status: draft
+Status: accepted
 
 ## Summary
 

@@ -1,6 +1,6 @@
 # FORGE-12: An instance and its configuration
 
-Status: draft
+Status: accepted
 
 ## Summary
 

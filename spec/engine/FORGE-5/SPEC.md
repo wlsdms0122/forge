@@ -1,6 +1,6 @@
 # FORGE-5: Agents and their sessions
 
-Status: draft
+Status: accepted
 
 ## Summary
 

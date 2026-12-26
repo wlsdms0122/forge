@@ -1,6 +1,6 @@
 # FORGE-13: The protocol
 
-Status: draft
+Status: accepted
 
 ## Summary
 

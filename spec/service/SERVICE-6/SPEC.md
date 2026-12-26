@@ -1,6 +1,6 @@
 # SERVICE-6: Ember
 
-Status: draft
+Status: accepted
 
 ## Summary
 

@@ -1,6 +1,6 @@
 # FORGE-4: Other workflows, and files
 
-Status: draft
+Status: accepted
 
 ## Summary
 

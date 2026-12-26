@@ -1,6 +1,6 @@
 # FORGE-2: A workflow and its run
 
-Status: draft
+Status: accepted
 
 ## Summary
 

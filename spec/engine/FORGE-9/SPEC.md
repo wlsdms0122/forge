@@ -1,6 +1,6 @@
 # FORGE-9: Who asks and what they may do
 
-Status: draft
+Status: accepted
 
 ## Summary
 

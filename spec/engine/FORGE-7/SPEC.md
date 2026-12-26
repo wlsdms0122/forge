@@ -1,6 +1,6 @@
 # FORGE-7: Compacting a conversation
 
-Status: draft
+Status: accepted
 
 ## Summary
 

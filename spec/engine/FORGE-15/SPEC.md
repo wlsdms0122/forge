@@ -1,6 +1,6 @@
 # FORGE-15: The command line
 
-Status: draft
+Status: accepted
 
 ## Summary
 

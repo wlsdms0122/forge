@@ -1,6 +1,6 @@
 # FORGE-6: Handlers of a session's events
 
-Status: draft
+Status: accepted
 
 ## Summary
 

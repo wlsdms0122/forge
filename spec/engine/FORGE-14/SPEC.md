@@ -1,6 +1,6 @@
 # FORGE-14: Watching runs
 
-Status: draft
+Status: accepted
 
 ## Summary
 
