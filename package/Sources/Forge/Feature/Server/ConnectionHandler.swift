@@ -45,8 +45,20 @@ actor ConnectionHandler {
         
         let tasks = Array(inFlightTasks.values)
         
-        for task in tasks { task.cancel() }
-        for task in tasks { _ = await task.value }
+        // A peer that only ended its own side still reads its answers.
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { [connection] in
+                await connection.departure()
+                
+                for task in tasks { task.cancel() }
+            }
+            
+            for task in tasks { await task.value }
+            
+            group.cancelAll()
+        }
+        
+        await connection.close()
         
         inFlightTasks.removeAll()
     }
