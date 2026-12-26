@@ -7,7 +7,7 @@
 
 import Foundation
 
-// The text of `lib/Compaction.prompt.md`, as it stands in the repository.
+// The text of `lib/prompt/Compaction.prompt.md`, as it stands in the repository.
 enum CompactionPrompt {
     static let text = """
         Write a summary of this conversation. The conversation is discarded after this turn and the work continues from your summary alone, so whatever the summary leaves out is lost.

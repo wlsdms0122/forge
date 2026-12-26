@@ -247,7 +247,7 @@ Each empties what it uses of its work directory first. The path has to be short 
 
 The version is `[package] version` in `manifest.toml`. The `PackageVersion` build plugin writes it into the binary at every build, so `forge --version`, `forge status` and `runtime.json` report the manifest's number, and so do `inbox --version` and `mailbox --version`.
 
-The library is edited in `lib/Forge.yaml`. The binary carries a copy of it, `Library.swift`, which `tool/embed-library.sh` writes; run it after an edit. `ForgeVocabularyTests` holds the copy to the file, so an edit that was not embedded is a red test. The prompt Forge's compaction asks a conversation for its summary with is `lib/Compaction.prompt.md` and ships the same way, as `CompactionPrompt.swift`. A daemon reads its own from the file `[session] compaction_prompt` names.
+The library is edited in `lib/Forge.yaml`. The binary carries a copy of it, `Library.swift`, which `tool/embed-library.sh` writes; run it after an edit. `ForgeVocabularyTests` holds the copy to the file, so an edit that was not embedded is a red test. The prompt Forge's compaction asks a conversation for its summary with is `lib/prompt/Compaction.prompt.md` and ships the same way, as `CompactionPrompt.swift`. A daemon reads its own from the file `[session] compaction_prompt` names.
 
 ```
 manifest.toml   the open-package manifest: version, requirements, commands
@@ -264,7 +264,11 @@ package/        Swift package
                              the same of `mailbox`
   Sources/PackageVersionTool reads the manifest's version for the plugin
   Plugins/PackageVersion     the build plugin that hands the binaries their version
-lib/            Forge.yaml, the library the verbs are written in
+lib/            what the binary carries a copy of
+  Forge.yaml                 the library the verbs are written in
+  warp                       the interfaces of its types and of the native verbs
+                             it is written over
+  prompt                     the prompt of Forge's compaction
 workflow/       workflows to copy into an instance: letters between agents
 tool/           build.sh (the binaries) and embed-library.sh (the library copy)
 plumb.toml      what plumb is told of this repository
