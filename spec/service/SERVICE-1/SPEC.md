@@ -36,13 +36,31 @@ The inbox and the mailbox both keep something for whoever comes for it, and they
 
 A payload is an object of one key, the kind, which holds its parameters: `{"list": {}}`. A kind or a parameter the service does not know, and a request it cannot carry out, is refused: the `send` fails with `service_failed`, and the message says why. `forge service describe` prints what the service takes.
 
+| what | how it is written |
+|---|---|
+| a time | ISO 8601 in UTC, to the second: `2026-12-25T14:10:03Z` |
+| `origin`, what started the run a call came from | `{kind, id?}`, as Forge's envelope gives it |
+| a field with a `?` | left out where there is nothing to say |
+
+### Taking
+
+What waits under a name is handed over by a `take`.
+
+- A take is answered at once, with nothing where nothing waits.
+- It gives what waits in its order, from the first, and ends before the first that would bring it past 9,300 UTF-16 units. The first is given whatever it comes to. What is counted is the JSON of each with the comma after it, characters outside ASCII as they are.
+- What is given to one take is given to no other. Of two that take one name at once, one gets it.
+- What was given waits no more, read or not. Where the caller leaves before the reply reaches it, what it was given waits again, each in its place among what waits. This holds for the latest 200 takes that found something, and not past a restart.
+- Whoever may call the service may take under any name. A name is no secret and no lock.
+
+**Note.** The 9,300 is for the backend that reads the least at once from the end of a tool, `claude`, which was seen to read 10,000 in version 2.1. The rest is for what a workflow says of what it hands over. A single thing that is longer is not lost on its reader: the engine tells a workflow which texts its agent did not read, and what a turn opens with has no such limit.
+
 ### What is kept
 
 A service keeps everything in one file.
 
 - A change is in the file before anyone hears of it. The file is replaced whole, so a crash leaves the one before or the one after.
 - Where the file cannot be written, the service stops.
-- Where the file does not read, the service does not start and leaves it as it is.
+- Where the file does not read, the service does not start and leaves it as it is. One that an earlier version kept reads.
 - One process keeps a file. A second that is to keep the same says so and ends.
 
 ### What is there to copy

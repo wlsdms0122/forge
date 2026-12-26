@@ -33,20 +33,16 @@ An agent that has to tell another something cannot count on the other being ther
 |---|---|
 | `text` | 8,000 |
 | `to`, `name` | 1,000 |
-| the letters of one take, as JSON | 9,300 |
 
-A letter past the first or the second is refused. A take gives as many letters as stay within the third, and one at least, whatever it comes to.
+A letter past either is refused.
 
 ### Taking
 
-- A letter goes to one take. Of two that take one name at once, one gets it.
-- A letter that was taken is delivered, read or not, and waits no more. The latest 200 delivered are kept.
-- A take whose caller leaves before the answer gives its letters back, each to its place among those that wait. This holds for the latest 200 takes that found something.
-- Whoever may call the mailbox may take under any name.
+Letters are taken as [SERVICE-1](../SERVICE-1/SPEC.md#taking) says, in the order they were sent. A letter that was taken is delivered. The latest 200 delivered are kept.
 
 ### A restart
 
-Letters go on waiting, and ids go on counting. A take from before it gives nothing back.
+Letters go on waiting, and ids go on counting.
 
 ## Interactions
 
@@ -58,5 +54,3 @@ How a letter reaches an agent, and who is woken for it, is a workflow's ([SERVIC
 - **A second message that a letter was read.** A reader that ends between the two would be given the letter again, and would act on it twice.
 
 ## Notes
-
-**Note.** A take is held to 9,300 units because the backend that reads the least at once from a tool's end, `claude`, reads 10,000, and the rest is for what a workflow says of the letters.

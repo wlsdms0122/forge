@@ -28,17 +28,19 @@ Not every asker can wait. An agent that works through the night meets something 
 | `{"answer": {id, choice?, text?, remember?}}` | `{}` |
 | `{"forget": {group, subject?}}` | `{}` |
 
-`title` is one line. `choices` is an array of `{id, title}`, each `id` once. With choices, an answer names one of them by its `id` and may add a `text`. With an empty array the answer is a `text`.
+`title` is one line and not empty. `choices` is an array of `{id, title}`, each `id` once. With choices, an answer names one of them by its `id` and may add a `text`. With an empty array the answer is a `text` that is not empty, and names no choice. An answer that does not fit its question is refused, and the question stays open.
 
 | | fields |
 |---|---|
-| a question in `open` | `id`, `group?`, `title`, `body?`, `choices`, `subject?`, `from`, `asked_at`, and `left`, whether it was left or asked |
-| a question in `answered`, which was left and whose answer waits | those, `answer`, `answered_from`, `answered_at` and `remembered` |
-| a question in `closed` | those of `open`, `outcome` and `closed_at`. Where `outcome` is `answered`, also `answer`, `answered_from` and `remembered`, and for one that was left `answered_at`, `taken_at` and `taken_from`. The other `outcome` is `unanswered` |
-| an answer from `take` | `id`, `title`, `body?`, `subject?`, `from`, `asked_at`, `choice?`, `text?`, `remembered`, `answered_at` |
+| a question in `open` | `id`, `group?`, `title`, `body?`, `choices`, `subject?`, `from`, `asked_at`, and `left`, a boolean, whether it was left or asked |
+| a question in `answered`, which was left and whose answer waits | those, `answer`, `answered_from`, `answered_at`, `remembered`, and `revision`, the one the answer came with |
+| a question in `closed` | those of `open`, `outcome` and `closed_at`. Where `outcome` is `answered`, also `answer`, `answered_from` and `remembered`, and for one that was left `answered_at` and `taken_from`, `closed_at` being when it was taken. The other `outcome` is `unanswered` |
+| an answer from `take` | `id`, `title`, `body?`, `choices`, `subject?`, `from`, `asked_at`, `choice?`, `text?`, `remembered`, `answered_at` |
 | an answer in `remembered` | `group`, `subject`, `title`, `from`, `answer`, `answered_from`, `answered_at` |
 
 `from`, `answered_from` and `taken_from` are `{run_id, root_id?, origin}`, as Forge's envelope gives them. A caller outside every run has an empty `run_id` and no `root_id`.
+
+`open` is in the order the questions came, `answered` in the order the answers did, and of `closed` and `remembered` the latest is last.
 
 `revision` moves with every change of what `list` answers, and with nothing else.
 
@@ -51,10 +53,12 @@ Not every asker can wait. An agent that works through the night meets something 
 
 ### Remembering
 
-- An answer given with `remember` is given again to each later question of the same `group` and the same `subject`, letter for letter, whether either was asked or left. No person sees that question. One that was asked goes to `closed`, and one that was left to `answered`, with `remembered: true`.
+- An answer given with `remember` is given again to each question of the same `group` and the same `subject`, letter for letter, that comes after it, whether either was asked or left. No person sees that question. One that was asked goes to `closed`, and one that was left to `answered`, with `remembered: true`. Its `answered_from` is who gave the answer first, and its `answered_at` when the question came.
+- A question that is open as the answer is given stays open.
+- An answer to remember takes the place of the one remembered before it.
 - One of a question without a group or a subject cannot be remembered, and an `answer` that asks for it is refused.
 - One that is none of the choices now offered is not given, and the question is open.
-- `forget` drops the answer of the subject, or every one of the group where no subject is given.
+- `forget` drops the answer of the subject, or every one of the group where no subject is given. Where there is none to drop it is refused.
 
 ### A question that is asked
 
@@ -65,12 +69,9 @@ Not every asker can wait. An agent that works through the night meets something 
 ### A question that is left
 
 - It is open until it is answered or withdrawn, whoever left it.
-- Its answer waits in `answered` until it is taken. The question is closed then.
-- An answer goes to one take. Of two that take one group at once, one gets it.
-- A take whose caller leaves before the answer gives its answers back, each to its place among those that wait. This holds for the latest 200 takes that found something.
-- A take gives as many answers as stay within 9,300 UTF-16 units of JSON together, and one at least, whatever it comes to.
+- Its answer waits in `answered`, under the question's `group`, until it is [taken](../SERVICE-1/SPEC.md#taking), in the order the answers came. The question is closed then.
 - `withdraw` closes one that is open as `unanswered`. One that is already answered, and one that was asked, is refused.
-- Whoever may call the inbox may take under any group and withdraw any question that was left.
+- Whoever may call the inbox may withdraw any question that was left.
 
 **Note.** `group` bundles questions and says nothing of who asked, so two askers that use one group take each other's answers. Whoever leaves a question that only they are to hear of uses a group of their own.
 
@@ -78,7 +79,7 @@ Not every asker can wait. An agent that works through the night meets something 
 
 ### What is kept
 
-- A restart closes every open question that was asked as `unanswered`. The ones that were left stay open, and `answered`, `closed` and `remembered` stay as they are. A take from before it gives nothing back.
+- A restart closes every open question that was asked as `unanswered`. The ones that were left stay open, and `answered`, `closed` and `remembered` stay as they are.
 - The latest 200 closed questions are kept, and every question that is open or answered.
 
 ## Interactions

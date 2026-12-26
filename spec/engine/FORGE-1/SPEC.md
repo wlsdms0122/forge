@@ -24,14 +24,16 @@ An engine that holds too little fails as well. Two workflows that speak to one c
 
 ### When a capability is a verb
 
+What a capability is, is the first row it meets.
+
 | the capability | what it is |
 |---|---|
-| is handed something, answers and ends | a command, which `shell` runs |
-| stays up, or answers long after it was asked | a service, which `send` reaches |
 | gives and takes with the run while it goes, as the hooks of an agent's turn do | a verb |
-| has to be kept past the run by the daemon, as a conversation is | a verb |
+| holds what the daemon itself keeps past the run, as a conversation is | a verb |
 | is known to the daemon alone, as which run this is and where its files are | a verb |
 | reads the answer of a verb | a verb |
+| holds something between two askings, or after the one who asked is gone | a service, which `send` reaches |
+| is handed something, answers and ends, however long it takes | a command, which `shell` runs |
 
 Whether a language model is behind the capability decides nothing. A program that makes an image is a command.
 
