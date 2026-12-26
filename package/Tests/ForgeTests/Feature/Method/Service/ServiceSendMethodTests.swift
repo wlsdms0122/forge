@@ -47,6 +47,27 @@ struct ServiceSendMethodTests {
         #expect(error?.message == "no such room")
     }
     
+    @Test("the envelope names an operator by its principal")
+    func envelopeNamesTheOperator() async throws {
+        // Given
+        let sut = method()
+        let service = StubService()
+        _ = await bus.register(service: "svc", schema: nil, sink: service)
+        
+        // When
+        _ = try await sut.handle(
+            Self.request(isAsync: true),
+            claims: TokenClaims(principal: "admin:jineun")
+        )
+        
+        // Then
+        #expect(try await service.frame(0)["envelope"] == [
+            "run_id": "",
+            "origin": DispatchOrigin.rpc.jsonValue,
+            "principal": "admin:jineun"
+        ])
+    }
+    
     // MARK: - Public
     // MARK: - Private
     private static let claims = TokenClaims(principal: "system:admin")

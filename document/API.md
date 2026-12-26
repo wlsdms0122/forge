@@ -887,7 +887,7 @@ daemon → client : {"kind":"service.message_cancelled","service","message_id"} 
 client → daemon : {"method":"service.ack","params":{...}}                       ← same connection
 ```
 
-The `envelope` carries forge's server-side coordinates: `{run_id, origin, root_id?, id?, correlator?}`. The `payload` is caller-sent and opaque to forge. Closing the connection unregisters the service, and a call that waits for its answer fails with `ServiceUnavailable`. The last to register a name has it: the daemon closes the connection that had it.
+The `envelope` carries forge's server-side coordinates: `{run_id, origin, root_id?, id?, correlator?, principal}`. `principal` is who sent the message, the run's or an operator's, for whom `run_id` is empty. The `payload` is caller-sent and opaque to forge. Closing the connection unregisters the service, and a call that waits for its answer fails with `ServiceUnavailable`. The last to register a name has it: the daemon closes the connection that had it.
 
 A `service.message_cancelled` follows a `service.message` whose caller stopped waiting before the answer came: its run was cancelled, its `timeout` was over, or its connection closed. It comes once, after its message, and says only that no one reads the answer: whether to stop the work is the service's to decide. An ack that comes after it is taken and dropped. A message sent with `async` has no one waiting, so none follows it.
 

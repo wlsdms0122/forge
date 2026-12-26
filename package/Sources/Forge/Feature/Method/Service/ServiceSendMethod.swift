@@ -25,7 +25,7 @@ struct ServiceSendMethod: Sendable {
         let payload = request.params["payload"]?.objectValue ?? [:]
         let isAsync = request.params["async"]?.boolValue ?? false
         
-        return try await messenger.send(payload, to: service, runID: claims.runID, isAsync: isAsync)
+        return try await messenger.send(payload, to: service, claims: claims, isAsync: isAsync)
     }
     
     // MARK: - Private

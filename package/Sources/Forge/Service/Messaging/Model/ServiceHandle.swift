@@ -52,7 +52,8 @@ actor ServiceHandle {
         
         var envelopeObject: [String: JSONValue] = [
             "run_id": .string(envelope.runID),
-            "origin": envelope.origin.jsonValue
+            "origin": envelope.origin.jsonValue,
+            "principal": .string(envelope.principal)
         ]
         
         if let rootID = envelope.rootID { envelopeObject["root_id"] = .string(rootID) }
