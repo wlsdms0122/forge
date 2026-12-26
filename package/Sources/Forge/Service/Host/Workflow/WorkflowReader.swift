@@ -7,7 +7,6 @@
 
 import Foundation
 import Warp
-import WarpSyntax
 import WarpYAML
 
 // The workflows a daemon runs, read when one is named. A workflow is the
@@ -21,7 +20,6 @@ actor WorkflowReader {
         // The file the path leads to through any link, and when it changed.
         let target: URL
         let mtime: Date
-        let image: Image
 
         // MARK: - Initializer
         // MARK: - Public
@@ -66,11 +64,11 @@ actor WorkflowReader {
 
         do {
             let text = try String(contentsOf: url, encoding: .utf8)
-            let read = try await builder.workflow(at: path, text: text)
+            let workflow = try await builder.workflow(at: path, text: text)
 
-            built[path] = Entry(workflow: read.workflow, target: target, mtime: mtime, image: read.image)
+            built[path] = Entry(workflow: workflow, target: target, mtime: mtime)
 
-            return read.workflow
+            return workflow
         } catch {
             built[path] = nil
 
@@ -78,9 +76,8 @@ actor WorkflowReader {
         }
     }
 
-    // An inline spec: one procedure written in the YAML notation, read the
-    // way a file is, using the library, and declared as the entry a run
-    // starts from.
+    // An inline spec: one procedure written in the YAML notation, read and
+    // built as the entry of a file that uses the library.
     func inline(_ spec: [String: JSONValue]) async throws -> Workflow {
         var procedure = spec
 
@@ -91,35 +88,20 @@ actor WorkflowReader {
             "procedures": .object([Workflow.entry: .object(procedure)])
         ])
         let encoder = JSONEncoder()
-        let spent: Data
 
         // Sorted, so a refusal's position in the spec's text is the same on
         // every read.
         encoder.outputFormatting = .sortedKeys
 
         do {
-            spent = try vocabulary.frontend.document(from: try encoder.encode(written)).document
-        } catch let refusal as TextRefused {
-            throw WorkflowValidationError(refusal.description)
+            return try await builder.workflow(
+                at: Workflow.inlineSigil,
+                text: String(decoding: try encoder.encode(written), as: UTF8.self),
+                hasLines: false
+            )
+        } catch {
+            throw WorkflowValidationError("the inline spec is broken: \(Self.reason(error))")
         }
-
-        let document = try BinaryEncoding().value(from: spent)
-
-        return try Workflow(
-            path: Workflow.inlineSigil,
-            module: try Loader().load(document),
-            documentation: nil
-        )
-    }
-
-    // The image a run of this workflow runs: for a file, the
-    // one built when it was read; for an inline spec, its module built alone.
-    func image(of workflow: Workflow) async throws -> Image {
-        if let entry = built[workflow.path], entry.workflow.module.identity == workflow.module.identity {
-            return entry.image
-        }
-
-        return try await builder.image(of: workflow.module)
     }
 
     // MARK: - Private

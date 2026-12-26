@@ -151,7 +151,7 @@ struct WorkflowDispatchTests {
             
             // Then
             Issue.record("A malformed spec should be rejected")
-        } catch let error as ProtocolError {
+        } catch let error as WorkflowValidationError {
             #expect(error.message.contains("body[0]"), "JSON path notation: \(error.message)")
             #expect(error.message.contains("shell"), "Unknown key named explicitly: \(error.message)")
             #expect(!error.message.contains("CodingKeys"), "Raw Swift errors must not leak: \(error.message)")
@@ -171,12 +171,12 @@ struct WorkflowDispatchTests {
         }
         
         // When
-        let error = await #expect(throws: ProtocolError.self) {
+        let error = await #expect(throws: WorkflowValidationError.self) {
             try await method.handle(request(["token": .string(token), "spec": .object(badSpec)]), claims: try #require(authority.verify(token)))
         }
         
         // Then
-        #expect(error?.message == "workflow.dispatch: malformed 'spec': \(try #require(refusal).message)")
+        #expect(try error?.message == #require(refusal).message)
     }
     
     @Test("An inline spec containing an invalid reference is rejected")
@@ -197,8 +197,7 @@ struct WorkflowDispatchTests {
             
             // Then
             Issue.record("A spec containing an undeclared ref should be rejected at dispatch")
-        } catch let error as ProtocolError {
-            #expect(error.message.contains("malformed 'spec'"), "Validation failure message: \(error.message)")
+        } catch let error as WorkflowValidationError {
             #expect(error.message.contains("nonexistent"), "Undeclared ref named explicitly: \(error.message)")
         }
     }

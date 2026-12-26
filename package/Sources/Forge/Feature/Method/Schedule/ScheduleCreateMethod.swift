@@ -223,14 +223,7 @@ struct ScheduleCreateMethod: Sendable {
             return (name, nil)
 
         case let (nil, spec?):
-            do {
-                // An inline spec is one procedure, the same shape workflow.dispatch
-                // admits, checked here so a schedule cannot be stored carrying
-                // something that will not load when it fires.
-                _ = try await workflows.inline(spec)
-            } catch {
-                throw ProtocolError("\(context): malformed 'spec': \(error)")
-            }
+            _ = try await workflows.inline(spec)
 
             return (Workflow.inlineSigil, spec)
 

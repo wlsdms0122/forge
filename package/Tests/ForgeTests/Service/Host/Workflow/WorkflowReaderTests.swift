@@ -441,9 +441,9 @@ struct WorkflowReaderTests {
     // The value the workflow at this path returns, run from the image the
     // reader built for it.
     private func run(_ sut: WorkflowReader, at path: String) async throws -> Warp.Value {
-        let image = try await sut.image(of: try await sut.workflow(at: path))
+        let workflow = try await sut.workflow(at: path)
 
-        return try await Executor().run(image, entry: try Name(Workflow.entry), arguments: [:])
+        return try await Executor().run(workflow.image, entry: try Name(Workflow.entry), arguments: [:])
     }
 
     // A workflow file carries the module envelope; the other files in the

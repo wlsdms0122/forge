@@ -143,11 +143,7 @@ struct WorkflowDispatchMethod: Sendable {
                 throw ProtocolError("workflow.dispatch: 'spec' is an object")
             }
             
-            do {
-                return try await workflows.inline(spec)
-            } catch {
-                throw ProtocolError("workflow.dispatch: malformed 'spec': \(error)")
-            }
+            return try await workflows.inline(spec)
         
         case let (path?, nil):
             guard let path = path.stringValue, !path.isEmpty else {

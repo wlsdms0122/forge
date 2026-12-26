@@ -1015,7 +1015,7 @@ The error envelope is `{"type": "<ErrorType>", "message": "<text>"}` and the fie
 | `TokenRejected` | token failed verification; re-issue it and retry once |
 | `UnknownMethod` | the daemon does not know the method name |
 | `PolicyDenied` | the principal may not dispatch/control that workflow (policy/*.yaml); a retry meets the same refusal |
-| `WorkflowValidationError` | a workflow file does not load, has no public `main`, or does not build; fix the file. An inline spec the front end or the load refuses is a `ProtocolError` instead, and an inline spec that does not build fails its run |
+| `WorkflowValidationError` | a workflow, a file or an inline spec, does not load, has no public `main`, or does not build; fix the workflow |
 | `OutputResolutionError` | an `extract` step's text does not hold what its `outputs` asks (no JSON, a missing mandatory path, a regex that does not match, a value that does not coerce); a `catch` reads it as `extract_refused` |
 | `OutputDeclarationError` | an `extract` step's `outputs` is no extractor declaration (a dictionary that is no extractor, the key `_raw`, a path or a regex that does not parse); fix the spec |
 | `DaemonShuttingDown` | the daemon is draining for shutdown: it starts no new run (`workflow.dispatch`, a schedule's fire) and no service (`service.run`, `service.restart`) |

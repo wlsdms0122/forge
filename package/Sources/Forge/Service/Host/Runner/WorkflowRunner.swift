@@ -304,11 +304,7 @@ actor WorkflowRunner: RunDispatching {
         let eventBus = self.eventBus
         
         do {
-            // Building is inside the do-block on purpose: an inline spec that
-            // does not build is a run that failed, and it reports through the
-            // same ledger a failed step does.
             let entry = try Name(Workflow.entry)
-            let image = try await workflows.image(of: workflow)
             let environment = ForgeEnvironment(
                 capabilities: capabilities,
                 dispatcher: self,
@@ -329,7 +325,7 @@ actor WorkflowRunner: RunDispatching {
                 for: workflow.module.procedures[entry]?.signature
             )
             let returned = try await withCancelSignal(runID: runID) {
-                try await executor.run(image, entry: entry, arguments: arguments)
+                try await executor.run(workflow.image, entry: entry, arguments: arguments)
             }
             let output = try ValueBridge.json(returned)
             let duration = (ContinuousClock.now - started).milliseconds
