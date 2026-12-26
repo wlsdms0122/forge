@@ -43,6 +43,7 @@ let package = Package(
         ),
         .target(name: "TerminalText"),
         .target(name: "ForgeService"),
+        .target(name: "Handover"),
         .target(name: "Inbox"),
         .executableTarget(
             name: "InboxCLI",
@@ -54,7 +55,10 @@ let package = Package(
             ],
             plugins: ["PackageVersion"]
         ),
-        .target(name: "Mailbox"),
+        .target(
+            name: "Mailbox",
+            dependencies: ["Handover"]
+        ),
         .executableTarget(
             name: "MailboxCLI",
             dependencies: [
@@ -101,6 +105,10 @@ let package = Package(
                 "ForgeService",
                 "TestSupport"
             ]
+        ),
+        .testTarget(
+            name: "HandoverTests",
+            dependencies: ["Handover"]
         ),
         .testTarget(
             name: "InboxTests",

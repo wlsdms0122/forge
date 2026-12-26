@@ -260,6 +260,8 @@ package/        Swift package
   Sources/TerminalText       a text a program wrote, as a terminal may show it
   Sources/ForgeService       what the services do alike: registering, answering,
                              keeping a file
+  Sources/Handover           what a call was given of what waited, so that it can
+                             wait again
   Sources/Inbox, InboxCLI
                              the `inbox` service: what it decides, and its command
   Sources/Mailbox, MailboxCLI
