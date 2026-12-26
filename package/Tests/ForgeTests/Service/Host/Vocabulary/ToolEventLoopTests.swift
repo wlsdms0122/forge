@@ -21,7 +21,7 @@ struct ToolEventLoopTests {
     func processWithoutToolHandlerHasNoObserver() async throws {
         // Given
         let slots = SingleStepSlot()
-        let sut = ToolEventLoop(lifecycle: AgentSessionLifecycle(), slots: slots)
+        let sut = ToolEventLoop(lifecycle: AgentSessionLifecycle(), slots: slots, onUnread: { _ in })
         
         // When
         let result = try await sut.run { toolCalls in
@@ -46,7 +46,8 @@ struct ToolEventLoopTests {
                 },
                 onToolEnd: { use, outcome, _ in events.append("end \(use.id) \(outcome.status) \(outcome.output)") }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -72,7 +73,8 @@ struct ToolEventLoopTests {
                 onToolStart: { _ in .deny(reason: "not here") },
                 onToolEnd: { _, outcome, _ in outcomes.append(outcome) }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -106,7 +108,8 @@ struct ToolEventLoopTests {
                 },
                 onToolEnd: { _, _, _ in try await slots.withStepSlot {} }
             ),
-            slots: slots
+            slots: slots,
+            onUnread: { _ in }
         )
         
         // When
@@ -141,7 +144,8 @@ struct ToolEventLoopTests {
                     if use.id == "b" { try await slots.withStepSlot {} }
                 }
             ),
-            slots: slots
+            slots: slots,
+            onUnread: { _ in }
         )
         
         // When
@@ -176,7 +180,8 @@ struct ToolEventLoopTests {
                     return nil
                 }
             ),
-            slots: slots
+            slots: slots,
+            onUnread: { _ in }
         )
         
         // When
@@ -210,7 +215,8 @@ struct ToolEventLoopTests {
             lifecycle: AgentSessionLifecycle(
                 onToolEnd: { use, outcome, _ in ended.append("\(use.id) \(outcome.status) \(outcome.output)") }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -248,7 +254,8 @@ struct ToolEventLoopTests {
                     return nil
                 }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -284,7 +291,8 @@ struct ToolEventLoopTests {
                 onToolStart: { _ in throw HandlerFailed() },
                 onToolEnd: { _, outcome, _ in outcomes.append(outcome) }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         let answers = OrderedCollector<Bool>()
         
@@ -332,7 +340,8 @@ struct ToolEventLoopTests {
                     throw BackendProtocolViolation("start-failure-\(use.id)")
                 }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -375,7 +384,8 @@ struct ToolEventLoopTests {
         // Given
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(onToolEnd: { _, _, _ in throw HandlerFailed() }),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When, Then
@@ -398,7 +408,8 @@ struct ToolEventLoopTests {
             lifecycle: AgentSessionLifecycle(
                 onToolEnd: { use, outcome, _ in outcomes.append("\(use.id) \(outcome.status) \(outcome.output)") }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -423,7 +434,8 @@ struct ToolEventLoopTests {
         let ended = OrderedCollector<String>()
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, _ in ended.append(use.id) }),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -446,7 +458,8 @@ struct ToolEventLoopTests {
         let (starts, started) = AsyncStream<Void>.makeStream()
         let sut = ToolEventLoop(
             lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, _ in ended.append(use.id) }),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         let turn = Task {
             try await sut.run { toolCalls in
@@ -478,7 +491,8 @@ struct ToolEventLoopTests {
             lifecycle: AgentSessionLifecycle(
                 onToolStart: { use in use.id == "a" ? .deny(reason: "not here") : nil }
             ),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -512,7 +526,8 @@ struct ToolEventLoopTests {
         let events = OrderedCollector<AgentTurnEvent>()
         let sut = ToolEventLoop(
             lifecycle: hasToolHandler ? AgentSessionLifecycle(onToolEnd: { _, _, _ in }) : AgentSessionLifecycle(),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When
@@ -630,7 +645,8 @@ struct ToolEventLoopTests {
                     await add(AddedContext(invoke: UUID(), text: text))
                 }
             }),
-            slots: FreeStepSlot()
+            slots: FreeStepSlot(),
+            onUnread: { _ in }
         )
         
         // When

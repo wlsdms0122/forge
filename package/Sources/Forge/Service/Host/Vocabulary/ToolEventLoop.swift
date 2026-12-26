@@ -25,7 +25,7 @@ struct ToolEventLoop: Sendable {
     init(
         lifecycle: AgentSessionLifecycle,
         slots: any StepSlotProviding,
-        onUnread: @escaping @Sendable ([AddedContext]) async -> Void = { _ in }
+        onUnread: @escaping @Sendable ([AddedContext]) async -> Void
     ) {
         self.lifecycle = lifecycle
         self.slots = slots

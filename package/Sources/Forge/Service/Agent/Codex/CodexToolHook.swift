@@ -101,6 +101,8 @@ actor CodexToolHook {
     /// of the turn: the ones the hooks told of, and those of `streamed`, the
     /// process's own stream, that have no hook.
     func finish(_ streamed: [ToolEvent]) async -> [ToolEvent] {
+        await toolCalls.processDidEnd()
+        
         for rollout in rollouts.keys { rollouts[rollout]?.read() }
         
         for index in calls.indices where calls[index].outcome == nil {

@@ -32,7 +32,7 @@ struct ClaudeBackendToolCaptureTests {
         #expect(result.usage?["input_tokens"] == 5)
     }
     
-    @Test("an observed turn tells the observer of each call's end as its result is read")
+    @Test("an observed turn tells the observer of each call's end as its result is read, and that claude is over")
     func observedTurnTellsOfEachResultRead() async throws {
         // Given
         let executable = try makeFakeClaude()
@@ -53,6 +53,7 @@ struct ClaudeBackendToolCaptureTests {
         
         #expect(observer.ended.map(\.use.id) == ["tu1"])
         #expect(observer.ended.map(\.outcome) == [ToolOutcome(output: "hi")])
+        #expect(observer.isProcessOver)
     }
     
     @Test("a turn is told the same whether or not its calls are observed", arguments: [true, false])

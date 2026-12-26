@@ -152,6 +152,63 @@ struct CodexToolHookTests {
         )
     }
     
+    @Test("a text returned once codex is over is unread, though calls it left open still end")
+    func textReturnedOnceCodexIsOverIsUnread() async throws {
+        // Given
+        let thread = try CodexHookFixture()
+        defer { thread.remove() }
+        let unread = OrderedCollector<String>()
+        let replies = OrderedCollector<BackendHookReply>()
+        let (waits, waiting) = AsyncStream<Void>.makeStream()
+        let (ends, ending) = AsyncStream<Void>.makeStream()
+        let (answers, answered) = AsyncStream<Void>.makeStream()
+        let loop = ToolEventLoop(
+            lifecycle: AgentSessionLifecycle(onToolEnd: { use, _, add in
+                guard use.id == "k1" else {
+                    // Left open, so it ends as codex is over, and holds the turn until `k1` is answered.
+                    ending.finish()
+                    
+                    for await _ in answers {}
+                    
+                    return
+                }
+                
+                waiting.finish()
+                
+                for await _ in ends {}
+                
+                await add(AddedContext(invoke: UUID(), text: "late"))
+            }),
+            slots: FreeStepSlot(),
+            onUnread: { contexts in
+                for context in contexts { unread.append(context.text) }
+            }
+        )
+        
+        // When
+        _ = try await loop.run(
+            telling: { _ in },
+            { toolCalls, _ in
+                let sut = CodexToolHook(toolCalls: try #require(toolCalls), terminator: SubprocessTerminator())
+                _ = await sut.answer(thread.start("k1", isSubagents: true))
+                _ = await sut.answer(thread.start("c1"))
+                
+                Task {
+                    replies.append(await sut.answer(thread.end("k1", isSubagents: true)))
+                    answered.finish()
+                }
+                
+                for await _ in waits {}
+                
+                return AgentInvocationResult(text: "", toolEvents: await sut.finish([]), durationMs: 0)
+            }
+        )
+        
+        // Then
+        #expect(replies.elements == [BackendHookReply()])
+        #expect(unread.elements == ["late"])
+    }
+    
     @Test("an allow, which codex has no answer for, denies the tool, ends the call and fails the turn")
     func allowFailsTheTurn() async throws {
         // Given

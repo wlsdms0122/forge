@@ -88,6 +88,8 @@ actor ToolCallLedger: ToolCallObserving {
     // The calls a start handler denied.
     private(set) var denied: Set<String> = []
     private var additions: [Addition] = []
+    // An answer to a process that is over is read by no one.
+    private var isProcessOver = false
     private var isTaking = true
     private var isClosed = false
     private var isHoldingSlot = true
@@ -145,7 +147,7 @@ actor ToolCallLedger: ToolCallObserving {
     /// what was returned at the call alone. One to the turn's own agent carries
     /// what still waits from its earlier calls too, as much as fits.
     func takeContext(endedBy use: ToolUse) -> String? {
-        guard let tell else { return nil }
+        guard !isProcessOver, let tell else { return nil }
         
         var taken: [String] = []
         var room = Self.additionLimit
@@ -165,6 +167,10 @@ actor ToolCallLedger: ToolCallObserving {
         }
         
         return taken.isEmpty ? nil : taken.joined(separator: Self.additionSeparator)
+    }
+    
+    func processDidEnd() {
+        isProcessOver = true
     }
     
     // MARK: - Public
@@ -222,8 +228,9 @@ actor ToolCallLedger: ToolCallObserving {
         return true
     }
     
-    /// The backend told of every call it will.
+    /// The backend told of every call it will, and its process is over.
     func finish() {
+        processDidEnd()
         input.finish()
     }
     

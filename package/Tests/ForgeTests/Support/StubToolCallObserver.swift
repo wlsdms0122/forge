@@ -22,9 +22,11 @@ final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
     private var adding: [String: String]
     private var startedCalls: [ToolUse] = []
     private var endedCalls: [(use: ToolUse, outcome: ToolOutcome)] = []
+    private var isOver = false
     
     var started: [ToolUse] { lock.withLock { startedCalls } }
     var ended: [(use: ToolUse, outcome: ToolOutcome)] { lock.withLock { endedCalls } }
+    var isProcessOver: Bool { lock.withLock { isOver } }
     
     // MARK: - Initializer
     init(
@@ -66,6 +68,10 @@ final class StubToolCallObserver: ToolCallObserving, @unchecked Sendable {
     
     func takeContext(endedBy use: ToolUse) async -> String? {
         lock.withLock { adding.removeValue(forKey: use.id) }
+    }
+    
+    func processDidEnd() async {
+        lock.withLock { isOver = true }
     }
     
     // MARK: - Public
