@@ -11,4 +11,6 @@ import Foundation
 extension EventSink {
     // A sink that only collects has no reader to end.
     func close() async {}
+
+    func disconnect() async {}
 }

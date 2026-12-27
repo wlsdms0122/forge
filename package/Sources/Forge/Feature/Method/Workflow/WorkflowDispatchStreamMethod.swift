@@ -11,11 +11,18 @@ struct WorkflowDispatchStreamMethod: Sendable {
     // MARK: - Property
     let dispatchMethod: WorkflowDispatchMethod
     let eventBus: WorkflowEventBus
+    /// How many bytes of events may wait for the reader.
+    let limit: Int
     
     // MARK: - Initializer
-    init(dispatchMethod: WorkflowDispatchMethod, eventBus: WorkflowEventBus) {
+    init(
+        dispatchMethod: WorkflowDispatchMethod,
+        eventBus: WorkflowEventBus,
+        limit: Int = WorkflowEventQueue.defaultLimit
+    ) {
         self.dispatchMethod = dispatchMethod
         self.eventBus = eventBus
+        self.limit = limit
     }
     
     // MARK: - Public
@@ -27,8 +34,12 @@ struct WorkflowDispatchStreamMethod: Sendable {
         let prepared = try await dispatchMethod.prepare(request, claims: claims)
         
         let admission = try await dispatchMethod.admit(prepared, mode: .awaited)
-        let (token, stream) = await eventBus.subscribe()
-        let expectedRoot = prepared.effectiveRootID
+        let (token, events) = await eventBus.follow(
+            RunSubtree(of: prepared.runID, rootID: prepared.effectiveRootID),
+            limit: limit
+        ) {
+            Task { await Self.disconnect(sink, from: prepared.runID) }
+        }
         
         let acknowledgement: JSONValue = [
             "id": .string(request.id),
@@ -69,37 +80,21 @@ struct WorkflowDispatchStreamMethod: Sendable {
             return result
         }
         
-        var awaited: Set<String> = [prepared.runID]
-        var unawaited: Set<String> = []
-        
-        for await event in stream {
-            guard event.rootID == expectedRoot else { continue }
-            
-            let id = event.runID
-            
-            if !awaited.contains(id) && !unawaited.contains(id) {
-                guard let parent = event.parentRunID,
-                    awaited.contains(parent) || unawaited.contains(parent)
-                else {
-                    continue
-                }
-                
-                if event.asyncDispatch || unawaited.contains(parent) {
-                    unawaited.insert(id)
-                } else {
-                    awaited.insert(id)
-                }
-            }
-            
-            var line = event.fields
+        while let entry = await events.next() {
+            var line = entry.event.fields
             line["kind"] = "workflow.event"
             
-            if unawaited.contains(id) { line["unawaited"] = true }
+            if entry.placement == .unawaited { line["unawaited"] = true }
             
             await sink.emit(.object(line))
         }
         
-        if Task.isCancelled { return }
+        // The run goes on with no one to tell its result to.
+        if Task.isCancelled || events.isOverflowed {
+            await eventBus.unsubscribe(token)
+            
+            return
+        }
         
         let resultValue: JSONValue
         
@@ -122,4 +117,15 @@ struct WorkflowDispatchStreamMethod: Sendable {
     }
     
     // MARK: - Private
+    /// The reader fell behind by more than may wait for it. It learns of that
+    /// by the connection closing.
+    private static func disconnect(_ sink: any EventSink, from runID: String) async {
+        await sink.disconnect()
+        await Log.shared.append(
+            "dispatch.stream_overflowed",
+            LogPayload(["run_id": runID]),
+            level: .warn,
+            category: "workflow"
+        )
+    }
 }

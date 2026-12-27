@@ -91,6 +91,15 @@ actor Connection {
         }
     }
     
+    /// Closes the connection of a peer that does not read. `close` waits for
+    /// the writes before it, and one of those may wait for the peer.
+    func disconnect() {
+        guard !closed else { return }
+        
+        shutdown(fd, SHUT_RDWR)
+        close()
+    }
+    
     /// Returns once the peer can read no more, or the connection is closed. The
     /// end of what the peer writes does not say so: it may have ended its own
     /// side alone.

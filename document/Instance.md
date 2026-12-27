@@ -87,7 +87,7 @@ A schedule asks the policy as itself, so it needs a line of its own such as the 
 
 ## Watch what runs
 
-`forge workflow dispatch` waits for the answer, and interrupting it cancels the run. With `--async` it prints the `run_id` and leaves, and with `--stream` it prints each step and what the agent says as it happens. `forge workflow watch <run-id>` follows a run that somebody else started, `forge workflow cancel <run-id>` ends it, and `forge workflow health` says why nothing moves. What happened before is in `log/forge.log.jsonl`.
+`forge workflow dispatch` waits for the answer, and interrupting it cancels the run. With `--async` it prints the `run_id` and leaves, and with `--stream` it prints each step and what the agent says as it happens. Whoever stops reading that for long is cut off: the command exits 5, and the run goes on. `forge workflow watch <run-id>` follows a run that somebody else started, `forge workflow cancel <run-id>` ends it, and `forge workflow health` says why nothing moves. What happened before is in `log/forge.log.jsonl`.
 
 A run that failed has `"status": "failed"` in its answer, and the command still exits with 0. A script reads `--json`. What is told of a run is [FORGE-14](../spec/engine/FORGE-14/SPEC.md).
 

@@ -77,5 +77,31 @@ struct ConnectionCloseTests {
         #expect(String(decoding: buffer.prefix(max(bytesRead, 0)), as: UTF8.self) == "hello\n")
     }
     
+    @Test("a disconnect ends a write that waits for a peer that does not read")
+    func disconnectEndsABlockedWrite() async throws {
+        // Given
+        var fds: [Int32] = [0, 0]
+        try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0)
+        let (ours, peer) = (fds[0], fds[1])
+        var on: Int32 = 1
+        setsockopt(ours, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        let connection = Connection(fd: ours)
+        let size = 4 * 1_024 * 1_024
+        let sending = Task { await connection.send(Data(repeating: 0x78, count: size)) }
+        // Once its first byte has come, the write is under way and larger than the socket holds.
+        var byte: UInt8 = 0
+        
+        while recv(peer, &byte, 1, MSG_PEEK | MSG_DONTWAIT) != 1 { try await Task.sleep(for: .milliseconds(10)) }
+        
+        // When
+        await connection.disconnect()
+        
+        // Then
+        await sending.value
+        
+        let left = try FileHandle(fileDescriptor: peer, closeOnDealloc: true).readToEnd() ?? Data()
+        #expect(left.count < size)
+    }
+    
     // MARK: - Private
 }

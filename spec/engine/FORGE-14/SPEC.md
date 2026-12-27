@@ -71,6 +71,8 @@ The token of a run sees that run and those below it, and is refused with `Protoc
 
 `workflow.dispatch_stream` starts a run as [`workflow.dispatch`](../FORGE-2/SPEC.md#starting-one) does, with the same fields but `async`. Its answer has the `run_id`, the `path` and the `status` `streaming`. The events of the run and of the runs below it follow, and the last line is `{"kind":"workflow.result","result":<the run's result>}`. Closing the connection does not stop the run.
 
+The run does not wait for whoever reads the stream, and what waits for a reader that is slow is limited. Only the events of this run and of those below it count toward the limit. Where a reader has fallen behind by that much, the daemon closes the connection without a `workflow.result`, and the run goes on. How much may wait is the implementation's.
+
 An event is a line of the kind `workflow.event`:
 
 | field | |
@@ -171,8 +173,10 @@ What a run answers and how it is started are [FORGE-2](../FORGE-2/SPEC.md)'s. Th
 - **Keeping what was streamed for whoever connects late.** The daemon would hold every text of every agent for a reader that may never come.
 - **Ending a run whose stream is closed.** A screen that is closed is not somebody who gives up the work.
 - **A place in the stream for every state a run passed through.** A reader that stops reading would hold up the runs, or the daemon would hold their history.
+- **Passing over events for a reader of a stream that is slow.** The state of a run says all that the states before it did, and an event says nothing of another. A reader would show a run with a hole in it and not know.
+- **Holding the run until the stream is read.** A screen nobody looks at would stop the work, and the slots its steps hold with it.
 - **Sending only the events of awaited runs.** What to show is the reader's to choose, and it can only leave out what it is told.
 
 ## Notes
 
-**Note.** What no case holds: a run that is `queued`, since it is let in and begun together; `long_wait` and `long_run`, which take minutes; the forgetting of an end a watcher has not read, and a cut in what is told to a slow one, since how slow a reader has to be is the system's; and `agent.context_added`, which needs a backend whose tools call back.
+**Note.** What no case holds: a run that is `queued`, since it is let in and begun together; `long_wait` and `long_run`, which take minutes; the forgetting of an end a watcher has not read, and a cut in what is told to a slow one, since how slow a reader has to be is the system's; the closing of a stream whose reader has fallen behind, since how far is the implementation's; and `agent.context_added`, which needs a backend whose tools call back.

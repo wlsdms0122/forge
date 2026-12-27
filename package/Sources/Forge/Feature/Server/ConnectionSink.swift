@@ -34,5 +34,9 @@ struct ConnectionSink: EventSink {
         await connection.close()
     }
 
+    func disconnect() async {
+        await connection.disconnect()
+    }
+
     // MARK: - Private
 }
