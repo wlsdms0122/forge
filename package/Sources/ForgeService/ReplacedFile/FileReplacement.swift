@@ -14,12 +14,12 @@ struct FileReplacement {
     /// What an error calls the value.
     let name: String
     let path: String
+    /// Where the new text is written first, on the same volume.
+    let draft: String
     
     // MARK: - Initializer
     // MARK: - Public
-    func write(_ value: some Encodable) throws {
-        let data = try Wire().data(from: value)
-        let draft = path + ".draft"
+    func write(_ data: Data) throws {
         // What programs say to each other is for the owner's eyes alone.
         let descriptor = open(draft, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o600)
         

@@ -50,7 +50,7 @@ public struct ReplacedFile<Value: Codable> {
     }
     
     public func write(_ value: Value) throws {
-        try FileReplacement(name: name, path: path).write(value)
+        try FileReplacement(name: name, path: path, draft: path + ".draft").write(try Wire().data(from: value))
     }
     
     // MARK: - Private
