@@ -1,0 +1,24 @@
+name: a-turn-that-breaks-its-form-fails
+note: >-
+  The agent exits with 0 and never answers.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } }
+executables:
+  silent: |
+    #!/bin/sh
+    exit 0
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<home>/silent"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendProtocolViolation } } }

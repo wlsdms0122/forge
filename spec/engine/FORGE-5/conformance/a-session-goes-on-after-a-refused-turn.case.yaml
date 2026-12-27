@@ -1,0 +1,33 @@
+name: a-session-goes-on-after-a-refused-turn
+note: >-
+  The turn after it goes into the same conversation.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - let: tried
+                      value:
+                        try: { body: [ { value: { agent: '[{"fail": "no"}]' } } ], catch: [ { let: caught, value: true } ] }
+                  result: { agent: again }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: !matching |-
+    ^new .*
+    resume again
+    $

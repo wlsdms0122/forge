@@ -1,0 +1,20 @@
+name: a-bool-is-no-int
+note: >-
+  `float` refuses it as well, and a `Bool` is no number anywhere else.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":true}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"v":false}', outputs: { v: { path: $.v, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }

@@ -1,0 +1,27 @@
+name: a-turn-whose-directory-is-not-there-does-not-start
+note: >-
+  The body begins, and its turn fails as an agent that cannot be started.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              cwd: nowhere
+              body:
+                closure:
+                  returns: String
+                  body: [ { value: { shell: [ /usr/bin/touch, <home>/ran ] } } ]
+                  result: { agent: hello }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 127 } } }
+- read: ran
+  expect: ''

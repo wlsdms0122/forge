@@ -1,0 +1,15 @@
+name: a-schedule-of-what-does-not-build-is-refused
+note: >-
+  The file loads and does not build, which a dispatch refuses as it is asked, and so is a schedule
+  of it.
+files:
+  document/bad.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: { ref: nothing }
+steps:
+- { call: schedule.create, params: { workflow: bad.yaml, every: 1d }, expect: { error: { type: WorkflowValidationError } } }
+- { call: schedule.create, params: { spec: { returns: Int, result: { ref: nothing } }, every: 1d }, expect: { error: { type: WorkflowValidationError } } }
+- { call: schedule.list, expect: { result: { schedules: [] } } }

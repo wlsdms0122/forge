@@ -1,0 +1,36 @@
+name: an-invoke-past-its-timeout-fails
+note: >-
+  The body waits for a file that never comes. The failure is one a `catch` takes under `timeout`.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: said, type: String, value: in time }
+          - let: tried
+            value:
+              try:
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          timeout: 0.2
+                          body:
+                            closure:
+                              body:
+                                - value:
+                                    call:
+                                      procedure: shell
+                                      arguments:
+                                        command: [ /bin/sh, '-c', 'until [ -e "$0" ]; do sleep 0.02; done', <home>/never ]
+                catch: [ { set: said, value: too long } ]
+        result: { ref: said }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: too long } }

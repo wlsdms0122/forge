@@ -1,0 +1,9 @@
+name: a-read-needs-a-path
+note: >-
+  None is there, or one that is no text.
+steps:
+- call: resource.read
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: resource.read
+  params: { path: 7 }
+  expect: { error: { type: ProtocolError, message: !present } }

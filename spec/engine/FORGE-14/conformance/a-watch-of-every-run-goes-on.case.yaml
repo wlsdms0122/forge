@@ -1,0 +1,20 @@
+name: a-watch-of-every-run-goes-on
+note: >-
+  It tells of a run started after it, and of another after that has ended.
+files:
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.watch
+  open: watch
+  expect: { result: { runs: [] } }
+- call: workflow.dispatch
+  params: { path: one.yaml }
+  keep: { first: result.run_id }
+- seek: watch
+  expect: { run: { run_id: <first>, state: ended } }
+- call: workflow.dispatch
+  params: { path: one.yaml }
+  keep: { second: result.run_id }
+- seek: watch
+  expect: { run: { run_id: <second>, state: ended } }

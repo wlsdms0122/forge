@@ -20,11 +20,61 @@ struct OutputSpec: Sendable, Equatable {
         case float
         case bool
         case json
+        
+        /// The value as one of this type, or nil where it is none: `json` takes
+        /// the value itself, and any other what the value's text spells.
+        func read(_ value: JSONValue) -> JSONValue? {
+            switch self {
+            case .json:
+                return value
+            
+            case .string:
+                return .string(Self.text(of: value))
+            
+            case .int:
+                return Int(Self.word(of: value)).map(JSONValue.int)
+            
+            case .float:
+                let word = Self.word(of: value)
+                
+                // `Double` reads hexadecimal and the names of what is not finite too.
+                guard
+                    word.allSatisfy({ character in "+-.0123456789eE".contains(character) }),
+                    let number = Double(word),
+                    number.isFinite
+                else {
+                    return nil
+                }
+                
+                return .double(number)
+            
+            case .bool:
+                switch Self.word(of: value).lowercased() {
+                case "true", "yes", "1":
+                    return .bool(true)
+                
+                case "false", "no", "0":
+                    return .bool(false)
+                
+                default:
+                    return nil
+                }
+            }
+        }
+        
+        private static func word(of value: JSONValue) -> String {
+            text(of: value).trimmingBlanks()
+        }
+        
+        private static func text(of value: JSONValue) -> String {
+            value.stringValue ?? (try? value.text()) ?? ""
+        }
     }
     
     // MARK: - Property
     let extractor: Extractor
     let type: CoerceType
+    /// What stands where no value is found, as `type` reads it, or null.
     let `default`: JSONValue?
     
     var canOmit: Bool { `default` != nil }
@@ -105,21 +155,36 @@ extension OutputSpec: Decodable {
             extractor = .line(try Self.field(Int.self, .line, of: container, in: name, is: "an integer"))
         }
         
+        let type = container.contains(.type)
+            ? try Self.field(
+                CoerceType.self,
+                .type,
+                of: container,
+                in: name,
+                is: "one of string, int, float, bool and json"
+            )
+            : .string
+        
         self.init(
             extractor: extractor,
-            type: container.contains(.type)
-                ? try Self.field(
-                    CoerceType.self,
-                    .type,
-                    of: container,
-                    in: name,
-                    is: "one of string, int, float, bool and json"
-                )
-                : .string,
+            type: type,
             default: container.contains(.default)
-                ? try container.decode(JSONValue.self, forKey: .default)
+                ? try Self.fallback(container.decode(JSONValue.self, forKey: .default), as: type, in: name)
                 : nil
         )
+    }
+    
+    private static func fallback(
+        _ value: JSONValue,
+        as type: CoerceType,
+        in name: String
+    ) throws -> JSONValue {
+        guard value != .null else { return .null }
+        guard let read = type.read(value) else {
+            throw OutputDeclarationError("\(name): `default` is no \(type.rawValue)")
+        }
+        
+        return read
     }
     
     private static func field<Value: Decodable>(

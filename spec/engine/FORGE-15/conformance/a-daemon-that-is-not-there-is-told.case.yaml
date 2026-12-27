@@ -1,0 +1,11 @@
+name: a-daemon-that-is-not-there-is-told
+note: >-
+  Nothing answers and nothing is left of one.
+stopped: true
+steps:
+- run: [status, --json]
+  as: null
+  expect: { exit: 5, output: "", error: !present }
+- run: [workflow, active]
+  as: junk
+  expect: { exit: 5, output: "" }

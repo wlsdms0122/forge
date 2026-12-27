@@ -1,0 +1,37 @@
+name: a-child-with-no-time-does-not-begin
+note: >-
+  The timeout is 0, so there is no child and its command never ran.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: dispatch, arguments: { path: child.yaml, timeout: 0 } } } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, message: { ref: tried.message } } } } ]
+        result: { ref: told }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /usr/bin/touch, <home>/ran ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: ok, output: { type: timeout } } }
+- read: ran
+  expect: !absent

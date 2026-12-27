@@ -1,0 +1,25 @@
+name: a-run-past-the-limit-is-refused
+note: >-
+  Two runs are as many as there may be, and the third is refused whether or not it is awaited. The
+  health tells of both refusals.
+environment: { FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "2" }
+files:
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch
+  params: { path: wait.yaml, async: true }
+- call: workflow.dispatch
+  params: { path: wait.yaml, async: true }
+  expect: { result: { status: running } }
+- call: workflow.dispatch
+  params: { path: one.yaml }
+  expect: { error: { type: RunCapExceeded, message: !present } }
+- call: workflow.dispatch
+  params: { path: one.yaml, async: true }
+  expect: { error: { type: RunCapExceeded } }
+- call: workflow.health
+  expect: { result: { runs: { active: 2, cap: 2, refused_total: 2 }, flags: [ !only { kind: runs_refused, class: saturation, refused_last_60s: 2, total: 2 } ] } }

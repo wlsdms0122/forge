@@ -1,0 +1,45 @@
+name: a-tool-handler-may-open-a-session-of-its-own
+note: >-
+  The turn in it opens a conversation while the other is still going.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse } ]
+                        returns: 'Forge.ToolDecision?'
+                        body:
+                          - value:
+                              call:
+                                procedure: invoke
+                                arguments: { body: { closure: { returns: String, result: { agent: judge } } } }
+                        result: null
+              body:
+                closure:
+                  returns: String
+                  result:
+                    agent: |-
+                      work
+                      [{"tool": "Read"}, {"say": "done"}]
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: done } }
+- read: turns
+  expect: |
+    new work
+    new judge

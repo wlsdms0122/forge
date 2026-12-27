@@ -34,7 +34,7 @@ extension WorkflowPool {
             workflowName: "\(runID).yaml",
             rootID: parentRunID.flatMap { parent in run(parent)?.rootID } ?? runID,
             parentRunID: parentRunID,
-            origin: .manual,
+            origin: .rpc,
             principal: "cli:t",
             mode: mode
         )

@@ -1,0 +1,12 @@
+name: a-change-is-stamped-with-its-token
+note: >-
+  Two tokens of one principal are two authors.
+steps:
+- { call: token.issue, params: { principal: admin:me }, keep: { one: result.token } }
+- { call: token.issue, params: { principal: admin:me }, keep: { two: result.token } }
+- { call: job.create, as: <one>, params: { id: a, title: A } }
+- { call: job.show, params: { id: a }, keep: { by: result.job.created_by } }
+- { call: job.update, as: <one>, params: { id: a, note: x } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { updated_by: <by>, comments: [ { by: <by> } ] } } } }
+- { call: job.update, as: <two>, params: { id: a, note: y } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { created_by: <by>, updated_by: !other <by>, comments: [ { by: <by> }, { by: !other <by> } ] } } } }

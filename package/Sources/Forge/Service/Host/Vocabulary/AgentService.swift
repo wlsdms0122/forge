@@ -55,10 +55,7 @@ struct AgentService: AgentServing {
         }
         
         guard !AgentSession.heldByWaitingInvokes.contains(name) else {
-            throw RunRefused(
-                "invoke: session '\(name)' is held by an invoke that waits for this"
-                    + " step: it cannot be entered from here"
-            )
+            throw SessionStoreError.heldAround(name.rawValue)
         }
         
         try await sessions.acquire(name, as: .invoke(runID: WorkflowExecutionState.context?.runID))
@@ -113,8 +110,9 @@ struct AgentService: AgentServing {
         
         let session = binding.session
         
-        // A conversation no turn has gone into holds nothing to compact.
-        guard session.usedAt != nil, session.summary == nil else { return false }
+        // A conversation no turn has gone into since it was opened or last
+        // compacted holds nothing to compact.
+        guard session.usedAt != nil, session.summary == nil, !session.isCompacted else { return false }
         
         do {
             try await compact(session, for: .requested, with: binding.lifecycle, slots: slots)
@@ -141,6 +139,10 @@ struct AgentService: AgentServing {
         permission: String?,
         settings: AgentSessionSettings
     ) throws -> Agent {
+        for (name, value) in [("permission", permission), ("cwd", settings.cwd)] where value == "" {
+            throw AgentValidationError("invoke: \(name) is empty; left out or null, it is unset")
+        }
+        
         let environment = SubprocessEnv.merge(
             baseline: SubprocessEnv.baseline(accessToken: WorkflowExecutionState.accessToken),
             specOverride: settings.environment
@@ -185,6 +187,10 @@ struct AgentService: AgentServing {
                 "invoke: compact_mode is provider, and \(try configuration.backends.name(provider: agent.provider))"
                     + " has no compaction of its own"
             )
+        }
+        
+        if case let .limit(tokens) = settings.compact, tokens < 1 {
+            throw AgentValidationError("invoke: compact's limit must be above 0 tokens, and is \(tokens)")
         }
         
         try backend.validate(agent)
@@ -257,7 +263,8 @@ struct AgentService: AgentServing {
             contextTokens: record.contextTokens,
             usedAt: ISO8601.parse(record.usedAt),
             due: record.due,
-            summary: record.summary
+            summary: record.summary,
+            isCompacted: record.isCompacted
         )
     }
     
@@ -327,6 +334,7 @@ struct AgentService: AgentServing {
         session.handle = session.backend.openSession()
         session.contextTokens = nil
         session.usedAt = nil
+        session.isCompacted = false
         // Both events happened again. A handler this happens during runs its
         // turns in the new conversation, so its event is not due once more.
         session.due = Set(AgentSessionEvent.allCases).subtracting(session.running)
@@ -373,6 +381,8 @@ struct AgentService: AgentServing {
         do {
             if let onTurnStart = lifecycle.onTurnStart {
                 try await handlingTurn(of: session) { try await onTurnStart(prompt) }
+                // The handler may have compacted the conversation.
+                try await startIfDue(session, with: binding.lifecycle)
             }
             
             result = try await deliver(
@@ -528,6 +538,7 @@ struct AgentService: AgentServing {
         
         guard result.isCompacted else {
             session.contextTokens = result.contextTokens ?? session.contextTokens
+            session.isCompacted = false
             
             try await keep(session, isConfirmed: true) { record in record.turns += 1 }
             
@@ -676,6 +687,7 @@ struct AgentService: AgentServing {
         if let name = session.name { payload["session"] = name.rawValue }
         
         session.contextTokens = result.contextTokens
+        session.isCompacted = true
         session.due.insert(.contextStart)
         
         await Log.shared.append("session.compacted", LogPayload(payload), category: Self.category)
@@ -728,6 +740,7 @@ struct AgentService: AgentServing {
         // A handler still running has not finished what its event calls for.
         record.due = session.due.union(session.running)
         record.summary = session.summary
+        record.isCompacted = session.isCompacted
         change(&record)
         session.keeping = .record(record, name: name, isConfirmed: isConfirmed)
         

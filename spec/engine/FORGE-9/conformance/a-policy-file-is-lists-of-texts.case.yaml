@@ -1,0 +1,13 @@
+name: a-policy-file-is-lists-of-texts
+note: >-
+  A number among the texts, and a text in place of a list, are each a file that does not read, and the text beside it is not granted. A file with nothing in it is one as well.
+files:
+  policy/a.yaml: '{"cli:number": [ "x.yaml", 7 ]}'
+  policy/b.yaml: '{"cli:text": x.yaml}'
+  policy/c.yaml: ''
+  policy/d.yaml: '{"cli:list": [ x.yaml ]}'
+steps:
+- { call: policy.check, params: { principal: "cli:number", workflow: x.yaml }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: "cli:text", workflow: x.yaml }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: "cli:list", workflow: x.yaml }, expect: { result: { allowed: true } } }
+- { call: policy.list, expect: { result: { failures: [ { path: a.yaml }, { path: b.yaml }, { path: c.yaml } ] } } }

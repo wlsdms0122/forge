@@ -82,9 +82,54 @@ struct LedgerTests {
         #expect(entries[1]["answer"] == nil)
     }
     
+    @Test("an answer that waits is written as the question with its answer beside it, and reads back")
+    func answeredIsFlat() throws {
+        // Given
+        var sut = Ledger()
+        sut.ask(question("kept", isLeft: true))
+        try sut.answer(
+            "kept",
+            with: Answer(choice: "allow"),
+            remember: false,
+            from: .person,
+            at: Date(timeIntervalSince1970: 5)
+        )
+        
+        // When
+        let data = try JSONEncoder().encode(sut)
+        let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(sut.answered))
+        
+        // Then
+        let entry = try #require((written as? [[String: Any]])?.first)
+        #expect(entry["id"] as? String == "kept")
+        #expect(entry["left"] as? Bool == true)
+        #expect(entry["answer"] as? [String: String] == ["choice": "allow"])
+        #expect(entry["revision"] as? Int == sut.revision)
+        #expect(try JSONDecoder().decode(Ledger.self, from: data) == sut)
+    }
+    
+    @Test("a ledger of 0.14.0 reads, and every question of it was asked")
+    func earlierLedgerReads() throws {
+        // Given
+        let sender = #"{"run_id": "", "origin": {"kind": "rpc"}}"#
+        let question = #""id": "a", "title": "Run?", "choices": [], "from": \#(sender), "asked_at": 0"#
+        let end = #""outcome": "answered", "answer": {"text": "yes"}, "answered_from": \#(sender)"#
+        let closed = #"{\#(question), \#(end), "remembered": false, "closed_at": 1}"#
+        let written = #"{"revision": 3, "open": [{\#(question)}], "closed": [\#(closed)], "remembered": []}"#
+        
+        // When
+        let sut = try JSONDecoder().decode(Ledger.self, from: Data(written.utf8))
+        
+        // Then
+        #expect(sut.revision == 3)
+        #expect(sut.answered.isEmpty)
+        #expect(sut.open.map(\.isLeft) == [false])
+        #expect(sut.closed.map(\.question.isLeft) == [false])
+    }
+    
     // MARK: - Public
     // MARK: - Private
-    private func question(_ id: String) -> Question {
+    private func question(_ id: String, isLeft: Bool = false) -> Question {
         Question(
             id: id,
             group: "session",
@@ -93,7 +138,8 @@ struct LedgerTests {
             choices: [Choice(id: "allow", title: "Allow")],
             subject: id,
             from: .run("r-1", root: "r-0"),
-            askedAt: Date(timeIntervalSince1970: 0)
+            askedAt: Date(timeIntervalSince1970: 0),
+            isLeft: isLeft
         )
     }
 }

@@ -1,0 +1,8 @@
+name: a-connection-that-registers-again-closes-itself
+note: >-
+  The connection before is the same one. It is closed, and the name is free.
+steps:
+- { call: token.issue, params: { principal: system:admin }, keep: { token: result.token } }
+- { call: service.register, open: a, params: { service: a } }
+- { tell: a, text: '{"id":"again","method":"service.register","params":{"token":"<token>","service":"a"}}' }
+- { call: service.list, within: 5, expect: { result: { services: [] } } }

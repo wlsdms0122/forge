@@ -52,19 +52,20 @@ struct ShellAction: ForgeAction {
     // MARK: - Initializer
     // MARK: - Public
     func act(_ invocation: Invocation<Self>, in environment: ForgeEnvironment) async throws -> Warp.Value {
-        guard case let .array(command) = invocation[.command], !command.isEmpty else {
-            throw RunRefused("shell.command is empty")
+        guard case let .array(command) = invocation[.command] else {
+            throw RunRefused("shell.command is no array")
         }
         
-        let arguments = command.map(ValueBridge.text)
+        let words = command.map(ValueBridge.text)
+        let cwd = await environment.capabilities.resources.folder(invocation.string(.cwd))
         let variables = try ValueBridge.strings(invocation[.environment])
         let step = invocation.trace.step(sentFrom: environment.bridge.verbs)
         let result = try await environment.withStepSlot {
             try await Deadline(seconds: ValueBridge.number(invocation[.timeout])).run {
                 try await environment.capabilities.shell.run(
-                    executable: arguments[0],
-                    arguments: Array(arguments.dropFirst()),
-                    cwd: invocation.string(.cwd),
+                    executable: words.first ?? "",
+                    arguments: Array(words.dropFirst()),
+                    cwd: cwd,
                     environment: variables,
                     stdin: invocation.string(.stdin),
                     stepID: step

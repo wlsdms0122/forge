@@ -1,0 +1,24 @@
+name: no-catch-takes-outputs-that-do-not-read
+note: >-
+  A `catch` stands around an extractor of no form, and the run fails.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: extract, arguments: { text: a, outputs: { dictionary: { v: { dictionary: {} } } } } } } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }

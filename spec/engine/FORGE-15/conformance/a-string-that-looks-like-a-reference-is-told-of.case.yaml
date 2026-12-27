@@ -1,0 +1,12 @@
+name: a-string-that-looks-like-a-reference-is-told-of
+note: >-
+  The daemon takes the file, and so does the check. It says on standard error what it saw.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "${HOME}"' ] } } } } }
+steps:
+- run: [workflow, dispatch, main.yaml, --json]
+  expect: { json: { status: ok } }
+- run: [workflow, check, document/main.yaml]
+  expect: { exit: 0, error: !matching 'main\.yaml.*\$\{' }

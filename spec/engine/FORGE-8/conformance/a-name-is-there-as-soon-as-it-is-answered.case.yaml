@@ -1,0 +1,7 @@
+name: a-name-is-there-as-soon-as-it-is-answered
+note: >-
+  A message is sent as soon as the registration is answered, and is handed to the service.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.send, params: { service: a, payload: { v: 1 }, async: true }, expect: { result: { status: dispatched } } }
+- { from: a, expect: { payload: { v: 1 } } }

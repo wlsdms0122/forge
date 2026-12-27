@@ -304,7 +304,7 @@ struct WorkflowWatchMethodTests {
         #expect(sink.frames.map { frame in frame["result"] } == [["runs": []]])
     }
     
-    @Test("A run id that is no text is refused", arguments: [JSONValue.int(1), .string(""), .null])
+    @Test("A run id that is no text is refused", arguments: [JSONValue.int(1), .string("")])
     func malformedRunIDIsRefused(runID: JSONValue) async throws {
         // Given
         let sut = WorkflowWatchMethod(pool: pool)

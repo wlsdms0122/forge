@@ -1,0 +1,7 @@
+name: a-session-is-not-deleted-without-its-name
+note: >-
+  The request lacks what it has to say.
+steps:
+- call: session.delete
+  params: {}
+  expect: { error: { type: ProtocolError } }

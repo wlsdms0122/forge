@@ -1,0 +1,19 @@
+name: a-refused-turn-fails-with-what-the-agent-wrote
+note: >-
+  The agent exits with 3. The failure of the run has the code and both streams beside its type.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments: { body: { closure: { returns: String, result: { agent: '[{"fail": "no such model", "exit": 3}]' } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 3, stderr: no such model, stdout: '' } } }

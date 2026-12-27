@@ -1,0 +1,21 @@
+name: events-is-called-where-only-what-is-const-may-be
+note: >-
+  A procedure that is const makes the handlers.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body: [ { let: made, value: { call: { procedure: handlers } } } ]
+        result: made
+      handlers:
+        const: true
+        returns: Forge.Events
+        result: { call: { procedure: events } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: ok, output: made } }

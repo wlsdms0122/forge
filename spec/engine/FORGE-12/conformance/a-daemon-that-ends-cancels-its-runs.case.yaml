@@ -1,0 +1,22 @@
+name: a-daemon-that-ends-cancels-its-runs
+note: >-
+  A run that would wait for a file for ever is told as cancelled in the log before the daemon is gone.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'touch "$0"; while :; do sleep 0.02; done', <home>/begun ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true }
+  keep: { run: result.run_id }
+- read: begun
+  within: 10
+  expect: !present
+- restart: true
+- read: log/forge.log.jsonl
+  expect: !matching '"RunCancelled"'

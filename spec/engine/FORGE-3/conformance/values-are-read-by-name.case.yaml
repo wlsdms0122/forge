@@ -1,0 +1,17 @@
+name: values-are-read-by-name
+note: >-
+  A value for each name and the whole text under `_raw`. A string is an extractor of a path.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"a":"x","b":2}', outputs: { one: $.a, two: { path: $.b, type: int } } } }
+  expect: { result: { status: ok, output: !only { one: x, two: 2, _raw: '{"a":"x","b":2}' } } }

@@ -44,7 +44,7 @@ package enum Instance {
         instance: String?,
         env: [String: String] = ProcessInfo.processInfo.environment
     ) throws -> String {
-        if let socket = env["FORGE_SOCKET"], !socket.isEmpty {
+        if instance?.isEmpty ?? true, let socket = env["FORGE_SOCKET"], !socket.isEmpty {
             let path = expand(socket)
 
             try checkSocketLength(path)
@@ -101,15 +101,7 @@ package enum Instance {
     }
     
     private static func validate(_ name: String) throws {
-        let ok = name.allSatisfy { character in
-            character.isLetter
-                || character.isNumber
-                || character == "-"
-                || character == "_"
-                || character == "."
-        }
-        
-        guard ok, name != ".", name != ".." else { throw InstanceError.invalidName(name) }
+        guard name.wholeMatch(of: /[A-Za-z0-9._-]+/) != nil, name != ".", name != ".." else { throw InstanceError.invalidName(name) }
     }
     
     private static func expand(_ raw: String) -> String {

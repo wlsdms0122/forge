@@ -52,13 +52,16 @@ actor WorkingDirectory {
     
     /// What the file `read` reads holds, whether or not it is text.
     func data(_ path: String) throws -> Data {
-        let url = try resolve(path)
+        try data(of: resolve(path), at: path)
+    }
+    
+    /// The folder at a path, or the directory itself without one, joined as the
+    /// system reads it: `..` after a link is where the link leads.
+    func folder(_ path: String?) -> String? {
+        guard let path else { return directory?.path }
+        guard !path.isEmpty, !path.hasPrefix("/"), let directory else { return path }
         
-        do {
-            return try Data(contentsOf: url)
-        } catch {
-            throw ResourceError("resource read failed (\(path)): \(error)")
-        }
+        return "\(directory.path)/\(path)"
     }
     
     /// A file the directory hands out as its own: named relative to it, no
@@ -157,11 +160,24 @@ actor WorkingDirectory {
         return values?.isRegularFile == true
     }
     
-    private func text(of url: URL, at path: String) throws -> String {
+    private func data(of url: URL, at path: String) throws -> Data {
         do {
-            return try String(contentsOf: url, encoding: .utf8)
+            return try Data(contentsOf: url)
         } catch {
             throw ResourceError("resource read failed (\(path)): \(error)")
         }
+    }
+    
+    /// The text of the file as it stands, byte for byte. Foundation's own
+    /// reading leaves out a mark of the byte order.
+    private func text(of url: URL, at path: String) throws -> String {
+        let data = try data(of: url, at: path)
+        let text = String(decoding: data, as: UTF8.self)
+        
+        guard text.utf8.elementsEqual(data) else {
+            throw ResourceError("resource read failed (\(path)): the file is not UTF-8 text")
+        }
+        
+        return text
     }
 }

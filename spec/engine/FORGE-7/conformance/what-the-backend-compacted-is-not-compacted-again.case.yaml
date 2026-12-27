@@ -1,0 +1,26 @@
+name: what-the-backend-compacted-is-not-compacted-again
+note: >-
+  The backend's own compaction shrinks the conversation once. No turn has gone into it since, so there
+  is nothing to compact the second time.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              compact_mode: { case: provider }
+              body:
+                closure:
+                  returns: Array<Bool>
+                  body: [ { value: { agent: one } } ]
+                  result: [ { call: { procedure: compact } }, { call: { procedure: compact } } ]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: [ true, false ] } }

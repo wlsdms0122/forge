@@ -1,0 +1,22 @@
+name: a-watch-answers-how-a-run-ended
+note: >-
+  The rows of one that returned and of one that failed, asked for after they ended. What the first
+  returned is not told, and the message of the second is cut to 300 characters.
+files:
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+  document/fail.yaml: |
+    procedures: { main: { access: public, returns: Int, failing: [aborted], body: [ { value: { abort: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx } } ] } }
+steps:
+- call: workflow.dispatch
+  params: { path: one.yaml }
+  keep: { one: result.run_id }
+- call: workflow.dispatch
+  params: { path: fail.yaml }
+  keep: { failed: result.run_id }
+- call: workflow.watch
+  params: { run_id: <one> }
+  expect: { result: !only { runs: [ !only { run_id: <one>, workflow_name: one.yaml, state: ended, principal: system:admin, origin: { kind: rpc }, root_id: <one>, async: false, enqueued_at: !present , started_at: !present , ended_at: !present , duration_ms: !present , status: ok } ] } }
+- call: workflow.watch
+  params: { run_id: <failed> }
+  expect: { result: { runs: [ { state: ended, status: failed, error: !only { type: aborted, message: !matching '^.{300}$' } } ] } }

@@ -1,0 +1,35 @@
+name: an-answer-waits-under-the-group
+note: >-
+  It is among the answered with the revision it came with, until it is taken.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", text: "x" } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [], closed: [], revision: !present  } }
+    keep: { at: "result.revision" }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { answered: [ !only { id: "<id>", group: "g", title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], from: !present , asked_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", left: true, answer: !only { choice: "yes", text: "x" }, answered_from: !only { run_id: '', origin: !present }, answered_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", remembered: false, revision: "<at>" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { take: { group: "other" } } }
+    expect: { result: { answers: [], remaining: 0 } }
+  - call: service.send
+    params: { service: "inbox", payload: { take: { group: "g" } } }
+    expect: { result: !only { answers: [ !only { id: "<id>", title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], from: !present , asked_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", choice: "yes", text: "x", remembered: false, answered_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$" } ], remaining: 0 } }

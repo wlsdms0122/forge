@@ -1,0 +1,10 @@
+name: no-session-is-shown-under-a-name-that-has-none
+note: >-
+  No session is kept under it, or it is no name.
+steps:
+- call: session.show
+  params: { name: nobody }
+  expect: { error: { type: SessionStoreError } }
+- call: session.show
+  params: { name: '../nobody' }
+  expect: { error: { type: SessionStoreError } }

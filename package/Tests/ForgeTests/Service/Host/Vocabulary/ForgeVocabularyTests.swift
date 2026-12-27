@@ -21,8 +21,8 @@ struct ForgeVocabularyTests {
         "what ships is what lib holds",
         arguments: [
             ("Forge.yaml", Library.text),
-            ("Forge.interface.warpt", Library.typeInterface),
-            ("Native.interface.warpt", Library.nativeInterface)
+            ("warp/Forge.interface.warpt", Library.typeInterface),
+            ("warp/Native.interface.warpt", Library.nativeInterface)
         ]
     )
     func whatShipsIsWhatTheRepositoryHolds(file: String, shipped: String) throws {
@@ -109,7 +109,7 @@ struct ForgeVocabularyTests {
             )
         )
         #expect(
-            try ValueBridge.json(use.value)
+            try ValueBridge.json(use.value, in: [:])
                 == ["id": "c1", "name": "Agent", "input": ["prompt": "look"], "command": .null, "subagent": true]
         )
     }

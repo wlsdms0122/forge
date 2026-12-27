@@ -1,0 +1,10 @@
+name: the-record-of-a-daemon-that-is-gone-is-told
+note: >-
+  Nothing answers, and the record of a daemon is in the home.
+stopped: true
+files:
+  runtime.json: '{"pid": 4321, "started_at": "2001-02-03T04:05:06Z"}'
+steps:
+- run: [status]
+  as: null
+  expect: { exit: 5, error: !matching '4321.*2001-02-03' }

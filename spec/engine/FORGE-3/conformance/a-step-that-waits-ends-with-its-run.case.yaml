@@ -1,0 +1,42 @@
+name: a-step-that-waits-ends-with-its-run
+note: >-
+  The second command waits for the only slot as its run is cancelled. It leaves the line and never
+  runs.
+config: |
+  [pool]
+  maximum_concurrent_steps = 1
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ name: String, wait: Bool ]
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0/ran"; while [ $2 = true ] && [ ! -e "$0/go" ]; do sleep 0.02; done', <home>, { ref: name } , { format: '${w}', with: { w: { ref: wait } } } ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: first, wait: true }, async: true }
+  expect: { result: { status: running } }
+- read: ran
+  within: 10
+  expect: "first\n"
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: second, wait: false }, async: true }
+  expect: { result: { status: running } }
+  keep: { second: result.run_id }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { free_slots: 0, queued_waiters: 1 } }
+- call: workflow.cancel
+  params: { run_id: <second> }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { free_slots: 0, queued_waiters: 0 } }
+- write: { go: '' }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { runs: [] } }
+- read: ran
+  expect: "first\n"

@@ -1,0 +1,62 @@
+name: any-other-session-name-is-refused
+note: >-
+  An empty name, an empty part, a part that opens with a dot, one that ends in `.json`, a character of
+  no name and a part of 251 characters. Nothing is kept.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { name: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: { ref: name } } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: '' } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a//b } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: /a } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a/ } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: '../a' } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a/.b } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a.json } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a.JSON/b } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a b } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: 'é' } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: "\u212a" } }
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: workflow.dispatch
+  params:
+    path: main.yaml
+    inputs:
+      name: nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+  expect: { result: { status: failed, error: { type: SessionStoreError } } }
+- call: session.list
+  params: {}
+  expect: { result: !only { sessions: [] } }

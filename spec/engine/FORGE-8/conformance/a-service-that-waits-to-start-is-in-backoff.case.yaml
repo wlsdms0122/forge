@@ -1,0 +1,15 @@
+name: a-service-that-waits-to-start-is-in-backoff
+note: >-
+  Its next start is far off, and a shutdown ends the wait.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/usr/bin/false"]
+  restart_backoff_initial_milliseconds = 60000
+  restart_backoff_maximum_milliseconds = 60000
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ { state: backoff, crashes: 1, last_exit_code: 1, pid: !absent } ] } } }
+- { call: service.shutdown, params: { name: a }, expect: { result: { state: stopped } } }

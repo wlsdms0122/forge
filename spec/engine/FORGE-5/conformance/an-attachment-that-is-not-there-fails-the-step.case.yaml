@@ -1,0 +1,26 @@
+name: an-attachment-that-is-not-there-fails-the-step
+note: >-
+  No turn goes out.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result: { call: { procedure: agent, arguments: { prompt: look, attachments: [ gone.png ] } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: ResourceError, message: !matching gone } } }
+- read: turns
+  expect: !absent

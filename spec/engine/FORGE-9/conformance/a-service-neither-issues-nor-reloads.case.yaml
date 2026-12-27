@@ -1,0 +1,17 @@
+name: a-service-neither-issues-nor-reloads
+note: >-
+  Both reach past the service itself.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [service.one]
+  command = ["/bin/sh", "-c", 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; exec sleep 300', "<home>/token"]
+steps:
+- read: token
+  within: 10
+  expect: !present
+  keep: { one: . }
+- { call: token.issue, as: <one>, params: { principal: system:admin }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: daemon.reload, as: <one>, expect: { error: { type: ProtocolError, message: !present } } }

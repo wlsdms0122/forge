@@ -1,0 +1,32 @@
+name: the-latest-answer-is-the-one-remembered
+note: >-
+  The second question was open as the first was answered, and its answer takes the place of the other.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "one", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", subject: "s" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "two", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", subject: "s" } } }
+    expect: { result: { id: !present  } }
+    keep: { two: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", remember: true } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<two>", choice: "no", remember: true } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { remembered: [ { title: "two", answer: { choice: "no" } } ] } }

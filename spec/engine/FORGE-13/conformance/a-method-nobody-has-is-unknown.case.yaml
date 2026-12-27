@@ -1,0 +1,9 @@
+name: a-method-nobody-has-is-unknown
+note: >-
+  It is told so with a token and without one.
+steps:
+- call: workflow.start
+  expect: { error: !only { type: UnknownMethod, message: !matching workflow.start } }
+- call: workflow.start
+  as: null
+  expect: { error: { type: UnknownMethod } }

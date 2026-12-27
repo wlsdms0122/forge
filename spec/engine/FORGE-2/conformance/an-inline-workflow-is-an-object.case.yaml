@@ -1,0 +1,14 @@
+name: an-inline-workflow-is-an-object
+note: >-
+  A path is handed where the workflow itself belongs.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { spec: main.yaml }
+  expect: { error: { type: ProtocolError, message: !present } }

@@ -1,0 +1,21 @@
+name: a-file-that-is-no-text-is-listed-and-not-read
+note: >-
+  The byte 255 stands in no text of UTF-8.
+files:
+  document/make.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'cd "$0" && printf "\\377" > bytes', <home>/document ] }
+steps:
+- call: workflow.dispatch
+  params: { path: make.yaml }
+  expect: { result: { status: ok } }
+- call: resource.read
+  params: { path: bytes }
+  expect: { error: { type: ResourceError, message: !present } }
+- call: resource.list
+  expect: { result: { resources: !holding [ { path: bytes, size: 1 } ] } }

@@ -1,0 +1,51 @@
+name: a-session-keeps-its-beginning-past-forges-compaction
+note: >-
+  Forge's compaction opens a new conversation. The turns count on, and created_at stays.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              compact_mode: { case: builtin }
+              body: { closure: { returns: String, result: { agent: one } } }
+  document/again.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - { value: { shell: [ /bin/sleep, '2' ] } }
+                    - { value: { call: { procedure: compact } } }
+                  result: { agent: two }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: ok } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { turns: 1, created_at: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' } } }
+  keep: { created: result.session.created_at }
+- call: workflow.dispatch
+  params: { path: again.yaml, inputs: {} }
+  expect: { result: { status: ok } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { compactions: 1, turns: 2, created_at: "<created>" } } }

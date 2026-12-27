@@ -1,0 +1,51 @@
+name: a-refused-compaction-fails-its-step
+note: >-
+  The agent exits with 3 when it is asked to compact, and the session goes on in its conversation.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: code, type: String, value: '' }
+          - value:
+              call:
+                procedure: invoke
+                arguments:
+                  body:
+                    closure:
+                      returns: String
+                      body:
+                        - { value: { agent: one } }
+                        - let: tried
+                          value:
+                            try:
+                              body: [ { value: { call: { procedure: compact } } } ]
+                              catch:
+                                - { set: code, value: { format: '${code}', with: { code: { ref: 'tried.details["exit_code"]' } } } }
+                      result: { agent: two }
+        result: { ref: code }
+executables:
+  claude: |
+    #!/bin/sh
+    case "$*" in
+    */compact*) echo 'resume /compact' >> <home>/turns; exit 3 ;;
+    esac
+    exec <agent> "$@"
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<home>/claude"
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: '3' } }
+- read: turns
+  expect: |
+    new one
+    resume /compact
+    resume two

@@ -1,0 +1,43 @@
+name: a-limit-of-the-session-above-the-daemons-leaves-it-whole
+note: >-
+  The conversation is past the limit of the configuration and not past its own.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              compact: { case: { limit: { tokens: 200 } } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  context_limit = 100
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params:
+    path: main.yaml
+    inputs:
+      prompt: |-
+        grow
+        [{"tokens": 199}, {"say": "hi"}]
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: 'on' } }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new grow
+    resume on

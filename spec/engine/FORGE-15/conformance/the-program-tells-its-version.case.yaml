@@ -1,0 +1,8 @@
+name: the-program-tells-its-version
+note: >-
+  No daemon runs and there is no token.
+stopped: true
+steps:
+- run: [--version]
+  as: null
+  expect: { exit: 0, output: !matching '^\d+\.\d+\.\d+\S*\n$' }

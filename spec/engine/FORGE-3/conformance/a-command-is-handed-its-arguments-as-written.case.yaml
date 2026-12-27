@@ -1,0 +1,19 @@
+name: a-command-is-handed-its-arguments-as-written
+note: >-
+  What a shell would read as a variable, a pattern, two words or a quote arrives as it is, and so
+  does an empty one.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /usr/bin/printf, '[%s]', a b, '$HOME', '*', '', "it's", "a\nb" ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: '[a b][$HOME][*][][it''s][a
+
+    b]' } }

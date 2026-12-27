@@ -1,0 +1,6 @@
+name: a-field-that-is-missing-is-refused
+note: >-
+  `workflow.cancel` needs the run it cancels.
+steps:
+- call: workflow.cancel
+  expect: { error: { type: ProtocolError, message: !matching run_id } }

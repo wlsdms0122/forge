@@ -1,0 +1,13 @@
+name: a-reload-refuses-a-file-whole
+note: >-
+  One cap may be read and another key may not. Neither is in force.
+steps:
+- write:
+    config.toml: |
+      [pool]
+      maximum_active_runs = 3
+      size = 1
+- call: daemon.reload
+  expect: { error: { type: ConfigError, message: !matching '\[pool\].*size' } }
+- call: workflow.health
+  expect: { result: { runs: { cap: 256 } } }

@@ -1,0 +1,27 @@
+name: an-agent-that-answers-again-has-given-its-last-answer
+note: >-
+  It ends its answer while work it left behind runs, and answers again once that is over.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: work } } } } } }
+executables:
+  claude: |
+    #!/bin/sh
+    echo '{"type": "assistant", "message": {"content": [{"type": "text", "text": "started"}]}}'
+    echo '{"type": "result", "result": "started", "usage": {"input_tokens": 1, "output_tokens": 1}}'
+    echo '{"type": "assistant", "message": {"content": [{"type": "text", "text": "over"}]}}'
+    echo '{"type": "result", "result": "over", "usage": {"input_tokens": 1, "output_tokens": 1}}'
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<home>/claude"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: ok, output: over } }

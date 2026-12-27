@@ -1,0 +1,30 @@
+uses: [Forge]
+procedures:
+  main:
+    description: >-
+      Leaves a question for a person in the inbox and does not wait. The answer is kept under the name of the session
+      that asks, and comes to it as a message once a person gave it.
+    access: public
+    parameters:
+      - to: { type: String, hint: "the name of the session the answer is for, <agent>/<title>" }
+      - question: { type: String, hint: one line }
+      - body: { type: String?, hint: what the person has to know to answer }
+      - choices: { type: Array<String>, default: [], hint: what there is to choose from; without any the answer is a text }
+    returns: Any
+    failing: anything
+    body:
+      # A session's name as forge holds it, which is what its answers are taken under.
+      - let: reader
+        value: { call: { procedure: Standard.Text.lowercased, arguments: [ { ref: to } ] } }
+      - var: offered
+        type: Array<Any>
+        value: []
+      - let: offering
+        value:
+          each:
+            of: { ref: choices }
+            as: choice
+            body: [ { set: offered, value: { of: { ref: offered }, appending: { dictionary: { id: { ref: choice }, title: { ref: choice } } } } } ]
+      - let: kept
+        value: { call: { procedure: send, arguments: { service: inbox, payload: { dictionary: { leave: { dictionary: { title: { ref: question }, body: { ref: body }, choices: { ref: offered }, group: { ref: reader } } } } } } } }
+    result: { ref: kept }

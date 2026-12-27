@@ -1,0 +1,16 @@
+name: a-run-ended-by-a-command-has-its-details
+note: >-
+  Nothing catches the failure, and the error of the run has the details beside its type.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf out; printf err >&2; exit 7' ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: BackendNonzeroExit, message: !present , exit_code: 7, stdout: out, stderr: err } } }

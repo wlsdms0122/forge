@@ -1,0 +1,53 @@
+name: a-turn-is-between-its-two-handlers
+note: >-
+  The start is handed the prompt, and the end the turn. The handlers of the session come before the
+  start.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    session_start: { closure: { body: [ { value: { agent: greet } } ] } }
+                    turn_start:
+                      closure:
+                        parameters: [ { prompt: String } ]
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/turns, start, { ref: prompt } ] }
+                    turn_end:
+                      closure:
+                        parameters: [ { turn: Forge.Turn } ]
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments:
+                                  command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/turns, end, { ref: turn.prompt } ]
+              body: { closure: { returns: String, body: [ { value: { agent: one } } ], result: { agent: two } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new greet
+    start one
+    resume one
+    end one
+    start two
+    resume two
+    end two

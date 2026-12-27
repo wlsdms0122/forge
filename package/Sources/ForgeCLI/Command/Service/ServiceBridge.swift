@@ -31,15 +31,6 @@ final class ServiceBridge: @unchecked Sendable {
     
     // MARK: - Public
     func run() {
-        let reader = Thread { [weak self] in self?.readerLoop() }
-        reader.stackSize = 1 << 20
-        reader.start()
-        
-        stdinLoop()
-    }
-    
-    // MARK: - Private
-    private func readerLoop() {
         guard let socket = connectRegisterOnce() else {
             FileHandle.standardError.write(line: "forge service: connect/register failed; exiting")
             exit(1)
@@ -47,6 +38,15 @@ final class ServiceBridge: @unchecked Sendable {
         
         setSocket(socket)
         
+        let reader = Thread { [weak self] in self?.readerLoop(socket) }
+        reader.stackSize = 1 << 20
+        reader.start()
+        
+        stdinLoop()
+    }
+    
+    // MARK: - Private
+    private func readerLoop(_ socket: StreamSocket) {
         while !isStopped() {
             guard let frame = socket.readFrame() else { break }
             

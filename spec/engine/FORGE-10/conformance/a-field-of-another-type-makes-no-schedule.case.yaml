@@ -1,0 +1,17 @@
+name: a-field-of-another-type-makes-no-schedule
+note: >-
+  Inputs that are no object, an id that is no text, a workflow beside a `spec` that is no object.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d, inputs: [ 1 ] }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d, id: 7 }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d, spec: text }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d, concurrency: 1 }, expect: { error: { type: ProtocolError, message: !present } } }

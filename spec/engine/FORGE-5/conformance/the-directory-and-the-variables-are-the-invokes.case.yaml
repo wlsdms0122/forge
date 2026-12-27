@@ -1,0 +1,34 @@
+name: the-directory-and-the-variables-are-the-invokes
+note: >-
+  Each run hands its own to the one conversation.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { where: String }, { who: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              cwd: { ref: where }
+              env_extra: { dictionary: { WHO: { ref: who } } }
+              body:
+                closure: { returns: String, result: { agent: '[{"do": "echo \"$WHO\" >> <home>/seen"}, {"tell": "directory"}]' } }
+  one/.keep: ''
+  two/.keep: ''
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { where: <home>/one, who: first } }
+  expect: { result: { status: ok, output: !matching '/one$' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { where: <home>/two, who: second } }
+  expect: { result: { status: ok, output: !matching '/two$' } }
+- read: seen
+  expect: |
+    first
+    second

@@ -1,0 +1,30 @@
+name: a-raised-limit-lets-in-the-step-that-waits
+note: >-
+  Two steps wait behind one slot, and a second slot lets in one of them. A limit lowered to one again
+  stops neither, and no slot is free.
+files:
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+config: |
+  [pool]
+  maximum_concurrent_steps = 1
+steps:
+- call: workflow.dispatch
+  params: { path: wait.yaml, async: true }
+- call: workflow.dispatch
+  params: { path: wait.yaml, async: true }
+- call: workflow.dispatch
+  params: { path: wait.yaml, async: true }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { queued_waiters: 2 } }
+- write: { config.toml: "[pool]\nmaximum_concurrent_steps = 2\n" }
+- call: daemon.reload
+  expect: { result: { applied: !holding [ pool.maximum_concurrent_steps ] } }
+- call: workflow.list_active
+  expect: { result: { queued_waiters: 1, free_slots: 0, maximum_concurrent_steps: 2 } }
+- write: { config.toml: "[pool]\nmaximum_concurrent_steps = 1\n" }
+- call: daemon.reload
+- call: workflow.list_active
+  expect: { result: { queued_waiters: 1, free_slots: 0, maximum_concurrent_steps: 1, runs: !holding [ { held_slots: 1 } ] } }

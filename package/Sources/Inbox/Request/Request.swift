@@ -8,6 +8,9 @@
 /// What is asked of the inbox.
 public enum Request: Equatable, Sendable {
     case ask(AskRequest)
+    case leave(LeaveRequest)
+    case take(TakeRequest)
+    case withdraw(WithdrawRequest)
     case list
     case wait(WaitRequest)
     case answer(AnswerRequest)

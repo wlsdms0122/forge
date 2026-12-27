@@ -36,7 +36,7 @@ struct ClaudeAttachmentTests {
         
         #expect(response.text == "seen")
         #expect(arguments.prefix(3) == ["--print", "--input-format", "stream-json"])
-        #expect(!arguments.contains("-p"))
+        #expect(!arguments.contains("--"))
         #expect(input.split(separator: "\n").count == 1)
         #expect(
             message == [
@@ -79,7 +79,7 @@ struct ClaudeAttachmentTests {
         // Then
         let arguments = try read("arguments", in: home).split(separator: "\n").map(String.init)
         
-        #expect(arguments.prefix(3) == ["--print", "-p", "hello"])
+        #expect(arguments.suffix(2) == ["--", "hello"])
         #expect(!arguments.contains("--input-format"))
         #expect(try read("stdin", in: home).isEmpty)
     }

@@ -1,0 +1,12 @@
+name: a-zone-is-told-as-it-was-written
+note: >-
+  A zone that goes by more than one name comes back under the one it was given.
+files:
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- { call: schedule.create, params: { workflow: one.yaml, at: "09:00", timezone: UTC }, expect: { result: { trigger: { timezone: UTC } } } }

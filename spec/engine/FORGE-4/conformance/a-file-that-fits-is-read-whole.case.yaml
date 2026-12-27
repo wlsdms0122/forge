@@ -1,0 +1,10 @@
+name: a-file-that-fits-is-read-whole
+note: >-
+  The file holds 4 bytes, and as many may be answered.
+files:
+  document/a.txt: |
+    abc
+steps:
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: 4 }
+  expect: { result: { body: "abc\n", size: 4, truncated: false } }

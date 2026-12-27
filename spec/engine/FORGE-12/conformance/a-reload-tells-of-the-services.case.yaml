@@ -1,0 +1,23 @@
+name: a-reload-tells-of-the-services
+note: >-
+  One is added, one is gone and one has another command. Neither starts by itself.
+config: |
+  [service.kept]
+  command = ["/bin/sleep", "1"]
+  auto_spawn = false
+  [service.gone]
+  command = ["/bin/sleep", "1"]
+  auto_spawn = false
+steps:
+- write:
+    config.toml: |
+      [service.kept]
+      command = ["/bin/sleep", "2"]
+      auto_spawn = false
+      [service.new]
+      command = ["/bin/sleep", "1"]
+      auto_spawn = false
+- call: daemon.reload
+  expect: { result: { applied: [ service.gone, service.kept, service.new ], services: { added: [ new ], removed: [ gone ], changed: [ kept ] } } }
+- call: service.status
+  expect: { result: { services: [ { name: kept }, { name: new } ] } }

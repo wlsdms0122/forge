@@ -22,6 +22,7 @@ actor WorkflowScheduler {
     private struct SlotBasis: Equatable {
         // MARK: - Property
         let trigger: Trigger
+        let created: Date
         let enabledAt: Date?
         
         // MARK: - Initializer
@@ -123,7 +124,7 @@ actor WorkflowScheduler {
                 continue
             }
             
-            let basis = SlotBasis(trigger: schedule.trigger, enabledAt: entry.enabledAt)
+            let basis = SlotBasis(trigger: schedule.trigger, created: entry.mtime, enabledAt: entry.enabledAt)
             
             if seenBasis[schedule.id] != basis {
                 seenBasis[schedule.id] = basis
@@ -195,6 +196,19 @@ actor WorkflowScheduler {
             } catch {
                 FileHandle.standardError.write(Data(
                     "forge: schedule '\(schedule.id)' fire-ledger persist failed, deferring fire: \(error)\n".utf8))
+                
+                continue
+            }
+            
+            // Deleting a schedule clears its record after its file is gone, so
+            // one deleted since the snapshot leaves the record just written.
+            guard await store.isKept(entry) else {
+                do {
+                    try await ledger.clear(id: schedule.id)
+                } catch {
+                    FileHandle.standardError.write(Data(
+                        "forge: schedule '\(schedule.id)' deleted as it fired, and its record was not cleared: \(error)\n".utf8))
+                }
                 
                 continue
             }

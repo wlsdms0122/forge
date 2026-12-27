@@ -1,0 +1,18 @@
+name: an-active-run-is-told-as-a-row
+note: >-
+  The row of a run that waits, whole, and that it is not there once it has ended.
+files:
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: wait.yaml, async: true }
+  keep: { run: result.run_id }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { runs: [ !only { run_id: <run>, workflow_name: wait.yaml, state: running, principal: system:admin, origin: !only { kind: rpc }, root_id: <run>, async: true, enqueued_at: !present , started_at: !present , held_slots: 1 } ] } }
+- write: { go: "" }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { runs: [], queued_waiters: 0 } }

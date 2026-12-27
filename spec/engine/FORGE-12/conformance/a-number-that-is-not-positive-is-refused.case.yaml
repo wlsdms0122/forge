@@ -1,0 +1,11 @@
+name: a-number-that-is-not-positive-is-refused
+note: >-
+  A cap of no runs is not what the key takes. It is neither read nor replaced by the default.
+stopped: true
+config: |
+  [pool]
+  maximum_active_runs = 0
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching maximum_active_runs }

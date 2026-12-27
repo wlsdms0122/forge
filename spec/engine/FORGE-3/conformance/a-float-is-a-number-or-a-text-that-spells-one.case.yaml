@@ -1,0 +1,17 @@
+name: a-float-is-a-number-or-a-text-that-spells-one
+note: >-
+  Numbers whole and not, and texts with a sign, an exponent, or a point at either end.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"a":0.5,"b":3,"c":"-1.5","d":"1e3","e":".5","f":"5.","g":" +2 ","h":"1E-2"}', outputs: { a: { path: $.a, type: float }, b: { path: $.b, type: float }, c: { path: $.c, type: float }, d: { path: $.d, type: float }, e: { path: $.e, type: float }, f: { path: $.f, type: float }, g: { path: $.g, type: float }, h: { path: $.h, type: float } } } }
+  expect: { result: { status: ok, output: { a: 0.5, b: 3, c: -1.5, d: 1000, e: 0.5, f: 5, g: 2, h: 0.01 } } }

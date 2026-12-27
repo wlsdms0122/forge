@@ -1,0 +1,8 @@
+name: an-id-is-a-string
+note: >-
+  A number is no id, and neither is an empty text. Nothing else is wrong with the requests.
+steps:
+- send: '{"id":7,"method":"daemon.status"}'
+  expect: !only { id: null, error: { type: ProtocolError } }
+- send: '{"id":"","method":"daemon.status"}'
+  expect: !only { id: null, error: { type: ProtocolError } }

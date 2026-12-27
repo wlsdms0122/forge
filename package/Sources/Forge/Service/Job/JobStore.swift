@@ -20,12 +20,23 @@ actor JobStore {
         // MARK: - Private
     }
     
+    struct Snapshot: Sendable {
+        // MARK: - Property
+        let jobs: [Job]
+        let failures: [LoadFailure]
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
     // MARK: - Property
     let directory: URL?
     
     private var files: SpecDirectory<Job>?
     private var cache: [String: Entry] = [:]
     private var failureCache: [String: LoadFailure] = [:]
+    private var scanFailures: [LoadFailure] = []
     private var failedIDs: Set<String> = []
     private var scanIncomplete = false
     
@@ -42,6 +53,7 @@ actor JobStore {
         guard var files else {
             cache = [:]
             failureCache = [:]
+            scanFailures = []
             failedIDs = []
             scanIncomplete = false
             
@@ -56,8 +68,6 @@ actor JobStore {
         var fresh: [String: Entry] = [:]
         
         self.files = files
-        
-
         
         for loaded in reading.loaded {
             fresh[loaded.value.id] = Entry(
@@ -77,10 +87,24 @@ actor JobStore {
         FileHandle.standardError.write(Data(ledger.announcement.utf8))
         cache = fresh
         failureCache = ledger.fresh
+        scanFailures = reading.scanFailures
         failedIDs = Set(ledger.fresh.keys.map { source in
             URL(fileURLWithPath: source).deletingPathExtension().lastPathComponent
         })
         scanIncomplete = !isComplete
+    }
+    
+    /// The jobs, the one last updated first, and the files that hold none.
+    func snapshot() async -> Snapshot {
+        await reload()
+        
+        return Snapshot(
+            jobs: cache.values
+                .map(\.job)
+                .sorted { lhs, rhs in lhs.updatedAt > rhs.updatedAt },
+            failures: (Array(failureCache.values) + scanFailures)
+                .sorted { lhs, rhs in lhs.path < rhs.path }
+        )
     }
     
     func all() async -> [Job] {
@@ -98,7 +122,7 @@ actor JobStore {
     func lookup(_ id: String) async -> Job? {
         await reload()
         
-        return cache[id]?.job
+        return cached(id)?.job
     }
     
     // The job a request names. An id no job has is the request's mistake, and
@@ -120,17 +144,17 @@ actor JobStore {
         
         guard StoreScan.isSafeID(job.id) else {
             throw ProtocolError(
-                "job id must match [A-Za-z0-9._-] with no leading dot: '\(job.id)'"
+                "job id must match [A-Za-z0-9._-], 1 to 250 of them, with no leading dot: '\(job.id)'"
             )
         }
         
         await reload()
         
-        if cache[job.id] != nil {
+        if cached(job.id) != nil {
             throw ProtocolError("job id already exists: '\(job.id)'")
         }
         
-        if failedIDs.contains(job.id) {
+        if failedIDs.contains(where: { failed in StoreScan.isSameID(failed, job.id) }) {
             throw ProtocolError(
                 "job file for '\(job.id)' exists but failed to load — refusing to overwrite;"
                     + " inspect or remove the file first"
@@ -160,7 +184,7 @@ actor JobStore {
     func delete(id: String, by: String? = nil) async throws {
         await reload()
         
-        guard let entry = cache[id] else {
+        guard let entry = cached(id) else {
             throw missingReason(id)
         }
         
@@ -201,7 +225,7 @@ actor JobStore {
         
         await reload()
         
-        guard let entry = cache[id] else {
+        guard let entry = cached(id) else {
             throw missingReason(id)
         }
         
@@ -290,7 +314,7 @@ actor JobStore {
             return
         }
         
-        await recordTouch(id: id, run: claims.id, via: via)
+        await recordTouch(id: id, run: runID, via: via)
         await workRegistry.endTouch(runID: runID)
     }
     
@@ -368,9 +392,14 @@ actor JobStore {
         }
     }
     
+    private func cached(_ id: String) -> Entry? {
+        cache[id] ?? cache.values.first { entry in StoreScan.isSameID(entry.job.id, id) }
+    }
+    
     private func missingReason(_ id: String) -> JobStoreError {
         if
             let directory,
+            StoreScan.isSafeID(id),
             FileManager.default.fileExists(
                 atPath: directory.appendingPathComponent("\(id).json").path
             )
@@ -399,5 +428,5 @@ actor JobStore {
         cache[job.id] = Entry(job: job, mtime: mtime, path: url, source: source)
     }
     
-    private func nowISO() -> String { ISO8601.string(Date()) }
+    private func nowISO() -> String { ISO8601.preciseString(Date()) }
 }

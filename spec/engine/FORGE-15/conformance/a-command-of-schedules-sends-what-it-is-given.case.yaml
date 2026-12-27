@@ -1,0 +1,17 @@
+name: a-command-of-schedules-sends-what-it-is-given
+note: >-
+  Every command of `schedule`, and each trigger with its options, read back by the list.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- { run: [ schedule, create, --id, a, --workflow, main.yaml, --at, "09:30", --timezone, Asia/Seoul, --days, "tue,mon", --inputs, '{"v":1}', --concurrency, skip, --json ], expect: { exit: 0, json: { id: a } } }
+- { run: [ schedule, create, --id, b, --spec, '{"returns":"Int","result":1}', --every, 1d, --json ], expect: { exit: 0, json: { id: b } } }
+- { run: [ schedule, create, --id, c, --workflow, main.yaml, --once, "2999-01-01 00:00:00", --timezone, UTC, --json ], expect: { exit: 0, json: { fire_at: "2999-01-01T00:00:00Z" } } }
+- { run: [ schedule, create, --id, d, --workflow, main.yaml, --after, 1d, --json ], expect: { exit: 0, json: { id: d } } }
+- { run: [ schedule, disable, a, --json ], expect: { json: { id: a, enabled: false } } }
+- { run: [ schedule, list, --json ], expect: { json: { schedules: [ { id: a, enabled: false, workflow: main.yaml, inputs: { v: 1 }, concurrency: skip, trigger: { at: "09:30", timezone: Asia/Seoul, days: [ mon, tue ] } }, { id: b, workflow: "<inline>", trigger: { every: 1d } }, { id: c }, { id: d } ] } } }
+- { run: [ schedule, enable, a, --json ], expect: { json: { id: a, enabled: true } } }
+- { run: [ schedule, delete, a, --json ], expect: { json: { id: a, deleted: true } } }

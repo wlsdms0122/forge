@@ -1,0 +1,15 @@
+name: a-schedule-that-says-little
+note: >-
+  What is left out has its own: an id is made, runs queue, and there are no inputs.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { workflow: ran.yaml, every: 1d }, expect: { result: { id: !present } }, keep: { id: result.id } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: <id>, trigger: !only { every: 1d }, concurrency: queue, inputs: !only {}, enabled: true } ] } } }

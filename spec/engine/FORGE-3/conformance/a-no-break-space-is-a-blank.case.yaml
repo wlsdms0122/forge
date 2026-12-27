@@ -1,0 +1,20 @@
+name: a-no-break-space-is-a-blank
+note: >-
+  U+00A0 stands before the digit. U+200B is no blank of Unicode, and does not spell one.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "{\"a\":\"\\u00a07\"}", outputs: { v: { path: $.a, type: int } } } }
+  expect: { result: { status: ok, output: { v: 7 } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "{\"a\":\"\\u200b7\"}", outputs: { v: { path: $.a, type: int } } } }
+  expect: { result: { status: failed, error: { type: OutputResolutionError } } }

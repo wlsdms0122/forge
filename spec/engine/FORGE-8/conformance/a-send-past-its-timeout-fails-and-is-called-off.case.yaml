@@ -1,0 +1,22 @@
+name: a-send-past-its-timeout-fails-and-is-called-off
+note: >-
+  The service never answers. The step fails with `timeout`, the service is told once that nobody
+  waits for the message, and an answer that comes after is taken and dropped.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: a, timeout: 0.2 } } }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: failed, error: { type: timeout, message: !present } } } }
+- { from: a, expect: { kind: service.message }, keep: { id: message_id } }
+- { from: a, expect: !only { kind: service.message_cancelled, service: a, message_id: <id> } }
+- { call: service.ack, params: { service: a, message_id: <id>, result: {} }, expect: { result: { ok: true } } }
+- { call: service.send, params: { service: a, payload: { next: true }, async: true } }
+- { from: a, expect: { kind: service.message, payload: { next: true } } }

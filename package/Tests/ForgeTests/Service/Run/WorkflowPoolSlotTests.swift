@@ -187,7 +187,7 @@ struct WorkflowPoolSlotTests {
         
         for (run, seconds) in [("first", 30.0), ("second", 20.0), ("third", 10.0)] {
             try await sut.register(
-                runID: run, workflowName: "wf", rootID: run, parentRunID: nil, origin: .manual, principal: "t",
+                runID: run, workflowName: "wf", rootID: run, parentRunID: nil, origin: .rpc, principal: "t",
                 mode: .awaited, at: Date(timeIntervalSince1970: seconds))
         }
         
@@ -205,7 +205,7 @@ struct WorkflowPoolSlotTests {
         
         for run in runs {
             try await pool.register(
-                runID: run, workflowName: "wf", rootID: run, origin: .manual, principal: "t")
+                runID: run, workflowName: "wf", rootID: run, origin: .rpc, principal: "t")
         }
         
         return pool

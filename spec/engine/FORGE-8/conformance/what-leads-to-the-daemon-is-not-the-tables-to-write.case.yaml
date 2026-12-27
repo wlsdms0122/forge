@@ -1,0 +1,9 @@
+name: what-leads-to-the-daemon-is-not-the-tables-to-write
+note: >-
+  The `environment` of the table names three of the variables every child is given, and one of its own.
+config: |
+  [service.a]
+  command = ["/bin/sh", "-c", 'echo "$FORGE_ACCESS_TOKEN $FORGE_STATE $FORGE_SOCKET $OWN" > "$0.part"; mv "$0.part" "$0"; exec sleep 300', "<home>/said"]
+  environment = { FORGE_ACCESS_TOKEN = "mine", FORGE_SOCKET = "elsewhere", FORGE_STATE = "elsewhere", OWN = "own" }
+steps:
+- { read: said, within: 10, expect: !matching '^(?!mine)[^ ]+ [^ ]+/state [^ ]+/forged\.sock own\n$' }

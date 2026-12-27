@@ -1,0 +1,43 @@
+name: handlers-of-calls-made-at-once-run-beside-one-another
+note: >-
+  Each of the two waits for what the other writes.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse } ]
+                        returns: 'Forge.ToolDecision?'
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments:
+                                  command:
+                                    - /bin/sh
+                                    - '-c'
+                                    - 'touch "$0-$1"; until [ -e "$0-a" ] && [ -e "$0-b" ]; do sleep 0.02; done'
+                                    - <home>/at
+                                    - { ref: use.id }
+                        result: null
+              body:
+                closure:
+                  returns: String
+                  result: { agent: '[{"together": [{"tool": "Read", "id": "a"}, {"tool": "Read", "id": "b"}]}, {"say": "done"}]' }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: done } }

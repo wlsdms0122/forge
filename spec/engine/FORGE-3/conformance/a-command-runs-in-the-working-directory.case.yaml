@@ -1,0 +1,16 @@
+name: a-command-runs-in-the-working-directory
+note: >-
+  No `cwd` is handed, and the daemon was started in another folder.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/pwd ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '/document\n$' } }

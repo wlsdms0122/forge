@@ -1,0 +1,11 @@
+name: a-step-outside-an-invoke-compacts-nothing
+note: >-
+  There is no session to compact.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: compact } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: AgentSessionMissing } } }

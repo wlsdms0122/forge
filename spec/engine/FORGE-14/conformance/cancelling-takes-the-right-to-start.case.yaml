@@ -1,0 +1,21 @@
+name: cancelling-takes-the-right-to-start
+note: >-
+  The caller may start nothing, and is refused a run that goes on.
+files:
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+  policy/all.yaml: '"system:admin": ["*"]'
+steps:
+- call: token.issue
+  params: { principal: system:runner }
+  keep: { runner: result.token }
+- call: workflow.dispatch
+  params: { path: wait.yaml, async: true }
+  keep: { run: result.run_id }
+- call: workflow.cancel
+  as: <runner>
+  params: { run_id: <run> }
+  expect: { error: { type: PolicyDenied } }
+- call: workflow.list_active
+  expect: { result: { runs: [ { run_id: <run>, state: !matching 'queued|running' } ] } }

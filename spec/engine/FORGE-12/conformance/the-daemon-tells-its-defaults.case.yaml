@@ -1,0 +1,7 @@
+name: the-daemon-tells-its-defaults
+note: >-
+  What no file writes, and the two values that are the instance's alone.
+steps:
+- call: daemon.status
+  as: null
+  expect: { result: { config: { values: !holding [ { key: interceptors.logging, value: "true", source: default }, { key: pool.maximum_concurrent_steps, value: "10" }, { key: pool.maximum_active_runs, value: "256" }, { key: session.context_limit, value: (unset) }, { key: session.cold_compact_floor, value: (unset) }, { key: session.retention_days, value: "7" }, { key: session.compaction_prompt, value: (shipped) }, { key: socket, value: <home>/forged.sock, source: instance }, { key: state_directory, value: <home>/state, source: instance } ] } } }

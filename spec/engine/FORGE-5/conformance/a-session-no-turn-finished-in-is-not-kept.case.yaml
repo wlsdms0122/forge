@@ -1,0 +1,24 @@
+name: a-session-no-turn-finished-in-is-not-kept
+note: >-
+  The one turn is refused, so the name still stands for nothing.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: '[{"fail": "no"}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit } } }
+- call: session.list
+  params: {}
+  expect: { result: !only { sessions: [] } }

@@ -1,0 +1,16 @@
+name: a-command-without-stdin-reads-nothing
+note: >-
+  `cat` comes to its end at once.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/cat ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: '' } }

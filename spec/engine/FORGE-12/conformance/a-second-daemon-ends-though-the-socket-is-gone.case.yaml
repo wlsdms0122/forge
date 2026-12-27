@@ -1,0 +1,26 @@
+name: a-second-daemon-ends-though-the-socket-is-gone
+note: >-
+  The socket is removed under a daemon that lives. A second one ends all the same, puts no socket in
+  its place and leaves the record of the first.
+files:
+  document/remove.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/rm, <home>/forged.sock ] } } }
+steps:
+- call: daemon.status
+  keep: { pid: result.daemon.pid }
+- call: workflow.dispatch
+  params: { path: remove.yaml }
+  expect: { result: { status: ok } }
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !present }
+- run: [status]
+  expect: { exit: !other 0 }
+- read: runtime.json
+  expect: !matching '"pid" : <pid>\b'

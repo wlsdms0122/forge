@@ -34,32 +34,31 @@ struct WorkflowBuilder: Sendable {
     // MARK: - Public
     // A workflow file's text read using the library, loaded the way a
     // runtime receives a document, held to Forge's convention and built, or
-    // refused with what refused it.
-    func workflow(at path: String, text: String) async throws -> (workflow: Workflow, image: Image) {
+    // refused with what refused it. A refusal stands at a line of the text,
+    // or, where nobody wrote it by lines, at its place in the program.
+    func workflow(at path: String, text: String, hasLines: Bool = true) async throws -> Workflow {
         var origin: DocumentOrigin?
 
         do {
             let spent = try vocabulary.frontend.document(from: text)
             let document = try BinaryEncoding().value(from: spent.document)
-            let loading = DocumentOrigin(identity: try Identity.of(document), origin: spent.origin)
 
-            origin = loading
+            if hasLines { origin = DocumentOrigin(identity: try Identity.of(document), origin: spent.origin) }
 
             let module = try Loader().load(document)
 
             if let breach = Self.convention(module) { throw WorkflowValidationError(breach) }
 
-            let workflow = try Workflow(
-                path: path,
-                module: module,
-                documentation: try vocabulary.frontend.documentation(from: text)
-            )
+            let documentation = try vocabulary.frontend.documentation(from: text)
+            let image: Image
 
             do {
-                return (workflow, try await image(of: module))
+                image = try await self.image(of: module)
             } catch {
-                throw WorkflowValidationError("build: \(loading.described(error))")
+                throw WorkflowValidationError("build: \(origin?.described(error) ?? "\(error)")")
             }
+
+            return try Workflow(path: path, module: module, image: image, documentation: documentation)
         } catch let refusal as WorkflowValidationError {
             throw refusal
         } catch {

@@ -1,0 +1,18 @@
+name: an-answer-that-is-no-object-is-refused
+note: >-
+  The ack is refused, and the one who waits is told that the service failed.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: send, arguments: { service: a } } } } }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { run: [ workflow, dispatch, main.yaml, --json ], open: one }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, result: [ 1 ] }, expect: { error: { type: ProtocolError, message: !present } } }
+- { from: one, expect: { status: failed, error: { type: ServiceFailed } } }
+- { run: [ workflow, dispatch, main.yaml, --json ], open: two }
+- { from: a, expect: { kind: service.message }, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, error: text }, expect: { error: { type: ProtocolError, message: !present } } }
+- { from: two, expect: { status: failed, error: { type: ServiceFailed } } }

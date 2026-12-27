@@ -1,0 +1,27 @@
+name: an-id-names-one-schedule
+note: >-
+  One that is taken, in the same letters or in others of the same kind, and what is no id. What
+  there was is as it was.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- { call: schedule.create, params: { id: A-1_b.c, workflow: ran.yaml, every: 1d }, expect: { result: { id: A-1_b.c } } }
+- { call: schedule.create, params: { id: A-1_b.c, workflow: one.yaml, every: 1h }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { id: a-1_B.C, workflow: one.yaml, every: 1h }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { id: .a, workflow: one.yaml, every: 1h }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { id: a/b, workflow: one.yaml, every: 1h }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { id: a b, workflow: one.yaml, every: 1h }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: A-1_b.c, workflow: ran.yaml, trigger: { every: 1d } } ] } } }

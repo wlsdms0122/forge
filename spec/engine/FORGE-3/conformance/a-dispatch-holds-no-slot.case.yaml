@@ -1,0 +1,30 @@
+name: a-dispatch-holds-no-slot
+note: >-
+  There is one slot, and the command of the child takes it while the parent waits for the child.
+config: |
+  [pool]
+  maximum_concurrent_steps = 1
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:main.yaml": [child.yaml]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { dispatch: child.yaml }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/echo, ran ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "ran\n" } }

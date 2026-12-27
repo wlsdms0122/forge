@@ -1,0 +1,13 @@
+name: an-unknown-key-refuses-the-file
+note: >-
+  The daemon does not start, and names the table and the key.
+stopped: true
+config: |
+  [directory]
+  root = "document"
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching '\[directory\].*root' }
+- read: runtime.json
+  expect: !absent

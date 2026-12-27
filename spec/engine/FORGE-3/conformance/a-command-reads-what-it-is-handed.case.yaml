@@ -1,0 +1,16 @@
+name: a-command-reads-what-it-is-handed
+note: >-
+  The text arrives as it is and ends, or `cat` would never.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/cat ], stdin: "one\ntwo" } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "one\ntwo" } }

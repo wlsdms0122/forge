@@ -1,0 +1,16 @@
+name: a-named-admin-has-a-name
+note: >-
+  No name, and a name with a letter outside the ones a name is made of.
+steps:
+- call: token.issue
+  params: { principal: "admin:" }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: token.issue
+  params: { principal: "admin:a b" }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: token.issue
+  params: { principal: "admin:*" }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: token.issue
+  params: { principal: "admin:é" }
+  expect: { error: { type: ProtocolError, message: !present } }

@@ -1,0 +1,12 @@
+name: a-character-is-what-is-seen-as-one
+note: >-
+  One letter with a mark that combines with it is two code points and one character. The value beside it is counted as the JSON of FORGE-3, whose slash is not escaped.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, parameters: [ v: String ], returns: String, result: { ref: v } } }
+steps:
+- { call: workflow.dispatch_stream, params: { path: main.yaml, inputs: { v: "e\u0301" } }, open: s }
+- { seek: s, expect: { event: workflow.completed, output_len: 1 } }
+- { call: workflow.dispatch_stream, params: { path: main.yaml, inputs: { v: "a/b" } }, open: t }
+- { seek: t, expect: { event: workflow.started, input_preview: '{"v":"a/b"}', input_len: 11 } }

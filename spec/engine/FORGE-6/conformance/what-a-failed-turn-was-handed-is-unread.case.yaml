@@ -1,0 +1,39 @@
+name: what-a-failed-turn-was-handed-is-unread
+note: >-
+  The agent was handed the text and then failed, so how far it read is not known.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: seen, type: 'Forge.Turn?' }
+          - let: tried
+            value:
+              try:
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          on:
+                            call:
+                              procedure: events
+                              arguments:
+                                turn_end:
+                                  closure: { parameters: [ { turn: Forge.Turn } ], body: [ { set: seen, value: { ref: turn } } ] }
+                                tool_end:
+                                  closure:
+                                    parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                                    returns: 'String?'
+                                    result: { format: 'at ${id}', with: { id: { ref: use.id } } }
+                          body: { closure: { returns: String, result: { agent: '[{"tool": "Read"}, {"fail": "no"}]' } } }
+                catch: [ { let: caught, value: true } ]
+        result: { ref: seen }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { failed: true, unread: [ at call-1 ] } } }

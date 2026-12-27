@@ -1,0 +1,34 @@
+name: a-service-starts-what-it-is-granted
+note: >-
+  The policy names the service, and grants it one workflow of two.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [service.one]
+  command = ["/bin/sh", "-c", 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; exec sleep 300', "<home>/token"]
+files:
+  policy/all.yaml: '{"service:one": ["one.yaml"]}'
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- read: token
+  within: 10
+  expect: !present
+  keep: { one: . }
+- { call: workflow.dispatch, as: <one>, params: { path: one.yaml }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, as: <one>, params: { path: ran.yaml }, expect: { error: { type: PolicyDenied } } }
+- { read: ran, expect: !absent }

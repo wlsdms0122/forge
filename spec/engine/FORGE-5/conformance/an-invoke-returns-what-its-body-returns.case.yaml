@@ -1,0 +1,16 @@
+name: an-invoke-returns-what-its-body-returns
+note: >-
+  The body returns a number and sends no turn.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { model: claude, body: { closure: { returns: Int, result: 7 } } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: 7 } }

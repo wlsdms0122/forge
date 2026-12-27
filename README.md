@@ -56,44 +56,29 @@ procedures:
     result: { dictionary: { verdict: { ref: verdict } } }
 ```
 
-Each file is a program of its own. The daemon keeps no list of them: when a run, a `dispatch` or a schedule names a path, it reads that one file using Forge's library alone and builds it, and builds it again only where the file changed. A file that does not load, has no public `main` or does not build is refused to whoever named it, and no other file is touched.
+The daemon keeps no list of workflows: it reads a file when something names its path, and one that does not build is refused to whoever named it.
 
 ### Verbs
 
-The verbs a workflow reaches the world with (`shell`, `invoke`, `agent`, `compact`, `dispatch`, `send`, `resource`, `locate`, `extract`, `run`, `origin`) are the procedures of Forge's library, a document written in the same notation that the daemon carries. A workflow writes `uses: [Forge]` to use them. A verb is written by its short name and its arguments by name; one left out takes the library's default or null. Under each verb is a native procedure the daemon implements, `Forge.Native.<verb>`, which takes its arguments by position. [Spec.md](document/Spec.md) lists them.
+A workflow reaches the world with verbs (`shell`, `extract`, `dispatch`, `resource`, `locate`, `run`, `origin`, `invoke`, `agent`, `events`, `compact`, `send`), the procedures of Forge's library. It writes `uses: [Forge]` to use them. [Workflow.md](document/Workflow.md#the-verbs) says what each does.
 
 ### Statements and expressions
 
-Everything else is the language's: `let` and `var`, `set`, conditionals, `cases`, loops, `each`, fan-out through `Standard.Concurrent.allKeyed`, calls to the file's own procedures, and expressions (`{ ref: x }`, operator mappings such as `{ of: x, plus: 1 }`, `format` templates, dictionary literals). A bare string is always literal text, and `format` is closed over the bindings it declares under `with`. The front end's README documents the notation.
+Everything else is the language's: `let` and `var`, conditionals, loops, fan-out, calls to the file's own procedures, and expressions. A bare string is always literal text, and `format` is closed over the bindings it declares under `with`. The [front end's README](https://github.com/wlsdms0122/warp-frontend-yaml) documents the notation.
 
 ### Catch
 
-`try` runs a body and, when it fails with a declared failure, a `catch`. Inside the catch the failure is readable under the try's name: `type`, `message` and `details`, which each failure fills with its own fields (a shell failure: `exit_code`, `stderr`, `stdout`).
-
-```yaml
-- let: checked
-  value:
-    try:
-      body:
-        - value: { call: { procedure: shell, arguments: { command: [jq, -e, .], stdin: { ref: draft } } } }
-      catch:
-        - set: draft
-          value: { agent: { format: "invalid JSON: ${e}. Fix it.", with: { e: { ref: 'checked.details["stderr"]' } } } }
-```
+`try` runs a body and, when it fails with a declared failure, a `catch`, which reads the failure as a value: its `type`, `message` and `details`.
 
 ### Instance
 
-Each named instance (`--instance dev`) is its own daemon with its own home, `<XDG_CONFIG_HOME | ~/.config>/forge/<instance>`: the socket, `config.toml`, policy, logs, and the state that outlives a restart (jobs, schedules, named agent sessions, service records). Workflows and the files they read live in the instance's working directory, `<home>/document` unless the config names another.
+Each named instance (`--instance dev`) is its own daemon with its own home, `~/.config/forge/<instance>`: the socket, `config.toml`, the policy, the logs, the workflows, and the state that outlives a restart. [Instance.md](document/Instance.md) starts one.
 
 ### Agent session
 
-`invoke` opens one LLM session around a body, and each `agent` call in it is one turn, so a validate-and-retry loop *continues the same dialogue* instead of starting over, and the model remembers what it already produced. A turn may go with files, images and PDFs as the backend takes them: `attachments` names them, and Forge reads them and hands over what they hold.
+`invoke` opens one LLM session around a body, and each `agent` call in it is one turn, so a validate-and-retry loop *continues the same dialogue* instead of starting over, and the model remembers what it already produced. With a `session` name the dialogue outlives the run: the next `invoke` of that name goes on with it, also after a daemon restart, and those that come at once take turns.
 
-What the agent is let do is a name, the `permission` of the `invoke`. The instance's `config.toml` says what the name is on each backend, in that backend's own words, and the backend holds its agent to them. `read`, `write` and `full` ship with the binary.
-
-Given a `session` name, the dialogue outlives the `invoke`: the next one with the same name continues it, from this run or another, and across a daemon restart. Invokes of one name take turns, so parallel runs can share a reviewer or a chat thread without talking over each other. A process outside the daemon takes its turn the same way with `forge session hold <name>`, which holds the session while a command given after `--` runs, or until interrupted, so a person can open the backend's conversation by hand between the invokes.
-
-A kept dialogue grows, so the daemon compacts it as an `invoke` takes it up once it is past a size, or past a smaller one when the backend's cache of it has gone cold. The turns of one `invoke` are left whole. The backend's own compaction does it where there is one, and Forge's where there is none or the `invoke` asks for it with `compact_mode`: the dialogue summarizes itself and a new one opens with the summary. An `invoke` may bring handlers for the events of its session under `on`. The `context_start` handler holds the turns that build the session's context; the daemon runs it when the dialogue is new or was compacted, and the workflow never asks which. `session_start` runs once for each session the backend opens, and `turn_start` and `turn_end` around every turn the body sends. `tool_start` and `tool_end` run around each tool the agent calls, on every backend. A `tool_start` may deny the call, and a text a `tool_end` returns is what the agent reads next, in the same turn.
+What the agent may do is a name, its `permission`, and the instance's `config.toml` says what the name is on each backend. An `invoke` may bring handlers for the events of its session: to build its context whenever the dialogue is new or was compacted, and to stand before and after each tool the agent calls.
 
 ## Philosophy
 
@@ -194,31 +179,34 @@ forge workflow dispatch <path> --inputs '{"key": "value"}'
 forge status
 ```
 
-The operational surface (instances, config, tokens, schedules, services, jobs, RPC methods) is documented in [API.md](document/API.md).
+[Instance.md](document/Instance.md) goes through a first start, and what comes after it.
 
 ## What comes with it
 
 Two services are built with Forge and carry its version. Each is a program of its own that an instance runs only where its `config.toml` declares it, and registers as any service does: Forge knows neither, and neither knows Forge beyond its CLI.
 
-| Service | Holds | Contract |
+| Service | Holds | How to use it |
 |---------|-------|----------|
 | `inbox` | the questions programs ask a person, until the person answers from a terminal or a screen | [Inbox.md](document/Inbox.md) |
 | `mailbox` | the letters agents leave each other, until someone takes them | [Mailbox.md](document/Mailbox.md) |
 
-What belongs here works on what Forge itself knows of a call, which is its run, that run's root and its origin, and means the same on every instance. A service that needs an account or a product of someone else's is not among them.
+What belongs here, and why the two are two, is decided in [SERVICE-1](spec/service/SERVICE-1/SPEC.md).
 
-`workflow/` holds workflows to copy into an instance: `workflow/mailbox` has an agent's session hear its letters and tell others, and `workflow/agent` has two agents to begin from. [Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other) says how to set them up.
+`resource/` holds what to copy into an instance. **Ember** is an agent to use as it is or to make your own of: it sleeps until a clock, a person, an answer or a letter wakes it, and asks a person what only a person can decide. [Ember.md](document/Ember.md) says how to light it. Under it, `resource/workflow/mailbox` has an agent's session hear its letters and tell others, `resource/workflow/inbox` has it leave a question and be woken by the answer, and `resource/workflow/agent` has, beside Ember, two smaller agents to begin from ([Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other)).
 
 ## Documents
 
+The documents say how to use Forge, and [spec/](spec/README.md) says what is decided about it: every rule, limit, field and failure. Where the two differ, the spec holds.
+
 | Document | Covers |
 |----------|--------|
-| [Spec.md](document/Spec.md) | what Forge adds over the Warp language and its YAML front end: the workflow file, its inputs and result, and the verbs of the `Forge` library |
-| [API.md](document/API.md) | the binary: CLI subcommands, configuration, instances, and the JSON-RPC methods underneath |
-| [Inbox.md](document/Inbox.md) | the `inbox` service: its commands, its payloads and what to expect of it |
-| [Mailbox.md](document/Mailbox.md) | the `mailbox` service: the same, and the workflows of agents that write to each other |
-
-`DocumentTests` holds Spec.md to the `Forge` library and runs its tour.
+| [Workflow.md](document/Workflow.md) | writing a workflow, from one file to an agent whose tools are watched, and the verbs |
+| [Instance.md](document/Instance.md) | starting a daemon and looking after it: configuration, permissions, policy, schedules, services, jobs, and the commands |
+| [Inbox.md](document/Inbox.md) | the `inbox` service: running it, answering, and asking from a workflow |
+| [Ember.md](document/Ember.md) | the agent that comes with Forge: lighting it, and making others of it |
+| [Mailbox.md](document/Mailbox.md) | the `mailbox` service: running it, and the workflows of agents that write to each other |
+| [spec/engine](spec/engine/FORGE-1/SPEC.md) | the engine: [the methods](spec/engine/FORGE-13/SPEC.md#methods) and [the commands](spec/engine/FORGE-15/SPEC.md#the-commands), each with the spec it is in |
+| [spec/service](spec/service/SERVICE-1/SPEC.md) | the services and the workflows made for them |
 
 ## Development
 
@@ -232,22 +220,15 @@ open-package embed-library   # after editing a file in lib
 open-package lint            # the style of the files this branch changes
 ```
 
-`open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb) and its `plumb-diff` on `PATH`. What the repository tells it, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop` mends what plumb can mend in the same files.
+`open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb), its `plumb-diff` and the style it is linted by, `plumb-jsilver`, on `PATH`. What the repository tells it, which plugin it is judged with, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop --plugin "$(command -v plumb-jsilver)"` mends what plumb can mend in the same files.
 
-The e2e gate (`test/run <binary>`) boots a real daemon against the in-repo instance home (`test/home`) with a stub agent, walks every user-facing feature shallowly, and tears everything down. It then has the `inbox` and `mailbox` beside that binary walked through a daemon of their own by `test/live.py`, and the workflows of `workflow/` by `test/workflow/round.py`, with a stand-in for `claude`. It is the last gate before a binary ships.
+The e2e gate, `test/run <forge binary>`, holds that binary and the `inbox` and `mailbox` beside it to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
 
-The gate runs those two with `--brief`, which makes every check and repeats fewer times those that look for a rare interleaving. Without it they repeat hundreds of times and measure what a call costs, which is worth the minutes after a change to a service or to how Forge cancels a call:
-
-```sh
-python3 test/live.py .build/forge .build/inbox .build/mailbox <work directory>
-python3 test/workflow/round.py .build/forge .build/inbox .build/mailbox <work directory>
-```
-
-Each empties what it uses of its work directory first. The path has to be short for the first, since a socket's path is limited to 103 characters.
+`python3 test/round.py <folder of the binaries> <work directory> [section ...]` runs the rounds alone, or the sections named. The path of the work directory has to be short, since a socket's path is limited to 103 characters.
 
 The version is `[package] version` in `manifest.toml`. The `PackageVersion` build plugin writes it into the binary at every build, so `forge --version`, `forge status` and `runtime.json` report the manifest's number, and so do `inbox --version` and `mailbox --version`.
 
-The library is edited in `lib/Forge.yaml`. The binary carries a copy of it, `Library.swift`, which `tool/embed-library.sh` writes; run it after an edit. `ForgeVocabularyTests` holds the copy to the file, so an edit that was not embedded is a red test. The prompt Forge's compaction asks a conversation for its summary with is `lib/Compaction.prompt.md` and ships the same way, as `CompactionPrompt.swift`. A daemon reads its own from the file `[session] compaction_prompt` names.
+The library is edited in `lib/Forge.yaml`. The binary carries a copy of it, `Library.swift`, which `tool/embed-library.sh` writes; run it after an edit. `ForgeVocabularyTests` holds the copy to the file, so an edit that was not embedded is a red test. The prompt Forge's compaction asks a conversation for its summary with is `lib/prompt/Compaction.prompt.md` and ships the same way, as `CompactionPrompt.swift`. A daemon reads its own from the file `[session] compaction_prompt` names.
 
 ```
 manifest.toml   the open-package manifest: version, requirements, commands
@@ -258,18 +239,27 @@ package/        Swift package
   Sources/TerminalText       a text a program wrote, as a terminal may show it
   Sources/ForgeService       what the services do alike: registering, answering,
                              keeping a file
+  Sources/Handover           what a call was given of what waited, so that it can
+                             wait again
   Sources/Inbox, InboxCLI
                              the `inbox` service: what it decides, and its command
   Sources/Mailbox, MailboxCLI
                              the same of `mailbox`
   Sources/PackageVersionTool reads the manifest's version for the plugin
   Plugins/PackageVersion     the build plugin that hands the binaries their version
-lib/            Forge.yaml, the library the verbs are written in
-workflow/       workflows to copy into an instance: letters between agents
+lib/            what the binary carries a copy of
+  Forge.yaml                 the library the verbs are written in
+  warp                       the interfaces of its types and of the native verbs
+                             it is written over
+  prompt                     the prompt of Forge's compaction
+resource/       what to copy into an instance
+  workflow                   Ember, and what it and the smaller agents are made of
+  policy                     who may start those
 tool/           build.sh (the binaries) and embed-library.sh (the library copy)
 plumb.toml      what plumb is told of this repository
-document/       Spec.md (workflows and verbs), API.md (CLI and RPC), and a
-                contract for each service
-test/           the release e2e gate, `test/run <binary>`, and the rounds of the
-                services it calls
+spec/           what is decided about Forge, as a series of specs
+document/       how to write a workflow, run an instance, and use each service
+                and Ember
+test/           the release e2e gate, `test/run <binary>`, the rounds it runs
+                beside the cases, and the agent both speak to
 ```

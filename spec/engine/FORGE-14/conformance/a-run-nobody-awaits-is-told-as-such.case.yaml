@@ -1,0 +1,21 @@
+name: a-run-nobody-awaits-is-told-as-such
+note: >-
+  A command of the run starts another without waiting. The stream of the run says both that it was not
+  awaited and that this stream does not await it.
+files:
+  policy/all.yaml: '"*": ["*"]'
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/main.sh ] } } } } }
+  main.sh: |
+    "$FORGE_BIN" workflow dispatch one.yaml --async > /dev/null
+    until grep -q '"workflow_name":"one.yaml"' <home>/log/forge.log.jsonl; do sleep 0.02; done
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: stream
+  keep: { run: result.run_id }
+- seek: stream
+  expect: { event: workflow.started, workflow_name: one.yaml, root_id: <run>, parent_run_id: <run>, async: true, unawaited: true, origin: { kind: workflow, id: <run> } }

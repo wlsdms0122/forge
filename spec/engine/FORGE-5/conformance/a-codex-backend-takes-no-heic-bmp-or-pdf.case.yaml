@@ -1,0 +1,49 @@
+name: a-codex-backend-takes-no-heic-bmp-or-pdf
+note: >-
+  The backend is refused before anything of it runs, each time for the kind it does not take.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { file: String } ]
+        returns: Any
+        failing: anything
+        body:
+          - value:
+              call:
+                procedure: shell
+                arguments: { command: [ <home>/make, <home>/document/heic, '0000001866747970686569630000000068656963' ] }
+          - value:
+              call:
+                procedure: shell
+                arguments: { command: [ <home>/make, <home>/document/bmp, '424d00000000000000000000000028000000' ] }
+          - value: { call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/pdf, '255044462d312e37' ] } } }
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result: { call: { procedure: agent, arguments: { prompt: look, attachments: [ { ref: file } ] } } }
+executables:
+  make: |
+    #!/usr/bin/python3
+    import sys
+    open(sys.argv[1], 'wb').write(bytes.fromhex(sys.argv[2]))
+config: |
+  [provider.codex]
+  kind = "codex-cli"
+  executable = "<home>/nowhere"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { file: heic } }
+  expect: { result: { status: failed, error: { type: BackendAttachmentUnsupported, message: !matching HEIC } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { file: bmp } }
+  expect: { result: { status: failed, error: { type: BackendAttachmentUnsupported, message: !matching BMP } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { file: pdf } }
+  expect: { result: { status: failed, error: { type: BackendAttachmentUnsupported, message: !matching PDF } } }

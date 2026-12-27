@@ -35,5 +35,15 @@ enum ISO8601 {
         plain.string(from: date)
     }
     
+    /// To the microsecond, so that the texts of two moments close together
+    /// sort as the moments do.
+    static func preciseString(_ date: Date) -> String {
+        let microseconds = Int((date.timeIntervalSince1970 * 1_000_000).rounded(.down))
+        let (seconds, fraction) = microseconds.quotientAndRemainder(dividingBy: 1_000_000)
+        let whole = plain.string(from: Date(timeIntervalSince1970: Double(seconds)))
+        
+        return whole.dropLast() + String(format: ".%06dZ", fraction)
+    }
+    
     // MARK: - Private
 }

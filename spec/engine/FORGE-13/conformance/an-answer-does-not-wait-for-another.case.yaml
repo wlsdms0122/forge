@@ -1,0 +1,23 @@
+name: an-answer-does-not-wait-for-another
+note: >-
+  The first request on the connection waits for a file, and the second is answered before it. Each
+  answer has the id of its own.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'until [ -e "$0" ]; do sleep 0.02; done', <home>/go ] } } } } }
+steps:
+- call: token.issue
+  params: { principal: system:admin }
+  keep: { token: result.token }
+- call: daemon.status
+  open: both
+- tell: both
+  text: '{"id":"slow","method":"workflow.dispatch","params":{"token":"<token>","path":"main.yaml"}}'
+- tell: both
+  text: '{"id":"quick","method":"daemon.status"}'
+- from: both
+  expect: { id: quick }
+- write: { go: "" }
+- from: both
+  expect: { id: slow, result: { status: ok } }

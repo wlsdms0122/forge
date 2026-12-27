@@ -68,7 +68,7 @@ struct WorkflowSchedulerOnceTests {
             await pool.beginShutdown()
         } else {
             try await pool.register(
-                runID: "occupier", workflowName: "other", rootID: "occupier", origin: .manual, principal: "t")
+                runID: "occupier", workflowName: "other", rootID: "occupier", origin: .rpc, principal: "t")
         }
 
         let reader = try fixture.reader(directory: workflows)

@@ -1,0 +1,14 @@
+name: a-run-is-written-to-the-log
+note: >-
+  The line of its end, which has the fields of a line, the preview of what it returned and not the value.
+files:
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch
+  params: { path: one.yaml, parameters: { screen: 4 } }
+  keep: { run: result.run_id }
+- run: [workflow, dispatch, nothing.yaml]
+- read: log/forge.log.jsonl
+  within: 10
+  expect: !matching '(?m)^(?=.*"kind":"workflow\.completed")(?=.*"timestamp":"\d{4}-)(?=.*"ts_ns":\d)(?=.*"category":")(?=.*"level":"default")(?=.*"root_id":"<run>")(?=.*"id":"<run>")(?=.*"parent_id":null)(?=.*"parameters":\{"screen":4\})(?=.*"error":null)(?=.*"message":"")(?=.*"subsystem":"forge")(?=.*"process":")(?=.*"pid":\d)(?=.*"payload":\{.*"output_preview":"1")(?!.*"output":)'

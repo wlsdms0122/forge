@@ -1,0 +1,42 @@
+name: a-value-of-an-enum-names-its-case
+note: >-
+  A case that carries nothing is its name, wherever it stands, and one that carries fields has them
+  under its name. A struct without fields is no case.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    types:
+      Target:
+        enum: { local: {}, remote: { host: String, next: Target? } }
+      Nothing:
+        struct: {}
+    procedures:
+      main:
+        access: public
+        returns: Any
+        body:
+          - { let: near, type: Target, value: { case: local } }
+          - let: far
+            type: Target
+            value: { case: { remote: { host: h, next: { ref: near } } } }
+          - { let: status, type: Forge.ToolStatus, value: { case: denied } }
+          - { let: nothing, type: Nothing, value: { struct: {} } }
+        result:
+          dictionary:
+            near: { ref: near }
+            far: { ref: far }
+            status: { ref: status }
+            all: [ { ref: near } ]
+            nothing: { ref: nothing }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output: !only
+        near: local
+        far: !only { remote: !only { host: h, next: local } }
+        status: denied
+        all: [ local ]
+        nothing: !only {}

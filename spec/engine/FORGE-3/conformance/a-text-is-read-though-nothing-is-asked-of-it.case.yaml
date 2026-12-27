@@ -1,0 +1,17 @@
+name: a-text-is-read-though-nothing-is-asked-of-it
+note: >-
+  No extractor is handed, and the text need not be JSON.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: 'a', outputs: {} } }
+  expect: { result: { status: ok, output: !only { _raw: a } } }

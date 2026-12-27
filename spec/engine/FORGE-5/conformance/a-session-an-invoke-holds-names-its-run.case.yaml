@@ -1,0 +1,64 @@
+name: a-session-an-invoke-holds-names-its-run
+note: >-
+  The holder is shown while the body runs, and is gone after it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: String }, { timeout: 'Double?' } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              timeout: { ref: timeout }
+              body:
+                closure:
+                  body:
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, { ref: who } ] }
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments:
+                            command:
+                              - /bin/sh
+                              - '-c'
+                              - 'until [ -e "$0" ]; do sleep 0.02; done'
+                              - { format: '<home>/go-${who}', with: { who: { ref: who } } }
+  document/seed.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: seed.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true, inputs: { who: a } }
+  expect: { result: { status: running } }
+  keep: { run: result.run_id }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { holder: !only { kind: invoke, run_id: <run> } } } }
+  within: 10
+- write: { go-a: '' }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { holder: !absent } } }
+  within: 10

@@ -1,0 +1,6 @@
+name: params-are-an-object
+note: >-
+  A list has no fields. The method needs none, so nothing else would refuse the request.
+steps:
+- send: '{"id":"a","method":"daemon.status","params":[]}'
+  expect: { error: { type: ProtocolError } }

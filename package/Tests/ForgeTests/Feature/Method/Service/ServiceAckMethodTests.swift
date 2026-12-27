@@ -56,7 +56,7 @@ struct ServiceAckMethodTests {
         let handle = await bus.register(service: "svc", schema: nil, sink: service)
         let send = Task {
             try await handle.send(
-                envelope: MessageEnvelope(runID: "w", origin: .manual, rootID: nil, nodeID: nil, correlator: nil),
+                envelope: MessageEnvelope(runID: "w", origin: .rpc, rootID: nil, nodeID: nil, correlator: nil),
                 payload: [:]
             )
         }

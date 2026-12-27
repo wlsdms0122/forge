@@ -1,0 +1,7 @@
+name: an-instance-that-is-named-is-the-one-asked
+note: >-
+  An option is before a variable. The socket of the variable is nobody's, and the instance named answers.
+environment: { FORGE_SOCKET: <home>/nobody.sock }
+steps:
+- run: [workflow, active, --instance, x]
+  expect: { exit: 0 }

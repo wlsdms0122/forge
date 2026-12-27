@@ -1,0 +1,63 @@
+name: forges-compaction-opens-a-new-conversation-with-a-summary
+note: >-
+  The conversation is asked for a summary with the prompt of the configuration, and the next turn goes
+  into a new one, with what stands between the tags before its own prompt and no other word.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: said
+            value:
+              call:
+                procedure: invoke
+                arguments:
+                  compact_mode: { case: builtin }
+                  body:
+                    closure:
+                      returns: String
+                      body:
+                        - { value: { agent: one } }
+                        - { value: { call: { procedure: compact } } }
+                        - let: said
+                          value:
+                            agent: |-
+                              on
+                              [{"tell": "prompt"}]
+                        - { value: { agent: three } }
+                      result: { ref: said }
+        result: { ref: said }
+  summary.txt: |-
+    sum up
+    [{"say": "<analysis>long</analysis>\n<summary>\nshort\n</summary>\nbye"}]
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  compaction_prompt = "summary.txt"
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output: !matching |-
+        ^<summary>
+        short
+        </summary>
+
+        on
+- read: turns
+  expect: !matching |-
+    ^new one
+    resume sum up
+    new .*
+    resume three
+    $

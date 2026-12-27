@@ -25,8 +25,10 @@ struct WorkflowCheckCommand: AsyncParsableCommand {
               - a document the load refuses
               - a file that does not declare a public procedure `main`
               - a file the build refuses
-              - ${ in a plain string, which ships as text
 
+            Says of a plain string that holds ${ that it ships as text, on standard
+            error, and passes the file.
+            
             Exits with code 1 if any file fails. Multiple paths may be passed;
             the shell expands globs.
 
@@ -53,16 +55,12 @@ struct WorkflowCheckCommand: AsyncParsableCommand {
                 print("✗ \(path): refused")
                 print("    \(refusal)")
                 failed += 1
-            } else if report.issues.isEmpty {
-                print("✓ \(path)")
             } else {
-                print("✗ \(path): \(report.issues.count) issue(s)")
+                print("✓ \(path)")
                 
                 for issue in report.issues {
-                    print("    \(issue)")
+                    FileHandle.standardError.write(Data("\(path): \(issue)\n".utf8))
                 }
-                
-                failed += 1
             }
         }
         

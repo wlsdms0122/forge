@@ -9,6 +9,7 @@
 public enum Refusal: Error, Equatable, CustomStringConvertible {
     case unknownQuestion(id: String)
     case alreadyClosed(id: String)
+    case asked(id: String)
     case sentByRun(runID: String)
     case unfitAnswer(String)
     case notRememberable(id: String)
@@ -22,6 +23,9 @@ public enum Refusal: Error, Equatable, CustomStringConvertible {
         
         case let .alreadyClosed(id):
             "question '\(id)' is already closed"
+        
+        case let .asked(id):
+            "question '\(id)' was asked, and is withdrawn as its asker stops waiting"
         
         case let .sentByRun(runID):
             "a question is not settled by a run (run_id '\(runID)')"

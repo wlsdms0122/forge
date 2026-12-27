@@ -1,0 +1,35 @@
+name: a-struct-arrives-as-that-struct
+note: >-
+  The child returns a `Forge.Run`, and a cast to that type reads a field of it. Through JSON it
+  would be a dictionary, which is no such struct.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Bool
+        failing: anything
+        body:
+          - let: answered
+            value: { dispatch: child.yaml }
+          - let: child
+            type: Forge.Run
+            value: { as: { of: { ref: answered }, type: Forge.Run } }
+          - let: own
+            value: { call: { procedure: run } }
+        result: { of: { ref: child.root_id }, is: { ref: own.run_id } }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Forge.Run
+        result: { call: { procedure: run } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: true } }

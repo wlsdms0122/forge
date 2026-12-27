@@ -1,0 +1,11 @@
+name: a-run-that-fails-was-started
+note: >-
+  The command exits 0 and the failure is in what it writes, waited for or streamed.
+files:
+  document/fail.yaml: |
+    procedures: { main: { access: public, returns: Int, failing: [aborted], body: [ { value: { abort: enough } } ] } }
+steps:
+- run: [workflow, dispatch, fail.yaml, --json]
+  expect: { exit: 0, json: { status: failed, error: { type: aborted } } }
+- run: [workflow, dispatch, fail.yaml, --stream]
+  expect: { exit: 0, output: !matching '"status":"streaming"[^\n]*\n(.*\n)*.*"kind":"workflow\.result".*\n$' }

@@ -1,0 +1,6 @@
+name: a-daemon-at-rest-is-healthy
+note: >-
+  The whole of the answer where nothing runs.
+steps:
+- call: workflow.health
+  expect: { result: !only { slots: !only { max: 10, free: 10, waiters: [] }, runs: !only { active: 0, cap: 256, refused_total: 0, oldest: [], trees: [] }, dispatch: !only { last_60s: 0 }, flags: [] } }

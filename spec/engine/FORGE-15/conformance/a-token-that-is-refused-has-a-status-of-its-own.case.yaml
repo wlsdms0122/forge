@@ -1,0 +1,7 @@
+name: a-token-that-is-refused-has-a-status-of-its-own
+note: >-
+  The daemon did not make the token.
+steps:
+- run: [workflow, active, --json]
+  as: junk
+  expect: { exit: 6, output: "", error: !present }

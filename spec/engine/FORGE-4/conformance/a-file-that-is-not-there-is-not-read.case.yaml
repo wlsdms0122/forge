@@ -1,0 +1,12 @@
+name: a-file-that-is-not-there-is-not-read
+note: >-
+  No file is at the path.
+files:
+  document/a.txt: |
+    a
+  document/part/.kept/b.txt: |
+    b
+steps:
+- call: resource.read
+  params: { path: nothing.txt }
+  expect: { error: { type: ResourceError, message: !present } }

@@ -1,0 +1,22 @@
+name: a-question-says-no-more-than-it-was-given
+note: >-
+  Without a body, a group or a subject it has none of them, and one from outside every run has an
+  empty `run_id`.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", async: true, payload: { ask: { title: "Which?", choices: [] } } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ !only { id: !present , title: "Which?", choices: [], from: !only { run_id: "", origin: !present  }, asked_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", left: false } ] } }
+    within: 10

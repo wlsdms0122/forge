@@ -1,0 +1,7 @@
+name: a-variable-that-is-empty-is-unset
+note: >-
+  The default is in force.
+environment: { FORGE_LOG_JSONL: "", FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "" }
+steps:
+- call: daemon.status
+  expect: { result: { config: { values: !holding [ { value: <home>/log/forge.log.jsonl, source: default }, { key: pool.maximum_active_runs, value: "256", source: default } ] } } }

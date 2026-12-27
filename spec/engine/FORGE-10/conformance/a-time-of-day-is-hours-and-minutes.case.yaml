@@ -1,0 +1,21 @@
+name: a-time-of-day-is-hours-and-minutes
+note: >-
+  The first and the last minute of a day, and just past either end.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { workflow: ran.yaml, at: "00:00", timezone: UTC }, expect: { result: { trigger: { at: "00:00" } } } }
+- { call: schedule.create, params: { workflow: ran.yaml, at: "23:59", timezone: UTC }, expect: { result: { trigger: { at: "23:59" } } } }
+- { call: schedule.create, params: { workflow: ran.yaml, at: "24:00", timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, at: "12:60", timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, at: "12", timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, at: "12:00", timezone: Nowhere/City }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, at: "12:00", timezone: UTC, days: [] }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { workflow: ran.yaml, at: "12:00", timezone: UTC, days: [ monday ] }, expect: { error: { type: ProtocolError, message: !present } } }

@@ -1,0 +1,53 @@
+name: a-restart-closes-what-was-asked-and-keeps-what-was-left
+note: >-
+  One question was asked and three left, of which one is answered and one withdrawn. After the restart
+  only the one that was asked is another.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "open", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", subject: "s" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "answered", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", subject: "s" } } }
+    expect: { result: { id: !present  } }
+    keep: { b: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<b>", choice: "yes", remember: true } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "withdrawn", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g" } } }
+    expect: { result: { id: !present  } }
+    keep: { c: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { withdraw: { id: "<c>" } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", async: true, payload: { ask: { title: "asked", choices: [] } } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { title: "open" }, { title: "asked" } ] } }
+    within: 10
+  - restart: killed
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { id: "<id>", left: true } ], answered: [ { id: "<b>" } ], closed: [ { title: "withdrawn" }, { title: "asked", outcome: "unanswered" } ], remembered: [ { subject: "s" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes" } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { take: { group: "g" } } }
+    expect: { result: { answers: [ { title: "answered" }, { title: "open" } ] } }

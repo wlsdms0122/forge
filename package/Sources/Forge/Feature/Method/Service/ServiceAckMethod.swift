@@ -18,7 +18,7 @@ struct ServiceAckMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard let service = request.params["service"]?.stringValue, !service.isEmpty else {
+        guard let service = try? request.fields.text("service") else {
             throw ProtocolError("service.ack: 'service' required")
         }
 
@@ -28,50 +28,43 @@ struct ServiceAckMethod: Sendable {
             method: "service.ack"
         )
 
-        guard let messageID = request.params["message_id"]?.stringValue, !messageID.isEmpty else {
+        guard let messageID = try? request.fields.text("message_id") else {
             throw ProtocolError("service.ack: 'message_id' required")
         }
 
-        if let error = try await answer("error", in: request, service: service, messageID: messageID) {
+        do {
+            switch try Self.answer(in: request.fields) {
+            case let .success(result):
+                await serviceBus.deliverResult(service: service, messageID: messageID, result: .object(result))
+            case let .failure(failure):
+                await serviceBus.deliverError(service: service, messageID: messageID, message: failure.message)
+            }
+        } catch let refusal as ProtocolError {
+            // No other answer to the message is coming.
             await serviceBus.deliverError(
                 service: service,
                 messageID: messageID,
-                message: error["message"]?.stringValue ?? "service error"
+                message: "service '\(service)' answered with what is no answer: \(refusal.message)"
             )
-        } else {
-            let result = try await answer("result", in: request, service: service, messageID: messageID) ?? [:]
-            await serviceBus.deliverResult(
-                service: service,
-                messageID: messageID,
-                result: .object(result)
-            )
+            
+            throw refusal
         }
-
+        
         return ["ok": true]
     }
-
+    
     // MARK: - Private
-    // The object the service answered with under the field, nil where it left
-    // the field out. Anything else there is refused, and fails the send it
-    // answers, which no other answer is coming for.
-    private func answer(
-        _ field: String,
-        in request: RPCRequest,
-        service: String,
-        messageID: String
-    ) async throws -> [String: JSONValue]? {
-        guard let value = request.params[field], value != .null else { return nil }
-
-        guard let object = value.objectValue else {
-            await serviceBus.deliverError(
-                service: service,
-                messageID: messageID,
-                message: "service '\(service)' answered with '\(field)' that is not an object"
-            )
-
-            throw ProtocolError("service.ack: '\(field)' must be an object")
+    private static func answer(in fields: RPCObject) throws -> Result<[String: JSONValue], ServiceFailed> {
+        let result = try fields.object("result")
+        
+        guard let error = try fields.object("error") else { return .success(result ?? [:]) }
+        guard result == nil else {
+            throw ProtocolError("service.ack: 'result' and 'error' exclude each other")
         }
-
-        return object
+        guard let message = error["message"]?.stringValue else {
+            throw ProtocolError("service.ack: 'error' needs a 'message' (string)")
+        }
+        
+        return .failure(ServiceFailed(message))
     }
 }

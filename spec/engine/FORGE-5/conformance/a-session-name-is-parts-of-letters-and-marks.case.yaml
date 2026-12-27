@@ -1,0 +1,44 @@
+name: a-session-name-is-parts-of-letters-and-marks
+note: >-
+  A part of 250 characters is the longest there is, and a part may end in anything but the dot and
+  `json`.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { name: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: { ref: name } } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: slack/C123/1700000000.000100 } }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a_b-c.txt } }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: json } }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params:
+    path: main.yaml
+    inputs:
+      name: nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+  expect: { result: { status: ok, output: !present } }
+- call: session.list
+  params: {}
+  expect:
+    result:
+      sessions:
+        - { name: a_b-c.txt }
+        - { name: json }
+        - name: nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+        - { name: slack/c123/1700000000.000100 }

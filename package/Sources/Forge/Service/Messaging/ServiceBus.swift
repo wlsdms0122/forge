@@ -20,9 +20,17 @@ actor ServiceBus {
     func register(
         service: String,
         schema: JSONValue?,
-        sink: any EventSink
+        sink: any EventSink,
+        acknowledgement: JSONValue? = nil
     ) async -> ServiceHandle {
-        let handle = ServiceHandle(service: service, schema: schema, sink: sink)
+        // The name is the handle's before this actor answers anyone who saw
+        // the acknowledgement.
+        let handle = ServiceHandle(
+            service: service,
+            schema: schema,
+            sink: sink,
+            acknowledgement: acknowledgement
+        )
         let existing = handles.updateValue(handle, forKey: service)
 
         await existing?.close()

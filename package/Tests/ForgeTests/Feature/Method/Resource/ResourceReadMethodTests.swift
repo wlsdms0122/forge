@@ -16,17 +16,22 @@ struct ResourceReadMethodTests {
 
     // MARK: - Initializer
     // MARK: - Test
-    @Test("A body past maximum_bytes is cut there and marked")
-    func bodyIsCutAtTheCap() async throws {
+    @Test("A body past maximum_bytes holds the whole characters that fit, and nothing of its own", arguments: [
+        ("abcdef", "abc"),
+        ("ab\u{e9}f", "ab"),
+        ("ab\u{65}\u{301}", "ab"),
+        ("\u{1F600}abc", "")
+    ])
+    func bodyIsCutBetweenCharacters(text: String, expected: String) async throws {
         // Given
-        let sut = try makeMethod(holding: "abcdef")
+        let sut = try makeMethod(holding: text)
 
         // When
         let result = try await sut.handle(Self.request(maximumBytes: 3))
 
         // Then
-        #expect(result["body"]?.stringValue == "abc\n... (truncated)")
-        #expect(result["size"]?.intValue == 6)
+        #expect(result["body"]?.stringValue == expected)
+        #expect(result["size"]?.intValue == text.utf8.count)
         #expect(result["truncated"]?.boolValue == true)
     }
 

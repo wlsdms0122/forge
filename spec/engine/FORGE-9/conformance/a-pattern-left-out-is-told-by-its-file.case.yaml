@@ -1,0 +1,9 @@
+name: a-pattern-left-out-is-told-by-its-file
+note: >-
+  The file is in a folder, and a pattern left out names it by the path a file that does not read is
+  named by.
+files:
+  policy/deep/a.yaml: '{"a*b": [a]}'
+steps:
+- call: policy.list
+  expect: { result: { policy: {}, failures: [ !only { path: deep/a.yaml, reason: !present , mtime: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' } ] } }

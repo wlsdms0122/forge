@@ -1,0 +1,11 @@
+name: a-turn-outside-an-invoke-is-refused
+note: >-
+  There is no session to speak through.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { agent: hello } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: AgentSessionMissing } } }

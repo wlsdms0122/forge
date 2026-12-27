@@ -1,0 +1,20 @@
+name: a-name-without-a-slash-is-looked-for-in-path
+note: >-
+  The `PATH` is the one the call sets, and the program it leads to is found there and nowhere else.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ tell ], env: { dictionary: { PATH: '<home>/tool:/usr/bin:/bin' } } } } }
+executables:
+  tool/tell: |
+    #!/bin/sh
+    echo told
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "told\n" } }

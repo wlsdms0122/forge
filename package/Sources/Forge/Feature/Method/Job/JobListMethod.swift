@@ -18,31 +18,37 @@ struct JobListMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        var jobs = await store.all()
+        let status = try request.fields.text("status")
+        let originKey = try request.fields.text("origin_key")
+        let originValue = try request.fields.string("origin_value")
+        guard (originKey == nil) == (originValue == nil) else {
+            throw ProtocolError("job.list: 'origin_key' and 'origin_value' are written together")
+        }
+        
+        let snapshot = await store.snapshot()
+        var jobs = snapshot.jobs
 
-        if let status = request.params["status"]?.stringValue, !status.isEmpty {
+        if let status {
             jobs = jobs.filter { job in job.status == status }
         }
 
-        if let key = request.params["origin_key"]?.stringValue, !key.isEmpty,
-            let value = request.params["origin_value"]?.stringValue {
+        if let originKey, let originValue {
             jobs = jobs.filter { job in
-                guard let origin = job.origin?[key], case .string(let string) = origin else {
+                guard let origin = job.origin?[originKey], case .string(let string) = origin else {
                     return false
                 }
 
-                return string == value
+                return string == originValue
             }
         }
 
         let summary: [JSONValue] = jobs
-            .sorted { lhs, rhs in lhs.updatedAt > rhs.updatedAt }
             .map { job in
                 var row: [String: JSONValue] = [
                     "id":         .string(job.id),
                     "title":      .string(job.title),
                     "updated_at": .string(job.updatedAt),
-                    "open":       .bool(job.isOpen(excluding: claims.id))
+                    "open":       .bool(job.isOpen(excluding: claims.runID))
                 ]
 
                 if let status = job.status { row["status"] = .string(status) }
@@ -58,7 +64,15 @@ struct JobListMethod: Sendable {
                 return .object(row)
             }
 
-        return ["jobs": .array(summary)]
+        let failures: [JSONValue] = snapshot.failures.map { failure in
+            [
+                "path": .string(failure.path),
+                "reason": .string(failure.reason),
+                "mtime": .string(ISO8601.string(failure.mtime))
+            ]
+        }
+
+        return ["jobs": .array(summary), "failures": .array(failures)]
     }
 
     // MARK: - Private

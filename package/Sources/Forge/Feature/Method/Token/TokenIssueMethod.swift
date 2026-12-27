@@ -47,12 +47,7 @@ struct TokenIssueMethod: Sendable {
     }
     
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard
-            let principal = request.params["principal"]?.stringValue,
-            !principal.isEmpty
-        else {
-            throw ProtocolError("token.issue: 'principal' (string) required")
-        }
+        let principal = try request.fields.requiredText("principal")
         
         guard Self.isIssuable(principal) else {
             throw ProtocolError(
@@ -75,9 +70,10 @@ struct TokenIssueMethod: Sendable {
             )
         }
         
-        let token = authority.mint(TokenClaims(principal: principal, runID: nil))
+        let issued = TokenClaims(principal: principal)
+        let token = authority.mint(issued)
         
-        return ["token": .string(token), "principal": .string(principal)]
+        return ["token": .string(token), "id": .string(issued.id), "principal": .string(principal)]
     }
     
     // MARK: - Private

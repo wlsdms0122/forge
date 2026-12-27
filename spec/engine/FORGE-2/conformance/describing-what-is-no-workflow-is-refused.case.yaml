@@ -1,0 +1,13 @@
+name: describing-what-is-no-workflow-is-refused
+note: >-
+  The same refusals as starting it.
+files:
+  document/main.yaml: |
+    procedures: [
+steps:
+- call: workflow.describe
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }
+- call: workflow.describe
+  params: { path: none.yaml }
+  expect: { error: { type: WorkflowNotFound, message: !present } }

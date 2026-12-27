@@ -1,0 +1,8 @@
+name: a-configuration-that-is-named-has-to-be-there
+note: >-
+  The home has a configuration, and the one named is another that is not there.
+stopped: true
+steps:
+- run: [serve, --config, <home>/other.toml]
+  as: null
+  expect: { exit: 1, error: !matching other.toml }

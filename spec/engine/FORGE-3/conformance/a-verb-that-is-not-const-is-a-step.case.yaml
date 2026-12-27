@@ -1,0 +1,36 @@
+name: a-verb-that-is-not-const-is-a-step
+note: >-
+  The run calls `extract`, which is const, between two verbs that are not. The stream of the run
+  tells of the two alone.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: first
+            value: { shell: [ /bin/echo, a ] }
+          - let: second
+            value: { call: { procedure: extract, arguments: { text: { ref: first }, outputs: { dictionary: {} } } } }
+          - let: third
+            value: { call: { procedure: run } }
+        result: null
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: run
+- from: run
+  expect: { event: workflow.started }
+- from: run
+  expect: { event: step.started, step: first, action: Forge.shell }
+- from: run
+  expect: { event: step.completed, step: first }
+- from: run
+  expect: { event: step.started, step: third, action: Forge.run }
+- from: run
+  expect: { event: step.completed, step: third }
+- from: run
+  expect: { event: workflow.completed }

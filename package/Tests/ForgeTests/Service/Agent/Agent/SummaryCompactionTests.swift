@@ -26,7 +26,7 @@ struct SummaryCompactionTests {
             .deletingLastPathComponent()   // package
             .deletingLastPathComponent()   // the repository
             .appendingPathComponent("lib")
-            .appendingPathComponent("Compaction.prompt.md")
+            .appendingPathComponent("prompt/Compaction.prompt.md")
 
         // When
         let written = try String(contentsOf: url, encoding: .utf8)
@@ -34,7 +34,7 @@ struct SummaryCompactionTests {
         // Then
         #expect(
             SummaryCompaction().request == written.trimmingCharacters(in: .newlines),
-            "lib/Compaction.prompt.md differs from what ships. Run tool/embed-library.sh"
+            "lib/prompt/Compaction.prompt.md differs from what ships. Run tool/embed-library.sh"
         )
     }
 
@@ -65,6 +65,18 @@ struct SummaryCompactionTests {
         #expect(throws: BackendProtocolViolation.self) {
             _ = try sut.summary(in: "<summary>\n</summary>")
         }
+    }
+
+    @Test("a conversation opens with the summary and the prompt, and no word beside them")
+    func openingIsTheSummaryAndThePrompt() {
+        // Given
+        let sut = SummaryCompaction()
+
+        // When
+        let opening = sut.opening("go on", after: "1. Request: ship it")
+
+        // Then
+        #expect(opening == "<summary>\n1. Request: ship it\n</summary>\n\ngo on")
     }
 
     // MARK: - Private

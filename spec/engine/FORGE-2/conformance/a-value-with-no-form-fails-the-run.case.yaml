@@ -1,0 +1,14 @@
+name: a-value-with-no-form-fails-the-run
+note: >-
+  A closure is a value of the language and is nothing JSON writes.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: "() -> Int"
+        result: { closure: { returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: UnwritableValue, message: !present } } }

@@ -34,5 +34,9 @@ struct ResourceReader: ResourceReading {
         try await workingDirectory.resolve(path).path
     }
     
+    func folder(_ path: String?) async -> String? {
+        await workingDirectory.folder(path)
+    }
+    
     // MARK: - Private
 }

@@ -1,0 +1,15 @@
+name: a-time-too-far-to-write-is-refused
+note: >-
+  A moment past the years a time is written with, which would leave a schedule that does not read.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, after: 9000000d }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.list, expect: { result: { schedules: [], failures: [] } } }

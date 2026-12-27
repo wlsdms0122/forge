@@ -1,0 +1,24 @@
+name: no-catch-takes-a-file-that-is-not-there
+note: >-
+  No file is at the path.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { value: { shell: [ /usr/bin/true ] } }, { set: told, value: { resource: nothing.txt } } ]
+                catch: [ { set: told, value: { ref: tried.type } } ]
+        result: { ref: told }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: ResourceError, message: !present } } }

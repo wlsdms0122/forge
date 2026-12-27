@@ -1,0 +1,13 @@
+name: a-stream-past-the-limit-is-refused
+note: >-
+  The refusal is the answer, as it is of `workflow.dispatch`, and the connection goes on.
+environment: { FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "1" }
+files:
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; until [ -e "$1" ]; do sleep 0.02; done; echo end >> "$0"', <home>/said, <home>/go ] } } } } }
+steps:
+- { call: workflow.dispatch, params: { path: wait.yaml, async: true } }
+- { call: workflow.dispatch_stream, open: stream, params: { path: wait.yaml }, expect: { error: { type: RunCapExceeded, message: !present } } }
+- { tell: stream, text: '{"id":"next","method":"daemon.status"}' }
+- { from: stream, expect: { id: next, result: !present } }

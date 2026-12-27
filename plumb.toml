@@ -1,3 +1,4 @@
+plugins = ["jsilver"]
 source_roots = ["package/Sources/*", "package/Tests/*", "package/Plugins/*"]
 
 [rules.tier-direction]

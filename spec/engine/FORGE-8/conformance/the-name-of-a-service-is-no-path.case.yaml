@@ -1,0 +1,10 @@
+name: the-name-of-a-service-is-no-path
+note: >-
+  The name goes into the path of the log. The daemon does not start, and nothing is written there.
+stopped: true
+config: |
+  [service."../../out"]
+  command = ["/bin/sh", "-c", "echo hi"]
+steps:
+- { run: [ serve ], as: null, expect: { exit: 1, error: !matching '\[service\.\.\./\.\./out\]' } }
+- { read: out.log, expect: !absent }

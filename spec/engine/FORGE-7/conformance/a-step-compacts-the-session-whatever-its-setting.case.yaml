@@ -1,0 +1,26 @@
+name: a-step-compacts-the-session-whatever-its-setting
+note: >-
+  The session is one the daemon leaves whole, and has no name.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              compact: { case: none }
+              body: { closure: { returns: Bool, body: [ { value: { agent: one } } ], result: { call: { procedure: compact } } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: true } }
+- read: turns
+  expect: |
+    new one
+    resume /compact

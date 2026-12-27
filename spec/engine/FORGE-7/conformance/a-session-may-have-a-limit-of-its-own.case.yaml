@@ -1,0 +1,44 @@
+name: a-session-may-have-a-limit-of-its-own
+note: >-
+  It stands in place of the one of the configuration, which is larger here, and is passed by one token.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              compact: { case: { limit: { tokens: 50 } } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  context_limit = 100
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params:
+    path: main.yaml
+    inputs:
+      prompt: |-
+        grow
+        [{"tokens": 50}, {"say": "hi"}]
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: 'on' } }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new grow
+    resume /compact
+    resume on

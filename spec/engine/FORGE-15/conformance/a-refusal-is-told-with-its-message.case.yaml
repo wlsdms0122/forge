@@ -1,0 +1,6 @@
+name: a-refusal-is-told-with-its-message
+note: >-
+  Standard output stays empty with `--json` too.
+steps:
+- run: [workflow, describe, nothing.yaml, --json]
+  expect: { exit: 5, output: "", error: !matching nothing.yaml }

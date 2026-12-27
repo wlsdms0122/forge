@@ -1,0 +1,12 @@
+name: a-stream-that-is-refused-is-an-answer
+note: >-
+  Nothing follows the refusal but the answer to the next request.
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: stream
+  expect: !only { id: case, error: { type: WorkflowNotFound } }
+- tell: stream
+  text: '{"id":"after","method":"daemon.status"}'
+- from: stream
+  expect: { id: after }

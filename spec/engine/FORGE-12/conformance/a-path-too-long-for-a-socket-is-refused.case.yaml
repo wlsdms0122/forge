@@ -1,0 +1,7 @@
+name: a-path-too-long-for-a-socket-is-refused
+note: >-
+  The path has more characters than a socket takes on any system Forge runs on.
+environment: { FORGE_SOCKET: /tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
+steps:
+- run: [workflow, active]
+  expect: { exit: 4, error: !present }

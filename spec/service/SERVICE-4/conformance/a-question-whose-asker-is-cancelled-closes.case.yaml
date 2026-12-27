@@ -1,0 +1,39 @@
+name: a-question-whose-asker-is-cancelled-closes
+note: >-
+  The run is cancelled while it waits, so nobody is there for an answer.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", async: true, inputs: { service: "inbox", payload: { ask: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ] } } } }
+    expect: { result: { status: "running" } }
+    keep: { run: "result.run_id" }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { title: "Which?" } ] } }
+    within: 10
+    keep: { id: "result.open.0.id" }
+  - call: workflow.cancel
+    params: { run_id: "<run>" }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [], closed: [ { id: "<id>", outcome: "unanswered", answer: !absent , answered_from: !absent , closed_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$" } ] } }
+    within: 10

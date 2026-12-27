@@ -1,0 +1,16 @@
+name: a-workflow-is-read-before-its-start-is-asked
+note: >-
+  Nothing is granted, and a path with no file and a file that does not build are refused for what
+  they are.
+files:
+  policy/note.txt: nothing
+  document/bad.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: { ref: nothing }
+steps:
+- { call: workflow.dispatch, params: { path: none.yaml }, expect: { error: { type: WorkflowNotFound } } }
+- { call: workflow.dispatch, params: { path: bad.yaml }, expect: { error: { type: WorkflowValidationError } } }
+- { call: schedule.create, params: { workflow: none.yaml, every: 1d }, expect: { error: { type: WorkflowNotFound } } }

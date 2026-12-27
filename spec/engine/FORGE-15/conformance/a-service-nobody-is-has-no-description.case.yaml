@@ -1,0 +1,6 @@
+name: a-service-nobody-is-has-no-description
+note: >-
+  The method answers a list, and the one that is asked for is not in it.
+steps:
+- run: [service, describe, nobody]
+  expect: { exit: 5, output: "", error: !matching nobody }

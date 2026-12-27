@@ -16,7 +16,7 @@ struct RequestTests {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
-    @Test("each of the five payloads reads", arguments: [
+    @Test("each of the eight payloads reads", arguments: [
         (
             #"{"ask": {"title": "Name?", "choices": []}}"#,
             Request.ask(AskRequest(title: "Name?", choices: []))
@@ -35,6 +35,18 @@ struct RequestTests {
             #"{"ask": {"title": "R", "choices": [], "body": null, "group": null, "subject": null}}"#,
             .ask(AskRequest(title: "R", choices: []))
         ),
+        (
+            #"{"leave":{"title":"R","body":"b","choices":[{"id":"a","title":"A"}],"group":"g","subject":"s"}}"#,
+            .leave(LeaveRequest(
+                title: "R",
+                body: "b",
+                choices: [Choice(id: "a", title: "A")],
+                group: "g",
+                subject: "s"
+            ))
+        ),
+        (#"{"take": {"group": "g"}}"#, .take(TakeRequest(group: "g"))),
+        (#"{"withdraw": {"id": "q"}}"#, .withdraw(WithdrawRequest(id: "q"))),
         (#"{"list": {}}"#, .list),
         (#"{"wait": {"revision": 3}}"#, .wait(WaitRequest(revision: 3))),
         (
@@ -56,13 +68,16 @@ struct RequestTests {
         #expect(sut == expected)
     }
     
-    @Test("a payload that is none of the five, or two, or holds a key it does not know is refused", arguments: [
+    @Test("a payload that is none of the eight, or two, or holds a key it does not know is refused", arguments: [
         #"{}"#,
         #"{"list": {}, "wait": {"revision": 1}}"#,
         #"{"delete": {}}"#,
         #"{"list": {"all": true}}"#,
         #"{"answer": {"id": "q", "choice": "a", "remeber": true}}"#,
-        #"{"ask": {"title": "Run?", "choices": [{"id": "a", "title": "A", "note": "n"}]}}"#
+        #"{"ask": {"title": "Run?", "choices": [{"id": "a", "title": "A", "note": "n"}]}}"#,
+        #"{"leave": {"title": "Run?", "choices": [], "group": "g", "wait": true}}"#,
+        #"{"take": {"group": "g", "limit": 1}}"#,
+        #"{"withdraw": {"id": "q", "group": "g"}}"#
     ])
     func unknownPayloadIsRefused(text: String) {
         // Given
@@ -78,7 +93,8 @@ struct RequestTests {
     @Test("a question whose title is not one line, or whose choices share an id, is refused", arguments: [
         #"{"ask": {"title": "", "choices": []}}"#,
         #"{"ask": {"title": "a\nb", "choices": []}}"#,
-        #"{"ask": {"title": "Run?", "choices": [{"id": "a", "title": "A"}, {"id": "a", "title": "B"}]}}"#
+        #"{"ask": {"title": "Run?", "choices": [{"id": "a", "title": "A"}, {"id": "a", "title": "B"}]}}"#,
+        #"{"leave": {"title": "a\nb", "choices": [], "group": "g"}}"#
     ])
     func unfitQuestionIsRefused(text: String) {
         // Given
@@ -96,7 +112,10 @@ struct RequestTests {
         #"{"ask": {"choices": []}}"#,
         #"{"wait": {}}"#,
         #"{"answer": {"choice": "a"}}"#,
-        #"{"forget": {}}"#
+        #"{"forget": {}}"#,
+        #"{"leave": {"title": "Run?", "choices": []}}"#,
+        #"{"take": {}}"#,
+        #"{"withdraw": {}}"#
     ])
     func missingParameterDoesNotRead(text: String) {
         // Given

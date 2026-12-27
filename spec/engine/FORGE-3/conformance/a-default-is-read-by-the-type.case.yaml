@@ -1,0 +1,18 @@
+name: a-default-is-read-by-the-type
+note: >-
+  A text that spells an integer, a number read as a text, a null, which stays one under every type,
+  and an object under `json`.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { int: { path: $.a, type: int, default: '3' }, text: { path: $.a, default: 3 }, nothing: { path: $.a, type: int, default: null }, object: { path: $.a, type: json, default: { k: 1 } } } } }
+  expect: { result: { status: ok, output: { int: 3, text: '3', nothing: null, object: { k: 1 } } } }

@@ -1,0 +1,29 @@
+name: a-model-of-no-backend-is-refused
+note: >-
+  No provider goes by the name.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              model: nobody
+              body:
+                closure:
+                  body:
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, body ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNotRegistered, message: !matching nobody } } }
+- read: seen
+  expect: !absent

@@ -138,7 +138,7 @@ enum ConfigLoader {
         
         entries.append(
             .init(
-                key: "working_directory",
+                key: "directory.working",
                 value: config.workingDirectory?.path ?? "(unset)",
                 source: source(toml: fromFile.workingDirectory, environmentName: "FORGE_WORKING_DIRECTORY"),
                 isReadAtStart: true
@@ -146,7 +146,7 @@ enum ConfigLoader {
         )
         entries.append(
             .init(
-                key: "policy_directory",
+                key: "directory.policy",
                 value: config.policyDirectory?.path ?? "(unset)",
                 source: source(toml: fromFile.policyDirectory, environmentName: "FORGE_POLICY_DIRECTORY"),
                 isReadAtStart: true
@@ -154,7 +154,7 @@ enum ConfigLoader {
         )
         entries.append(
             .init(
-                key: "log_jsonl",
+                key: "log.jsonl",
                 value: config.logJSONL.path,
                 source: source(toml: fromFile.logJSONL, environmentName: "FORGE_LOG_JSONL"),
                 isReadAtStart: true
@@ -162,24 +162,24 @@ enum ConfigLoader {
         )
         entries.append(
             .init(
-                key: "error_log",
+                key: "log.error",
                 value: config.errorLog.path,
                 source: source(toml: fromFile.errorLog, environmentName: "FORGE_ERROR_LOG"),
                 isReadAtStart: true
             )
         )
         
-        let logMaxSource = resolveInt(
+        let logMaxSource = try resolveInt(
             toml: fromFile.logMaximumBytes,
             environmentName: "FORGE_LOG_MAXIMUM_BYTES",
             environment: environment,
-            valid: { _ in true },
+            isPositive: false,
             builtin: 50 * 1024 * 1024
         ).source
         
         entries.append(
             .init(
-                key: "log_maximum_bytes",
+                key: "log.maximum_bytes",
                 value: String(config.logMaximumBytes),
                 source: logMaxSource,
                 isReadAtStart: true
@@ -253,11 +253,10 @@ enum ConfigLoader {
             )
         )
         
-        let poolSource = resolveInt(
+        let poolSource = try resolveInt(
             toml: fromFile.pool.maximumConcurrentSteps,
             environmentName: "FORGE_POOL_MAXIMUM_CONCURRENT_STEPS",
             environment: environment,
-            valid: { value in value > 0 },
             builtin: ForgeConfig.PoolConfig().maximumConcurrentSteps
         ).source
         
@@ -270,11 +269,10 @@ enum ConfigLoader {
             )
         )
         
-        let runCapSource = resolveInt(
+        let runCapSource = try resolveInt(
             toml: fromFile.pool.maximumActiveRuns,
             environmentName: "FORGE_POOL_MAXIMUM_ACTIVE_RUNS",
             environment: environment,
-            valid: { value in value > 0 },
             builtin: ForgeConfig.PoolConfig().maximumActiveRuns
         ).source
         
@@ -287,11 +285,10 @@ enum ConfigLoader {
             )
         )
         
-        let contextLimitSource = resolveInt(
+        let contextLimitSource = try resolveInt(
             toml: fromFile.session.contextLimit,
             environmentName: "FORGE_SESSION_CONTEXT_LIMIT",
-            environment: environment,
-            valid: { value in value > 0 }
+            environment: environment
         ).source
         
         entries.append(
@@ -303,11 +300,10 @@ enum ConfigLoader {
             )
         )
         
-        let coldCompactFloorSource = resolveInt(
+        let coldCompactFloorSource = try resolveInt(
             toml: fromFile.session.coldCompactFloor,
             environmentName: "FORGE_SESSION_COLD_COMPACT_FLOOR",
-            environment: environment,
-            valid: { value in value > 0 }
+            environment: environment
         ).source
         
         entries.append(
@@ -319,11 +315,10 @@ enum ConfigLoader {
             )
         )
         
-        let retentionDaysSource = resolveInt(
+        let retentionDaysSource = try resolveInt(
             toml: fromFile.session.retentionDays,
             environmentName: "FORGE_SESSION_RETENTION_DAYS",
             environment: environment,
-            valid: { value in value > 0 },
             builtin: ForgeConfig.SessionConfig().retentionDays
         ).source
         
@@ -388,16 +383,16 @@ enum ConfigLoader {
         if let pool = try file.table("pool") {
             try pool.admit(["maximum_concurrent_steps", "maximum_active_runs"])
             
-            partial.pool.maximumConcurrentSteps = try pool.int("maximum_concurrent_steps")
-            partial.pool.maximumActiveRuns = try pool.int("maximum_active_runs")
+            partial.pool.maximumConcurrentSteps = try pool.positiveInt("maximum_concurrent_steps")
+            partial.pool.maximumActiveRuns = try pool.positiveInt("maximum_active_runs")
         }
         
         if let session = try file.table("session") {
             try session.admit(["context_limit", "cold_compact_floor", "retention_days", "compaction_prompt"])
             
-            partial.session.contextLimit = try session.int("context_limit")
-            partial.session.coldCompactFloor = try session.int("cold_compact_floor")
-            partial.session.retentionDays = try session.int("retention_days")
+            partial.session.contextLimit = try session.positiveInt("context_limit")
+            partial.session.coldCompactFloor = try session.positiveInt("cold_compact_floor")
+            partial.session.retentionDays = try session.positiveInt("retention_days")
             partial.session.compactionPrompt = try session.path("compaction_prompt")
         }
         
@@ -444,11 +439,11 @@ enum ConfigLoader {
             anchor: anchor,
             fallback: logDirectory.appendingPathComponent("error.log")
         )
-        let logMaximumBytes = resolveInt(
+        let logMaximumBytes = try resolveInt(
             toml: file.logMaximumBytes,
             environmentName: "FORGE_LOG_MAXIMUM_BYTES",
             environment: environment,
-            valid: { _ in true },
+            isPositive: false,
             builtin: 50 * 1024 * 1024
         ).value
         
@@ -472,41 +467,36 @@ enum ConfigLoader {
         )
         
         let defaultPool = ForgeConfig.PoolConfig()
-        let poolMax = resolveInt(
+        let poolMax = try resolveInt(
             toml: file.pool.maximumConcurrentSteps,
             environmentName: "FORGE_POOL_MAXIMUM_CONCURRENT_STEPS",
             environment: environment,
-            valid: { value in value > 0 },
             builtin: defaultPool.maximumConcurrentSteps
         ).value
-        let runCap = resolveInt(
+        let runCap = try resolveInt(
             toml: file.pool.maximumActiveRuns,
             environmentName: "FORGE_POOL_MAXIMUM_ACTIVE_RUNS",
             environment: environment,
-            valid: { value in value > 0 },
             builtin: defaultPool.maximumActiveRuns
         ).value
         let pool = ForgeConfig.PoolConfig(maximumConcurrentSteps: poolMax, maximumActiveRuns: runCap)
         
         let defaultSession = ForgeConfig.SessionConfig()
         let session = ForgeConfig.SessionConfig(
-            contextLimit: resolveInt(
+            contextLimit: try resolveInt(
                 toml: file.session.contextLimit,
                 environmentName: "FORGE_SESSION_CONTEXT_LIMIT",
-                environment: environment,
-                valid: { value in value > 0 }
+                environment: environment
             ).value,
-            coldCompactFloor: resolveInt(
+            coldCompactFloor: try resolveInt(
                 toml: file.session.coldCompactFloor,
                 environmentName: "FORGE_SESSION_COLD_COMPACT_FLOOR",
-                environment: environment,
-                valid: { value in value > 0 }
+                environment: environment
             ).value,
-            retentionDays: resolveInt(
+            retentionDays: try resolveInt(
                 toml: file.session.retentionDays,
                 environmentName: "FORGE_SESSION_RETENTION_DAYS",
                 environment: environment,
-                valid: { value in value > 0 },
                 builtin: defaultSession.retentionDays
             ).value,
             compactionPrompt: resolveURL(
@@ -575,8 +565,18 @@ enum ConfigLoader {
     }
     
     // MARK: - Private
+    /// The name of a table goes into a path or a variable, so it is written as
+    /// the name of an instance is.
+    private static func requireName(_ name: String, of table: String) throws {
+        guard name.wholeMatch(of: /[A-Za-z0-9._-]+/) != nil, name != ".", name != ".." else {
+            throw ConfigError("config [\(table).\(name)]: a name is letters, digits, '.', '_' and '-'")
+        }
+    }
+    
     /// Every key but `kind` is a setting, which the provider's kind admits.
     private static func provider(_ name: String, _ block: ConfigTable) throws -> PartialProvider {
+        try requireName(name, of: "provider")
+        
         var provider = PartialProvider(name: name)
         
         for key in block.keys {
@@ -599,6 +599,8 @@ enum ConfigLoader {
     }
     
     private static func service(_ name: String, _ block: ConfigTable) throws -> PartialService {
+        try requireName(name, of: "service")
+        
         try block.admit([
             "command",
             "working_directory",
@@ -616,9 +618,9 @@ enum ConfigLoader {
         service.workingDirectory = try block.path("working_directory")
         service.autoSpawn = try block.bool("auto_spawn")
         service.logFile = try block.path("log_file")
-        service.backoffInitialMilliseconds = try block.int("restart_backoff_initial_milliseconds")
-        service.backoffMaximumMilliseconds = try block.int("restart_backoff_maximum_milliseconds")
-        service.crashLoopLimit = try block.int("restart_crash_loop_limit")
+        service.backoffInitialMilliseconds = try block.positiveInt("restart_backoff_initial_milliseconds")
+        service.backoffMaximumMilliseconds = try block.positiveInt("restart_backoff_maximum_milliseconds")
+        service.crashLoopLimit = try block.positiveInt("restart_crash_loop_limit")
         
         if let environment = try block.table("environment") {
             for key in environment.keys { service.environment[key] = try environment.string(key) }
@@ -632,7 +634,7 @@ enum ConfigLoader {
         environment: [String: String],
         skipped: inout [SkippedTable]
     ) -> [ProviderConfig] {
-        guard let fromToml else {
+        guard let fromToml, !fromToml.isEmpty else {
             return [ProviderConfig(name: "claude", backend: .claudeCLI(executable: "claude"))]
         }
         
@@ -683,14 +685,14 @@ enum ConfigLoader {
         toml: Int?,
         environmentName: String,
         environment: [String: String],
-        valid: (Int) -> Bool,
+        isPositive: Bool = true,
         builtin: Int
-    ) -> (value: Int, source: ConfigSource) {
-        let resolved = resolveInt(
+    ) throws -> (value: Int, source: ConfigSource) {
+        let resolved = try resolveInt(
             toml: toml,
             environmentName: environmentName,
             environment: environment,
-            valid: valid
+            isPositive: isPositive
         )
         
         return (resolved.value ?? builtin, resolved.source)
@@ -700,13 +702,22 @@ enum ConfigLoader {
         toml: Int?,
         environmentName: String,
         environment: [String: String],
-        valid: (Int) -> Bool
-    ) -> (value: Int?, source: ConfigSource) {
-        if let toml, valid(toml) { return (toml, .toml) }
+        isPositive: Bool = true
+    ) throws -> (value: Int?, source: ConfigSource) {
+        let written = try environment[environmentName]
+            .flatMap { raw in raw.isEmpty ? nil : raw }
+            .map { raw in
+                guard let value = Int(raw), value > 0 || !isPositive else {
+                    throw ConfigError(
+                        "\(environmentName) must be \(isPositive ? "a positive" : "an") integer, given '\(raw)'"
+                    )
+                }
+                
+                return value
+            }
         
-        if let raw = environment[environmentName], let value = Int(raw), valid(value) {
-            return (value, .environment(environmentName))
-        }
+        if let toml { return (toml, .toml) }
+        if let written { return (written, .environment(environmentName)) }
         
         return (nil, .builtin)
     }

@@ -17,6 +17,7 @@ public struct Question: Codable, Equatable, Identifiable, Sendable {
         case subject
         case from
         case askedAt = "asked_at"
+        case isLeft = "left"
     }
     
     // MARK: - Property
@@ -30,6 +31,8 @@ public struct Question: Codable, Equatable, Identifiable, Sendable {
     public let subject: String?
     public let from: Sender
     public let askedAt: Date
+    /// Whether it is kept for its own sake, and not for a caller that waits.
+    public let isLeft: Bool
     
     // MARK: - Initializer
     public init(
@@ -40,7 +43,8 @@ public struct Question: Codable, Equatable, Identifiable, Sendable {
         choices: [Choice],
         subject: String?,
         from: Sender,
-        askedAt: Date
+        askedAt: Date,
+        isLeft: Bool
     ) {
         self.id = id
         self.group = group
@@ -50,6 +54,24 @@ public struct Question: Codable, Equatable, Identifiable, Sendable {
         self.subject = subject
         self.from = from
         self.askedAt = askedAt
+        self.isLeft = isLeft
+    }
+    
+    /// A ledger of 0.14.0 says nothing of `left`: every question of it was asked.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            group: try container.decodeIfPresent(String.self, forKey: .group),
+            title: try container.decode(String.self, forKey: .title),
+            body: try container.decodeIfPresent(String.self, forKey: .body),
+            choices: try container.decode([Choice].self, forKey: .choices),
+            subject: try container.decodeIfPresent(String.self, forKey: .subject),
+            from: try container.decode(Sender.self, forKey: .from),
+            askedAt: try container.decode(Date.self, forKey: .askedAt),
+            isLeft: try container.decodeIfPresent(Bool.self, forKey: .isLeft) ?? false
+        )
     }
     
     // MARK: - Public

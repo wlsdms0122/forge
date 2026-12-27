@@ -1,0 +1,8 @@
+name: a-workflow-is-given-in-place-of-its-path
+note: >-
+  One procedure without a name, without `access`, using Forge's verbs without saying so. It goes by
+  `<inline>`.
+steps:
+- call: workflow.dispatch
+  params: { spec: { parameters: [ { who: String } ], returns: String, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/echo, { ref: who } ] } } } }, inputs: { who: me } }
+  expect: { result: { path: "<inline>", status: ok, output: "me\n" } }

@@ -67,7 +67,7 @@ actor PolicyStore {
         var accumulated: [String: Set<String>] = [:]
         
         for loaded in reading.loaded {
-            let source = loaded.file.file.url.lastPathComponent
+            let source = loaded.file.file.source
             
             for (principal, workflows) in loaded.value {
                 guard Principal.isValidPattern(principal) else {

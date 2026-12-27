@@ -1,0 +1,17 @@
+name: an-ack-that-says-two-things-is-refused
+note: >-
+  It has a `result` and an `error`, and then an `error` that says nothing. Whoever waits is told that the service failed.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: send, arguments: { service: a } } } } }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { run: [ workflow, dispatch, main.yaml, --json ], open: one }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, result: { said: it }, error: { message: no room } }, expect: { error: { type: ProtocolError, message: !matching result } } }
+- { from: one, expect: { status: failed, error: { type: ServiceFailed } } }
+- { run: [ workflow, dispatch, main.yaml, --json ], open: two }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, error: { code: 1 } }, expect: { error: { type: ProtocolError, message: !matching message } } }
+- { from: two, expect: { status: failed, error: { type: ServiceFailed } } }

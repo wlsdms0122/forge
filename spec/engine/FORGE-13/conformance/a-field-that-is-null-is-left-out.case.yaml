@@ -1,0 +1,13 @@
+name: a-field-that-is-null-is-left-out
+note: >-
+  Each of the two may be left out, and one of them is refused as null today.
+files:
+  document/main.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, spec: null }
+  expect: { result: { status: ok } }
+- call: workflow.watch
+  params: { run_id: null }
+  expect: { result: { runs: !present } }

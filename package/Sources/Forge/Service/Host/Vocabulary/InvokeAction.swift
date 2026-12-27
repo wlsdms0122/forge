@@ -85,8 +85,8 @@ struct InvokeAction: ForgeAction {
         
         let settings = AgentSessionSettings(
             model: invocation.string(.model),
-            permission: try Self.nonEmpty(invocation.string(.permission), field: "permission"),
-            cwd: try Self.nonEmpty(invocation.string(.cwd), field: "cwd"),
+            permission: invocation.string(.permission),
+            cwd: await environment.capabilities.resources.folder(invocation.string(.cwd)),
             environment: try ValueBridge.strings(invocation[.environment]),
             session: try Self.session(invocation[.session]),
             compact: try Self.compaction(invocation[.compact]),
@@ -208,8 +208,8 @@ struct InvokeAction: ForgeAction {
         if compaction.name == auto { return .automatic }
         if compaction.name == none { return .none }
         
-        guard case let .int(tokens)? = compaction.values.first, tokens > 0 else {
-            throw RunRefused("invoke: compact's limit must be above 0 tokens")
+        guard case let .int(tokens)? = compaction.values.first else {
+            throw RunRefused("invoke: compact's limit is no number of tokens")
         }
         
         return .limit(tokens)
@@ -226,18 +226,5 @@ struct InvokeAction: ForgeAction {
         }
         
         return mode
-    }
-    
-    /// null means "unset" and stays nil; an empty string is an author mistake, not
-    /// a quiet fallback into what unset means.
-    private static func nonEmpty(_ string: String?, field: String) throws -> String? {
-        guard string != "" else {
-            throw RunRefused(
-                "invoke: \(field) must be a non-empty string, or omitted/null to"
-                    + " mean \"unset\"; got an empty string"
-            )
-        }
-        
-        return string
     }
 }

@@ -1,0 +1,20 @@
+name: a-log-without-a-limit-goes-on
+note: >-
+  Zero is no limit, and the lines stand one after another.
+config: |
+  [log]
+  maximum_bytes = 0
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- read: log/forge.log.jsonl
+  within: 10
+  expect: !matching '\n$'
+- { call: workflow.dispatch, params: { path: main.yaml } }
+- read: log/forge.log.jsonl
+  within: 10
+  expect: !matching '"kind":"workflow\.started"[^\n]*\n(.|\n)*"kind":"workflow\.completed"'
+- read: log/forge.log.jsonl.1
+  expect: !absent

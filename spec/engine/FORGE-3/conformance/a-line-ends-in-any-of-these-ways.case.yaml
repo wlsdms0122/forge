@@ -1,0 +1,17 @@
+name: a-line-ends-in-any-of-these-ways
+note: >-
+  One of each, the carriage return with its line feed being one end and not two.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "0\n1\r2\r\n3\u000b4\f5\x856\u20287\u20298", outputs: { v0: { line: 0 }, v1: { line: 1 }, v2: { line: 2 }, v3: { line: 3 }, v4: { line: 4 }, v5: { line: 5 }, v6: { line: 6 }, v7: { line: 7 }, v8: { line: 8 } } } }
+  expect: { result: { status: ok, output: { v0: '0', v1: '1', v2: '2', v3: '3', v4: '4', v5: '5', v6: '6', v7: '7', v8: '8' } } }

@@ -68,7 +68,9 @@ actor ScheduleStore {
     
     private var currentSnapshot: Snapshot {
         Snapshot(
-            entries: cache.values.map { entry in effective(entry) },
+            entries: cache.values
+                .map { entry in effective(entry) }
+                .sorted { lhs, rhs in lhs.schedule.id < rhs.schedule.id },
             failures: (
                 Array(failureCache.values)
                     + scanFailures
@@ -133,7 +135,15 @@ actor ScheduleStore {
     func lookup(_ id: String) async -> Schedule? {
         await reload()
         
-        return cache[id].map { entry in effective(entry).schedule }
+        return cached(id).map { entry in effective(entry).schedule }
+    }
+    
+    /// Whether the schedule read before is still there, and no other made
+    /// under its id since.
+    func isKept(_ entry: Entry) async -> Bool {
+        await reload()
+        
+        return cache[entry.schedule.id]?.mtime == entry.mtime
     }
     
     // The schedule `id`, when the caller may dispatch its workflow: control
@@ -177,7 +187,7 @@ actor ScheduleStore {
     @discardableResult
     func create(_ schedule: Schedule) async throws -> Schedule {
         guard StoreScan.isSafeID(schedule.id) else {
-            throw ProtocolError("schedule id must match [A-Za-z0-9._-] with no leading dot: '\(schedule.id)'")
+            throw ProtocolError("schedule id must match [A-Za-z0-9._-], 1 to 250 of them, with no leading dot: '\(schedule.id)'")
         }
         
         switch await observedIDState(schedule.id) {
@@ -266,12 +276,16 @@ actor ScheduleStore {
         )
     }
     
+    private func cached(_ id: String) -> Entry? {
+        cache[id] ?? cache.values.first { entry in StoreScan.isSameID(entry.schedule.id, id) }
+    }
+    
     private func observedIDState(_ id: String) async -> IDState {
         await reload()
         
-        if let entry = cache[id] { return .live(entry) }
+        if let entry = cached(id) { return .live(entry) }
         
-        if failedIDs.contains(id) {
+        if failedIDs.contains(where: { failed in StoreScan.isSameID(failed, id) }) {
             return .unknown(
                 reason: "declaration file for '\(id)' exists but failed to load (see schedule.list failures)"
             )
@@ -345,9 +359,7 @@ actor ScheduleStore {
         
         let text = try Yams.serialize(node: Self.quotedNode(from: object))
         let temporary = url.deletingLastPathComponent()
-            .appendingPathComponent(
-                ".\(url.lastPathComponent).tmp-\(UUID().uuidString.prefix(8))"
-            )
+            .appendingPathComponent(".tmp-\(UUID().uuidString)")
         
         try Data(text.utf8).write(to: temporary)
         

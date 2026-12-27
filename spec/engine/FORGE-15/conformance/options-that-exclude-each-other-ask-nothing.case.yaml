@@ -1,0 +1,11 @@
+name: options-that-exclude-each-other-ask-nothing
+note: >-
+  A run is not awaited and streamed.
+files:
+  document/main.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- run: [workflow, dispatch, main.yaml, --async, --stream]
+  expect: { exit: 4, output: "" }
+- call: workflow.watch
+  expect: { result: { runs: [] } }

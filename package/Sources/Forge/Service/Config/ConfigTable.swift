@@ -55,6 +55,16 @@ struct ConfigTable {
         try value(key, as: .int) { value in value.int }
     }
     
+    func positiveInt(_ key: String) throws -> Int? {
+        guard let number = try int(key) else { return nil }
+        
+        guard number > 0 else {
+            throw ConfigError("config \(place): '\(key)' must be a positive integer, given \(number)")
+        }
+        
+        return number
+    }
+    
     func bool(_ key: String) throws -> Bool? {
         try value(key, as: .bool) { value in value.bool }
     }

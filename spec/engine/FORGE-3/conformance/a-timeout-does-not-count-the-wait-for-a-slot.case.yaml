@@ -1,0 +1,39 @@
+name: a-timeout-does-not-count-the-wait-for-a-slot
+note: >-
+  The first command holds the only slot for longer than the second may take after the second has
+  come, and the second still does its work.
+config: |
+  [pool]
+  maximum_concurrent_steps = 1
+files:
+  document/first.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'touch <home>/ran; until [ -e <home>/go ]; do sleep 0.02; done; sleep 1.2' ] }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /usr/bin/touch, <home>/second ], timeout: 1 } } }
+steps:
+- call: workflow.dispatch
+  params: { path: first.yaml, async: true }
+- read: ran
+  within: 10
+  expect: !present
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { free_slots: 0, queued_waiters: 1 } }
+- write: { go: '' }
+- read: second
+  within: 10
+  expect: !present

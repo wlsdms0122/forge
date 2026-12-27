@@ -173,7 +173,7 @@ struct DaemonReloadMethodTests {
         #expect(await harness.snapshot.invoke.compaction.contextLimit == 2000)
     }
     
-    @Test("The caps of [pool] are in force at once, and one the file leaves out or sets to no cap is the default")
+    @Test("The caps of [pool] are in force at once, and one the file leaves out is the default")
     func capsAreInForceAtOnce() async throws {
         // Given
         let harness = try Harness(
@@ -187,7 +187,7 @@ struct DaemonReloadMethodTests {
         let raised = try await harness.reload()
         let health = await harness.pool.health()
         
-        try harness.write("[pool]\nmaximum_concurrent_steps = 0\n")
+        try harness.write("[pool]\n")
         
         let defaulted = try await harness.reload()
         
@@ -229,8 +229,8 @@ struct DaemonReloadMethodTests {
         // Then
         #expect(answer["applied"] == [])
         #expect(answer["restart"] == [
-            "error_log", "interceptors.logging", "log_jsonl", "log_maximum_bytes", "policy_directory",
-            "working_directory"
+            "directory.policy", "directory.working", "interceptors.logging", "log.error", "log.jsonl",
+            "log.maximum_bytes"
         ])
     }
     

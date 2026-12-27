@@ -1,0 +1,9 @@
+name: an-item-is-numbered-from-one
+note: >-
+  The first is 1. A number below it is refused, as a job is made and as it is changed.
+steps:
+- { call: job.create, params: { id: a, title: A, plan: [ x ] } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { plan: [ { id: 1, desc: x } ] } } } }
+- { call: job.create, params: { id: b, title: B, plan: [ { id: 0, desc: x } ] }, expect: { error: { type: ProtocolError, message: !matching plan } } }
+- { call: job.update, params: { id: a, item: 0, item_desc: x }, expect: { error: { type: ProtocolError, message: !matching item } } }
+- { call: job.list, expect: { result: { jobs: [ { id: a } ] } } }

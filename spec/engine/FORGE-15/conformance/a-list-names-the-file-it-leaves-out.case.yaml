@@ -1,0 +1,12 @@
+name: a-list-names-the-file-it-leaves-out
+note: >-
+  One file of the policy does not load. The list is there, and the file is named in the
+  answer with `--json` and on standard error without it.
+files:
+  policy/all.yaml: '"system:admin": ["*"]'
+  policy/broken.yaml: '[ no policy'
+steps:
+- run: [policy, list, --json]
+  expect: { exit: 0, error: "", json: { failures: [ { path: !matching broken.yaml } ] } }
+- run: [policy, list]
+  expect: { exit: 0, error: !matching broken.yaml, output: !matching system:admin }

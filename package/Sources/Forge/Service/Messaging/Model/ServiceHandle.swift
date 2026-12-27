@@ -25,6 +25,8 @@ actor ServiceHandle {
     let schema: JSONValue?
     
     private let sink: any EventSink
+    // The answer to the registration, which comes before every message.
+    private let acknowledging: Task<Void, Never>
     
     private var pending: [String: Pending] = [:]
     private var isClosed = false
@@ -34,10 +36,18 @@ actor ServiceHandle {
     }
     
     // MARK: - Initializer
-    init(service: String, schema: JSONValue?, sink: any EventSink) {
+    init(
+        service: String,
+        schema: JSONValue?,
+        sink: any EventSink,
+        acknowledgement: JSONValue? = nil
+    ) {
         self.service = service
         self.schema = schema
         self.sink = sink
+        self.acknowledging = Task {
+            if let acknowledgement { await sink.emit(acknowledgement) }
+        }
     }
     
     // MARK: - Public
@@ -69,6 +79,7 @@ actor ServiceHandle {
         ]
         
         if isAsync {
+            await acknowledging.value
             await sink.emit(frame)
             
             return [
@@ -89,7 +100,10 @@ actor ServiceHandle {
                 
                 pending[messageID] = Pending(
                     continuation: continuation,
-                    delivery: Task { await sink.emit(frame) }
+                    delivery: Task {
+                        await acknowledging.value
+                        await sink.emit(frame)
+                    }
                 )
             }
         } onCancel: {

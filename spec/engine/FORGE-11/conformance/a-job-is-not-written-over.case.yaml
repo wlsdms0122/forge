@@ -1,0 +1,8 @@
+name: a-job-is-not-written-over
+note: >-
+  An id that differs from a taken one in the case of a letter alone is taken as well. It is refused,
+  and the job there is as it was.
+steps:
+- { call: job.create, params: { id: Note, title: first } }
+- { call: job.create, params: { id: note, title: second }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.show, params: { id: Note }, expect: { result: { job: { title: first } } } }

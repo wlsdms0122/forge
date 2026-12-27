@@ -35,6 +35,7 @@ struct JSONPathTests {
         #expect(throws: (any Error).self) { try JSONPath("$.x[1:5]").tokens }
         #expect(throws: (any Error).self) { try JSONPath("$.x[?(@.y>1)]").tokens }
         #expect(throws: (any Error).self) { try JSONPath("$..x").tokens }
+        #expect(throws: (any Error).self) { try JSONPath("$.x[+1]").tokens }
     }
     
     // MARK: - Evaluate

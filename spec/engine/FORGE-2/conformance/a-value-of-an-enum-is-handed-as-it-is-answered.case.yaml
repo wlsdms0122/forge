@@ -1,0 +1,22 @@
+name: a-value-of-an-enum-is-handed-as-it-is-answered
+note: >-
+  What the run answers is what it was handed. A field of a case is read by its own type, so a whole
+  number is a `Double` there.
+files:
+  document/main.yaml: |
+    types:
+      Target:
+        enum: { local: {}, remote: { host: String, port: Double } }
+    procedures:
+      main:
+        access: public
+        parameters: [ targets: Array<Target>, last: Target? ]
+        returns: Any
+        result: { dictionary: { targets: { ref: targets }, last: { ref: last } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [ local, { remote: { host: h, port: 80 } } ], last: local } }
+  expect: { result: { status: ok, output: { targets: [ local, !only { remote: !only { host: h, port: 80 } } ], last: local } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [] } }
+  expect: { result: { status: ok, output: { targets: [], last: null } } }

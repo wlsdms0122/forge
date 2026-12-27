@@ -18,6 +18,10 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
     let rootID: String
     let origin: DispatchOrigin
 
+    // Every type the workflow is linked with, by which its values are written
+    // as JSON.
+    let types: [Name: TypeDeclaration]
+
     // Where the run's native verbs announce their steps.
     let bridge: EventBridge
 
@@ -29,6 +33,7 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
         runID: String,
         rootID: String,
         origin: DispatchOrigin,
+        types: [Name: TypeDeclaration],
         bridge: EventBridge
     ) {
         self.capabilities = capabilities
@@ -37,6 +42,7 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
         self.runID = runID
         self.rootID = rootID
         self.origin = origin
+        self.types = types
         self.bridge = bridge
     }
 

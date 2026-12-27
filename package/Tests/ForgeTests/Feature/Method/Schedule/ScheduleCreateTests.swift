@@ -36,14 +36,14 @@ struct ScheduleCreateTests {
         }
 
         // When
-        let error = await #expect(throws: ProtocolError.self) {
+        let error = await #expect(throws: WorkflowValidationError.self) {
             try await method.handle(RPCRequest(
                     id: "q1", method: "schedule.create",
                     params: ["token": .string(token), "spec": .object(badSpec), "after": "1h"]), claims: try #require(authority.verify(token)))
         }
 
         // Then
-        #expect(error?.message == "schedule.create: malformed 'spec': \(try #require(refusal).message)")
+        #expect(try error?.message == #require(refusal).message)
     }
 
     // MARK: - Public

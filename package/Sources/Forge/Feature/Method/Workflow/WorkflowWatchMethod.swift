@@ -53,9 +53,9 @@ struct WorkflowWatchMethod: Sendable {
     
     // MARK: - Private
     private func target(of request: RPCRequest) throws -> String? {
-        guard let field = request.params["run_id"] else { return nil }
+        guard request.fields["run_id"] != nil else { return nil }
         
-        guard let runID = field.stringValue, !runID.isEmpty else {
+        guard let runID = try? request.fields.text("run_id") else {
             throw ProtocolError("workflow.watch: 'run_id' is a non-empty string")
         }
         

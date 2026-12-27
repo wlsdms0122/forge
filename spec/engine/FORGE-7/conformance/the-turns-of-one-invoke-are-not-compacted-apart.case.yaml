@@ -1,0 +1,67 @@
+name: the-turns-of-one-invoke-are-not-compacted-apart
+note: >-
+  The first turn grows past the limit, and the next goes into the conversation as it is. So does one of
+  a session without a name.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - value:
+                        agent: |-
+                          grow
+                          [{"tokens": 100}, {"say": "hi"}]
+                  result: { agent: 'on' }
+  document/own.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - value:
+                        agent: |-
+                          grow
+                          [{"tokens": 100}, {"say": "hi"}]
+                  result: { agent: 'on' }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  context_limit = 100
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: own.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new grow
+    resume on
+    new grow
+    resume on

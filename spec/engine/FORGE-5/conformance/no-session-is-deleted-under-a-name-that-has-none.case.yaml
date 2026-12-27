@@ -1,0 +1,10 @@
+name: no-session-is-deleted-under-a-name-that-has-none
+note: >-
+  No session is kept under it, or it is no name.
+steps:
+- call: session.delete
+  params: { name: nobody }
+  expect: { error: { type: SessionStoreError } }
+- call: session.delete
+  params: { name: '../nobody' }
+  expect: { error: { type: SessionStoreError } }

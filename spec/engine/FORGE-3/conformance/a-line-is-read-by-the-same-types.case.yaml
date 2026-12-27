@@ -1,0 +1,23 @@
+name: a-line-is-read-by-the-same-types
+note: >-
+  A line and a match are texts, and spell what a string of JSON does.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "5\n0.5\nyes\nx\n", outputs: { a: { line: 0, type: int }, b: { regex: '^0.*$', type: float }, c: { line: 2, type: bool }, d: { line: 3, type: string } } } }
+  expect: { result: { status: ok, output: { a: 5, b: 0.5, c: true, d: x } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: 'true', outputs: { v: { line: 0, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '1.0', outputs: { v: { line: 0, type: int } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }

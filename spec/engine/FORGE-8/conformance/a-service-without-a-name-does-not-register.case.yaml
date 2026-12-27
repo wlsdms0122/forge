@@ -1,0 +1,7 @@
+name: a-service-without-a-name-does-not-register
+note: >-
+  Left out and empty.
+steps:
+- { call: service.register, params: {}, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.register, params: { service: "" }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.list, expect: { result: { services: [] } } }

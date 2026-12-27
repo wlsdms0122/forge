@@ -1,0 +1,34 @@
+name: sessions-are-listed-by-name
+note: >-
+  They were made in another order.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { name: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: { ref: name } } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: b } }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a/z } }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: c } }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: a } }
+  expect: { result: { status: ok, output: !present } }
+- call: session.list
+  params: {}
+  expect: { result: !only { sessions: [ { name: a }, { name: a/z }, { name: b }, { name: c } ] } }

@@ -1,0 +1,12 @@
+name: a-prompt-that-is-blank-refuses-the-file
+note: >-
+  The file the key names holds white space alone.
+stopped: true
+files: { blank.md: "\n \n" }
+config: |
+  [session]
+  compaction_prompt = "blank.md"
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching compaction_prompt }

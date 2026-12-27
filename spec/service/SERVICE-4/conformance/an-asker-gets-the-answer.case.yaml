@@ -1,0 +1,42 @@
+name: an-asker-gets-the-answer
+note: >-
+  The run waits until a person answers and has the answer as what the step returned.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", async: true, inputs: { service: "inbox", payload: { ask: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ] } } } }
+    expect: { result: { status: "running" } }
+    keep: { run: "result.run_id" }
+  - open: told
+    call: workflow.watch
+    params: { run_id: "<run>" }
+    expect: { result: { runs: [ { state: !matching "queued|running" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { title: "Which?" } ] } }
+    within: 10
+    keep: { id: "result.open.0.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", text: "now" } } }
+    expect: { result: !only {} }
+  - seek: told
+    expect: { run: { state: "ended", status: "ok" } }

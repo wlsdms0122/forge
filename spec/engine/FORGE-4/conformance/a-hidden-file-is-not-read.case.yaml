@@ -1,0 +1,12 @@
+name: a-hidden-file-is-not-read
+note: >-
+  A part of the path begins with a dot.
+files:
+  document/a.txt: |
+    a
+  document/part/.kept/b.txt: |
+    b
+steps:
+- call: resource.read
+  params: { path: part/.kept/b.txt }
+  expect: { error: { type: ResourceError, message: !present } }

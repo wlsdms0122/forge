@@ -1,0 +1,24 @@
+name: a-catch-takes-a-text-that-does-not-hold-the-value
+note: >-
+  The name the verb declares is `extract_refused`.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: extract, arguments: { text: a, outputs: { dictionary: { v: { dictionary: { line: 1 } } } } } } } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { type: extract_refused, details: !only {} } } }

@@ -1,0 +1,26 @@
+name: a-directory-of-an-invoke-may-lead-up
+note: >-
+  The cwd is spelled with a part that no path of a workflow has.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              cwd: sub/..
+              body:
+                closure:
+                  returns: String
+                  body: [ { value: { shell: [ /usr/bin/touch, <home>/ran ] } } ]
+                  result: { agent: '[{"tell": "directory"}]' }
+  document/sub/a: ''
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: ok, output: !matching 'document' } }

@@ -1,0 +1,19 @@
+name: without-a-directory-the-agent-runs-in-the-working-directory
+note: >-
+  The daemon was started in the home of its instance, and the agent finds itself in `document/`.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments: { body: { closure: { returns: String, result: { agent: '[{"tell": "directory"}]' } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: <home>/document } }

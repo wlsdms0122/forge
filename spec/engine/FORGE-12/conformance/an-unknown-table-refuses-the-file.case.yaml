@@ -1,0 +1,11 @@
+name: an-unknown-table-refuses-the-file
+note: >-
+  No table of the configuration goes by the name.
+stopped: true
+config: |
+  [directories]
+  working = "document"
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching directories }

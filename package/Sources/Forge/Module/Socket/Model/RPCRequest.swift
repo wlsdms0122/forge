@@ -11,13 +11,13 @@ struct RPCRequest: Sendable {
     // MARK: - Property
     let id: String
     let method: String
-    let params: [String: JSONValue]
+    let fields: RPCObject
 
     // MARK: - Initializer
     init(id: String, method: String, params: [String: JSONValue]) {
         self.id = id
         self.method = method
-        self.params = params
+        self.fields = RPCObject(params, context: method)
     }
 
     // MARK: - Public
@@ -34,7 +34,18 @@ struct RPCRequest: Sendable {
             throw ProtocolError("missing or empty 'method'")
         }
 
-        let params = request["params"]?.objectValue ?? [:]
+        let params: [String: JSONValue]
+        
+        switch request["params"] {
+        case let .object(object):
+            params = object
+        
+        case nil, .null:
+            params = [:]
+        
+        default:
+            throw ProtocolError("'params' must be an object")
+        }
 
         return RPCRequest(id: id, method: method, params: params)
     }

@@ -1,0 +1,35 @@
+name: a-dispatched-workflow-speaks-through-the-session-around-it
+note: >-
+  The turn of the child goes into the conversation the body opened.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: Any
+                  body: [ { value: { agent: one } } ]
+                  result: { call: { procedure: dispatch, arguments: { path: child.yaml } } }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { agent: two } } }
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:main.yaml": ["child.yaml"]
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new one
+    resume two

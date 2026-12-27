@@ -44,7 +44,7 @@ struct RPCRouter: Sendable {
     
     // MARK: - Private
     private func claims(of request: RPCRequest, access: RPCMethod.Access) throws -> TokenClaims {
-        guard let token = request.params["token"]?.stringValue, !token.isEmpty else {
+        guard let token = try? request.fields.text("token") else {
             throw ProtocolError("'token' (string) required — issue one with `forge token issue`")
         }
         

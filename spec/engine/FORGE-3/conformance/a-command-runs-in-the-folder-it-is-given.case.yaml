@@ -1,0 +1,16 @@
+name: a-command-runs-in-the-folder-it-is-given
+note: >-
+  An absolute `cwd`, written with a part that leads up.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/pwd ], cwd: /usr/bin/../lib } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "/usr/lib\n" } }

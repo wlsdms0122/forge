@@ -1,0 +1,40 @@
+name: two-runs-that-wait-for-each-others-session
+note: >-
+  The first run holds a and waits for b, which the second holds as it asks for a. Neither is refused, and the wait ends as the first is out of time.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ outer: String, inner: String, limit: Double ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: { ref: outer } } } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments:
+                            command: [ /bin/sh, '-c', 'touch "<home>/on-$1"; until [ -e "<home>/on-$2" ]; do sleep 0.02; done', sh, { ref: outer }, { ref: inner } ]
+                  result:
+                    call:
+                      procedure: invoke
+                      arguments:
+                        session: { case: { named: { name: { ref: inner } } } }
+                        timeout: { ref: limit }
+                        body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true, inputs: { outer: a, inner: b, limit: 60 } }
+  expect: { result: { status: running } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { outer: b, inner: a, limit: 1 } }
+  expect: { result: { status: failed, error: { type: timeout } } }

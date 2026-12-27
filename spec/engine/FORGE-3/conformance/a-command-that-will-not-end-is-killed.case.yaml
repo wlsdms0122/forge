@@ -1,0 +1,23 @@
+name: a-command-that-will-not-end-is-killed
+note: >-
+  The command passes over `TERM`. The step is over only once the command is gone, so the run
+  answers, and a second command finds no process under its number.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: tried
+            value:
+              try:
+                body: [ { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'trap "" TERM; echo $$ > <home>/number; while :; do sleep 0.05; done' ], timeout: 0.2 } } } } ]
+                catch: [ { value: null } ]
+        result: { shell: [ /bin/sh, -c, 'kill -0 "$(cat <home>/number)" 2> /dev/null && echo there || echo gone' ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "gone\n" } }

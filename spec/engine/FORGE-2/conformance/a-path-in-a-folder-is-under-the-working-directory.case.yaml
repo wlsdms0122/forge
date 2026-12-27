@@ -1,0 +1,14 @@
+name: a-path-in-a-folder-is-under-the-working-directory
+note: >-
+  A path that is not absolute begins at the working directory.
+files:
+  document/a/b.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: a/b.yaml }
+  expect: { result: { path: a/b.yaml, output: 1 } }

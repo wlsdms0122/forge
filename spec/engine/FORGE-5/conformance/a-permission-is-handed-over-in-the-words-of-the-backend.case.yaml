@@ -1,0 +1,27 @@
+name: a-permission-is-handed-over-in-the-words-of-the-backend
+note: >-
+  The instance says what `careful` is to a backend of claude's kind, and the agent is handed those words
+  as they are.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments: { permission: careful, body: { closure: { returns: String, result: { agent: arguments } } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [permission.careful]
+  claude-cli = ["--allowed", "one", "--quiet", "two words"]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '--allowed one --quiet two words( |$)' } }

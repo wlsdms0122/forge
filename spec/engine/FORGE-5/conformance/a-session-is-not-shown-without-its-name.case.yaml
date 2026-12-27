@@ -1,0 +1,7 @@
+name: a-session-is-not-shown-without-its-name
+note: >-
+  The request lacks what it has to say.
+steps:
+- call: session.show
+  params: {}
+  expect: { error: { type: ProtocolError } }

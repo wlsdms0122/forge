@@ -1,0 +1,28 @@
+name: an-end-that-fails-does-not-hide-how-the-turn-failed
+note: >-
+  The turn was refused with 3 and its handler fails with 4.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    turn_end:
+                      closure:
+                        parameters: [ { turn: Forge.Turn } ]
+                        body: [ { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 4 ] } } } } ]
+              body: { closure: { returns: String, result: { agent: '[{"fail": "no", "exit": 3}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 3 } } }

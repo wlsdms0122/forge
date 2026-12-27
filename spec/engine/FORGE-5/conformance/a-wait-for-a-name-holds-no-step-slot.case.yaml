@@ -1,0 +1,60 @@
+name: a-wait-for-a-name-holds-no-step-slot
+note: >-
+  The daemon runs one step at a time. While an invoke waits for the name, a command of another run goes
+  on.
+files:
+  document/seed.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+  document/other.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', echo on ] } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [pool]
+  maximum_concurrent_steps = 1
+steps:
+- call: workflow.dispatch
+  params: { path: seed.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: session.hold
+  params: { name: kept, pid: 1, command: '' }
+  open: hold
+  expect: { result: !present }
+- call: workflow.dispatch
+  params: { path: seed.yaml, async: true }
+  expect: { result: { status: running } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { waiting: 1 } } }
+  within: 10
+- call: workflow.dispatch
+  params: { path: other.yaml }
+  expect:
+    result:
+      status: ok
+      output: |
+        on
+- close: hold
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { turns: 2 } } }
+  within: 10

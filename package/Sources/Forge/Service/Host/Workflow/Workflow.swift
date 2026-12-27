@@ -25,24 +25,26 @@ struct Workflow: Sendable {
     let description: String?
     let contract: WorkflowContract
     let module: Warp.Module
+    // The module built and linked, which a run of the workflow runs.
+    let image: Image
 
     // MARK: - Initializer
-    // The entry is the workflow; an inline spec has no documentation.
-    init(path: String, module: Warp.Module, documentation: Documentation?) throws {
+    init(path: String, module: Warp.Module, image: Image, documentation: Documentation) throws {
         guard let procedure = module.procedures[try Warp.Name(Self.entry)] else {
             throw WorkflowValidationError("workflow '\(path)' declares no procedure '\(Self.entry)'")
         }
 
         let entry = try WarpYAML.Name(Self.entry)
-        let hints = documentation?.hints[entry] ?? [:]
+        let hints = documentation.hints[entry] ?? [:]
 
         self.path = path
-        self.description = documentation?.descriptions[entry]
+        self.description = documentation.descriptions[entry]
         self.contract = WorkflowContract(
             of: procedure.signature,
             hints: Dictionary(uniqueKeysWithValues: hints.map { parameter, hint in (parameter.spelling, hint) })
         )
         self.module = module
+        self.image = image
     }
 
     // MARK: - Public
@@ -58,7 +60,7 @@ struct Workflow: Sendable {
 
         return try Dictionary(
             uniqueKeysWithValues: json.map { name, value in
-                (name, try ValueBridge.value(value, as: types[name] ?? .any, in: module.types))
+                (name, try ValueBridge.value(value, as: types[name] ?? .any, in: image.types.types))
             }
         )
     }

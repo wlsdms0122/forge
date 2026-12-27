@@ -1,0 +1,8 @@
+name: a-command-says-whether-the-policy-allows
+note: >-
+  `forge policy check` ends with 0 where the policy allows and with 1 where it does not.
+files:
+  policy/a.yaml: '{"one": [a]}'
+steps:
+- { run: [ policy, check, one, a ], expect: { exit: 0 } }
+- { run: [ policy, check, one, b ], expect: { exit: 1 } }

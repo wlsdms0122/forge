@@ -1,0 +1,7 @@
+name: a-variable-fills-what-the-file-leaves-out
+note: >-
+  The variable's value is in force and told by its name, beside a default.
+environment: { FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "8" }
+steps:
+- call: daemon.status
+  expect: { result: { config: { values: !holding [ !only { key: pool.maximum_active_runs, value: "8", source: environment (FORGE_POOL_MAXIMUM_ACTIVE_RUNS) }, !only { key: pool.maximum_concurrent_steps, value: "10", source: default } ] } } }

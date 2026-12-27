@@ -23,7 +23,8 @@ extension Ledger {
                     choices: [Choice(id: "allow", title: "Allow"), Choice(id: "deny", title: "Deny")],
                     subject: id,
                     from: Sender(runID: "r-1", rootID: "r-1", origin: Origin(kind: "rpc")),
-                    askedAt: Date(timeIntervalSince1970: Double(index))
+                    askedAt: Date(timeIntervalSince1970: Double(index)),
+                    isLeft: false
                 )
             )
         }
@@ -36,6 +37,37 @@ extension Ledger {
             at: Date(timeIntervalSince1970: 60)
         )
         ledger.withdraw("left", at: Date(timeIntervalSince1970: 120))
+        
+        return ledger
+    }
+    
+    /// Two questions that were left, one answered and one open.
+    static func left() throws -> Ledger {
+        var ledger = Ledger()
+        
+        for id in ["kept", "open"] {
+            ledger.ask(
+                Question(
+                    id: id,
+                    group: "night",
+                    title: "Which?",
+                    body: nil,
+                    choices: [],
+                    subject: nil,
+                    from: Sender(runID: "r-1", rootID: "r-1", origin: Origin(kind: "rpc")),
+                    askedAt: Date(timeIntervalSince1970: 0),
+                    isLeft: true
+                )
+            )
+        }
+        
+        try ledger.answer(
+            "kept",
+            with: Answer(text: "this"),
+            remember: false,
+            from: Sender(runID: "", rootID: nil, origin: Origin(kind: "rpc")),
+            at: Date(timeIntervalSince1970: 60)
+        )
         
         return ledger
     }

@@ -1,0 +1,21 @@
+name: an-input-with-a-default-takes-it
+note: >-
+  Left out or null, the input is the default.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        parameters: [ v: { type: String, default: d } ]
+        returns: Any
+        result: { ref: v }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: d } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: null } }
+  expect: { result: { status: ok, output: d } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: a } }
+  expect: { result: { status: ok, output: a } }

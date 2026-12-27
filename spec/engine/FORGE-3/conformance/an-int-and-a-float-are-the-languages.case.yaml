@@ -1,0 +1,20 @@
+name: an-int-and-a-float-are-the-languages
+note: >-
+  The same `3` is an `Int` under one type and a `Double` under the other, which the language spells
+  apart.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        body:
+          - let: read
+            value: { call: { procedure: extract, arguments: { text: '3', outputs: { dictionary: { int: { dictionary: { path: $, type: int } }, float: { dictionary: { path: $, type: float } } } } } } }
+        result: { format: "${a} ${b}", with: { a: { ref: 'read["int"]' }, b: { ref: 'read["float"]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: '3 3.0' } }

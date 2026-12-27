@@ -1,0 +1,37 @@
+name: a-held-session-is-not-deleted
+note: >-
+  It is there after the refusal, and goes once no one holds it.
+files:
+  document/seed.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: seed.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: session.hold
+  params: { name: kept, pid: 1, command: '' }
+  open: hold
+  expect: { result: !present }
+- call: session.delete
+  params: { name: kept }
+  expect: { error: { type: SessionStoreError } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { name: kept } } }
+  within: 10
+- close: hold
+- call: session.delete
+  params: { name: kept }
+  expect: { result: { deleted: true } }
+  within: 10

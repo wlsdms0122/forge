@@ -1,0 +1,11 @@
+name: a-reload-tells-of-a-prompt-that-changed
+note: >-
+  The path is the same and the text of its file is another.
+files: { prompt.md: one }
+config: |
+  [session]
+  compaction_prompt = "prompt.md"
+steps:
+- write: { prompt.md: two }
+- call: daemon.reload
+  expect: { result: { applied: [ session.compaction_prompt ] } }

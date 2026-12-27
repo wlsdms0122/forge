@@ -1,0 +1,45 @@
+name: what-an-agent-does-is-streamed
+note: >-
+  A turn that writes a text, runs a command, reads a file that is not there and answers. The empty text
+  it writes as well is not told.
+executables:
+  agent: |
+    #!/usr/bin/python3
+    import json
+    def say(kind, content): print(json.dumps({"type": kind, "message": {"content": content}}), flush=True)
+    say("assistant", [{"type": "text", "text": "I look."}, {"type": "text", "text": ""}])
+    say("assistant", [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}}])
+    say("user", [{"type": "tool_result", "tool_use_id": "t1", "content": "a b"}])
+    say("assistant", [{"type": "tool_use", "id": "t2", "name": "Read", "input": {"file_path": "c"}}])
+    say("user", [{"type": "tool_result", "tool_use_id": "t2", "content": "no c", "is_error": True}])
+    say("assistant", [{"type": "text", "text": "Done."}])
+    print(json.dumps({"type": "result", "result": "Done."}), flush=True)
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<home>/agent"
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: String, failing: anything, result: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hi } } } } } } } }
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: stream
+- seek: stream
+  expect: { event: step.started, action: Forge.agent }
+  keep: { node: node_id, step: step }
+- from: stream
+  expect: { event: agent.message, node_id: <node>, step: <step>, text: I look., text_preview: I look., text_len: 7 }
+- from: stream
+  expect: { event: agent.tool_started, node_id: <node>, tool: !only { id: t1, name: Bash, input: { command: ls }, command: ls, subagent: false } }
+- from: stream
+  expect: { event: agent.tool_ended, node_id: <node>, tool: !only { id: t1, name: Bash }, status: succeeded, output: a b, output_preview: a b, output_len: 3 }
+- from: stream
+  expect: { event: agent.tool_started, tool: !only { id: t2, name: Read, input: !present , subagent: false } }
+- from: stream
+  expect: { event: agent.tool_ended, tool: { id: t2 }, status: failed, output: no c }
+- from: stream
+  expect: { event: agent.message, text: Done. }
+- from: stream
+  expect: { event: step.completed, node_id: <node>, output: Done. }

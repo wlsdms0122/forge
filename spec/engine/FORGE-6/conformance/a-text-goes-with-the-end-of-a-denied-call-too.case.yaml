@@ -1,0 +1,34 @@
+name: a-text-goes-with-the-end-of-a-denied-call-too
+note: >-
+  The agent reads the reason and the text apart.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse } ]
+                        returns: 'Forge.ToolDecision?'
+                        result: { case: { deny: { reason: not here } } }
+                    tool_end:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                        returns: 'String?'
+                        result: { format: 'at ${id}', with: { id: { ref: use.id } } }
+              body: { closure: { returns: String, result: { agent: '[{"tool": "Read"}, {"tell": "read"}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '"output": "not here", "added": \["at call-1"\]' } }

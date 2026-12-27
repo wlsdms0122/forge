@@ -1,0 +1,10 @@
+name: a-file-of-the-working-directory-is-read
+note: >-
+  Its text as it stands, the marks of a template among it, and the bytes it holds.
+files:
+  document/a.txt: |
+    é ${name}
+steps:
+- call: resource.read
+  params: { path: a.txt }
+  expect: { result: !only { path: a.txt, body: "\u00e9 ${name}\n", size: 11, truncated: false } }

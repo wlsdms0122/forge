@@ -1,0 +1,31 @@
+name: a-compaction-that-changes-nothing-fails
+note: >-
+  The agent ends well and has compacted nothing.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body: { closure: { returns: Bool, body: [ { value: { agent: one } } ], result: { call: { procedure: compact } } } }
+executables:
+  claude: |
+    #!/bin/sh
+    case "$*" in
+    */compact*) echo '{"type":"result","result":""}'; exit 0 ;;
+    esac
+    exec <agent> "$@"
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<home>/claude"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendProtocolViolation } } }

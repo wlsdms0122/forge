@@ -1,0 +1,13 @@
+name: an-instance-has-one-daemon
+note: >-
+  A second one exits as it starts, and the first still answers and keeps its record.
+steps:
+- call: daemon.status
+  keep: { pid: result.daemon.pid }
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !present }
+- call: daemon.status
+  expect: { result: { daemon: { pid: <pid> } } }
+- read: runtime.json
+  expect: !matching '"pid" : <pid>\b'

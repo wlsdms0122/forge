@@ -1,0 +1,6 @@
+name: a-refusal-is-told-with-its-type
+note: >-
+  A script tells one refusal from another by the type, which the daemon answers.
+steps:
+- run: [workflow, describe, nothing.yaml, --json]
+  expect: { exit: 5, error: !matching WorkflowNotFound }

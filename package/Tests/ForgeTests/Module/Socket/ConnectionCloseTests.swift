@@ -33,6 +33,7 @@ struct ConnectionCloseTests {
             let drain = Task { for await _ in await conn.frames() {} }
             Darwin.close(peer)
             _ = await drain.value
+            await conn.close()
             let deadline = ContinuousClock.now + .seconds(1)
             while fcntl(ours, F_GETFD) != -1, ContinuousClock.now < deadline {
                 await Task.yield()

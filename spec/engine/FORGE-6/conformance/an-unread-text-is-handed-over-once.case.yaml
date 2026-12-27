@@ -1,0 +1,42 @@
+name: an-unread-text-is-handed-over-once
+note: >-
+  A call left open in the first turn ends too late for its agent. The end of that turn is handed what
+  was returned at it, and the end of the second is handed nothing.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: first, type: 'Forge.Turn?' }
+          - { var: second, type: 'Forge.Turn?' }
+          - value:
+              call:
+                procedure: invoke
+                arguments:
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        tool_end:
+                          closure:
+                            parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                            returns: 'String?'
+                            result: { format: 'at ${id}', with: { id: { ref: use.id } } }
+                        turn_end:
+                          closure:
+                            parameters: [ { turn: Forge.Turn } ]
+                            body: [ { set: first, value: { ref: second } }, { set: second, value: { ref: turn } } ]
+                  body:
+                    closure:
+                      returns: String
+                      body: [ { value: { agent: '[{"tool": "Read", "id": "a", "open": true}, {"say": "bye"}]' } } ]
+                      result: { agent: two }
+        result: [ { ref: first }, { ref: second } ]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: [ { unread: [ at a ] }, { unread: [] } ] } }

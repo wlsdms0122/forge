@@ -1,0 +1,11 @@
+name: a-token-this-daemon-did-not-make-is-rejected
+note: >-
+  A text that is no token at all, and a token whose signature is another's: what it says of a
+  principal is not read.
+steps:
+- call: service.list
+  as: made-up
+  expect: { error: { type: TokenRejected, message: !present } }
+- call: service.list
+  as: eyJwcmluY2lwYWwiOiJzeXN0ZW06YWRtaW4iLCJpZCI6IngifQ==.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  expect: { error: { type: TokenRejected, message: !present } }

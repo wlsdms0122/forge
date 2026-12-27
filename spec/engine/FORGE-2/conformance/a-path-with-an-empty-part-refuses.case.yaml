@@ -1,0 +1,26 @@
+name: a-path-with-an-empty-part-refuses
+note: >-
+  Nothing stands between the two slashes.
+files:
+  main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/a/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: a//main.yaml }
+  expect: { error: { type: ResourceError, message: !present } }

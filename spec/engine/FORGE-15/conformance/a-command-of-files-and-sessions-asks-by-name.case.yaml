@@ -1,0 +1,29 @@
+name: a-command-of-files-and-sessions-asks-by-name
+note: >-
+  `resource list`, and the commands of `session` on one that a run has kept.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - { value: { agent: heard-in-the-log } }
+                  result: { agent: again }
+steps:
+- { run: [ resource, list, --json ], expect: { json: { resources: !holding [ { path: main.yaml } ] } } }
+- { run: [ workflow, dispatch, main.yaml, --json ], expect: { json: { status: ok } } }
+- { run: [ session, list, --json ], expect: { json: { sessions: [ { name: kept } ] } } }
+- { run: [ session, show, kept, --json ], expect: { exit: 0, output: !matching kept } }
+- { run: [ session, delete, kept, --json ], expect: { exit: 0 } }
+- { run: [ session, list, --json ], expect: { json: { sessions: [] } } }

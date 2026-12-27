@@ -1,0 +1,26 @@
+name: a-link-that-leads-out-is-not-followed
+note: >-
+  One link leads to a file and one to a folder, both outside. Neither is listed nor read.
+files:
+  document/make.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /bin/sh, -c, 'cd "$0" && ln -s ../other/b.txt file; ln -s ../other folder', <home>/document ] }
+  other/b.txt: |
+    b
+steps:
+- call: workflow.dispatch
+  params: { path: make.yaml }
+  expect: { result: { status: ok } }
+- call: resource.read
+  params: { path: file }
+  expect: { error: { type: ResourceError, message: !present } }
+- call: resource.read
+  params: { path: folder/b.txt }
+  expect: { error: { type: ResourceError, message: !present } }
+- call: resource.list
+  expect: { result: { resources: [ { path: make.yaml } ] } }

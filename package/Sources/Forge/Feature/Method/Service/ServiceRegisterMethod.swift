@@ -22,9 +22,7 @@ struct ServiceRegisterMethod: Sendable {
         claims: TokenClaims,
         sink: any EventSink
     ) async throws {
-        guard let service = request.params["service"]?.stringValue, !service.isEmpty else {
-            throw ProtocolError("service.register: 'service' (string) required")
-        }
+        let service = try request.fields.requiredText("service")
 
         try ServiceAuthorization.requireActingAs(
             service,
@@ -32,16 +30,17 @@ struct ServiceRegisterMethod: Sendable {
             method: "service.register"
         )
 
-        let schema = request.params["schema"]?.objectValue.map(JSONValue.object)
+        let schema = try request.fields.object("schema").map(JSONValue.object)
 
-        // A message may be sent to the name as soon as it is up, and the
-        // acknowledgement is the connection's first line.
-        await sink.emit([
-            "id":     .string(request.id),
-            "result": ["registered": true, "service": .string(service)]
-        ])
-
-        let handle = await serviceBus.register(service: service, schema: schema, sink: sink)
+        let handle = await serviceBus.register(
+            service: service,
+            schema: schema,
+            sink: sink,
+            acknowledgement: [
+                "id": .string(request.id),
+                "result": ["registered": true, "service": .string(service)]
+            ]
+        )
 
         // The connection closing cancels this task.
         do {

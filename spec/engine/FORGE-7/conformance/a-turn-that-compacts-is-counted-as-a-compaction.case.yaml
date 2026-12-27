@@ -1,0 +1,25 @@
+name: a-turn-that-compacts-is-counted-as-a-compaction
+note: >-
+  The agent compacts its own conversation inside a turn that ends without a text.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: '[{"compact": true}]' } }
+  expect: { result: { status: ok, output: '' } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { compactions: 1, turns: 1 } } }

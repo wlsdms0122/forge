@@ -230,7 +230,7 @@ enum StreamJSON {
             
             return StreamParseResult(
                 finalText: answer ?? lastAssistantText,
-                toolEvents: toolEvents,
+                toolEvents: toolEvents.map { event in event.settled() },
                 usage: usageSinceLastResult ?? usage,
                 malformedLineCount: malformedLineCount,
                 sawTerminalResult: answer != nil,

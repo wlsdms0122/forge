@@ -1,0 +1,35 @@
+name: the-revision-moves-with-what-is-listed
+note: >-
+  It is the same after a list and a refusal and another after a question.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { revision: !present  } }
+    keep: { at: "result.revision" }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { revision: "<at>" } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g" } } }
+    expect: { error: { type: "ServiceFailed", message: !matching "." } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { revision: "<at>" } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { wait: { revision: "<at>" } } }
+    expect: { result: { open: [ { id: "<id>" } ] } }

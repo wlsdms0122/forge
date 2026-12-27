@@ -264,6 +264,50 @@ struct ScheduleStoreCreateTests {
         #expect(snapshot.entries.map(\.schedule.id) == ["a/ok"], "the other file loads")
     }
 
+    @Test("A schedule made again under an id is not the one read before, and neither is one that is gone")
+    func keptIsTheScheduleReadBefore() async throws {
+        // Given
+        let directory = try temporary.make("kept")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let schedule = Schedule(id: "a", workflow: "w", trigger: .every(Interval(seconds: 600)))
+        try await sut.create(schedule)
+        let entry = try #require(await sut.reload().entries.first)
+
+        // Then
+        #expect(await sut.isKept(entry))
+
+        // When
+        try await sut.delete(id: "a")
+
+        // Then
+        #expect(await !sut.isKept(entry))
+
+        // When
+        try await sut.create(schedule)
+
+        // Then
+        #expect(await !sut.isKept(entry))
+    }
+
+    @Test("An id that differs in the case of letters alone names the same schedule")
+    func idsDoNotTellCaseApart() async throws {
+        // Given
+        let directory = try temporary.make("case")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        try await sut.create(Schedule(id: "Note", workflow: "w", trigger: .every(Interval(seconds: 600))))
+
+        // When
+        let error = await failure {
+            try await sut.create(Schedule(id: "note", workflow: "w", trigger: .every(Interval(seconds: 600))))
+        }
+
+        // Then
+        #expect(error is ProtocolError)
+        #expect(await sut.lookup("note")?.id == "Note")
+    }
+
     // MARK: - Private
     // The error a call throws, or nil when it returns.
     private func failure<Value>(of body: () async throws -> Value) async -> (any Error)? {

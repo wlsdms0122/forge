@@ -1,0 +1,152 @@
+name: a-joining-invoke-adds-its-handlers-after-the-ones-around-it
+note: >-
+  Every event has a handler of each, and the one of the invoke around comes first.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    session_start:
+                      closure:
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, outer, session ] }
+                    context_start:
+                      closure:
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, outer, context ] }
+                    turn_start:
+                      closure:
+                        parameters: [ { prompt: String } ]
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, outer, start ] }
+                    turn_end:
+                      closure:
+                        parameters: [ { turn: Forge.Turn } ]
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, outer, end ] }
+                    tool_start:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse } ]
+                        returns: 'Forge.ToolDecision?'
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, outer, tool ] }
+                        result: null
+                    tool_end:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                        returns: 'String?'
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, outer, over ] }
+                        result: null
+              body:
+                closure:
+                  returns: String
+                  result:
+                    call:
+                      procedure: invoke
+                      arguments:
+                        session: { case: shared }
+                        on:
+                          call:
+                            procedure: events
+                            arguments:
+                              session_start:
+                                closure:
+                                  body:
+                                    - value:
+                                        call:
+                                          procedure: shell
+                                          arguments:
+                                            command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, inner, session ]
+                              context_start:
+                                closure:
+                                  body:
+                                    - value:
+                                        call:
+                                          procedure: shell
+                                          arguments:
+                                            command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, inner, context ]
+                              turn_start:
+                                closure:
+                                  parameters: [ { prompt: String } ]
+                                  body:
+                                    - value:
+                                        call:
+                                          procedure: shell
+                                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, inner, start ] }
+                              turn_end:
+                                closure:
+                                  parameters: [ { turn: Forge.Turn } ]
+                                  body:
+                                    - value:
+                                        call:
+                                          procedure: shell
+                                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, inner, end ] }
+                              tool_start:
+                                closure:
+                                  parameters: [ { use: Forge.ToolUse } ]
+                                  returns: 'Forge.ToolDecision?'
+                                  body:
+                                    - value:
+                                        call:
+                                          procedure: shell
+                                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, inner, tool ] }
+                                  result: null
+                              tool_end:
+                                closure:
+                                  parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                                  returns: 'String?'
+                                  body:
+                                    - value:
+                                        call:
+                                          procedure: shell
+                                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, inner, over ] }
+                                  result: null
+                        body: { closure: { returns: String, result: { agent: '[{"tool": "Read"}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: seen
+  expect: |
+    outer session
+    inner session
+    outer context
+    inner context
+    outer start
+    inner start
+    outer tool
+    inner tool
+    outer over
+    inner over
+    outer end
+    inner end
