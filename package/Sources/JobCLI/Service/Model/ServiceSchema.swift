@@ -9,33 +9,33 @@
 enum ServiceSchema {
     static let text = """
         {
-          "description": "Keeps tickets of work that outlives the sessions that do it. \
+          "description": "Keeps the records of work that outlives the sessions that do it. \
         A payload is an object of one key, the kind, which holds its params: {\\"list\\": {}}. \
         A status is one of todo, doing, blocked, done, dropped.",
           "actions": [
             {
               "kind": "create",
-              "description": "Make a ticket. Answers its id.",
+              "description": "Make a job. Answers its id.",
               "params": {
                 "title": { "type": "string", "required": true, "description": "what the work is, in a line" },
                 "brief": { "type": "string", "description": "what is to be done" },
                 "refs": { "type": "[string | {ref, note?}]", "description": "what to read for it" },
                 "plan": { "type": "[string | {id?, desc, status?}]", "description": "the steps, numbered from 1" },
                 "status": { "type": "string", "description": "how far it has come" },
-                "parent_job": { "type": "string", "description": "the id of the ticket it is a part of" },
+                "parent_job": { "type": "string", "description": "the id of the job it is a part of" },
                 "id": { "type": "string", "description": "made where it is left out" }
               }
             },
             {
               "kind": "show",
-              "description": "Answers the ticket as job, the runs that go on it as active, and its children.",
+              "description": "Answers the job itself as job, the runs that go on it as active, and its children.",
               "params": {
                 "id": { "type": "string", "required": true }
               }
             },
             {
               "kind": "list",
-              "description": "Answers the tickets that have all that is written, the one last updated first.",
+              "description": "Answers the jobs that have all that is written, the one last updated first.",
               "params": {
                 "status": { "type": "string" },
                 "ref": { "type": "string", "description": "one of its refs" },
@@ -44,7 +44,7 @@ enum ServiceSchema {
             },
             {
               "kind": "update",
-              "description": "Write on a ticket, all of it or nothing. What is left out stays. The run that asks takes the ticket up.",
+              "description": "Write on a job, all of it or nothing. What is left out stays. The run that asks takes the job up.",
               "params": {
                 "id": { "type": "string", "required": true },
                 "note": { "type": "string", "description": "added as a comment" },
@@ -59,7 +59,7 @@ enum ServiceSchema {
             },
             {
               "kind": "delete",
-              "description": "Take a ticket away. One that has children is refused.",
+              "description": "Take a job away. One that has children is refused.",
               "params": {
                 "id": { "type": "string", "required": true }
               }
