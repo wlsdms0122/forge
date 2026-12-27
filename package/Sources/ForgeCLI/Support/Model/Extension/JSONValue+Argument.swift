@@ -5,12 +5,12 @@
 //  Created by JSilver on 10/25/26.
 //
 
-import Foundation
 import Forge
+import Foundation
 
 extension JSONValue {
-    // The JSON object or array an option's text writes; any other text ends
-    // the command.
+    /// The JSON object or array an option's text writes; any other text ends
+    /// the command.
     init(objectArgument text: String, flag: String) {
         guard let value = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)),
             case .object = value

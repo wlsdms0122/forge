@@ -6,8 +6,8 @@
 //
 
 import ArgumentParser
-import Foundation
 import Forge
+import Foundation
 
 struct StatusCommand: ParsableCommand {
     // MARK: - Property
@@ -29,14 +29,14 @@ struct StatusCommand: ParsableCommand {
         let client = Client(global, context: "status", token: global.token ?? "")
         
         switch client.send("daemon.status") {
-        case .err(let type, let message):
+        case let .err(type, message):
             if type == "ClientError" {
                 reportNotRunning(instance: global.instance, socketPath: client.socketPath)
             }
             
             client.fail(type: type, message: message)
         
-        case .ok(let result):
+        case let .ok(result):
             if json {
                 result.printJSON()
                 

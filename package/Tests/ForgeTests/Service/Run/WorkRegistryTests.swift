@@ -58,8 +58,15 @@ struct WorkRegistryTests {
     
     @Test("Updating the span of an unknown workflow is a no-op")
     func updateSpanUnknownWorkflowIsNoop() async {
+        // Given
         let registry = WorkRegistry()
+        
+        // When
         await registry.updateSpan(runID: "r-missing", nodeID: "s-x")
+        let record = await registry.lookup(runID: "r-missing")
+        
+        // Then
+        #expect(record == nil)
     }
     
     @Test("Release removes the record")
@@ -98,6 +105,7 @@ struct WorkRegistryTests {
         }
     }
     
+    // MARK: - Public
     // MARK: - Private
     private func registerOne(_ registry: WorkRegistry, span: String?) async {
         await registry.register(WorkRecord(
