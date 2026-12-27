@@ -1,6 +1,7 @@
 # SERVICE-6: Ember
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

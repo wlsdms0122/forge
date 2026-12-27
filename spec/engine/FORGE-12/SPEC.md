@@ -1,6 +1,7 @@
 # FORGE-12: An instance and its configuration
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

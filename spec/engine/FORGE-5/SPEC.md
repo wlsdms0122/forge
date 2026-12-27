@@ -1,6 +1,7 @@
 # FORGE-5: Agents and their sessions
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

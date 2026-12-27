@@ -1,6 +1,7 @@
 # SERVICE-5: The name of an agent, and who wakes it
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

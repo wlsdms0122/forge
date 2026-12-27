@@ -1,6 +1,7 @@
 # FORGE-13: The protocol
 
 Status: accepted
+Release: 0.15.0
 
 ## Summary
 

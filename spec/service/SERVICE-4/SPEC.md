@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: SERVICE-3
+Release: 0.15.0
 
 ## Summary
 
