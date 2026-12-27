@@ -7,10 +7,10 @@
 
 import Foundation
 
-// What a run is lent by whoever puts the daemon together: a shell to run
-// commands in, an agent to speak to, the resources a workflow reads, the
-// services registered with the daemon, and what keeps the pieces of a fan-out
-// apart.
+/// What a run is lent by whoever puts the daemon together: a shell to run
+/// commands in, an agent to speak to, the resources a workflow reads, the
+/// services registered with the daemon, and what keeps the pieces of a fan-out
+/// apart.
 struct CapabilitySet: Sendable {
     // MARK: - Property
     let shell: any ShellExecuting
@@ -18,7 +18,7 @@ struct CapabilitySet: Sendable {
     let resources: any ResourceReading
     let services: ServiceMessenger
     let isolation: any ConcurrentWorkIsolating
-
+    
     // MARK: - Initializer
     init(
         shell: any ShellExecuting,
@@ -33,7 +33,7 @@ struct CapabilitySet: Sendable {
         self.services = services
         self.isolation = isolation
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

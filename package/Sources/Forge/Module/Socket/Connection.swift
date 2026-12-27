@@ -5,8 +5,8 @@
 //  Created by JSilver on 8/8/26.
 //
 
-import Foundation
 import Darwin
+import Foundation
 
 actor Connection {
     // MARK: - Property
@@ -51,12 +51,14 @@ actor Connection {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             writeQueue.async {
                 _ = data.withUnsafeBytes { buffer -> Int in
+                    guard let start = buffer.baseAddress else { return 0 }
+                    
                     var written = 0
                     
                     while written < buffer.count {
                         let count = write(
                             capturedFD,
-                            buffer.baseAddress!.advanced(by: written),
+                            start.advanced(by: written),
                             buffer.count - written
                         )
                         
@@ -176,9 +178,9 @@ actor Connection {
         }
     }
     
-    // Runs once the source is cancelled and its handlers have returned. A peer
-    // that ended its own side alone may still read, so the descriptor stays
-    // until `close`.
+    /// Runs once the source is cancelled and its handlers have returned. A peer
+    /// that ended its own side alone may still read, so the descriptor stays
+    /// until `close`.
     private func finish() {
         continuation?.finish()
         continuation = nil
@@ -187,7 +189,7 @@ actor Connection {
         if closed { closeDescriptor() }
     }
     
-    // Queued behind the writes already accepted, so they reach the peer first.
+    /// Queued behind the writes already accepted, so they reach the peer first.
     private func closeDescriptor() {
         let descriptor = fd
         

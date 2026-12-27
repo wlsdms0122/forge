@@ -13,7 +13,7 @@ struct BackendNonzeroExit: WorkFailure {
     let exitCode: Int32
     let stderr: String
     let stdout: String
-
+    
     var wireDetails: [String: JSONValue] {
         [
             "exit_code": .int(Int(exitCode)),
@@ -21,7 +21,7 @@ struct BackendNonzeroExit: WorkFailure {
             "stdout": .string(stdout)
         ]
     }
-
+    
     // MARK: - Initializer
     init(_ message: String, exitCode: Int32, stderr: String = "", stdout: String = "") {
         self.message = message
@@ -29,7 +29,7 @@ struct BackendNonzeroExit: WorkFailure {
         self.stderr = stderr
         self.stdout = stdout
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

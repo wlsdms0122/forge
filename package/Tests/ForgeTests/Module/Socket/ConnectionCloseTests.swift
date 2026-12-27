@@ -5,10 +5,10 @@
 //  Created by JSilver on 8/8/26.
 //
 
-import Foundation
-import Testing
 import Darwin
 @testable import Forge
+import Foundation
+import Testing
 
 @Suite("ConnectionClose Tests")
 struct ConnectionCloseTests {
@@ -29,11 +29,11 @@ struct ConnectionCloseTests {
             // closed number itself.
             var pipeFDs: [Int32] = [0, 0]
             #expect(pipe(&pipeFDs) == 0)
-            let conn = Connection(fd: ours)
-            let drain = Task { for await _ in await conn.frames() {} }
+            let connection = Connection(fd: ours)
+            let drain = Task { for await _ in await connection.frames() {} }
             Darwin.close(peer)
             _ = await drain.value
-            await conn.close()
+            await connection.close()
             let deadline = ContinuousClock.now + .seconds(1)
             while fcntl(ours, F_GETFD) != -1, ContinuousClock.now < deadline {
                 await Task.yield()
@@ -41,22 +41,26 @@ struct ConnectionCloseTests {
             // F_DUPFD takes the number only while it is free, where dup2
             // would replace another test's fd.
             let reused = fcntl(pipeFDs[1], F_DUPFD, ours)
-            defer { Darwin.close(pipeFDs[0]); Darwin.close(pipeFDs[1]); Darwin.close(reused) }
+            defer {
+                Darwin.close(pipeFDs[0])
+                Darwin.close(pipeFDs[1])
+                Darwin.close(reused)
+            }
             guard reused == ours else { continue }
-
+            
             // When
-            await conn.send(Data("late-write-must-not-appear\n".utf8))
-
+            await connection.send(Data("late-write-must-not-appear\n".utf8))
+            
             // Then
             let flags = fcntl(pipeFDs[0], F_GETFL)
             _ = fcntl(pipeFDs[0], F_SETFL, flags | O_NONBLOCK)
             var buffer = [UInt8](repeating: 0, count: 128)
             let bytesRead = read(pipeFDs[0], &buffer, buffer.count)
             #expect(bytesRead <= 0, "a late send on a closed connection leaked into a reused fd: \(String(decoding: buffer.prefix(max(bytesRead, 0)), as: UTF8.self))")
-
+            
             return
         }
-
+        
         Issue.record("the closed fd number was taken in every attempt; the reuse was never set up")
     }
     
@@ -64,14 +68,16 @@ struct ConnectionCloseTests {
     func writesBeforeCloseAreFlushed() async throws {
         // Given
         var fds: [Int32] = [0, 0]
-
-        // Then
         #expect(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0)
         let (ours, peer) = (fds[0], fds[1])
         defer { Darwin.close(peer) }
-        let conn = Connection(fd: ours)
-        await conn.send(Data("hello\n".utf8))
-        await conn.close()
+        let connection = Connection(fd: ours)
+        
+        // When
+        await connection.send(Data("hello\n".utf8))
+        await connection.close()
+        
+        // Then
         var buffer = [UInt8](repeating: 0, count: 64)
         let bytesRead = read(peer, &buffer, buffer.count)
         #expect(String(decoding: buffer.prefix(max(bytesRead, 0)), as: UTF8.self) == "hello\n")
@@ -103,5 +109,6 @@ struct ConnectionCloseTests {
         #expect(left.count < size)
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

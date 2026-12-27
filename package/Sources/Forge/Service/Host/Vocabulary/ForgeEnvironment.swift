@@ -17,14 +17,14 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
     let runID: String
     let rootID: String
     let origin: DispatchOrigin
-
-    // Every type the workflow is linked with, by which its values are written
-    // as JSON.
+    
+    /// Every type the workflow is linked with, by which its values are written
+    /// as JSON.
     let types: [Name: TypeDeclaration]
-
-    // Where the run's native verbs announce their steps.
+    
+    /// Where the run's native verbs announce their steps.
     let bridge: EventBridge
-
+    
     // MARK: - Initializer
     init(
         capabilities: CapabilitySet,
@@ -45,36 +45,36 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
         self.types = types
         self.bridge = bridge
     }
-
+    
     // MARK: - Lifecycle
     func isolateConcurrentWork<T: Sendable>(
         _ work: @Sendable () async throws -> T
     ) async throws -> T {
         try await capabilities.isolation.isolate(work)
     }
-
+    
     // MARK: - Public
     static func from<P: NativeProcedure>(_ invocation: Invocation<P>) throws -> ForgeEnvironment {
         guard let environment = invocation.environment as? ForgeEnvironment else {
             throw RunRefused(
                 "'\(invocation.selector)' needs the forge environment"
-                    + " — run it through the forge executor"
+                    + ": run it through the forge executor"
             )
         }
-
+        
         return environment
     }
-
-    // The daemon's step-concurrency ceiling: resource-heavy actions (shell,
-    // agent) hold a pool slot while they run — acquisition also marks
-    // the run as running, which is what run-state observation reads.
+    
+    /// The daemon's step-concurrency ceiling: resource-heavy actions (shell,
+    /// agent) hold a pool slot while they run. Acquisition also marks
+    /// the run as running, as run-state observation reads it.
     func acquireStepSlot() async throws {
         try await pool.acquireStepSlot(runID: runID)
     }
-
+    
     func releaseStepSlot() async {
         await pool.releaseStepSlot(runID: runID)
     }
-
+    
     // MARK: - Private
 }

@@ -10,12 +10,12 @@ import Foundation
 struct ConnectionSink: EventSink {
     // MARK: - Property
     private let connection: Connection
-
+    
     // MARK: - Initializer
     init(connection: Connection) {
         self.connection = connection
     }
-
+    
     // MARK: - Public
     func emit(_ frame: JSONValue) async {
         guard
@@ -26,17 +26,17 @@ struct ConnectionSink: EventSink {
         else {
             return
         }
-
+        
         await connection.send(data + Data([0x0a]))
     }
-
+    
     func close() async {
         await connection.close()
     }
-
+    
     func disconnect() async {
         await connection.disconnect()
     }
-
+    
     // MARK: - Private
 }
