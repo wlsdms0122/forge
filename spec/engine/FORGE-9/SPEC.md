@@ -64,11 +64,11 @@ The answer has the `token`, its `id` and the `principal`. Any other principal is
 
 Where the table says no, and where a service names another, the request is refused with `ProtocolError`.
 
-**Note.** What every token may ask is not little. A run reads the schedules with their inputs and deletes sessions that others speak through. The policy says which workflows are started, and is no wall between the runs of one instance.
+**Note.** What every token may ask is not little. A run reads the schedules with their inputs, changes and deletes jobs that others made, and deletes sessions that others speak through. The policy says which workflows are started, and is no wall between the runs of one instance.
 
 ### The policy
 
-The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires. It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, enable, disable and delete the schedule.
+The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-4/SPEC.md) step does, and of a schedule each time it fires. It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, enable, disable and delete the schedule.
 
 What it does not grant is refused with `PolicyDenied`, and nothing of the workflow runs. Where it grants nothing, nothing starts, whoever asks. A workflow that is [no workflow](../FORGE-2/SPEC.md#the-file) is refused for that before the policy is asked.
 
@@ -100,13 +100,13 @@ The files are read as they are each time the policy is asked.
 
 ## Interactions
 
-[FORGE-13](../FORGE-13/SPEC.md) gives the shape of a request and of a refusal, and [FORGE-12](../FORGE-12/SPEC.md) where the folder of the policy is and how a daemon hands over its first token. The principal of the caller is what a [service](../FORGE-8/SPEC.md#a-message) is told of who sent a message.
+[FORGE-13](../FORGE-13/SPEC.md) gives the shape of a request and of a refusal, and [FORGE-12](../FORGE-12/SPEC.md) where the folder of the policy is and how a daemon hands over its first token. The token of the caller is what a [job](../FORGE-11/SPEC.md) is stamped with, and its principal is what a [service](../FORGE-8/SPEC.md#a-message) is told of who sent a message.
 
 ## Alternatives considered
 
 - **Telling callers apart by the process that connects.** An agent's command and the hand of whoever runs the instance are both processes of one user, and one can be started by the other.
 - **A run acting as whoever started it.** An admin who starts a workflow would lend every command and agent in it all that an admin may do.
-- **A token that ends with its run for every method.** What a run leaves behind has work to finish that starts nothing: a process watches the run it dispatched. It would have to be handed another token for that.
+- **A token that ends with its run for every method.** What a run leaves behind has work to finish that starts nothing: a process writes on the job how it went, and watches the run it dispatched. It would have to be handed another token for that.
 - **A policy that also denies.** What a principal may do would depend on the order in which files are read, or on a second rule for which of two wins.
 
 ## Notes

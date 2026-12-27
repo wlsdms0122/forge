@@ -134,7 +134,7 @@ A row has these:
 | `name`, `provider` | |
 | `handle` | an object, what the backend finds the conversation by, without anything said in it |
 | `model`, `permission` | as the invoke that made the session gave them. Where it gave none there is no `model`, and `permission` is null |
-| `created_at`, `used_at` | [when](../FORGE-13/SPEC.md#texts-and-moments) the name was given its conversation, and when that was last used. One that is gone is given anew, and a compaction gives none |
+| `created_at`, `used_at` | [when](../FORGE-19/SPEC.md#texts-and-moments) the name was given its conversation, and when that was last used. One that is gone is given anew, and a compaction gives none |
 | `turns` | the turns that ended well since |
 | `context_tokens` | the size of the conversation, where one is known ([FORGE-7](../FORGE-7/SPEC.md#size)) |
 | `compact` | `"auto"`, `"none"`, or its limit as a number |

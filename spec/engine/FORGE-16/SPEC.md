@@ -23,7 +23,7 @@ A workflow that is given one thing to do is written, granted and watched by itse
 | `inputs` | `Dictionary<String, Any>` | none | [its inputs](../FORGE-2/SPEC.md#what-it-is-handed) by name |
 | `timeout` | `Double?` | no limit | [the seconds it may take](../FORGE-3/SPEC.md#a-timeout), waits of its own among them |
 
-The run it starts is the child of the run that calls it. A child is a run of its own: it is granted to the workflow that starts it and acts as [its own](../FORGE-9/SPEC.md), it counts among [the runs there may be](../FORGE-14/SPEC.md#limits), and it has a `run_id`. It ends no later than its parent. A parent that ends, is cancelled or whose `timeout` has passed has its child cancelled.
+The run it starts is the child of the run that calls it. A child is a run of its own: it is granted to the workflow that starts it and acts as [its own](../FORGE-17/SPEC.md), it counts among [the runs there may be](../FORGE-14/SPEC.md#limits), and it has a `run_id`. It ends no later than its parent. A parent that ends, is cancelled or whose `timeout` has passed has its child cancelled.
 
 The inputs and the answer are values of the language and are not written as JSON on the way. A struct arrives as that struct, and an `Int` handed where a `Double` is declared is of another type. The answer is an `Any`, which a cast reads. A child that returns a value [without a form in JSON](../FORGE-2/SPEC.md#what-it-answers) fails as any run does.
 
@@ -83,7 +83,7 @@ A path that is not spelled as one, a file that is not there or is no text, a nam
 
 ### The files of the working directory
 
-What stands under the working directory can be listed and read by whoever holds a [token](../FORGE-9/SPEC.md), and nothing outside it can. A file is named by its path under the directory. It is not handed out where a part of that path begins with a `.`, or where a link on the way leads out of the directory.
+What stands under the working directory can be listed and read by whoever holds a [token](../FORGE-17/SPEC.md), and nothing outside it can. A file is named by its path under the directory. It is not handed out where a part of that path begins with a `.`, or where a link on the way leads out of the directory.
 
 `resource.list` answers with `resources`, a list in the order of the code points of the paths. It holds every such file but those below a link to a folder.
 
@@ -91,7 +91,7 @@ What stands under the working directory can be listed and read by whoever holds 
 |---|---|
 | `path` | the path under the working directory |
 | `size` | the bytes the file holds |
-| `mtime` | [when](../FORGE-13/SPEC.md#texts-and-moments) it was last written, to the second |
+| `mtime` | [when](../FORGE-19/SPEC.md#texts-and-moments) it was last written, to the second |
 
 `resource.read` answers with what one file holds.
 
@@ -103,7 +103,7 @@ What stands under the working directory can be listed and read by whoever holds 
 | field of the answer | |
 |---|---|
 | `path` | as it was asked |
-| `body` | the text of the file. Where the file holds more than `maximum_bytes`, as many whole [characters](../FORGE-13/SPEC.md#texts-and-moments) from its beginning as fit in them |
+| `body` | the text of the file. Where the file holds more than `maximum_bytes`, as many whole [characters](../FORGE-19/SPEC.md#texts-and-moments) from its beginning as fit in them |
 | `size` | the bytes the file holds |
 | `truncated` | whether `body` is less than the file |
 

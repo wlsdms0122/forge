@@ -111,7 +111,7 @@ struct ServeCommand: AsyncParsableCommand {
 
             RPC METHODS
                 Every method, its params, result shape, and the token it
-                demands, is written in spec/engine (FORGE-13, Methods). The
+                demands, is written in spec/engine (FORGE-19, Methods). The
                 client subcommands (`forge workflow`, `schedule`,
                 `resource`, `policy`, `token`, `service`, `status`, `reload`)
                 cover the same surface from a terminal.

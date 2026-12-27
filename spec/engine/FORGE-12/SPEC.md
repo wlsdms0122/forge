@@ -139,7 +139,7 @@ An `invoke` keeps, to its end, the backend, the permission, the sizes and the pr
 |---|---|
 | `daemon` | `instance`, `version`, `socket`, `pid`, `started_at`, a [moment](../FORGE-13/SPEC.md#texts-and-moments), and `uptime_s`, in whole seconds |
 | `config` | `toml`, the path of the file, null where none was read, and `values` |
-| `runtime` | `schedules`, how many there are in `total` and how many `enabled`, and `services`, the rows of [`service.status`](../FORGE-8/SPEC.md) |
+| `runtime` | `schedules`, how many there are in `total` and how many `enabled`, `jobs`, how many there are, and `services`, the rows of [`service.status`](../FORGE-8/SPEC.md) |
 
 Each of `values` is a `key`, its `value` in force as text and its `source`.
 
@@ -187,7 +187,7 @@ A daemon that starts makes a [token](../FORGE-9/SPEC.md) of `system:admin` and h
 
 ## Interactions
 
-What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-5](../FORGE-5/SPEC.md), services in [FORGE-8](../FORGE-8/SPEC.md) and schedules in [FORGE-10](../FORGE-10/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
+What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-5](../FORGE-5/SPEC.md), services in [FORGE-8](../FORGE-8/SPEC.md), schedules in [FORGE-10](../FORGE-10/SPEC.md) and jobs in [FORGE-11](../FORGE-11/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
 
 ## Alternatives considered
 

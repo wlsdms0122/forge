@@ -22,7 +22,7 @@ A schedule starts a run in the night, a person starts one from a screen, and a s
 
 A step that finds no slot free waits, and those that wait are let in in the order they came. A run past the limit is refused with `RunCapExceeded` and does not start.
 
-[A reload](../FORGE-12/SPEC.md#reading-it-again) that raises the number of slots lets in as many of those that wait. One that lowers a limit stops nothing: a step waits until fewer slots are held than there are, and a run that has begun stays.
+[A reload](../FORGE-18/SPEC.md#reading-it-again) that raises the number of slots lets in as many of those that wait. One that lowers a limit stops nothing: a step waits until fewer slots are held than there are, and a run that has begun stays.
 
 **Note.** A `shell` whose command starts a run and waits for it holds its slot meanwhile, so where every slot is held that way nothing goes on. A `dispatch` holds none.
 
@@ -41,7 +41,7 @@ A run is told as a row:
 | `parent_run_id` | the run that started it, left out where none did |
 | `async` | whether it was started without being awaited |
 | `enqueued_at`, `started_at`, `ended_at` | when it was let in, when its body began and when it ended, in seconds since 1970, each left out until then |
-| `duration_ms`, `status`, `error` | as in [its result](../FORGE-2/SPEC.md#what-it-answers), once it has ended. The `message` is cut to its first 300 [characters](../FORGE-13/SPEC.md#texts-and-moments) |
+| `duration_ms`, `status`, `error` | as in [its result](../FORGE-2/SPEC.md#what-it-answers), once it has ended. The `message` is cut to its first 300 [characters](../FORGE-19/SPEC.md#texts-and-moments) |
 
 What a run returned is not in its row.
 
@@ -100,7 +100,7 @@ An event is a line of the kind `workflow.event`:
 
 A run is a node by its `run_id`, and each call of a step is a node of its own. A step is in the node of the run, or of the step whose call made it, and a run that was started by a step is in the node of that step. `step` is the statement that called the verb as the language names it, and `action` the full name of the verb.
 
-Beside `inputs`, `output` and `text` stand a preview and a length: `input_preview` and `input_len`, `output_preview` and `output_len`, `text_preview` and `text_len`. The preview is the first 2000 [characters](../FORGE-13/SPEC.md#texts-and-moments) of the text, or of the value as JSON, and the length counts those of the whole.
+Beside `inputs`, `output` and `text` stand a preview and a length: `input_preview` and `input_len`, `output_preview` and `output_len`, `text_preview` and `text_len`. The preview is the first 2000 [characters](../FORGE-19/SPEC.md#texts-and-moments) of the text, or of the value as JSON, and the length counts those of the whole.
 
 The events of a turn come between the `step.started` and the end of its step, in the order the backend tells of them. A text is told once and whole, never empty and never a subagent's, and the last of them is the answer of the turn. A call whose end the backend does not tell has no `agent.tool_ended`. The work of a [compaction](../FORGE-7/SPEC.md) is not told.
 
@@ -119,9 +119,9 @@ A field of another form is refused with `ProtocolError`. A run started by anothe
 
 ### Cancelling
 
-`workflow.cancel` cancels the run of a `run_id` and answers the `run_id` and `cancelled`, false where no such run is active. It is refused with `PolicyDenied` to whoever [may not start](../FORGE-9/SPEC.md) the workflow of the run.
+`workflow.cancel` cancels the run of a `run_id` and answers the `run_id` and `cancelled`, false where no such run is active. It is refused with `PolicyDenied` to whoever [may not start](../FORGE-17/SPEC.md) the workflow of the run.
 
-A run is cancelled as well where the connection of the `workflow.dispatch` that waits for it closes, and where [the daemon ends](../FORGE-12/SPEC.md#starting-and-ending).
+A run is cancelled as well where the connection of the `workflow.dispatch` that waits for it closes, and where [the daemon ends](../FORGE-18/SPEC.md#starting-and-ending).
 
 A run that is cancelled fails with `RunCancelled`, which no `catch` takes. Its commands are ended and the runs it awaits are cancelled. A run it did not await goes on.
 
@@ -148,11 +148,11 @@ A flag has a `kind`, a `class` and the fields it was raised by. All waiters, run
 
 ### The log
 
-The daemon writes what happens to the file [`[log]` `jsonl`](../FORGE-12/SPEC.md#the-configuration) names, a JSON object per line:
+The daemon writes what happens to the file [`[log]` `jsonl`](../FORGE-18/SPEC.md#the-configuration) names, a JSON object per line:
 
 | field | |
 |---|---|
-| `timestamp`, `ts_ns` | when, a [moment](../FORGE-13/SPEC.md#texts-and-moments) and in nanoseconds since 1970 |
+| `timestamp`, `ts_ns` | when, a [moment](../FORGE-19/SPEC.md#texts-and-moments) and in nanoseconds since 1970 |
 | `kind`, `category`, `level` | what happened, the part of the daemon it is of, and `info`, `default`, `warn` or `error` |
 | `root_id`, `parent_id`, `id` | the tree and the nodes, null where it is of no run |
 | `payload` | an object that tells of it |
@@ -166,7 +166,7 @@ Before a line would make a log larger than `maximum_bytes`, the file takes the n
 
 ## Interactions
 
-What a run answers and how it is started are [FORGE-2](../FORGE-2/SPEC.md)'s. The form of a stream is [FORGE-13](../FORGE-13/SPEC.md#streams)'s.
+What a run answers and how it is started are [FORGE-2](../FORGE-2/SPEC.md)'s. The form of a stream is [FORGE-19](../FORGE-19/SPEC.md#streams)'s.
 
 ## Alternatives considered
 

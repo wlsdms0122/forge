@@ -102,7 +102,7 @@ Each prints for a person, and with `--json` what the service answered.
 
 ## Interactions
 
-The token of a run ends with the run for a [`service.send`](../../engine/FORGE-9/SPEC.md#what-each-may-ask), so a process that a run left behind cannot write on a job. Whoever may send to the service may do all of this to every job.
+The token of a run ends with the run for a [`service.send`](../../engine/FORGE-17/SPEC.md#what-each-may-ask), so a process that a run left behind cannot write on a job. Whoever may send to the service may do all of this to every job.
 
 A job starts nothing and wakes nobody. A run that closes the last part of a job tells whoever waits for it by a [letter](../SERVICE-2/SPEC.md), or starts the run that goes on.
 
