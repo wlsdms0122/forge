@@ -44,8 +44,8 @@ final class Instance {
             "home": home.path(),
             "agent": agent.path(),
             "forge": binaries.appending(path: "forge").path(),
-            "inbox": binaries.appending(path: "inbox").path(),
-            "mailbox": binaries.appending(path: "mailbox").path()
+            "inbox": binaries.appending(path: "forge-inbox").path(),
+            "mailbox": binaries.appending(path: "forge-mailbox").path()
         ].mapValues { path in Value.text(path) }
         
         self.root = root

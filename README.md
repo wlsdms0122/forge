@@ -222,7 +222,7 @@ open-package lint            # the style of the files this branch changes
 
 `open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb), its `plumb-diff` and the style it is linted by, `plumb-jsilver`, on `PATH`. What the repository tells it, which plugin it is judged with, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop --plugin "$(command -v plumb-jsilver)"` mends what plumb can mend in the same files.
 
-The e2e gate, `test/run <forge binary>`, holds that binary and the `inbox` and `mailbox` beside it to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
+The e2e gate, `test/run <forge binary>`, holds that binary and the `forge-inbox` and `forge-mailbox` beside it to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
 
 `python3 test/round.py <folder of the binaries> <work directory> [section ...]` runs the rounds alone, or the sections named. The path of the work directory has to be short, since a socket's path is limited to 103 characters.
 

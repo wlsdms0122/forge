@@ -15,13 +15,13 @@ struct AnswerCommand: ParsableCommand {
         commandName: "answer",
         abstract: "Answer an open question.",
         discussion: """
-            inbox answer 3f9a12bc allow
-            inbox answer 3f9a12bc deny --text "not on a Friday"
-            inbox answer 77e0c1d4 --text "call it atlas"
+            forge-inbox answer 3f9a12bc allow
+            forge-inbox answer 3f9a12bc deny --text "not on a Friday"
+            forge-inbox answer 77e0c1d4 --text "call it atlas"
             """
     )
     
-    @Argument(help: "The question's id, as `inbox list` shows it.")
+    @Argument(help: "The question's id, as `forge-inbox list` shows it.")
     var id: String
     
     @Argument(help: "The id of one of its choices.")

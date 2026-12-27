@@ -97,7 +97,7 @@ The daemon starts the services that `config.toml` names, and starts them again w
 
 ```toml
 [service.mailbox]
-command = ["mailbox", "serve", "--file", "mailbox.json"]
+command = ["forge-mailbox", "serve", "--file", "mailbox.json"]
 working_directory = "state"
 ```
 

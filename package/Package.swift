@@ -11,8 +11,8 @@ let package = Package(
     products: [
         .library(name: "Forge", targets: ["Forge"]),
         .executable(name: "forge", targets: ["ForgeCLI"]),
-        .executable(name: "inbox", targets: ["InboxCLI"]),
-        .executable(name: "mailbox", targets: ["MailboxCLI"])
+        .executable(name: "forge-inbox", targets: ["InboxCLI"]),
+        .executable(name: "forge-mailbox", targets: ["MailboxCLI"])
     ],
     dependencies: [
         .package(url: "https://github.com/wlsdms0122/warp-runtime-swift.git", exact: "0.1.0"),

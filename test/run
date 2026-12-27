@@ -1,7 +1,7 @@
 #!/bin/bash
 # The release e2e gate: test/run <path to a forge binary>
 #
-# Holds the binary, and the `inbox` and `mailbox` beside it, to every case of the
+# Holds the binary, and the `forge-inbox` and `forge-mailbox` beside it, to every case of the
 # specification, and to `round.py` for what no case can hold. The two go at once,
 # each over daemons of its own, and one that does not hold ends this with 1.
 set -uo pipefail
@@ -10,7 +10,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ $# -eq 1 ] || { echo "usage: test/run <path to a forge binary>" >&2; exit 2; }
 folder="$(cd "$(dirname "$1")" && pwd)" || exit 2
 
-for name in forge inbox mailbox; do
+for name in forge forge-inbox forge-mailbox; do
     [ -x "$folder/$name" ] || { echo "no $name in $folder" >&2; exit 2; }
 done
 

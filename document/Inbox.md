@@ -8,11 +8,11 @@ What it takes and what it promises is decided in [SERVICE-4](../spec/service/SER
 
 ## Run it
 
-`open-package build` leaves `inbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `inbox` by its name. Where `forge` is started through a link, that is the folder of the link, and `inbox` needs a link there too. It runs as a managed service, declared in the instance's `config.toml`:
+`open-package build` leaves `forge-inbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `forge-inbox` by its name. Where `forge` is started through a link, that is the folder of the link, and `inbox` needs a link there too. It runs as a managed service, declared in the instance's `config.toml`:
 
 ```toml
 [service.inbox]
-command = ["inbox", "serve", "--file", "inbox.json"]
+command = ["forge-inbox", "serve", "--file", "inbox.json"]
 working_directory = "state"
 ```
 
@@ -25,7 +25,7 @@ working_directory = "state"
 ## Answer from a terminal
 
 ```console
-$ inbox list
+$ forge-inbox list
 remembered
   release  git status  allow
 
@@ -40,12 +40,12 @@ open
       deny: Deny
       group release
       from run r-5d1c2a
-$ inbox answer 3f9a12bc allow
-$ inbox answer 3f9a12bc deny --text "not on a Friday"
-$ inbox answer 3f9a12bc allow --remember
+$ forge-inbox answer 3f9a12bc allow
+$ forge-inbox answer 3f9a12bc deny --text "not on a Friday"
+$ forge-inbox answer 3f9a12bc allow --remember
 ```
 
-`inbox list --json` prints the service's answer as it is. A control character in a question is shown as its number, so that a text cannot repaint the line it is on.
+`forge-inbox list --json` prints the service's answer as it is. A control character in a question is shown as its number, so that a text cannot repaint the line it is on.
 
 ## Ask from a workflow
 
@@ -138,14 +138,14 @@ An agent that can go on without the answer leaves the question. It gets the `id`
 ```console
 $ forge service send inbox --json --payload '{"leave": {"group": "librarian/desk", "title": "Where does my-years-at-sea.txt belong?", "choices": [{"id": "fiction", "title": "Fiction"}, {"id": "fact", "title": "Fact"}]}}'
 {"id":"f0a112c0"}
-$ inbox answer f0a112c0 fiction
+$ forge-inbox answer f0a112c0 fiction
 $ forge service send inbox --json --payload '{"take": {"group": "librarian/desk"}}'
 ```
 
 - Leave the question where the work can go on, and ask it where it cannot, as before a command.
 - Take under a group of your own. Whoever else takes under it gets your answers.
 - The inbox wakes no one. `resource/workflow/inbox` has a workflow that leaves a question for an agent's session, and one that wakes the session once it is answered. [Ember.md](Ember.md) says how to set them up.
-- `inbox withdraw <id>` closes a question that needs no answer any more.
+- `forge-inbox withdraw <id>` closes a question that needs no answer any more.
 
 ## Follow it from a screen
 

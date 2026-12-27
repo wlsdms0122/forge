@@ -16,7 +16,7 @@ products="$("${build[@]}" --show-bin-path)"
 
 mkdir -p "$root/.build"
 
-for name in forge inbox mailbox; do
+for name in forge forge-inbox forge-mailbox; do
     [ -f "$products/$name" ] || { echo "built, but no product at $products/$name" >&2; exit 1; }
     install -m 0755 "$products/$name" "$root/.build/$name"
     echo ".build/$name $("$root/.build/$name" --version)"
