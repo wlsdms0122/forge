@@ -16,4 +16,4 @@ build = "tool/build.sh"
 test = "swift test --package-path package"
 e2e = "tool/build.sh && test/run .build/forge"
 embed-library = "tool/embed-library.sh"
-lint = 'plumb-diff check develop --plugin "$(command -v plumb-jsilver)"'
+lint = "plumb-diff check develop --plugin \"$(command -v plumb-jsilver)\""
