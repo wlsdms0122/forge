@@ -1,0 +1,24 @@
+name: a-run-that-failed-is-seen-on-its-job
+note: >-
+  It updates the job and fails, and whoever waited for it reads at once how it ended.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" service send job --payload "{\"update\":{\"id\":\"a\",\"note\":\"x\"}}" > /dev/null; exit 3' ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } }, expect: { result: { id: a } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, keep: { run: result.run_id }, expect: { result: { status: failed } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { active: [], job: { comments: [ { note: x, by: !only { principal: !present , run: <run> } } ], runs: [ !only { run: <run>, attached_at: !present , ended_at: !present , result: failed, error: !only { type: BackendNonzeroExit, message: !present } } ] } } } }

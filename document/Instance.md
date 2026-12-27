@@ -105,13 +105,7 @@ working_directory = "state"
 
 ## Keep track of a piece of work
 
-A job is a ticket that several runs and people write on. Hand its id to an agent, which reads it and says there how far it came. What is on one is [FORGE-11](../spec/engine/FORGE-11/SPEC.md).
-
-```sh
-forge job create --id release --title "Release the tool" --plan '["write the notes", "tag it"]'
-forge job update release --item 1 --item-status done --note "The notes are in NOTES.md."
-forge job show release
-```
+The `job` service keeps tickets that several runs and people write on. [Job.md](Job.md) says how to run it and how to work from a ticket.
 
 ## Commands
 
@@ -126,6 +120,5 @@ forge job show release
 | `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-5](../spec/engine/FORGE-5/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-10](../spec/engine/FORGE-10/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-8](../spec/engine/FORGE-8/SPEC.md) |
-| `forge job create`, `update`, `show`, `list` | keeps tickets | [FORGE-11](../spec/engine/FORGE-11/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-9](../spec/engine/FORGE-9/SPEC.md) |
 | `forge resource list`, `read` | shows the files of the working directory | [FORGE-4](../spec/engine/FORGE-4/SPEC.md#the-files-of-the-working-directory) |

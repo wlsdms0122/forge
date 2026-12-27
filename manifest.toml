@@ -10,7 +10,8 @@ description = "A daemon that runs workflows written in Warp: shell work, LLM age
 requires = ["swift", "bash", "python3", "git", "plumb", "plumb-diff", "plumb-jsilver"]
 
 # `build` is what this package is for: the `forge` binary, at .build/forge, and
-# the services that come with it, `forge-inbox` and `forge-mailbox`, beside it.
+# the services that come with it, `forge-job`, `forge-inbox` and `forge-mailbox`,
+# beside it.
 [command]
 build = "tool/build.sh"
 test = "swift test --package-path package"

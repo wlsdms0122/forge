@@ -86,7 +86,6 @@ struct StatusCommand: ParsableCommand {
                 print("  schedules: \(enabled)/\(total) enabled")
             }
             
-            if let jobs = runtime["jobs"] { print("  jobs:      \(jobs.plainText)") }
             
             if let services = runtime["services"]?.arrayValue, !services.isEmpty {
                 let parts = services.map { service in

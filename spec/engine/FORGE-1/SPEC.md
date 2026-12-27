@@ -19,7 +19,7 @@ An engine that holds too little fails as well. Two workflows that speak to one c
 
 - a run: reading and building a workflow, carrying it out, ending it, and telling of it;
 - the verbs, by which a run reaches what is outside it;
-- what outlives a run: named sessions, schedules, jobs and the records of services;
+- what outlives a run: named sessions, schedules and the records of services;
 - who may start what.
 
 ### When a capability is a verb

@@ -5,7 +5,7 @@ Release: 0.14.0
 
 ## Summary
 
-Two services are built with Forge and carry its version: the [inbox](../SERVICE-4/SPEC.md), which holds the questions programs ask a person, and the [mailbox](../SERVICE-2/SPEC.md), which holds the letters agents leave each other. Beside them stand workflows and policies to copy into an instance. This spec says what belongs there and what the services do alike.
+Three services are built with Forge and carry its version: the [inbox](../SERVICE-4/SPEC.md), which holds the questions programs ask a person, the [mailbox](../SERVICE-2/SPEC.md), which holds the letters agents leave each other, and [job](../SERVICE-7/SPEC.md), which holds the tickets of work. Beside them stand workflows and policies to copy into an instance. This spec says what belongs there and what the services do alike.
 
 ## Motivation
 
@@ -58,7 +58,7 @@ What waits under a name is handed over by a `take`.
 
 ### What is kept
 
-A service keeps everything in one file.
+A service keeps everything in one file. `job` keeps a file for each ticket, and [says itself](../SERVICE-7/SPEC.md#what-is-kept) what becomes of one that does not read.
 
 - A change is in the file before anyone hears of it. The file is replaced whole, so a crash leaves the one before or the one after.
 - Where the file cannot be written, the service stops.

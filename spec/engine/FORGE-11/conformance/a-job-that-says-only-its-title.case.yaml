@@ -1,6 +1,0 @@
-name: a-job-that-says-only-its-title
-note: >-
-  Its id is made, its brief is empty, and it has no status.
-steps:
-- { call: job.create, params: { title: A }, expect: { result: !only { id: !present , title: A } }, keep: { id: result.id } }
-- { call: job.show, params: { id: <id> }, expect: { result: { job: { id: <id>, brief: "", refs: [], plan: [], status: !absent , origin: !absent , parent_job: !absent } } } }

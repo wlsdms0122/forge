@@ -1,6 +1,6 @@
 name: the-token-of-a-run-that-ended-starts-nothing
 note: >-
-  The token starts nothing once the run is over, whatever else is asked: some of the requests name nothing there is, or nothing at all. It still reads, and still writes on a job.
+  The token starts nothing once the run is over, whatever else is asked: some of the requests name nothing there is, or nothing at all. It still reads.
 files:
   policy/all.yaml: '{"*": ["*"]}'
   document/token.yaml: |
@@ -27,5 +27,3 @@ steps:
 - { call: schedule.create, as: <ended>, expect: { error: { type: TokenRejected } } }
 - { call: service.send, as: <ended>, expect: { error: { type: TokenRejected } } }
 - { call: schedule.list, as: <ended>, expect: { result: { schedules: [] } } }
-- { call: job.create, as: <ended>, params: { id: a, title: A }, expect: { result: { id: a } } }
-- { call: job.list, expect: { result: { jobs: [ { id: a } ] } } }

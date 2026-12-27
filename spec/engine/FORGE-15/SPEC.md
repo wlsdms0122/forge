@@ -74,10 +74,6 @@ The status is of the request and not of the work it started. A run that fails wa
 | `schedule list`, `schedule delete <id>` | [`schedule.*`](../FORGE-10/SPEC.md) |
 | `schedule create (--workflow <path> \| --spec <json>) (--every <duration> \| --after <duration> \| --at <HH:mm> --timezone <zone> [--days <days>] \| --once <time> --timezone <zone>) [--id <id>] [--inputs <json>] [--concurrency <name>]` | [`schedule.create`](../FORGE-10/SPEC.md) |
 | `schedule enable <id>`, `schedule disable <id>` | [`schedule.set_enabled`](../FORGE-10/SPEC.md) |
-| `job create --title <text> [--id <id>] [--status <text>] [--brief <text>] [--refs <json>] [--plan <json>] [--origin <json>] [--parent-job <id>]` | [`job.create`](../FORGE-11/SPEC.md#making-one) |
-| `job update <id> [--note <text>] [--brief <text>] [--status <text>] [--ref <text> [--ref-note <text>]] [--item <number> [--item-desc <text>] [--item-status <text>]]` | [`job.update`](../FORGE-11/SPEC.md#changing-one) |
-| `job list [--status <text>] [--origin-key <text> --origin-value <text>]` | [`job.list`](../FORGE-11/SPEC.md#reading-them) |
-| `job show <id>`, `job delete <id>` | [`job.*`](../FORGE-11/SPEC.md) |
 | `status` | [`daemon.status`](../FORGE-12/SPEC.md#what-the-daemon-tells-of-itself) |
 | `reload` | [`daemon.reload`](../FORGE-12/SPEC.md#reading-it-again) |
 | `serve [--instance <name>] [--config <file>]` | none: it is [the daemon](../FORGE-12/SPEC.md#starting-and-ending) |

@@ -12,7 +12,8 @@ let package = Package(
         .library(name: "Forge", targets: ["Forge"]),
         .executable(name: "forge", targets: ["ForgeCLI"]),
         .executable(name: "forge-inbox", targets: ["InboxCLI"]),
-        .executable(name: "forge-mailbox", targets: ["MailboxCLI"])
+        .executable(name: "forge-mailbox", targets: ["MailboxCLI"]),
+        .executable(name: "forge-job", targets: ["JobCLI"])
     ],
     dependencies: [
         .package(url: "https://github.com/wlsdms0122/warp-runtime-swift.git", exact: "0.1.0"),
@@ -72,6 +73,17 @@ let package = Package(
             ],
             plugins: ["PackageVersion"]
         ),
+        .target(name: "Job"),
+        .executableTarget(
+            name: "JobCLI",
+            dependencies: [
+                "ForgeService",
+                "Job",
+                "TerminalText",
+                .product(name: "ArgumentParser", package: "swift-argument-parser")
+            ],
+            plugins: ["PackageVersion"]
+        ),
         .executableTarget(
             name: "PackageVersionTool",
             dependencies: [
@@ -100,6 +112,7 @@ let package = Package(
                 "ForgeCLI",
                 "InboxCLI",
                 "MailboxCLI",
+                "JobCLI",
                 .product(name: "Yams", package: "Yams")
             ]
         ),
@@ -145,6 +158,19 @@ let package = Package(
                 "ForgeService",
                 "Mailbox",
                 "MailboxCLI",
+                "TestSupport"
+            ]
+        ),
+        .testTarget(
+            name: "JobTests",
+            dependencies: ["Job"]
+        ),
+        .testTarget(
+            name: "JobCLITests",
+            dependencies: [
+                "ForgeService",
+                "Job",
+                "JobCLI",
                 "TestSupport"
             ]
         )
