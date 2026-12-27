@@ -1,6 +1,6 @@
 # SERVICE-7: Jobs
 
-Status: draft
+Status: accepted
 Supersedes: FORGE-11
 
 ## Summary

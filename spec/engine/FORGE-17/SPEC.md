@@ -1,6 +1,6 @@
 # FORGE-17: Who asks and what they may do
 
-Status: draft
+Status: accepted
 Supersedes: FORGE-9
 
 ## Summary

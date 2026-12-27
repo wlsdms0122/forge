@@ -1,6 +1,6 @@
 # FORGE-18: An instance and its configuration
 
-Status: draft
+Status: accepted
 Supersedes: FORGE-12
 
 ## Summary

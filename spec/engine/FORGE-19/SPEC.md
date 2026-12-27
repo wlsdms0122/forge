@@ -1,6 +1,6 @@
 # FORGE-19: The protocol
 
-Status: draft
+Status: accepted
 Supersedes: FORGE-13
 
 ## Summary

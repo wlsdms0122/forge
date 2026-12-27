@@ -1,6 +1,7 @@
 # FORGE-11: Jobs
 
 Status: accepted
+Superseded-By: SERVICE-7
 Release: 0.15.0
 
 ## Summary

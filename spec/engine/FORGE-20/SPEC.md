@@ -1,6 +1,6 @@
 # FORGE-20: The command line
 
-Status: draft
+Status: accepted
 Supersedes: FORGE-15
 
 ## Summary
