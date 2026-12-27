@@ -47,11 +47,10 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
     }
 
     // MARK: - Lifecycle
-    // A piece of a fan-out speaks to no agent session it did not open.
     func isolateConcurrentWork<T: Sendable>(
         _ work: @Sendable () async throws -> T
     ) async throws -> T {
-        try await AgentSession.apart(work)
+        try await capabilities.isolation.isolate(work)
     }
 
     // MARK: - Public

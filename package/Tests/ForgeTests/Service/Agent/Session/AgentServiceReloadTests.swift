@@ -82,7 +82,7 @@ struct AgentServiceReloadTests {
         let after = TranscriptBackend()
         let snapshot = ConfigSnapshot(Self.report, invoke: Self.configuration(before))
         let store = SessionStore(directory: try temporary.make("waiting"))
-        let sut = AgentService(executor: AgentExecutor(), sessions: store, configuration: snapshot)
+        let sut = AgentService(executor: AgentExecutor(), sessions: store, configuration: { await snapshot.invoke })
         let name = try SessionName("shared")
         let settings = AgentSessionSettings(session: .named(name))
         let (entered, enteredSignal) = AsyncStream<Void>.makeStream()
@@ -133,7 +133,7 @@ struct AgentServiceReloadTests {
         AgentService(
             executor: AgentExecutor(),
             sessions: SessionStore(directory: try temporary.make("sessions")),
-            configuration: snapshot
+            configuration: { await snapshot.invoke }
         )
     }
 }

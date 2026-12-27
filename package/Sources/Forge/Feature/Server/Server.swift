@@ -116,10 +116,11 @@ package actor Server {
                 agent: AgentService(
                     executor: executor,
                     sessions: sessionStore,
-                    configuration: configSnapshot
+                    configuration: { await configSnapshot.invoke }
                 ),
                 resources: ResourceReader(workingDirectory: workingDirectory),
-                services: messenger
+                services: messenger,
+                isolation: AgentSessionIsolation()
             )
         )
         let scheduler = WorkflowScheduler(

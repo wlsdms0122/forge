@@ -89,7 +89,7 @@ struct DaemonReloadMethodTests {
         let agent = AgentService(
             executor: AgentExecutor(),
             sessions: SessionStore(directory: try temporary.make("sessions")),
-            configuration: harness.snapshot
+            configuration: { await harness.snapshot.invoke }
         )
         let settings = AgentSessionSettings(permission: "review")
         

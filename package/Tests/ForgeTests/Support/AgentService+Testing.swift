@@ -24,16 +24,15 @@ extension AgentService {
         sessions: SessionStore? = nil,
         compaction: CompactionSettings = CompactionSettings()
     ) {
+        let configuration = InvokeConfiguration(backends: backends, compaction: compaction)
+        
         self.init(
             executor: AgentExecutor(),
             sessions: sessions ?? SessionStore(
                 directory: FileManager.default.temporaryDirectory
                     .appendingPathComponent("forge-sessions-\(UUID().uuidString)", isDirectory: true)
             ),
-            configuration: ConfigSnapshot(
-                ConfigReport(tomlPath: nil, entries: []),
-                invoke: InvokeConfiguration(backends: backends, compaction: compaction)
-            )
+            configuration: { configuration }
         )
     }
 }

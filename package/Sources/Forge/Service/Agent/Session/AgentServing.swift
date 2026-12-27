@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import Warp
 
 /// The agent session is ambient: `invoke` opens it, `agent` steps inside speak
 /// through it, and `parallel` children do not inherit it. The provider owns that
@@ -15,11 +14,11 @@ protocol AgentServing: Sendable {
     /// A handler of `lifecycle` runs inside the session when its event happens:
     /// the session's before a turn, once for each time the event happened, and
     /// a turn's around every turn the body sends.
-    func withSession(
+    func withSession<Value: Sendable>(
         _ settings: AgentSessionSettings,
         lifecycle: AgentSessionLifecycle,
-        body: @Sendable () async throws -> Warp.Value
-    ) async throws -> Warp.Value
+        body: @Sendable () async throws -> Value
+    ) async throws -> Value
     
     /// One turn of the current session. An attachment its backend does not take
     /// refuses it before anything of the turn runs. Each agent process the turn

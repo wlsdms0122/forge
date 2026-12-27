@@ -120,11 +120,11 @@ struct EffectActionTests {
         }
         
         // MARK: - Public
-        func withSession(
+        func withSession<Value: Sendable>(
             _ settings: AgentSessionSettings,
             lifecycle: AgentSessionLifecycle,
-            body: @Sendable () async throws -> Warp.Value
-        ) async throws -> Warp.Value {
+            body: @Sendable () async throws -> Value
+        ) async throws -> Value {
             await recorder.recordSession(settings)
             
             return try await Self.$sessionOpen.withValue(true) {

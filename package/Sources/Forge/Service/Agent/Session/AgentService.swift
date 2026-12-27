@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import Warp
 
 /// The live agent seam over forge's invoke executor. The session is ambient:
 /// `withSession` binds it to the task and `send` speaks through whatever session
@@ -18,21 +17,26 @@ struct AgentService: AgentServing {
     
     let executor: AgentExecutor
     let sessions: SessionStore
-    let configuration: ConfigSnapshot
+    /// What an invoke that opens its session now opens it with.
+    let configuration: @Sendable () async -> InvokeConfiguration
     
     // MARK: - Initializer
-    init(executor: AgentExecutor, sessions: SessionStore, configuration: ConfigSnapshot) {
+    init(
+        executor: AgentExecutor,
+        sessions: SessionStore,
+        configuration: @escaping @Sendable () async -> InvokeConfiguration
+    ) {
         self.executor = executor
         self.sessions = sessions
         self.configuration = configuration
     }
     
     // MARK: - Public
-    func withSession(
+    func withSession<Value: Sendable>(
         _ settings: AgentSessionSettings,
         lifecycle: AgentSessionLifecycle,
-        body: @Sendable () async throws -> Warp.Value
-    ) async throws -> Warp.Value {
+        body: @Sendable () async throws -> Value
+    ) async throws -> Value {
         // A shared session is a conditional join: with an outer session the
         // settings are ignored and the body joins it, without one they open a
         // new session. Callers cannot know at authoring time which side they
@@ -43,7 +47,7 @@ struct AgentService: AgentServing {
         
         // A session without a name ends with this invoke, and no other invoke can ask for it.
         guard case let .named(name) = settings.session else {
-            let session = try open(settings, with: await configuration.invoke)
+            let session = try open(settings, with: await configuration())
             
             return try await bind(session, lifecycle: lifecycle, body: body)
         }
@@ -62,7 +66,7 @@ struct AgentService: AgentServing {
         
         do {
             // Read once the wait is over, so a reload during it is in force here.
-            let session = try await enter(name: name, settings: settings, with: await configuration.invoke)
+            let session = try await enter(name: name, settings: settings, with: await configuration())
             let value = try await bind(session, lifecycle: lifecycle, body: body)
             
             await sessions.release(name)
@@ -157,11 +161,11 @@ struct AgentService: AgentServing {
     }
     
     /// The body speaks through the session with this lifecycle.
-    private func bind(
+    private func bind<Value: Sendable>(
         _ session: AgentSession,
         lifecycle: AgentSessionLifecycle,
-        body: @Sendable () async throws -> Warp.Value
-    ) async throws -> Warp.Value {
+        body: @Sendable () async throws -> Value
+    ) async throws -> Value {
         let binding = AgentSessionBinding(session: session, lifecycle: lifecycle)
         var held = AgentSession.held
         
