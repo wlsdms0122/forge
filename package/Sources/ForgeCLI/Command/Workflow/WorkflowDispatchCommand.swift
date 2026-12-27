@@ -10,6 +10,17 @@ import Forge
 import Foundation
 
 struct WorkflowDispatchCommand: ParsableCommand {
+    /// What tells the last line of a stream from the others. The rest of a
+    /// line may be megabytes, and is passed on as it came.
+    private struct StreamLine: Decodable {
+        // MARK: - Property
+        let kind: String?
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "dispatch",
@@ -161,10 +172,7 @@ struct WorkflowDispatchCommand: ParsableCommand {
         while let frame = socket.readFrame() {
             FileHandle.standardOutput.write(line: String(decoding: frame, as: UTF8.self))
             
-            if let object = try? JSONDecoder().decode(JSONValue.self, from: frame),
-                object["kind"]?.stringValue == "workflow.result" {
-                Self.exit()
-            }
+            if (try? JSONDecoder().decode(StreamLine.self, from: frame))?.kind == "workflow.result" { Self.exit() }
         }
         
         die("workflow dispatch: stream ended without a workflow.result", code: 5)
