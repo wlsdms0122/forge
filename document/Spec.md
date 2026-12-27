@@ -45,7 +45,7 @@ The verbs are the procedures of Forge's library, a document in the front end's n
 
 A verb may be written as a mapping of its name to its first argument where every other one is optional, as `agent` is above, and those are left out. A closure handed to a verb takes from the verb what its signature leaves out, so `invoke`'s body writes only what it returns and its statements. Every verb may run beside another in a fan-out.
 
-Under each verb is the native procedure the daemon implements, `Forge.Native.<verb>`, which takes every argument by position, defaults settled. The natives and the structs they return, `Forge.Run` and `Forge.Origin`, are the module `Native`, declared in `lib/Native.interface.warpt`. A workflow writes the library's verbs. One that names a native or one of those structs writes `uses: [Forge, Native]`, and a verb's short name then names two procedures, so the verb is written in full, `Forge.shell`.
+Under each verb is the native procedure the daemon implements, `Forge.Native.<verb>`, which takes every argument by position, defaults settled. The natives and the structs they return, `Forge.Run` and `Forge.Origin`, are the module `Native`, declared in `lib/warp/Native.interface.warpt`. A workflow writes the library's verbs. One that names a native or one of those structs writes `uses: [Forge, Native]`, and a verb's short name then names two procedures, so the verb is written in full, `Forge.shell`.
 
 A step is a call of a verb that reaches outside the program, from its native's start to its return or throw.
 

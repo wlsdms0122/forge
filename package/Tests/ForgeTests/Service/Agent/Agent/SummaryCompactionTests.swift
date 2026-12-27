@@ -26,7 +26,7 @@ struct SummaryCompactionTests {
             .deletingLastPathComponent()   // package
             .deletingLastPathComponent()   // the repository
             .appendingPathComponent("lib")
-            .appendingPathComponent("Compaction.prompt.md")
+            .appendingPathComponent("prompt/Compaction.prompt.md")
 
         // When
         let written = try String(contentsOf: url, encoding: .utf8)
@@ -34,7 +34,7 @@ struct SummaryCompactionTests {
         // Then
         #expect(
             SummaryCompaction().request == written.trimmingCharacters(in: .newlines),
-            "lib/Compaction.prompt.md differs from what ships. Run tool/embed-library.sh"
+            "lib/prompt/Compaction.prompt.md differs from what ships. Run tool/embed-library.sh"
         )
     }
 

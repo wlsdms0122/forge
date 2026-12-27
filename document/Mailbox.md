@@ -43,9 +43,9 @@ working_directory = "state"
 
 ## Agents that write to each other
 
-The repository's `workflow/` has agents hear their letters. `mailbox/listen.yaml` has a session hear them, between the tool calls of a turn and as turns of their own. `mailbox/tell.yaml` leaves a letter and starts the workflow that opens the reader's session, with an empty `prompt`. `agent/researcher.yaml` and `agent/builder.yaml` are two agents to begin from, and the commands of the second are allowed one by one through the [inbox](Inbox.md), which has to run for it.
+The repository's `resource/workflow/` has agents hear their letters. `mailbox/listen.yaml` has a session hear them, between the tool calls of a turn and as turns of their own. `mailbox/tell.yaml` leaves a letter and starts the workflow that opens the reader's session, with an empty `prompt`. `agent/researcher.yaml` and `agent/builder.yaml` are two agents to begin from, and the commands of the second are allowed one by one through the [inbox](Inbox.md), which has to run for it.
 
-1. Copy `workflow/mailbox` and `workflow/agent` into the instance's `document/`.
+1. Copy `resource/workflow/mailbox` and `resource/workflow/agent` into the instance's `document/`.
 2. Declare the permission the two agents name in `config.toml`. It lets `claude` run the one command that writes a letter, and nothing else:
 
 ```toml
@@ -53,14 +53,8 @@ The repository's `workflow/` has agents hear their letters. `mailbox/listen.yaml
 claude-cli = ["--tools", "Bash", "--allowedTools", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config", "--disable-slash-commands"]
 ```
 
-3. `forge reload`, and say who may start what in a file under `policy/`. A daemon refuses every start no rule allows, so whoever starts the first agent needs a line as well, here the holder of the token the daemon began with:
-
-```yaml
-"cli:agent/researcher.yaml": [mailbox/listen.yaml, mailbox/tell.yaml]
-"cli:agent/builder.yaml": [mailbox/listen.yaml, mailbox/tell.yaml]
-"cli:mailbox/tell.yaml": [agent/researcher.yaml, agent/builder.yaml]
-"system:admin": [agent/researcher.yaml, agent/builder.yaml, mailbox/tell.yaml]
-```
+3. Copy `resource/policy/mailbox.yaml` into the instance's `policy/`. A daemon refuses every start no rule allows, and the file allows those the letters take. Whoever starts the first agent needs a line as well, and the file has one for the token the daemon began with.
+4. `forge reload`, and start one:
 
 ```sh
 forge workflow dispatch agent/researcher.yaml --inputs '{"session": "researcher/schema", "prompt": "Ask builder/app which schema it builds on."}'

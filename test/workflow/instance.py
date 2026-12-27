@@ -1,4 +1,4 @@
-"""An isolated Forge daemon with the workflows of `workflow/`, declared as Mailbox.md declares it."""
+"""An isolated Forge daemon with the workflows of `resource/workflow/`, declared as Mailbox.md declares it."""
 import json, os, pathlib, re, shutil, signal, subprocess, sys, time
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -24,7 +24,7 @@ class Instance:
         shutil.rmtree(self.root, ignore_errors=True)
         self.home, self.room = self.root / "forge/x", self.root / "room"
         for folder in (self.home / "policy", self.home / "state", self.room): folder.mkdir(parents=True)
-        for folder in ("mailbox", "agent"): shutil.copytree(PROJECT / "workflow" / folder, self.home / "document" / folder)
+        for folder in ("mailbox", "agent"): shutil.copytree(PROJECT / "resource/workflow" / folder, self.home / "document" / folder)
         for file in pathlib.Path(agents).iterdir():
             text = file.read_text()
             for word, value in ({"__ROOM__": self.room, "__PATH__": f"{self.room}/bin:{os.path.dirname(self.forge_path)}:{os.environ['PATH']}"} | fill).items(): text = text.replace(word, str(value))

@@ -3,7 +3,7 @@
 # the in-repo instance home (stub agent, stub service, a few workflows), then walks
 # every user-facing feature shallowly, checking that each one answers. The services
 # built beside that binary, `inbox` and `mailbox`, are walked by `test/live.py`,
-# and the workflows of `workflow/` by `test/workflow/round.py`.
+# and the workflows of `resource/workflow/` by `test/workflow/round.py`.
 #
 # Usage, from the repository root (`open-package e2e` runs both):
 #   tool/build.sh

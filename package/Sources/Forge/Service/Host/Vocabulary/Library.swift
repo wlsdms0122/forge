@@ -7,8 +7,8 @@
 
 import Foundation
 
-/// The texts of `lib/Forge.yaml`, `lib/Forge.interface.warpt` and
-/// `lib/Native.interface.warpt`, as they stand in the repository.
+/// The texts of `lib/Forge.yaml`, `lib/warp/Forge.interface.warpt` and
+/// `lib/warp/Native.interface.warpt`, as they stand in the repository.
 enum Library {
     static let text = """
         # Forge's grammar: the verbs a workflow writes, each over the native verb

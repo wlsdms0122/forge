@@ -1,10 +1,11 @@
 #!/bin/bash
-# Writes `lib/Forge.yaml`, Forge's library, `lib/Forge.interface.warpt`, the
-# declarations of the types its verbs take and return, and
-# `lib/Native.interface.warpt`, the declarations of the native verbs it is
-# written over, into a Swift source, so the grammar a workflow uses arrives with the binary rather than
-# off a disk the daemon may not have. `lib/Compaction.prompt.md`, the prompt
-# that asks a conversation for its summary, goes into a source of its own.
+# Writes `lib/Forge.yaml`, Forge's library, `lib/warp/Forge.interface.warpt`,
+# the declarations of the types its verbs take and return, and
+# `lib/warp/Native.interface.warpt`, the declarations of the native verbs it is
+# written over, into a Swift source, so the grammar a workflow uses arrives
+# with the binary rather than off a disk the daemon may not have.
+# `lib/prompt/Compaction.prompt.md`, the prompt that asks a conversation for
+# its summary, goes into a source of its own.
 #
 # The files are the source; these are copies of them. `ForgeVocabularyTests`
 # and `SummaryCompactionTests` hold each file to its copy, so a file edited
@@ -13,8 +14,8 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 library="$root/lib/Forge.yaml"
-types="$root/lib/Forge.interface.warpt"
-interface="$root/lib/Native.interface.warpt"
+types="$root/lib/warp/Forge.interface.warpt"
+interface="$root/lib/warp/Native.interface.warpt"
 written="$root/package/Sources/Forge/Service/Host/Vocabulary/Library.swift"
 
 literal() {
@@ -33,8 +34,8 @@ literal() {
     echo ""
     echo "import Foundation"
     echo ""
-    echo "/// The texts of \`lib/Forge.yaml\`, \`lib/Forge.interface.warpt\` and"
-    echo "/// \`lib/Native.interface.warpt\`, as they stand in the repository."
+    echo "/// The texts of \`lib/Forge.yaml\`, \`lib/warp/Forge.interface.warpt\` and"
+    echo "/// \`lib/warp/Native.interface.warpt\`, as they stand in the repository."
     echo "enum Library {"
     literal text "$library"
     echo "    "
@@ -46,7 +47,7 @@ literal() {
 
 echo "$written"
 
-prompt="$root/lib/Compaction.prompt.md"
+prompt="$root/lib/prompt/Compaction.prompt.md"
 written="$root/package/Sources/Forge/Service/Agent/Agent/CompactionPrompt.swift"
 
 {
@@ -59,7 +60,7 @@ written="$root/package/Sources/Forge/Service/Agent/Agent/CompactionPrompt.swift"
     echo ""
     echo "import Foundation"
     echo ""
-    echo "// The text of \`lib/Compaction.prompt.md\`, as it stands in the repository."
+    echo "// The text of \`lib/prompt/Compaction.prompt.md\`, as it stands in the repository."
     echo "enum CompactionPrompt {"
     literal text "$prompt"
     echo "}"
