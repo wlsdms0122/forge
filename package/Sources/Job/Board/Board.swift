@@ -36,9 +36,10 @@ public struct Board {
         let id = draft.id ?? unusedID()
         
         guard !holds(id) else { throw .taken(id) }
-        if let parent = draft.parentJob { _ = try ticket(parent) }
         
-        let ticket = try Ticket(draft, id: id, by: author, at: now)
+        // As the parent spells its id, which the draft may write in another case.
+        let parentJob = try draft.parentJob.map { parent throws(Refusal) in try ticket(parent).id }
+        let ticket = try Ticket(draft, id: id, parentJob: parentJob, by: author, at: now)
         
         tickets[id] = ticket
         
