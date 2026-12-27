@@ -4,6 +4,8 @@
 
 It does not know what a question is about. Whether to ask is up to the asker, and how a question looks is up to the screen. In between there is a text, some choices and an answer.
 
+What it takes and what it promises is decided in [SERVICE-3](../spec/service/SERVICE-3/SPEC.md), and what the services do alike in [SERVICE-1](../spec/service/SERVICE-1/SPEC.md). This page says how to use it.
+
 ## Run it
 
 `open-package build` leaves `inbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `inbox` by its name. Where `forge` is started through a link, that is the folder of the link, and `inbox` needs a link there too. It runs as a managed service, declared in the instance's `config.toml`:
@@ -18,8 +20,7 @@ working_directory = "state"
 
 - **It touches neither the socket nor a token.** `serve` runs `forge service register` as a child and speaks to it over standard input and output.
 - **The other commands go through `forge service send`.** They take the instance and the token from `FORGE_INSTANCE` and `FORGE_ACCESS_TOKEN`, as `forge` does, run the `forge` that `FORGE_BIN` names, or the one on `PATH`, and exit with its status where the call fails.
-- **A payload is an object of one key.** A key the service does not know is refused, and so is a request it cannot carry out: the `send` fails with `service_failed`, and the message says why. `forge service describe inbox` prints what it takes.
-- **A change is on disk before anyone hears of it.** The file is replaced whole, so a crash leaves the old one or the new one. Where the file cannot be written, the service stops. Where it does not read, the service does not start and leaves it alone: mend it, or move it away to begin anew. One process keeps a file: a second `serve` on it says so and exits. It holds the lock on `<file>.lock`, an empty file that stays. The daemon gives up after a few tries, and `forge service run inbox` has it try again.
+- **It keeps everything in one file**, which one process holds, by a lock on `<file>.lock`, an empty file that stays. Where the file does not read, the service does not start and leaves it alone: mend it, or move it away to begin anew. The daemon gives up after a few tries, and `forge service run inbox` has it try again.
 
 ## Answer from a terminal
 
@@ -130,33 +131,6 @@ procedures:
 - A hook of `codex` has no answer that allows a call, and an `allow` fails its turn. On `codex` return `null` in its place, which leaves the call to the session's permission.
 - `send` takes a `timeout`. Without one a question waits as long as its run does.
 
-## What the inbox takes
+## Follow it from a screen
 
-| Payload | Answer |
-|---|---|
-| `{"ask": {title, body?, choices, group?, subject?}}` | once a person answers, `{choice?, text?, remembered}` |
-| `{"list": {}}` | `{revision, open, closed, remembered}` |
-| `{"wait": {revision}}` | what `list` answers, once the revision is another than the one given |
-| `{"answer": {id, choice?, text?, remember?}}` | `{}` |
-| `{"forget": {group, subject?}}` | `{}` |
-
-`title` is one line. `choices` is an array of `{id, title}`. With choices, an answer names one of them by its `id` and may add a `text`. With an empty array, the answer is a `text`.
-
-| | Fields |
-|---|---|
-| a question in `open` | `id`, `group?`, `title`, `body?`, `choices`, `subject?`, `from`, `asked_at` |
-| a question in `closed` | those, `outcome` and `closed_at`. Where `outcome` is `answered`, also `answer`, `answered_from` and `remembered`. The other `outcome` is `unanswered`. |
-| an answer in `remembered` | `group`, `subject`, `title`, `from`, `answer`, `answered_from`, `answered_at` |
-
-`from` and `answered_from` are `{run_id, root_id?, origin}`, as Forge's envelope gives them. A caller outside every run has an empty `run_id` and no `root_id`.
-
-A screen follows the inbox with `list` once, and then `wait` with the `revision` of the last answer, over and over.
-
-## What to expect of the inbox
-
-- **The first answer stands.** A later one is refused.
-- **A run does not answer.** An `answer` or a `forget` whose envelope names a run is refused, whichever run asked, so neither the agent nor anything it starts or schedules settles a question. What answers is outside every run: a person at a terminal, a screen, a service. This does not tell a person from a program that holds a token of its own.
-- **A question no one waits for is closed.** When the asker's run is cancelled, its `timeout` is over or its connection closes, the question becomes `unanswered`. The latest 200 closed questions are kept.
-- **A remembered answer is for the same `subject` of the same `group`, letter for letter.** Its question is not shown to anyone, and goes to `closed` with `remembered: true`. A question without a group or a subject cannot be remembered, and an `answer` that asks for it is refused. An answer that is none of the choices now offered is not given.
-- **A restart closes what was open.** Forge has failed those who asked with `service_unavailable` by then. Closed questions and remembered answers stay.
-- **A question sent with `--async` has no one waiting.** It stays open until it is answered or the inbox restarts.
+A screen calls `list` once, and then `wait` with the `revision` of the last answer, over and over. An `answer` it sends is taken as long as it is sent from outside every run.
