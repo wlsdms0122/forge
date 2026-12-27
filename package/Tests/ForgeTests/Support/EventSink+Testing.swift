@@ -5,10 +5,12 @@
 //  Created by JSilver on 12/24/26.
 //
 
-import Foundation
 @testable import Forge
+import Foundation
 
 extension EventSink {
-    // A sink that only collects has no reader to end.
+    /// A sink that only collects has no reader to end.
     func close() async {}
+    
+    func disconnect() async {}
 }

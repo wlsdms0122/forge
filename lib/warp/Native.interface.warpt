@@ -64,7 +64,7 @@
 
 (procedure Forge.Native.resource
   (isolated)
-  (parameter content (type String))
+  (parameter path (type String))
   (parameter inputs (type (dictionary String Any)))
   (returns String))
 

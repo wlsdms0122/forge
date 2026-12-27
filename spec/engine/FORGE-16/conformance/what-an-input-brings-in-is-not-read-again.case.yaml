@@ -1,0 +1,18 @@
+name: what-an-input-brings-in-is-not-read-again
+note: >-
+  The input holds the marks of a name that another input has.
+files:
+  document/letter.txt: |
+    ${a}
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: resource, arguments: { path: letter.txt, inputs: { dictionary: { a: '${b}', b: x } } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "${b}\n" } }

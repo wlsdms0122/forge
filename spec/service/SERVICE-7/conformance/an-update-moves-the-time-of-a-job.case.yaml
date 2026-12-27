@@ -1,0 +1,26 @@
+name: an-update-moves-the-time-of-a-job
+note: >-
+  Also one that says nothing. When it was made stays.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sleep, "1.1" ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, keep: { at: result.job.updated_at } }
+- { call: workflow.dispatch, params: { path: wait.yaml }, expect: { result: { status: ok } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { created_at: <at>, updated_at: !other <at> } } } }

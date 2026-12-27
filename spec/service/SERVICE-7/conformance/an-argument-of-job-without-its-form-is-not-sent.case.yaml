@@ -1,0 +1,70 @@
+name: an-argument-of-job-without-its-form-is-not-sent
+note: >-
+  The command exits 64 and says why on standard error.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/status.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, create, --title, A, --status, backlog ] } } }
+  document/id.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, create, --title, A, --id, ../up ] } } }
+  document/refs.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, create, --title, A, --refs, r ] } } }
+  document/plan.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, create, --title, A, --plan, '{"desc":"x"}' ] } } }
+  document/note.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, update, a, --ref-note, n ] } } }
+  document/item.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, update, a, --item-status, done ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: workflow.dispatch, params: { path: status.yaml }, expect: { result: { status: failed, error: { exit_code: 64, stdout: '', stderr: !matching '--status' } } } }
+- { call: workflow.dispatch, params: { path: id.yaml }, expect: { result: { status: failed, error: { exit_code: 64, stdout: '', stderr: !matching '--id' } } } }
+- { call: workflow.dispatch, params: { path: refs.yaml }, expect: { result: { status: failed, error: { exit_code: 64, stdout: '', stderr: !matching '--refs' } } } }
+- { call: workflow.dispatch, params: { path: plan.yaml }, expect: { result: { status: failed, error: { exit_code: 64, stdout: '', stderr: !matching '--plan' } } } }
+- { call: workflow.dispatch, params: { path: note.yaml }, expect: { result: { status: failed, error: { exit_code: 64, stdout: '', stderr: !matching '--ref-note' } } } }
+- { call: workflow.dispatch, params: { path: item.yaml }, expect: { result: { status: failed, error: { exit_code: 64, stdout: '', stderr: !matching '--item-status' } } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [ { id: a } ] } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { runs: [] } } } }

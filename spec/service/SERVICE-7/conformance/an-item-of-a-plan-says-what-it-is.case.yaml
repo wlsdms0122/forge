@@ -1,0 +1,19 @@
+name: an-item-of-a-plan-says-what-it-is
+note: >-
+  A new one has a text that is not blank, and none is given a blank one.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ ' ' ] } } }, expect: { error: { type: ServiceFailed, message: !matching '''desc''' } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ { id: 1 } ] } } }, expect: { error: { type: ServiceFailed, message: !matching 'desc' } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A, plan: [ x ] } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, item: { id: 9, status: done } } } }, expect: { error: { type: ServiceFailed, message: !matching '''desc''' } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, item: { id: 1, desc: '' } } } }, expect: { error: { type: ServiceFailed, message: !matching '''desc''' } } }

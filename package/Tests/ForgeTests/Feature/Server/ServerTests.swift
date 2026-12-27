@@ -16,7 +16,7 @@ struct ServerTests {
     }
     
     // MARK: - Property
-    /// The table of FORGE-9, "What each may ask".
+    /// The table of FORGE-17, "What each may ask".
     private static let access: [String: String] = [
         "workflow.dispatch": "token",
         "workflow.dispatch_stream": "token",
@@ -29,11 +29,6 @@ struct ServerTests {
         "schedule.set_enabled": "token",
         "schedule.create": "token",
         "schedule.delete": "token",
-        "job.create": "token",
-        "job.show": "token",
-        "job.list": "token",
-        "job.update": "token",
-        "job.delete": "token",
         "session.list": "token",
         "session.show": "token",
         "session.delete": "token",

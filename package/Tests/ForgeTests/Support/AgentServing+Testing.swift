@@ -10,6 +10,15 @@ import Foundation
 import Warp
 
 extension AgentServing {
+    /// A session whose body returns a value of the language.
+    func withSession(
+        _ settings: AgentSessionSettings,
+        lifecycle: AgentSessionLifecycle,
+        body: @Sendable () async throws -> Warp.Value
+    ) async throws -> Warp.Value {
+        try await opened(settings, lifecycle: lifecycle, body: body)
+    }
+    
     /// A session whose invoke brings no hook.
     func withSession(
         _ settings: AgentSessionSettings,
@@ -40,5 +49,13 @@ extension AgentServing {
     /// A compaction outside any pool of step slots.
     func compact() async throws -> Bool {
         try await compact(slots: FreeStepSlot())
+    }
+    
+    private func opened<Value: Sendable>(
+        _ settings: AgentSessionSettings,
+        lifecycle: AgentSessionLifecycle,
+        body: @Sendable () async throws -> Value
+    ) async throws -> Value {
+        try await withSession(settings, lifecycle: lifecycle, body: body)
     }
 }

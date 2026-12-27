@@ -1,0 +1,17 @@
+name: an-update-changes-what-it-writes
+note: >-
+  Everything at once, and then a part of it.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A, brief: b, plan: [ x ], refs: [ r ] } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, brief: c, status: doing, ref: { ref: r, note: why }, item: { id: 1, status: done } } } }, expect: { result: !only { id: a, status: doing } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, ref: q, item: { id: 7, desc: y } } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { title: A, brief: c, status: doing, refs: [ { ref: r, note: why }, !only { ref: q } ], plan: [ { id: 1, desc: x, status: done }, !only { id: 7, desc: y } ], comments: [ !only { ts: !present , by: { principal: "system:admin" }, note: n } ] } } } }

@@ -12,7 +12,7 @@ import ForgeService
 struct MailboxCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
-        commandName: "mailbox",
+        commandName: "forge-mailbox",
         abstract: "Holds letters under the name they are for, until someone takes them.",
         discussion: """
             `serve` is the service, which a forge daemon runs. The others speak to

@@ -1,7 +1,0 @@
-name: help-is-no-error
-note: >-
-  `--help`, of the program and of a command, and the program alone.
-steps:
-- { run: [ --help ], expect: { exit: 0, output: !matching workflow } }
-- { run: [ job, create, --help ], expect: { exit: 0, output: !matching '--parent-job' } }
-- { run: [], expect: { exit: 0, output: !matching workflow } }

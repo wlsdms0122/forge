@@ -1,0 +1,22 @@
+name: the-command-of-job-that-is-refused-says-why
+note: >-
+  On standard error, and exits 5 with no answer.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, show, nowhere, --json ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 5, stdout: '', stderr: !matching 'ServiceFailed.*nowhere' } } } }

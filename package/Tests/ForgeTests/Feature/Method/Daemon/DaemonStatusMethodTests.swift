@@ -42,7 +42,6 @@ struct DaemonStatusMethodTests {
         #expect(stateEntry["value"]?.stringValue == home.appendingPathComponent("state").path)
         #expect(stateEntry["source"]?.stringValue == "instance")
         let runtime = try #require(result["runtime"]?.objectValue)
-        #expect(runtime["jobs"]?.intValue == 0)
     }
     
     @Test("status queries stay open even without a token")
@@ -83,7 +82,6 @@ struct DaemonStatusMethodTests {
             bootedAt: .fixture,
             configSnapshot: ConfigSnapshot(report),
             scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: try temporary.file("enabled-\(UUID().uuidString.prefix(6)).json")),
-            jobStore: JobStore(directory: nil),
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
             serviceBus: ServiceBus())
         
@@ -110,7 +108,6 @@ struct DaemonStatusMethodTests {
             configSnapshot: ConfigSnapshot((try? ConfigLoader.loadResolved(configPath: nil, instanceHome: home, environment: [:]).report)
                 ?? ConfigReport(tomlPath: nil, entries: [])),
             scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: FileManager.default.temporaryDirectory.appendingPathComponent("forge-sched-enabled-\(UUID().uuidString.prefix(6)).json")),
-            jobStore: JobStore(directory: nil),
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
             serviceBus: ServiceBus())
         

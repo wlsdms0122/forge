@@ -1,0 +1,27 @@
+name: the-command-list-lists-jobs
+note: >-
+  Each option leaves out one job.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, list, --status, doing, --ref, r, --parent-job, p, --json ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: hit, title: T, status: doing, refs: [ r ], parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: miss-1, title: T, refs: [ r ], parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: miss-2, title: T, status: doing, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: miss-3, title: T, status: doing, refs: [ r ] } } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok, output: !matching '^(?!.*miss).*"id": ?"hit"' } } }

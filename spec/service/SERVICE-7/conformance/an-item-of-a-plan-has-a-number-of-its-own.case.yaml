@@ -1,0 +1,18 @@
+name: an-item-of-a-plan-has-a-number-of-its-own
+note: >-
+  From 1, and no two of one job have the same.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ { id: 0, desc: x } ] } } }, expect: { error: { type: ServiceFailed, message: !matching '\b0\b' } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ { id: 77, desc: x }, { id: 77, desc: y } ] } } }, expect: { error: { type: ServiceFailed, message: !matching '\b77\b' } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, item: { id: 0, desc: x } } } }, expect: { error: { type: ServiceFailed, message: !matching '\b0\b' } } }

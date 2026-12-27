@@ -1,0 +1,23 @@
+name: a-job-with-children-is-not-deleted
+note: >-
+  The message names each of them. Without them it is deleted.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: kid-7, title: K, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: kid-8, title: K, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { delete: { id: p } } }, expect: { error: { type: ServiceFailed, message: !matching 'kid-7.*kid-8|kid-8.*kid-7' } } }
+- { call: service.send, params: { service: job, payload: { delete: { id: kid-7 } } }, expect: { result: !only {} } }
+- { call: service.send, params: { service: job, payload: { delete: { id: p } } }, expect: { error: { type: ServiceFailed, message: !matching 'kid-8' } } }
+- { call: service.send, params: { service: job, payload: { delete: { id: kid-8 } } } }
+- { call: service.send, params: { service: job, payload: { delete: { id: p } } }, expect: { result: !only {} } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [] } } }
+- { read: state/job/p.json, expect: !absent  }

@@ -1,0 +1,19 @@
+name: an-id-is-told-as-its-job-was-made
+note: >-
+  However a request writes the case of its letters.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: c, title: C, parent_job: P } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: P } } }, expect: { result: { job: { id: p }, children: [ { id: c } ] } } }
+- { call: service.send, params: { service: job, payload: { list: { parent_job: P } } }, expect: { result: { jobs: [ { id: c, parent_job: p } ] } } }
+- { call: service.send, params: { service: job, payload: { update: { id: C, note: n } } }, expect: { result: { id: c } } }
+- { call: service.send, params: { service: job, payload: { show: { id: C } } }, expect: { result: { job: { parent_job: p } } } }

@@ -30,9 +30,9 @@ A parameter of an optional type is null where it is left out, and one with a def
 |---|---|---|---|---|
 | `shell` | a command | | yes | here |
 | `extract` | nothing | yes | | here |
-| `dispatch` | another workflow | | | [FORGE-4](../FORGE-4/SPEC.md#running-another-workflow) |
-| `run`, `origin` | what the daemon knows of the run | | | [FORGE-4](../FORGE-4/SPEC.md#which-run-this-is) |
-| `resource`, `locate` | a file | | | [FORGE-4](../FORGE-4/SPEC.md#a-file-of-the-workflows) |
+| `dispatch` | another workflow | | | [FORGE-16](../FORGE-16/SPEC.md#running-another-workflow) |
+| `run`, `origin` | what the daemon knows of the run | | | [FORGE-16](../FORGE-16/SPEC.md#which-run-this-is) |
+| `resource`, `locate` | a file | | | [FORGE-16](../FORGE-16/SPEC.md#a-file-of-the-workflows) |
 | `invoke` | a session with an agent | | | [FORGE-5](../FORGE-5/SPEC.md) |
 | `agent` | a turn of the agent | | yes | [FORGE-5](../FORGE-5/SPEC.md) |
 | `events` | nothing | yes | | [FORGE-6](../FORGE-6/SPEC.md) |
@@ -60,7 +60,7 @@ The `error` of a run that a failure ended has the failure's type, and its detail
 
 A step is a call of a verb that is not const, from its beginning to its answer or its failure. What is told of each is [FORGE-14](../FORGE-14/SPEC.md)'s.
 
-A step holds a slot while a program or a model works for it: a `shell` while its command runs, and an `agent` and a `compact` while the backend does, except while a call of the turn waits for [its handler](../FORGE-6/SPEC.md#events-of-a-tool). The instance has as many slots as [`maximum_concurrent_steps`](../FORGE-12/SPEC.md#the-configuration) says, for all of its runs together. A step that finds none free waits, and a slot that comes free goes to the step that has waited longest. A step that waits is ended with its run as one that works is.
+A step holds a slot while a program or a model works for it: a `shell` while its command runs, and an `agent` and a `compact` while the backend does, except while a call of the turn waits for [its handler](../FORGE-6/SPEC.md#events-of-a-tool). The instance has as many slots as [`maximum_concurrent_steps`](../FORGE-18/SPEC.md#the-configuration) says, for all of its runs together. A step that finds none free waits, and a slot that comes free goes to the step that has waited longest. A step that waits is ended with its run as one that works is.
 
 A verb that waits for the work of another holds no slot, so a run can wait for a child whatever the number of slots.
 
@@ -76,7 +76,7 @@ A verb that waits for the work of another holds no slot, so a run can wait for a
 |---|---|---|---|
 | `command` | `Array<String>` | has to be handed | the program and its arguments |
 | `cwd` | `String?` | the working directory | the folder it runs in |
-| `env` | `Dictionary<String, String>` | none | variables set over [those a child is given](../FORGE-12/SPEC.md#the-variables-a-child-is-given) |
+| `env` | `Dictionary<String, String>` | none | variables set over [those a child is given](../FORGE-18/SPEC.md#the-variables-a-child-is-given) |
 | `stdin` | `String?` | nothing | the text it reads at its standard input, which ends after it |
 | `timeout` | `Double?` | no limit | [the seconds it may take](#a-timeout) |
 
@@ -165,7 +165,7 @@ A text that is not JSON fails every `path` with `extract_refused`, and a `defaul
 
 ## Interactions
 
-What a workflow is built against and how a failure is told are [FORGE-2](../FORGE-2/SPEC.md)'s. A `shell` speaks to the daemon with the token of its run, which is given to it as to [any child](../FORGE-12/SPEC.md#the-variables-a-child-is-given).
+What a workflow is built against and how a failure is told are [FORGE-2](../FORGE-2/SPEC.md)'s. A `shell` speaks to the daemon with the token of its run, which is given to it as to [any child](../FORGE-18/SPEC.md#the-variables-a-child-is-given).
 
 ## Alternatives considered
 

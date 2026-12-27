@@ -16,7 +16,7 @@ struct WithdrawCommand: ParsableCommand {
         abstract: "Close a question that was left and needs no answer any more."
     )
     
-    @Argument(help: "The question's id, as `inbox list` shows it.")
+    @Argument(help: "The question's id, as `forge-inbox list` shows it.")
     var id: String
     
     // MARK: - Initializer

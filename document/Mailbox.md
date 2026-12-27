@@ -6,11 +6,11 @@ What it takes and what it promises is decided in [SERVICE-2](../spec/service/SER
 
 ## Run it
 
-`open-package build` leaves `mailbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `mailbox` by its name. Where `forge` is started through a link, that is the folder of the link, and `mailbox` needs a link there too. It runs as a managed service, declared in the instance's `config.toml`:
+`open-package build` leaves `forge-mailbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `forge-mailbox` by its name. Where `forge` is started through a link, that is the folder of the link, and `mailbox` needs a link there too. It runs as a managed service, declared in the instance's `config.toml`:
 
 ```toml
 [service.mailbox]
-command = ["mailbox", "serve", "--file", "mailbox.json"]
+command = ["forge-mailbox", "serve", "--file", "mailbox.json"]
 working_directory = "state"
 ```
 
@@ -68,13 +68,13 @@ forge workflow dispatch agent/researcher.yaml --inputs '{"session": "researcher/
 - **A run opened by a letter fails where the mailbox does not answer.** The letter waits, and a later run of the session reads it. In the middle of a turn the turn goes on without its letters.
 - **A letter handed to a turn that then fails, or is cancelled, is not handed over again.** It is among the delivered.
 - **A letter waits for the next run or tool call where the run that was to read it never came**, as after a restart of the daemon. An empty `prompt` for the session has it read.
-- **No one stops two agents who go on writing to each other.** A person's words take their turn between the letters. `forge workflow active` shows the runs, and `mailbox list` the letters.
+- **No one stops two agents who go on writing to each other.** A person's words take their turn between the letters. `forge workflow active` shows the runs, and `forge-mailbox list` the letters.
 - **Each letter starts a run.** Those that wait for a busy session count against `maximum_active_runs` of the instance, 256 where `[pool]` says nothing, and past it every new run is refused, also those that have nothing to do with letters.
 
 ## Look in from a terminal
 
 ```console
-$ mailbox list
+$ forge-mailbox list
 delivered
   l-80  12-25 14:02  run r-19e0b7 "atlas/build" to atlas/review  taken 12-25 14:02
       | Tests are green. (and 2 more)
@@ -82,7 +82,7 @@ delivered
 waiting
   l-81  12-25 14:10  run r-5d1c2a "atlas/build" to atlas/review
       | The schema moved to v2.
-$ mailbox take atlas/review
+$ forge-mailbox take atlas/review
 l-81  12-25 14:10  run r-5d1c2a "atlas/build"
       | The schema moved to v2.
 ```

@@ -1,0 +1,26 @@
+name: a-name-no-input-has-is-refused
+note: >-
+  The file names an input the call does not hand.
+files:
+  document/letter.txt: |
+    ${s}
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { value: { shell: [ /usr/bin/true ] } }, { set: told, value: { call: { procedure: resource, arguments: { path: letter.txt, inputs: { dictionary: { other: x } } } } } } ]
+                catch: [ { set: told, value: { ref: tried.type } } ]
+        result: { ref: told }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: ResourceError, message: !present } } }

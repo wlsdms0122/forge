@@ -1,0 +1,21 @@
+name: the-list-holds-what-has-all-that-is-written
+note: >-
+  The one last updated is first.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A, refs: [ x ] } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: b, title: B, refs: [ x ], parent_job: a } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: c, title: C } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, status: doing } } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [ !only { id: a, title: A, status: doing, updated_at: !present , active: [] }, { id: c }, { id: b, parent_job: a } ], unreadable: [] } } }
+- { call: service.send, params: { service: job, payload: { list: { ref: x } } }, expect: { result: { jobs: [ { id: a }, { id: b } ] } } }
+- { call: service.send, params: { service: job, payload: { list: { ref: x, status: doing } } }, expect: { result: { jobs: [ { id: a } ] } } }
+- { call: service.send, params: { service: job, payload: { list: { parent_job: a } } }, expect: { result: { jobs: [ { id: b } ] } } }

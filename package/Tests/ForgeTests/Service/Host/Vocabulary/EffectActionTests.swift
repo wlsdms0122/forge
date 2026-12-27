@@ -120,11 +120,11 @@ struct EffectActionTests {
         }
         
         // MARK: - Public
-        func withSession(
+        func withSession<Value: Sendable>(
             _ settings: AgentSessionSettings,
             lifecycle: AgentSessionLifecycle,
-            body: @Sendable () async throws -> Warp.Value
-        ) async throws -> Warp.Value {
+            body: @Sendable () async throws -> Value
+        ) async throws -> Value {
             await recorder.recordSession(settings)
             
             return try await Self.$sessionOpen.withValue(true) {
@@ -1003,7 +1003,7 @@ struct EffectActionTests {
           - let: axes
             value: "tech, persona"
           - let: prompt
-            value: { call: { procedure: resource, arguments: { content: prompt/enrich.md, inputs: { dictionary: [ [axes, { ref: axes }] ] } } } }
+            value: { call: { procedure: resource, arguments: { path: prompt/enrich.md, inputs: { dictionary: [ [axes, { ref: axes }] ] } } } }
         result: { ref: prompt }
         """)
         let sut = try harness.executor(files: [
@@ -1025,7 +1025,7 @@ struct EffectActionTests {
         returns: String
         body:
           - let: prompt
-            value: { call: { procedure: resource, arguments: { content: prompt/enrich.md, inputs: { dictionary: [ [axes, null] ] } } } }
+            value: { call: { procedure: resource, arguments: { path: prompt/enrich.md, inputs: { dictionary: [ [axes, null] ] } } } }
         result: { ref: prompt }
         """)
         let sut = try harness.executor(files: [
@@ -1131,7 +1131,7 @@ struct EffectActionTests {
                   - set: recovered
                     value: recovered
           - let: missing
-            value: { call: { procedure: Forge.resource, arguments: { content: none.txt, inputs: { dictionary: [] } } } }
+            value: { call: { procedure: Forge.resource, arguments: { path: none.txt, inputs: { dictionary: [] } } } }
         result: { dictionary: [ [fine, { ref: fine }], [recovered, { ref: recovered }] ] }
         """, uses: ["Forge", "Native"])
         let sut = try harness.executor(shell: MockShell(recorder: harness.recorder, exitCode: 1)) { event in
@@ -1395,7 +1395,7 @@ struct EffectActionTests {
               call:
                 procedure: resource
                 arguments:
-                  content: a.txt
+                  path: a.txt
                   inputs:
                     call:
                       procedure: extract

@@ -14,8 +14,6 @@ package actor Server {
     let workflows: WorkflowReader
     let scheduleStore: ScheduleStore
     let fireLedger: FireLedger
-    let jobStore: JobStore
-    let jobDirectory: URL
     let policyStore: PolicyStore
     let workflowEventBus: WorkflowEventBus
     let workflowLogger: WorkflowLogger
@@ -56,9 +54,6 @@ package actor Server {
         self.socketPath = Instance.socket(in: instanceHome)
         self.instance = instance
         self.bootedAt = Date()
-        
-        let jobDirectoryLocal = config.stateDirectory.appendingPathComponent("jobs")
-        let jobStoreLocal = JobStore(directory: jobDirectoryLocal)
         
         var preInterceptors: [any PreInterceptor] = []
         var postInterceptors: [any PostInterceptor] = []
@@ -110,16 +105,16 @@ package actor Server {
             pool: pool,
             workRegistry: workRegistryLocal,
             tokenAuthority: tokenAuthorityLocal,
-            jobStore: jobStoreLocal,
             capabilities: CapabilitySet(
                 shell: ShellExecutor(),
                 agent: AgentService(
                     executor: executor,
                     sessions: sessionStore,
-                    configuration: configSnapshot
+                    configuration: { await configSnapshot.invoke }
                 ),
                 resources: ResourceReader(workingDirectory: workingDirectory),
-                services: messenger
+                services: messenger,
+                isolation: AgentSessionIsolation()
             )
         )
         let scheduler = WorkflowScheduler(
@@ -132,8 +127,6 @@ package actor Server {
         self.workflows = workflowsLocal
         self.scheduleStore = scheduleStore
         self.fireLedger = fireLedger
-        self.jobStore = jobStoreLocal
-        self.jobDirectory = jobDirectoryLocal
         self.policyStore = policyStoreLocal
         self.workflowEventBus = bus
         self.workflowLogger = workflowLoggerLocal
@@ -161,7 +154,6 @@ package actor Server {
             bootedAt: self.bootedAt,
             configSnapshot: configSnapshot,
             scheduleStore: scheduleStore,
-            jobStore: jobStoreLocal,
             supervisor: supervisorLocal,
             serviceBus: serviceBus
         )
@@ -180,7 +172,6 @@ package actor Server {
             policyStore: policyStoreLocal,
             workRegistry: workRegistryLocal
         )
-        let job = JobNamespace(store: jobStoreLocal, workRegistry: workRegistryLocal)
         let session = SessionNamespace(store: sessionStore)
         let hook = HookNamespace(relay: hookRelay)
         let resource = ResourceNamespace(workingDirectory: workingDirectory)
@@ -205,7 +196,6 @@ package actor Server {
         let router = RPCRouter(
             methods: workflow.methods
                 + schedule.methods
-                + job.methods
                 + session.methods
                 + hook.methods
                 + resource.methods
@@ -243,8 +233,6 @@ package actor Server {
         await Log.shared.setMaxBytes(config.logMaximumBytes)
         await scheduleStore.ensureDirectory()
         await scheduleStore.reload()
-        await jobStore.reload()
-        await jobStore.closeOrphans()
         await policyStore.reload()
         await workflowLogger.start()
         await workflowScheduler.start()
@@ -265,7 +253,6 @@ package actor Server {
                 "socket":                     socketPath,
                 "working_directory":          config.workingDirectory?.path ?? "",
                 "schedule_directory":         scheduleStore.directory.path,
-                "job_directory":              jobDirectory.path,
                 "policy_directory":           config.policyDirectory?.path ?? ""
             ],
             level: .default,
@@ -383,8 +370,7 @@ package actor Server {
             "log_jsonl":                  config.logJSONL.path,
             "error_log":                  config.errorLog.path,
             "working_directory":          config.workingDirectory?.path ?? "",
-            "schedule_directory":         scheduleStore.directory.path,
-            "job_directory":              jobDirectory.path
+            "schedule_directory":         scheduleStore.directory.path
         ]
         let url = runtimeInfoURL()
         

@@ -2,7 +2,7 @@
 
 Ember is an agent that lives between its wakings. It is asleep until a clock, a person, an answer or a letter wakes it, does what there is to do, and goes back to sleep. It keeps one conversation, so it knows what it did before. Where only a person can decide it leaves a question in the [inbox](Inbox.md) and goes on with the rest.
 
-It is made of workflows and of the two services that come with Forge, and the daemon knows nothing of it. Use it as it is, make agents of your own out of it, or take it for an example and write another kind.
+It is made of workflows, the inbox and the mailbox, and the daemon knows nothing of it. Use it as it is, make agents of your own out of it, or take it for an example and write another kind.
 
 ## Light it
 
