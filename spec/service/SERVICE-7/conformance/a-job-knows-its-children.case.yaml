@@ -1,6 +1,6 @@
 name: a-job-knows-its-children
 note: >-
-  They are told of as they stand, and hold their parent.
+  They are told as they stand, in the order they were made.
 config: |
   [service.job]
   command = ["<job>", "serve", "--directory", "job"]
@@ -12,12 +12,8 @@ files:
 steps:
 - { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
 - { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
-- { call: service.send, params: { service: job, payload: { create: { id: b, title: B, parent_job: p } } } }
-- { call: service.send, params: { service: job, payload: { update: { id: b, status: done } } } }
-- { call: service.send, params: { service: job, payload: { show: { id: p } } }, expect: { result: { children: [ !only { id: b, title: B, status: done } ], job: { comments: [] } } } }
-- { call: service.send, params: { service: job, payload: { delete: { id: p } } }, expect: { error: { type: ServiceFailed, message: !matching b } } }
-- { call: service.send, params: { service: job, payload: { delete: { id: b } } }, expect: { result: !only {} } }
-- { call: service.send, params: { service: job, payload: { delete: { id: p } } } }
-- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [] } } }
-- { call: service.send, params: { service: job, payload: { show: { id: p } } }, expect: { error: { type: ServiceFailed, message: !present } } }
-- { call: service.send, params: { service: job, payload: { delete: { id: p } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { id: z, title: T, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: m, title: T, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: b, title: T, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: z, status: done } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: p } } }, expect: { result: { children: [ !only { id: z, title: T, status: done }, !only { id: m, title: T }, !only { id: b, title: T } ], job: { comments: [] } } } }

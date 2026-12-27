@@ -1,0 +1,24 @@
+name: a-status-of-a-job-is-one-of-five
+note: >-
+  Each of the five is taken, for the work and for an item. Any other is refused wherever one is written.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: todo, title: A, status: todo, plan: [ { desc: x, status: todo } ] } } }, expect: { result: { status: todo } } }
+- { call: service.send, params: { service: job, payload: { create: { id: doing, title: A, status: doing, plan: [ { desc: x, status: doing } ] } } }, expect: { result: { status: doing } } }
+- { call: service.send, params: { service: job, payload: { create: { id: blocked, title: A, status: blocked, plan: [ { desc: x, status: blocked } ] } } }, expect: { result: { status: blocked } } }
+- { call: service.send, params: { service: job, payload: { create: { id: done, title: A, status: done, plan: [ { desc: x, status: done } ] } } }, expect: { result: { status: done } } }
+- { call: service.send, params: { service: job, payload: { create: { id: dropped, title: A, status: dropped, plan: [ { desc: x, status: dropped } ] } } }, expect: { result: { status: dropped } } }
+- { call: service.send, params: { service: job, payload: { list: { status: blocked } } }, expect: { result: { jobs: [ { id: blocked } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, status: backlog } } }, expect: { error: { type: ServiceFailed, message: !matching 'backlog' } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ { desc: x, status: review } ] } } }, expect: { error: { type: ServiceFailed, message: !matching 'review' } } }
+- { call: service.send, params: { service: job, payload: { update: { id: todo, status: closed } } }, expect: { error: { type: ServiceFailed, message: !matching 'closed' } } }
+- { call: service.send, params: { service: job, payload: { update: { id: todo, item: { id: 1, status: halted } } } }, expect: { error: { type: ServiceFailed, message: !matching 'halted' } } }
+- { call: service.send, params: { service: job, payload: { list: { status: open } } }, expect: { error: { type: ServiceFailed, message: !matching 'open' } } }

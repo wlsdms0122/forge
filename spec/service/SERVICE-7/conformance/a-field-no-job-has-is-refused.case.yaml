@@ -1,0 +1,19 @@
+name: a-field-no-job-has-is-refused
+note: >-
+  Of the job, of a reference, of an item and of an update. The message names it.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, origin: { } } } }, expect: { error: { type: ServiceFailed, message: !matching 'origin' } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, refs: [ { ref: r, why: w } ] } } }, expect: { error: { type: ServiceFailed, message: !matching 'why' } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ { desc: x, owner: o } ] } } }, expect: { error: { type: ServiceFailed, message: !matching 'owner' } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, ref_note: x } } }, expect: { error: { type: ServiceFailed, message: !matching 'ref_note' } } }

@@ -189,7 +189,7 @@ Three services are built with Forge and carry its version. Each is a program of 
 |---------|-------|----------|
 | `inbox` | the questions programs ask a person, until the person answers from a terminal or a screen | [Inbox.md](document/Inbox.md) |
 | `mailbox` | the letters agents leave each other, until someone takes them | [Mailbox.md](document/Mailbox.md) |
-| `job` | the tickets of work that outlives the sessions that do it, until someone deletes them | [Job.md](document/Job.md) |
+| `job` | the records of work that outlives the sessions that do it, until someone deletes them | [Job.md](document/Job.md) |
 
 What belongs here, and why the two are two, is decided in [SERVICE-1](spec/service/SERVICE-1/SPEC.md).
 
@@ -206,7 +206,7 @@ The documents say how to use Forge, and [spec/](spec/README.md) says what is dec
 | [Inbox.md](document/Inbox.md) | the `inbox` service: running it, answering, and asking from a workflow |
 | [Ember.md](document/Ember.md) | the agent that comes with Forge: lighting it, and making others of it |
 | [Mailbox.md](document/Mailbox.md) | the `mailbox` service: running it, and the workflows of agents that write to each other |
-| [Job.md](document/Job.md) | the `job` service: running it, and working from a ticket |
+| [Job.md](document/Job.md) | the `job` service: running it, and working from a job |
 | [spec/engine](spec/engine/FORGE-1/SPEC.md) | the engine: [the methods](spec/engine/FORGE-19/SPEC.md#methods) and [the commands](spec/engine/FORGE-20/SPEC.md#the-commands), each with the spec it is in |
 | [spec/service](spec/service/SERVICE-1/SPEC.md) | the services and the workflows made for them |
 

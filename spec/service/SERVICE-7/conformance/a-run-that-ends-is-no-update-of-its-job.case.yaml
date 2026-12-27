@@ -1,0 +1,39 @@
+name: a-run-that-ends-is-no-update-of-its-job
+note: >-
+  Who updated it last, and when, stay.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/hold.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/token, <home>/go ] } } }
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sleep, "1.1" ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: workflow.dispatch, params: { path: hold.yaml, async: true }, keep: { id: result.run_id } }
+- { read: token, within: 10, expect: !present , keep: { run: . } }
+- { call: service.send, as: <run>, params: { service: job, payload: { update: { id: a, note: x } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, note: y } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, keep: { at: result.job.updated_at }, expect: { result: { active: [ <id> ] } } }
+- { call: workflow.dispatch, params: { path: wait.yaml }, expect: { result: { status: ok } } }
+- { write: { go: '' } }
+- { call: workflow.watch, params: { run_id: <id> }, within: 10, expect: { result: { runs: [ { state: ended } ] } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { updated_at: <at>, updated_by: !only { principal: "system:admin" }, runs: [ { result: ok } ] } } } }

@@ -1,0 +1,42 @@
+name: the-command-of-job-speaks-with-the-token-it-is-given
+note: >-
+  In a run that is its own, so what it writes is told as from the run. With none it exits 4, and with one the daemon did not make 6.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, update, a, --note, x ] } } }
+  document/none.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /usr/bin/env, -u, FORGE_ACCESS_TOKEN, <job>, update, a ] } } }
+  document/other.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /usr/bin/env, FORGE_ACCESS_TOKEN=other, <job>, update, a ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, keep: { run: result.run_id }, expect: { result: { status: ok } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { comments: [ { note: x, by: !only { principal: "cli:main.yaml", run: <run> } } ] } } } }
+- { call: workflow.dispatch, params: { path: none.yaml }, expect: { result: { status: failed, error: { exit_code: 4 } } } }
+- { call: workflow.dispatch, params: { path: other.yaml }, expect: { result: { status: failed, error: { exit_code: 6, stderr: !matching TokenRejected } } } }

@@ -105,7 +105,7 @@ working_directory = "state"
 
 ## Keep track of a piece of work
 
-The `job` service keeps tickets that several runs and people write on. [Job.md](Job.md) says how to run it and how to work from a ticket.
+The `job` service keeps records of work that several runs and people write on. [Job.md](Job.md) says how to run it and how to work from a job.
 
 ## Commands
 

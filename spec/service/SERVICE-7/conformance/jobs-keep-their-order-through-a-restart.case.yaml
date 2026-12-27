@@ -1,0 +1,24 @@
+name: jobs-keep-their-order-through-a-restart
+note: >-
+  Those of one second too, in a list and as children.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: z, title: T, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: m, title: T, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: b, title: T, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: q, title: T, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [ { id: q }, { id: b }, { id: m }, { id: z }, { id: p } ] } } }
+- { call: service.send, params: { service: job, payload: { show: { id: p } } }, expect: { result: { children: [ { id: z }, { id: m }, { id: b }, { id: q } ] } } }
+- { restart: true }
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [ { id: q }, { id: b }, { id: m }, { id: z }, { id: p } ] } } }
+- { call: service.send, params: { service: job, payload: { show: { id: p } } }, expect: { result: { children: [ { id: z }, { id: m }, { id: b }, { id: q } ] } } }

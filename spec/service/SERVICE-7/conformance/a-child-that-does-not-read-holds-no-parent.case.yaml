@@ -1,0 +1,22 @@
+name: a-child-that-does-not-read-holds-no-parent
+note: >-
+  What its file says is not known, so its parent is deleted.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: c, title: C, parent_job: p } } } }
+- { call: service.shutdown, params: { name: job } }
+- { write: { state/job/c.json: '{' } }
+- { call: service.run, params: { name: job } }
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { show: { id: p } } }, expect: { result: { children: [] } } }
+- { call: service.send, params: { service: job, payload: { delete: { id: p } } }, expect: { result: !only {} } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [], unreadable: [ c ] } } }

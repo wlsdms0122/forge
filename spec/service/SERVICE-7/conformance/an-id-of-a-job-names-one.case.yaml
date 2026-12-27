@@ -12,5 +12,5 @@ files:
 steps:
 - { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
 - { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } }, expect: { result: { id: a } } }
-- { call: service.send, params: { service: job, payload: { create: { id: A, title: B } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { id: A, title: B } } }, expect: { error: { type: ServiceFailed, message: !matching "'A'" } } }
 - { call: service.send, params: { service: job, payload: { show: { id: A } } }, expect: { result: { job: { id: a, title: A } } } }

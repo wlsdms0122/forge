@@ -1,0 +1,32 @@
+name: the-command-of-job-asks-the-daemon-the-environment-names
+note: >-
+  It exits 5 where none answers there, and runs the forge on the path where no FORGE_BIN names one.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/away.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /usr/bin/env, -u, FORGE_SOCKET, FORGE_INSTANCE=away, <job>, list ] } } }
+  document/path.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'PATH="$(dirname "$FORGE_BIN"):$PATH"; unset FORGE_BIN; exec "$0" create --title A --id a', <job> ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: workflow.dispatch, params: { path: away.yaml }, expect: { result: { status: failed, error: { exit_code: 5 } } } }
+- { call: workflow.dispatch, params: { path: path.yaml }, expect: { result: { status: ok } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [ { id: a } ] } } }
