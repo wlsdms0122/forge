@@ -54,7 +54,7 @@ A `Forge.Turn`:
 | `tools` | `Array<Forge.ToolCall>` | the calls the turn made, in the order they started, whether or not a tool has a handler. Empty where the turn failed |
 | `unread` | `Array<String>` | [what no agent is known to have read](#what-goes-unread) |
 
-A `Forge.ToolCall` has the `use`, the `outcome`, and `added_context`, what `tool_end` returned at the call and the agent was handed, or null. The `output` of the outcome and the `added_context` are the first 300 [characters](../FORGE-13/SPEC.md#texts-and-moments) of theirs.
+A `Forge.ToolCall` has the `use`, the `outcome`, and `added_context`, what `tool_end` returned at the call and the agent was handed, or null. The `output` of the outcome and the `added_context` are the first 300 [characters](../FORGE-19/SPEC.md#texts-and-moments) of theirs.
 
 The `agent` step of a turn that failed fails as the turn did, whatever its `turn_end` does. A `turn_end` that fails after a turn that returned fails the step with its own failure, and the turn stays in the conversation.
 

@@ -14,9 +14,7 @@ final class ForgeRegistration {
     // MARK: - Property
     private let input = Pipe()
     private let output = Pipe()
-    private var received = Data()
-    /// How much of `received` is known to hold no newline.
-    private var searched = 0
+    let lines: LineReader
     
     // MARK: - Initializer
     init(
@@ -24,6 +22,8 @@ final class ForgeRegistration {
         schema: String,
         forge: ForgeExecutable = ForgeExecutable()
     ) throws {
+        self.lines = LineReader(output.fileHandleForReading)
+        
         let process = forge.process([
             "service", "register", service, "--schema", schema
         ])
@@ -38,28 +38,6 @@ final class ForgeRegistration {
     }
     
     // MARK: - Public
-    /// Waits for the next line, nil once forge has left.
-    func readLine() -> Data? {
-        while true {
-            if let newline = received[(received.startIndex + searched)...].firstIndex(of: 0x0a) {
-                let line = Data(received[..<newline])
-                
-                received = Data(received[(newline + 1)...])
-                searched = 0
-                
-                return line
-            }
-            
-            searched = received.count
-            
-            let chunk = output.fileHandleForReading.availableData
-            
-            guard !chunk.isEmpty else { return nil }
-            
-            received.append(chunk)
-        }
-    }
-    
     func write(line: Data) throws {
         try input.fileHandleForWriting.write(contentsOf: line + [0x0a])
     }

@@ -1,6 +1,7 @@
 # FORGE-9: Who asks and what they may do
 
 Status: accepted
+Superseded-By: FORGE-17
 Release: 0.15.0
 
 ## Summary

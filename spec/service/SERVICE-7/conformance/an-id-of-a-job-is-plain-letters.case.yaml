@@ -1,0 +1,16 @@
+name: an-id-of-a-job-is-plain-letters
+note: >-
+  What could lead out of the directory, or hide the file, is none.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, id: ../up } } }, expect: { error: { type: ServiceFailed, message: !matching 'create\.id' } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, id: .up } } }, expect: { error: { type: ServiceFailed, message: !matching 'create\.id' } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [] } } }

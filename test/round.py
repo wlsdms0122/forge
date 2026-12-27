@@ -39,7 +39,7 @@ class Instance:
                           f'os.execv(sys.executable, [sys.executable, "{PROJECT}/test/agent-stub", *sys.argv[1:]])\n')
         claude.chmod(0o755)
         (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude-cli"\nexecutable = "{claude}"\n[permission.correspond]\nclaude-cli = []\n' + "".join(
-            f'[service.{service}]\ncommand = ["{BINARIES}/{service}", "serve", "--file", "{service}.json"]\nworking_directory = "state"\n'
+            f'[service.{service}]\ncommand = ["{BINARIES}/forge-{service}", "serve", "--file", "{service}.json"]\nworking_directory = "state"\n'
             "restart_backoff_initial_milliseconds = 50\nrestart_backoff_maximum_milliseconds = 50\n" for service in services))
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "FORGE_", "ANTHROPIC_"))} | {"XDG_CONFIG_HOME": str(self.root), "FORGE_INSTANCE": "x"}
 
@@ -240,7 +240,48 @@ def unused(x):
     x.boot(); x.check(sorted(before) == ["researcher/new", "researcher/old"] and until(lambda: names() == ["researcher/new"], 5), "it is dropped as the daemon starts, and one used since is not", (before, names()))
 
 
-SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"]}
+def stalled(x, count=300):
+    """Readers of a stream that stop after its first line, while each step of the run tells of a megabyte."""
+    def loud(name, steps):
+        step = '{ call: { procedure: shell, arguments: { command: [ /bin/sh, -c, "yes | head -c 1000000" ] } } }'
+        (x.home / f"document/{name}.yaml").write_text("uses: [Forge]\nprocedures:\n  main:\n    access: public\n    returns: Any\n    failing: anything\n    body:\n" + f"      - value: {step}\n" * steps + "    result: done\n")
+        return f"{name}.yaml"
+    def followed(path): line = x.connect("workflow.dispatch_stream", path=path).makefile(); return json.loads(line.readline())["result"]["run_id"], line
+    def rest(line):
+        """The whole lines left of a stream, whose connection stays open after the result."""
+        told = []
+        for text in line:
+            if not text.endswith("\n"): break
+            told.append(json.loads(text))
+            if told[-1]["kind"] == "workflow.result": break
+        return told
+    def whole(lines, steps): return sum(line.get("event") == "step.completed" for line in lines) == steps and lines[-1].get("result", {}).get("status") == "ok"
+    def highest(run):
+        """What the run ended with, and the most megabytes the daemon took until then."""
+        most = 0
+        while True:
+            most = max(most, int(subprocess.run(["ps", "-o", "rss=", "-p", str(x.daemon.pid)], capture_output=True, text=True).stdout) // 1000)
+            row = next(iter(x.ask("workflow.watch", run_id=run)["result"]["runs"]), {})
+            if row.get("state") == "ended": return row["status"], most
+            time.sleep(0.05)
+    long, short = loud("long", count), loud("short", 20)
+    _, alone = highest(x.ask("workflow.dispatch", path=long, **{"async": True})["result"]["run_id"])
+    run, line = followed(long)
+    with ThreadPoolExecutor(1) as pool: beside = pool.submit(lambda: rest(followed(short)[1])); status, most = highest(run)
+    x.note(f"the daemon took {alone} MB at most with no reader, and {most} MB with one that stopped")
+    x.check(status == "ok" and most - alone < 150, f"{count} MB told to a reader that stopped: the run ends well, and the daemon does not hold them", (status, alone, most))
+    x.check(whole(beside.result(), 20), "whoever reads beside it is told of every step and of the result")
+    left = rest(line); x.check(left and not any(each["kind"] == "workflow.result" for each in left), "the stream it left ends with no result", left[-1:])
+    def logged(): return [entry for entry in map(json.loads, (x.home / "log/forge.log.jsonl").read_text().splitlines()) if run in (entry.get("run_id"), entry.get("payload", {}).get("run_id"))]
+    x.check(until(lambda: sum(entry["kind"] == "step.completed" for entry in logged()) == count, 10), "the log has every step of the run", Counter(entry["kind"] for entry in logged()))
+    run, line = followed(short); status, _ = highest(run); time.sleep(1)
+    x.check(status == "ok" and whole(rest(line), 20), "a reader that pauses past the end of 20 MB is told all of it")
+    command = subprocess.Popen([BINARIES / "forge", "workflow", "dispatch", long, "--stream"], env=x.env | {"FORGE_ACCESS_TOKEN": x.token}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    status, _ = highest(json.loads(command.stdout.readline())["result"]["run_id"]); _, said = command.communicate(timeout=30)
+    x.check(status == "ok" and command.returncode == 5, "`forge workflow dispatch --stream` whose output nobody read exits with 5, and its run ends well", (status, command.returncode, said))
+
+
+SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"], stalled: []}
 
 
 def held(section):

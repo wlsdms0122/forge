@@ -10,6 +10,8 @@ import Foundation
 package struct LineBuffer: Sendable {
     // MARK: - Property
     private var buffer: Data = Data()
+    /// How many bytes at the head of the buffer are known to hold no newline.
+    private var searched = 0
     
     // MARK: - Initializer
     package init() {}
@@ -19,20 +21,18 @@ package struct LineBuffer: Sendable {
         buffer.append(chunk)
         
         var lines: [Data] = []
+        var start = 0
         
-        while let newlineIndex = buffer.firstIndex(of: 0x0a) {
-            let lineData = buffer[buffer.startIndex..<newlineIndex]
-            let trimmed: Data
+        while let end = buffer.withUnsafeBytes({ bytes in bytes[(start + searched)...].firstIndex(of: 0x0a) }) {
+            let line = buffer.dropFirst(start).prefix(end - start)
             
-            if let last = lineData.last, last == 0x0d {
-                trimmed = lineData.dropLast()
-            } else {
-                trimmed = lineData
-            }
-            
-            lines.append(Data(trimmed))
-            buffer.removeSubrange(buffer.startIndex...newlineIndex)
+            lines.append(Data(line.last == 0x0d ? line.dropLast() : line))
+            start = end + 1
+            searched = 0
         }
+        
+        buffer.removeFirst(start)
+        searched = buffer.count
         
         return lines
     }

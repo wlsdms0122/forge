@@ -378,10 +378,70 @@ struct DispatchStreamTests {
         #expect(await sink.snapshot().isEmpty)
     }
     
+    @Test("A reader that stops reading is cut off with no result, and the run goes on to its end")
+    func stalledReaderIsCutOff() async throws {
+        // Given
+        let limit = 256 * 1_024
+        let (method, authority, bus) = try makeMethod(limit: limit)
+        let pool = await method.dispatchMethod.runner.pool
+        let sut = ServedConnection(
+            router: RPCRouter(
+                methods: [
+                    RPCMethod("workflow.dispatch_stream", .streaming(.token) { request, claims, sink in
+                        try await method.handle(request, claims: claims, sink: sink)
+                    })
+                ],
+                authority: authority
+            )
+        )
+        let step: JSONValue = ["value": ["shell": ["/bin/sh", "-c", "yes | head -c 65536"]]]
+        let parameters: JSONValue = [
+            "token": .string(authority.mint(TokenClaims(principal: "system:rpc"))),
+            "spec": ["failing": ["nonzero_exit", "timeout"], "body": .array(Array(repeating: step, count: 40))]
+        ]
+        let request: JSONValue = ["id": "1", "method": "workflow.dispatch_stream", "params": parameters]
+        
+        // When
+        sut.send(try request.text())
+        
+        let answer = try await sut.read()
+        
+        guard case let .line(line) = answer, let runID = line["result"]?["run_id"]?.stringValue else {
+            Issue.record("the stream was not answered: \(answer)")
+            
+            return
+        }
+        
+        let deadline = ContinuousClock.now + .seconds(20)
+        
+        while await pool.run(runID)?.isEnded != true, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        
+        // Then
+        #expect(await pool.run(runID)?.fields["status"] == "ok")
+        #expect(await bus.subscriberCount == 0)
+        
+        var kinds: Set<String> = []
+        var size = 0
+        var reading = try await sut.read()
+        
+        while case let .line(event) = reading {
+            kinds.insert(event["kind"]?.stringValue ?? "")
+            size += try event.text().utf8.count
+            reading = try await sut.read()
+        }
+        
+        #expect(reading == .ended)
+        #expect(kinds.isSubset(of: ["workflow.event"]))
+        #expect(size < limit)
+    }
+    
     // MARK: - Public
     // MARK: - Private
     private func makeMethod(
-        policySeed: [String: [String]] = ["*": ["*"]]
+        policySeed: [String: [String]] = ["*": ["*"]],
+        limit: Int = WorkflowEventQueue.defaultLimit
     ) throws -> (WorkflowDispatchStreamMethod, TokenAuthority, WorkflowEventBus) {
         let reader = try WorkflowReader(directory: nil)
         let bus = WorkflowEventBus()
@@ -402,7 +462,7 @@ struct DispatchStreamTests {
             ))
         let dispatchMethod = WorkflowDispatchMethod(runner: runner, workflows: reader,
             workRegistry: registry)
-        let method = WorkflowDispatchStreamMethod(dispatchMethod: dispatchMethod, eventBus: bus)
+        let method = WorkflowDispatchStreamMethod(dispatchMethod: dispatchMethod, eventBus: bus, limit: limit)
         
         return (method, authority, bus)
     }

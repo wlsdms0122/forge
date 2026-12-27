@@ -2,11 +2,11 @@
 
 This is where what is decided about Forge is kept. Whatever is built or done for Forge follows it, and nothing that work does adds to it. Where a decision lands a cost on the work, or where it cannot be measured, the spec that makes the decision says so in a **Note.**, so whoever does the work next is told rather than left to find it.
 
-**This describes Forge 0.15.0.** The specification was begun after 0.14.0, so a spec of what already held then names that release as its own.
+**This describes Forge 0.16.0.** The specification was begun after 0.14.0, so a spec of what already held then names that release as its own.
 
 ## What Forge is
 
-Forge is an engine that runs workflows written as data and lends them what a language alone does not reach: commands, agent sessions, files, other workflows and services. It is in two parts, each with a series of its own. **The engine** is the daemon, its verbs and what it keeps ([`engine/`](engine/FORGE-1/SPEC.md)). **The services** are the programs that come with it and stand beside it, the inbox and the mailbox, and the workflows made for them ([`service/`](service/SERVICE-1/SPEC.md)).
+Forge is an engine that runs workflows written as data and lends them what a language alone does not reach: commands, agent sessions, files, other workflows and services. It is in two parts, each with a series of its own. **The engine** is the daemon, its verbs and what it keeps ([`engine/`](engine/FORGE-1/SPEC.md)). **The services** are the programs that come with it and stand beside it, the inbox, the mailbox and the service `job`, and the workflows made for them ([`service/`](service/SERVICE-1/SPEC.md)).
 
 - **The engine does not know what is built on it.** An agent that wakes by itself, asks, and goes on is a composition of workflows, sessions, schedules and services, and so is everything else a workflow is for. Nothing in the engine names one ([FORGE-1](engine/FORGE-1/SPEC.md#what-is-above)).
 - **The services are users of the engine.** They reach it as anyone's program does, and the engine does not know them. So a spec of SERVICE links to FORGE, and a spec of FORGE names nothing of SERVICE.
@@ -42,7 +42,7 @@ A draft makes the changes it needs in accepted specs beside it, before it is rev
 
 Forge as it stands is every accepted spec that no accepted spec supersedes, the live set. Which specs those are is worked out from the heads and never written down. The specification is kept the way spec-series keeps one, and its tools check and write what this page decides without judgement.
 
-Whoever writes a program or a screen for the inbox or the mailbox reads SERVICE and needs no more. Whoever adds to Forge begins with FORGE-1 and SERVICE-1, which say where a new thing belongs.
+Whoever writes a program or a screen for the inbox, the mailbox or `job` reads SERVICE and needs no more. Whoever adds to Forge begins with FORGE-1 and SERVICE-1, which say where a new thing belongs.
 
 ## Conformance
 
@@ -94,7 +94,7 @@ And beside it:
 | `within` | the seconds for which the step is done again until what comes of it is as expected |
 | `keep` | names for parts of what came of it, each at a dotted path |
 
-A name in angle brackets stands for what is kept under it, in a request and in an expectation, and five stand everywhere: `<home>`, `<forge>`, `<inbox>`, `<mailbox>` and `<agent>`, a program that answers as `claude` does and calls no model.
+A name in angle brackets stands for what is kept under it, in a request and in an expectation, and six stand everywhere: `<home>`, `<forge>`, `<inbox>`, `<mailbox>`, `<job>` and `<agent>`, a program that answers as `claude` does and calls no model.
 
 An expectation is a value, and each field it writes has to be there, whatever others are. A tag says otherwise:
 

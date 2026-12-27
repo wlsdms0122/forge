@@ -1,0 +1,21 @@
+name: a-reference-stands-on-a-job-once
+note: >-
+  Written twice in one list, it is one reference in the place of the first, with the note written last. The same as where one is added after the other.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A, refs: [ r, { ref: q, note: old }, { ref: r, note: why }, { ref: q, note: new }, q ] } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: b, title: B, refs: [ r ] } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: b, ref: { ref: q, note: old } } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: b, ref: { ref: r, note: why } } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: b, ref: { ref: q, note: new } } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: b, ref: q } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { refs: [ !only { ref: r, note: why }, !only { ref: q, note: new } ] } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: b } } }, expect: { result: { job: { refs: [ !only { ref: r, note: why }, !only { ref: q, note: new } ] } } } }

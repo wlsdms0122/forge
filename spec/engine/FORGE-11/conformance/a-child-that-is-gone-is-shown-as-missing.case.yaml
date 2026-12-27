@@ -1,7 +1,0 @@
-name: a-child-that-is-gone-is-shown-as-missing
-note: >-
-  The file of the child is taken away by hand. The parent still has it, and says that it is not there.
-files:
-  state/jobs/p.json: '{"id":"p","title":"P","brief":"","refs":[],"plan":[],"comments":[],"events":[],"children":["c"],"created_at":"2026-01-31T09:00:00Z","updated_at":"2026-01-31T09:00:00Z"}'
-steps:
-- { call: job.show, params: { id: p }, expect: { result: { job: { children: [ c ], children_detail: [ !only { id: c, missing: true } ] } } } }

@@ -1,0 +1,18 @@
+name: a-child-is-not-written-on-its-parent
+note: >-
+  A request changes the file of one job.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { read: state/job/p.json, expect: !present , keep: { before: . } }
+- { call: service.send, params: { service: job, payload: { create: { id: c, title: C, parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: c, status: done } } } }
+- { read: state/job/p.json, expect: <before> }

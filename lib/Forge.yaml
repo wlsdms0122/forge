@@ -135,13 +135,13 @@ procedures:
     access: public
     isolated: true
     parameters:
-      - content: { type: String, hint: "the file: an absolute path, or one under the working directory" }
+      - path: { type: String, hint: "the file: an absolute path, or one under the working directory" }
       - inputs: { type: "Dictionary<String, Any>", default: {}, hint: "what ${name} in the file stands for" }
     returns: String
     result:
       call:
         procedure: Forge.Native.resource
-        arguments: [ { ref: content }, { ref: inputs } ]
+        arguments: [ { ref: path }, { ref: inputs } ]
 
   locate:
     description: The absolute path of a resource file, which is not read.
