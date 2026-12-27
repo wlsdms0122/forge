@@ -1,0 +1,257 @@
+"""round.py <folder of the binaries> <work directory> [section ...]: what no case of the specification can hold, and no model is called.
+
+A case asks a daemon a few things in order. Here is what shows only over many tries or a process ended by force, what rests on
+how a file is written, and what a shipped workflow does that no spec rules. Each section has a daemon of its own, and they go at once.
+"""
+import contextlib, json, os, pathlib, random, shutil, signal, socket, statistics, subprocess, sys, threading, time, traceback
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+PROJECT = pathlib.Path(__file__).resolve().parents[1]
+BINARIES, WORK, CHOSEN = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve(), sys.argv[3:]
+NASTY = ' "q" \\ ${x} \u2028\n한글 \U0001f44d'
+
+
+def until(ready, seconds=30):
+    end = time.time() + seconds
+    while time.time() < end:
+        found = ready()
+        if found: return found
+        time.sleep(0.02)
+    return None
+
+
+def together(work, items):
+    with ThreadPoolExecutor(len(items)) as pool: return list(pool.map(work, items))
+
+
+class Instance:
+    """A daemon with `services` and the workflows that come with Forge, whose claude is `agent-stub`."""
+    def __init__(self, name, services):
+        self.root, self.home = WORK / name, WORK / name / "forge/x"
+        self.services, self.said, self.failures = services, [], []
+        for folder in ("state", "policy"): (self.home / folder).mkdir(parents=True)
+        shutil.copytree(PROJECT / "resource/workflow", self.home / "document")
+        shutil.copy(PROJECT / "resource/policy/mailbox.yaml", self.home / "policy/mailbox.yaml")
+        (self.home / "policy/all.yaml").write_text('"system:admin": ["*"]\n')
+        claude = self.root / "claude"
+        claude.write_text(f'#!/usr/bin/env python3\nimport json, os, sys\nwith open("{self.root}/prompts", "a") as file: file.write(json.dumps(sys.argv[-1]) + "\\n")\n'
+                          f'os.execv(sys.executable, [sys.executable, "{PROJECT}/test/agent-stub", *sys.argv[1:]])\n')
+        claude.chmod(0o755)
+        (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude-cli"\nexecutable = "{claude}"\n[permission.correspond]\nclaude-cli = []\n' + "".join(
+            f'[service.{service}]\ncommand = ["{BINARIES}/{service}", "serve", "--file", "{service}.json"]\nworking_directory = "state"\n'
+            "restart_backoff_initial_milliseconds = 50\nrestart_backoff_maximum_milliseconds = 50\n" for service in services))
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "FORGE_", "ANTHROPIC_"))} | {"XDG_CONFIG_HOME": str(self.root), "FORGE_INSTANCE": "x"}
+
+    def check(self, holds, what, detail=""):
+        self.said.append(f"  [{'ok' if holds else 'FAIL'}] {what}")
+        if not holds: self.failures.append(what); self.said.append(f"         {str(detail)[:1000]}")
+    def note(self, what): self.said.append(f"  [note] {what}")
+
+    def serve(self, writer):
+        with open(self.root / "daemon.log", "a") as log:
+            self.daemon = subprocess.Popen([BINARIES / "forge", "serve"], env=self.env | {"FORGE_BOOTSTRAP_FD": str(writer)}, pass_fds=[writer], stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        os.close(writer)
+    def boot(self):
+        reader, writer = os.pipe()
+        self.serve(writer)
+        with open(reader) as told: self.token = told.readline().strip()
+        if not self.token: raise RuntimeError((self.root / "daemon.log").read_text())
+        if not self.registered(): raise RuntimeError("a service did not register:\n" + (self.root / "daemon.log").read_text())
+    def stop(self):
+        self.daemon.send_signal(signal.SIGTERM)
+        try: self.daemon.wait(20)
+        except subprocess.TimeoutExpired: self.daemon.kill(); self.daemon.wait()
+
+    def connect(self, method, **params):
+        """A connection a request was sent on. Whoever closes it has left."""
+        line = socket.socket(socket.AF_UNIX); line.settimeout(60); line.connect(str(self.home / "forged.sock"))
+        line.sendall(json.dumps({"id": "1", "method": method, "params": params | {"token": self.token}}).encode() + b"\n")
+        return line
+    def answer(self, line):
+        with line, line.makefile() as lines: return json.loads(lines.readline() or '{"error": "no answer"}')
+    def ask(self, method, **params): return self.answer(self.connect(method, **params))
+    def send(self, service, **payload): return self.ask("service.send", service=service, payload=payload).get("result")
+    def run(self, path, **inputs): return self.ask("workflow.dispatch", path=path, inputs=inputs).get("result", {})
+    def registered(self): return until(lambda: set(self.services) <= {s["service"] for s in self.ask("service.list")["result"]["services"]})
+    def pid(self, service): return next(s.get("pid") for s in self.ask("service.status")["result"]["services"] if s["name"] == service)
+    def letter(self, to, text): return (self.send("mailbox", send={"to": to, "text": text}) or {}).get("id")
+    def take(self, name): return self.send("mailbox", take={"name": name})
+    def mail(self): return self.send("mailbox", list={})
+    def prompts(self):
+        file = self.root / "prompts"
+        return [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
+
+    def killed(self, service, times=4):
+        """Ends the service by force, fewer times than the daemon gives it up at, and tells how often its file read."""
+        readable = 0
+        for _ in range(times):
+            time.sleep(0.4); old = self.pid(service); os.kill(old, signal.SIGKILL)
+            with contextlib.suppress(ValueError): json.loads((self.home / f"state/{service}.json").read_text()); readable += 1
+            until(lambda: self.pid(service) not in (None, old)); self.registered()
+        return readable
+
+
+def race(x):
+    """Letters sent and taken at once."""
+    sent, takes, sending = [], [], threading.Event(); sending.set()
+    def sender(number): sent.extend(x.letter("race", f"{number}/{index}") for index in range(250))
+    def taker(_):
+        while True:
+            last = not sending.is_set(); taken = x.take("race"); takes.append([int(entry["id"][2:]) for entry in taken["letters"]])
+            if last and not taken["remaining"]: return
+    with ThreadPoolExecutor(3) as pool:
+        takers = [pool.submit(taker, n) for n in range(3)]; together(sender, range(4)); sending.clear()
+        for each in takers: each.result()
+    read = Counter(f"l-{number}" for found in takes for number in found)
+    lost, twice = set(sent) - set(read), [ident for ident, times in read.items() if times > 1]
+    x.check(len(set(sent)) == 1000 and not lost and not twice, f"1000 letters by four, taken by three: {len(lost)} lost, {len(twice)} read twice", (list(lost)[:5], twice[:5]))
+    x.check(all(found == sorted(found) for found in takes), "each take has them in the order they were sent")
+
+
+def leaving(x, count=400):
+    """Takes whose caller leaves at any moment. What such a take was given waits again."""
+    spent = []
+    for _ in range(50): began = time.time(); x.take("empty"); spent.append(time.time() - began)
+    usual = statistics.median(spent); x.note(f"a take of an empty name: median {usual * 1000:.1f} ms, longest {max(spent) * 1000:.1f} ms")
+    # Few enough that each is still among the takes the mailbox can take back.
+    for batch in range(count // 100):
+        names = [f"gone-{batch}-{number}" for number in range(100)]
+        for name in names:
+            x.letter(name, name); line = x.connect("service.send", service="mailbox", payload={"take": {"name": name}})
+            time.sleep(random.uniform(0, usual * 1.5)); line.close()
+        time.sleep(0.5); now = x.mail(); delivered = {entry["to"] for entry in now["delivered"]}
+        nowhere = [name for name in names if name not in now["waiting"] and name not in delivered]
+        x.check(not nowhere, f"{len(names)} callers left: {sum(name in now['waiting'] for name in names)} letters wait, {sum(name in delivered for name in names)} were delivered, {len(nowhere)} are nowhere", nowhere[:5])
+        for name in names: x.take(name)
+
+
+def killed(x):
+    """The services ended by force under what is sent to them."""
+    kept, read, unheard, busy = [], [], set(), threading.Event(); busy.set()
+    def sender(number):
+        for index in range(400):
+            if not busy.is_set(): return
+            if x.letter("kill", f"{number}/{index}"): kept.append(f"{number}/{index}")
+            time.sleep(0.02)
+    def asker(asked):
+        while busy.is_set():
+            left = x.send("inbox", leave={"title": "Which?", "choices": [], "group": "kill"})
+            if left: asked.append(left["id"])
+            time.sleep(0.02)
+    def taker():
+        while busy.is_set():
+            taken = x.take("kill")
+            if taken: read.extend(entry["text"] for entry in taken["letters"])
+            # What the mailbox ended with may have been given, and is among the latest delivered.
+            else: unheard.update(entry["text"] for entry in until(x.mail)["delivered"])
+            time.sleep(0.05)
+    asked = []
+    with ThreadPoolExecutor(6) as pool:
+        works = [pool.submit(sender, n) for n in range(4)] + [pool.submit(asker, asked), pool.submit(taker)]
+        try: readable = together(x.killed, ["mailbox", "inbox"])
+        finally: busy.clear()
+        for each in works: each.result()
+    x.check(readable == [4, 4], "each service ended four times, its file reads each time", readable)
+    now = x.mail(); waits = [entry["text"] for entry in now["waiting"].get("kill", [])]
+    gone = set(kept) - set(waits) - set(read) - unheard - {entry["text"] for entry in now["delivered"]}; twice = [text for text, times in Counter(read + waits).items() if times > 1]
+    x.check(kept and not gone and not twice, f"{len(kept)} letters were answered with an id: {len(gone)} of them gone, {len(twice)} read twice", (list(gone)[:5], twice[:5]))
+    opened = {entry["id"] for entry in x.send("inbox", list={})["open"]}
+    x.check(asked and set(asked) <= opened, f"{len(asked)} questions were answered with an id, and each is open", list(set(asked) - opened)[:5])
+    x.letter("after", "still here"); before = x.mail(); children = [x.pid("mailbox"), x.pid("inbox")]
+    x.daemon.kill(); x.daemon.wait()
+    def lives(pid): return subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode == 0
+    x.check(until(lambda: not any(map(lives, children)), 10), "the daemon ended by force, the services leave with it", children)
+    x.boot(); x.check(x.mail() == before, "and under a new one the mailbox holds what it held")
+
+
+def many(x):
+    """What hundreds cost, and that each who waits is told."""
+    for number in range(300): x.send("inbox", leave={"title": f"{number}", "body": "x" * 2000, "choices": [], "group": "many"})
+    held = x.send("inbox", list={}); waits = [x.connect("service.send", service="inbox", payload={"wait": {"revision": held["revision"]}}) for _ in range(20)]
+    time.sleep(0.5); began = time.time(); x.send("inbox", answer={"id": held["open"][0]["id"], "text": "one"}); answered = time.time() - began
+    told = [x.answer(line).get("result", {}) for line in waits]
+    x.check(len(held["open"]) == 300 and all(len(each.get("open", [])) == 299 for each in told), "of 300 questions one is answered, and each of twenty who wait is told")
+    x.note(f"the answer took {answered * 1000:.0f} ms, and the twenty were told in {(time.time() - began) * 1000:.0f} ms")
+    for _ in range(100): x.letter("large", '"' * 8000)
+    began = time.time(); x.letter("large", "one more"); grown = time.time() - began
+    began = time.time(); taken = [x.take("large") for _ in range(101)]
+    x.check([(len(each["letters"]), each["remaining"]) for each in taken] == [(1, 100 - n) for n in range(101)], "a hundred letters of 8000 quotes come one a take")
+    x.note(f"one more took {grown * 1000:.0f} ms, and a take {(time.time() - began) * 10:.0f} ms")
+
+
+def woken(x, rounds=10, lanes=4):
+    """Letters told around the ends of turns. Each is read once, by the turn that goes or by one it opens."""
+    told, outputs = [], []
+    def letters(text): return [entry["text"] for line in text.split("\n") if line.startswith("{") and '"letters":' in line for entry in json.loads(line)["letters"]]
+    def tell(name, text): time.sleep(random.uniform(0, 0.5)); told.append((text, x.run("mailbox/tell.yaml", to=name, text=text).get("status")))
+    def lane(number):
+        for turn in range(rounds):
+            name, mark = f"researcher/race-{number}", f"race-{number}-{turn}"
+            orders = json.dumps([{"mark": mark}, {"tool": "Bash"}, {"do": "sleep 0.1"}, {"tool": "Bash"}, {"tell": "read"}])
+            with ThreadPoolExecutor(3) as pool:
+                ran = pool.submit(x.run, "agent/researcher.yaml", prompt=orders, session=name)
+                until(lambda: any(f'"mark": "{mark}"' in prompt for prompt in x.prompts()))
+                for each in [pool.submit(tell, name, f"{mark}-{n}{NASTY}") for n in range(2)]: each.result()
+                outputs.append(ran.result())
+    together(lane, range(lanes))
+    quiet = until(lambda: not x.ask("workflow.list_active")["result"]["runs"], 60)
+    between = [text for ran in outputs if str(ran.get("output")).startswith("[") for entry in json.loads(ran["output"]) for added in entry["added"] for text in letters(added)]
+    opening = [text for prompt in x.prompts() for text in letters(prompt)]
+    read = Counter(between + opening); lost = [text for text, _ in told if not read[text]]; twice = [text for text, times in read.items() if times > 1]
+    x.check(quiet and all(ran.get("status") == "ok" for ran in outputs) and all(status == "ok" for _, status in told), "every run ends well", [ran for ran in outputs if ran.get("status") != "ok"][:2])
+    x.check(len(told) == rounds * lanes * 2 and not lost and not twice, f"{len(told)} letters told around the ends of {rounds * lanes} turns: {len(lost)} lost, {len(twice)} read twice", (lost[:3], twice[:3]))
+    x.check(between and opening and not x.mail()["waiting"], f"{len(between)} were read between the calls of a turn and {len(opening)} as one opened, and none waits", x.mail()["waiting"])
+
+
+def asking(x):
+    """The block of `agent/builder.yaml`, which no spec rules: a command runs where a person allows it, and nowhere else."""
+    def tries(word, choice=None):
+        file = x.root / word; command = f"touch {file}"
+        with ThreadPoolExecutor(1) as pool:
+            ran = pool.submit(x.run, "agent/builder.yaml", session="builder/b", prompt=json.dumps([{"tool": "Bash", "input": {"command": command}, "run": True}, {"tell": "read"}]))
+            if choice:
+                question = until(lambda: next((q for q in x.send("inbox", list={})["open"] if q.get("body") == command), None), 15)
+                x.check(question and question["group"] == "builder/b" and not file.exists(), f"{word}: the command is asked about first, under the name of the session", question)
+                if question: x.send("inbox", answer={"id": question["id"], "choice": choice})
+            return file.exists() if ran.result().get("status") == "ok" else ran.result()
+    x.check(tries("denied", "deny") is False, "denied, it does not run")
+    x.check(tries("allowed", "allow") is True, "allowed, it runs")
+    x.ask("service.shutdown", name="inbox")
+    x.check(tries("nobody") is False, "with no inbox to ask, it does not run")
+
+
+def unread(x):
+    """A daemon whose first token nobody reads."""
+    x.stop(); reader, writer = os.pipe(); os.close(reader); x.serve(writer)
+    def answers():
+        try: return "result" in x.ask("daemon.status")
+        except OSError: return False
+    x.check(until(answers, 10) and x.daemon.poll() is None, "it serves though whoever started it left without the token", (x.root / "daemon.log").read_text()[-500:])
+
+
+def unused(x):
+    """A session no invoke has used for longer than the days it is kept."""
+    for name in ("old", "new"): x.run("agent/researcher.yaml", prompt="hello", session=f"researcher/{name}")
+    def names(): return [entry["name"] for entry in x.ask("session.list")["result"]["sessions"]]
+    before = names(); x.stop()
+    record = x.home / "state/sessions/researcher/old.json"
+    record.write_text(json.dumps(json.loads(record.read_text()) | {"used_at": "2026-01-01T00:00:00Z"}))
+    x.boot(); x.check(sorted(before) == ["researcher/new", "researcher/old"] and until(lambda: names() == ["researcher/new"], 5), "it is dropped as the daemon starts, and one used since is not", (before, names()))
+
+
+SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"]}
+
+
+def held(section):
+    began, x = time.time(), Instance(section.__name__, SECTIONS[section])
+    try: x.boot(); section(x)
+    except Exception: x.check(False, f"{section.__name__} came to its end", traceback.format_exc()[-1000:])
+    finally:
+        if hasattr(x, "daemon"): x.stop()
+    print(f"\n{section.__name__}: {section.__doc__.strip()} ({time.time() - began:.0f}s)\n" + "\n".join(x.said), flush=True)
+    return x.failures
+
+
+failures = sum(together(held, [section for section in SECTIONS if not CHOSEN or section.__name__ in CHOSEN]), [])
+print(f"\n{len(failures)} failed", *failures, sep="\n  - " if failures else ""); sys.exit(bool(failures))

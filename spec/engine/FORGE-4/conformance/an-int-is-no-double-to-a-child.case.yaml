@@ -1,0 +1,29 @@
+name: an-int-is-no-double-to-a-child
+note: >-
+  The input is an `Int` of the language, which a number of JSON would not be. The child is refused
+  its input.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: child.yaml, inputs: { dictionary: { d: 30 } } } } }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ d: Double ]
+        returns: Any
+        failing: anything
+        result: { ref: d }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: ChildRunFaulted, message: !matching InputValidationError } } }

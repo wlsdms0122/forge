@@ -9,8 +9,9 @@ import Foundation
 import Warp
 
 // The time a step's body may take. A body still running at the deadline is
-// cancelled and the step fails with DeadlineExceeded; without seconds the
-// body runs unbounded.
+// cancelled and the step fails with DeadlineExceeded. Seconds that are not
+// positive have passed before the body begins, and without seconds it runs
+// unbounded.
 struct Deadline {
     // MARK: - Property
     // The longest wait a deadline asks of the clock, some 31 years. `Duration`
@@ -23,13 +24,14 @@ struct Deadline {
     // MARK: - Public
     func run<T: Sendable>(_ body: @escaping @Sendable () async throws -> T) async throws -> T {
         guard let seconds else { return try await body() }
+        guard seconds > 0 else { throw DeadlineExceeded(seconds: seconds) }
         
         return try await withThrowingTaskGroup(of: T.self) { group in
             group.addTask {
                 try await body()
             }
             group.addTask {
-                try await Task.sleep(for: .seconds(min(max(seconds, 0), Self.longestWait)))
+                try await Task.sleep(for: .seconds(min(seconds, Self.longestWait)))
                 
                 throw DeadlineExceeded(seconds: seconds)
             }

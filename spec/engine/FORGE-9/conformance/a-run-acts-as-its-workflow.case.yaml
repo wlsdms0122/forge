@@ -1,0 +1,27 @@
+name: a-run-acts-as-its-workflow
+note: >-
+  An admin who may start everything starts a workflow whose own step starts another. The step is
+  refused, as nothing is granted to the workflow, and what it would have started does nothing.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: ran.yaml } } }
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: PolicyDenied, message: !present } } }
+- read: ran
+  expect: !absent

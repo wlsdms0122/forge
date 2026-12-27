@@ -1,0 +1,45 @@
+name: a-step-compacts-a-kept-session-before-the-first-turn-of-its-invoke
+note: >-
+  The conversation has the turn of the run before in it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: Bool, result: { call: { procedure: compact } } } }
+  document/work.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: one } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: work.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: true } }
+- read: turns
+  expect: |
+    new one
+    resume /compact
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { compactions: 1, turns: 1 } } }

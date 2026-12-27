@@ -53,6 +53,48 @@ struct ConnectionHandlerTests {
         #expect(service.kinds == ["service.message", "service.message_cancelled"])
     }
 
+    @Test("A peer that ended its own side alone is given its answer")
+    func halfClosedPeerIsAnswered() async throws {
+        // Given
+        var descriptors: [Int32] = [0, 0]
+        try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors) == 0)
+        let peer = descriptors[1]
+        let bus = ServiceBus()
+        let service = StubService()
+        _ = await bus.register(service: "svc", schema: nil, sink: service)
+        let authority = TokenAuthority()
+        let send = ServiceSendMethod(messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry()))
+        let sut = ConnectionHandler(
+            connection: Connection(fd: descriptors[0]),
+            router: RPCRouter(
+                methods: [
+                    RPCMethod("service.send", .unary(.token) { request, claims in
+                        try await send.handle(request, claims: claims)
+                    })
+                ],
+                authority: authority
+            )
+        )
+        let running = Task { await sut.run() }
+        let token = authority.mint(TokenClaims(principal: "system:admin"))
+        let line = #"{"id":"1","method":"service.send","params":{"token":"\#(token)","service":"svc","payload":{}}}"#
+        try FileHandle(fileDescriptor: peer, closeOnDealloc: false).write(contentsOf: Data((line + "\n").utf8))
+        let messageID = try await service.messageID()
+
+        // When
+        shutdown(peer, SHUT_WR)
+        try await Task.sleep(for: .milliseconds(100))
+        await bus.deliverResult(service: "svc", messageID: messageID, result: ["said": "it"])
+        
+        await running.value
+        
+        // Then
+        let answer = try FileHandle(fileDescriptor: peer, closeOnDealloc: true).readToEnd() ?? Data()
+        
+        #expect(String(decoding: answer, as: UTF8.self).contains(#""said":"it""#))
+        #expect(service.kinds == ["service.message"])
+    }
+    
     @Test(
         "A line that is no request is answered with a ProtocolError, under its id where it has one",
         arguments: [

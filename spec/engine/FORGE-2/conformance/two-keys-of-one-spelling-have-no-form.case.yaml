@@ -1,0 +1,14 @@
+name: two-keys-of-one-spelling-have-no-form
+note: >-
+  `1` and `"1"` are two keys of the dictionary and one of an object.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: "Dictionary<Hashable, String>"
+        result: { dictionary: [ [ 1, x ], [ "1", y ] ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: UnwritableValue, message: !present } } }

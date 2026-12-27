@@ -18,13 +18,9 @@ struct PolicyCheckMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        guard let principal = request.params["principal"]?.stringValue, !principal.isEmpty else {
-            throw ProtocolError("policy.check: 'principal' (string) required")
-        }
+        let principal = try request.fields.requiredText("principal")
 
-        guard let workflow = request.params["workflow"]?.stringValue, !workflow.isEmpty else {
-            throw ProtocolError("policy.check: 'workflow' (string) required")
-        }
+        let workflow = try request.fields.requiredText("workflow")
 
         let allowed = await store.allows(principal: principal, workflow: workflow)
 

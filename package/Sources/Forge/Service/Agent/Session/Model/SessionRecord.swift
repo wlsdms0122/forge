@@ -25,6 +25,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         case needsSessionStart = "needs_session_start"
         case needsContextStart = "needs_context_start"
         case summary
+        case isCompacted = "is_compacted"
     }
     
     // MARK: - Property
@@ -50,6 +51,8 @@ struct SessionRecord: Sendable, Equatable, Codable {
     /// What Forge's compaction left of the conversation it replaced, until a
     /// turn of the one in its place has opened with it.
     var summary: String?
+    /// Whether no turn has gone into the conversation since it was compacted.
+    var isCompacted: Bool
     
     /// The events no invoke's hook has run for yet.
     var due: Set<AgentSessionEvent> {
@@ -82,7 +85,8 @@ struct SessionRecord: Sendable, Equatable, Codable {
         compactions: Int = 0,
         needsSessionStart: Bool = true,
         needsContextStart: Bool = true,
-        summary: String? = nil
+        summary: String? = nil,
+        isCompacted: Bool = false
     ) {
         self.provider = provider
         self.handle = handle
@@ -98,6 +102,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         self.needsSessionStart = needsSessionStart
         self.needsContextStart = needsContextStart
         self.summary = summary
+        self.isCompacted = isCompacted
     }
     
     init(from decoder: any Decoder) throws {
@@ -120,6 +125,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         needsSessionStart = try container.decode(Bool.self, forKey: .needsSessionStart)
         needsContextStart = try container.decode(Bool.self, forKey: .needsContextStart)
         summary = try container.decodeIfPresent(String.self, forKey: .summary)
+        isCompacted = try container.decodeIfPresent(Bool.self, forKey: .isCompacted) ?? false
     }
     
     // MARK: - Public
@@ -140,6 +146,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         try container.encode(needsSessionStart, forKey: .needsSessionStart)
         try container.encode(needsContextStart, forKey: .needsContextStart)
         try container.encodeIfPresent(summary, forKey: .summary)
+        try container.encode(isCompacted, forKey: .isCompacted)
     }
     
     /// The record of the same session starting a new conversation.

@@ -1,0 +1,22 @@
+name: a-file-is-located-and-not-read
+note: >-
+  The answer is an absolute path by which a program finds the file. What the file holds would be
+  refused as a template.
+files:
+  document/part/a.txt: |
+    ${s
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: path
+            value: { locate: part/a.txt }
+        result: { dictionary: { path: { ref: path }, read: { shell: [ /bin/cat, { ref: path } ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { path: !matching '^/.*/document/part/a.txt$', read: "${s\n" } } }

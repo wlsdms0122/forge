@@ -1,0 +1,5 @@
+name: a-field-beside-those-of-a-request-is-passed-over
+note: >-
+  A line with a fourth field, as a client of JSON-RPC writes one.
+steps:
+- { send: '{"id":"a","method":"daemon.status","jsonrpc":"2.0"}', expect: { id: a, result: { daemon: !present } } }

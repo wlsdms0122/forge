@@ -1,0 +1,28 @@
+name: a-remembered-answer-is-given-to-the-next-that-is-asked
+note: >-
+  The asker does not wait for a person, and its question is closed.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", subject: "s" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", remember: true } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { ask: { title: "again", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", subject: "s" } } }
+    expect: { result: !only { choice: "yes", remembered: true } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [], closed: [ { title: "again", outcome: "answered", remembered: true } ] } }

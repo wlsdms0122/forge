@@ -1,0 +1,56 @@
+name: the-kinds-of-a-file-are-told-from-its-first-bytes
+note: >-
+  Each file has a name that says nothing, and reaches the agent as what its bytes are.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - value:
+              call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/png.txt, '89504e470d0a1a0a' ] } }
+          - { value: { call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/jpeg.txt, ffd8ffe0 ] } } } }
+          - value: { call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/gif.txt, '474946383961' ] } } }
+          - value:
+              call:
+                procedure: shell
+                arguments: { command: [ <home>/make, <home>/document/webp.txt, '524946460400000057454250' ] }
+          - { value: { call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/tiff.txt, '49492a00' ] } } } }
+          - value:
+              call:
+                procedure: shell
+                arguments: { command: [ <home>/make, <home>/document/heic.txt, '0000001866747970686569630000000068656963' ] }
+          - value:
+              call:
+                procedure: shell
+                arguments: { command: [ <home>/make, <home>/document/bmp.txt, '424d00000000000000000000000028000000' ] }
+          - value:
+              call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/pdf.txt, '255044462d312e37' ] } }
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result:
+                    call:
+                      procedure: agent
+                      arguments:
+                        prompt: '[{"tell": "attachments"}]'
+                        attachments: [ png.txt, jpeg.txt, gif.txt, webp.txt, tiff.txt, heic.txt, bmp.txt, pdf.txt ]
+executables:
+  make: |
+    #!/usr/bin/python3
+    import sys
+    open(sys.argv[1], 'wb').write(bytes.fromhex(sys.argv[2]))
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output: !matching image/png.*image/jpeg.*image/gif.*image/webp.*image/tiff.*image/heic.*image/bmp.*application/pdf.*

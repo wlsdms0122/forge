@@ -1,0 +1,24 @@
+name: a-text-that-is-not-json-fails-a-path
+note: >-
+  The `default` is for a path that leads to nothing, and here is no path to walk. The empty text is
+  no JSON either.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: 'not json', outputs: { v: { path: $.a, default: null } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '', outputs: { v: { path: $.a, default: null } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{''a'':1}', outputs: { v: { path: $.a, default: null } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }

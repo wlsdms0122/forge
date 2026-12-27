@@ -1,0 +1,10 @@
+name: a-job-is-made-and-shown
+note: >-
+  With all a request may write, and it is shown whole.
+steps:
+- call: job.create
+  params: { id: a, title: A, brief: do it, status: new, origin: { any: [ 1 ] }, refs: [ x, { ref: y, note: why } ], plan: [ first, { id: 7, desc: second, status: open }, third ] }
+  expect: { result: !only { id: a, title: A, status: new } }
+- call: job.show
+  params: { id: a }
+  expect: { result: !only { job: !only { id: a, title: A, brief: do it, status: new, origin: { any: [ 1 ] }, refs: [ !only { ref: x }, !only { ref: y, note: why } ], plan: [ !only { id: 8, desc: first }, !only { id: 7, desc: second, status: open }, !only { id: 9, desc: third } ], comments: [], events: [], children: [], open: false, created_by: !present , updated_by: !present , created_at: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' , updated_at: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' } } }

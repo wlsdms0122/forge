@@ -1,0 +1,8 @@
+name: an-id-leads-to-no-other-file
+note: >-
+  A file outside the jobs, whose path an id spells. It is no job, as any other id that is not there.
+files:
+  other.json: '{}'
+steps:
+- { call: job.create, params: { id: a, title: A } }
+- { call: job.show, params: { id: ../../other }, expect: { error: { type: ProtocolError, message: !present } } }

@@ -1,0 +1,12 @@
+name: the-files-of-a-policy-are-one
+note: >-
+  Two files, one in a folder, grant one principal, and it has what each grants. A hidden file and
+  one of another ending are no part of it.
+files:
+  policy/a.yaml: '{"one": [a, b]}'
+  policy/deep/b.yaml: '{"one": [b, c], "two": ["*"]}'
+  policy/.c.yaml: '{"three": ["*"]}'
+  policy/d.yml: '{"four": ["*"]}'
+steps:
+- call: policy.list
+  expect: { result: !only { policy: !only { one: [ a, b, c ], two: [ "*" ] }, failures: [] } }

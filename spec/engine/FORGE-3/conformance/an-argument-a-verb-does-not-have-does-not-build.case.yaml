@@ -1,0 +1,18 @@
+name: an-argument-a-verb-does-not-have-does-not-build
+note: >-
+  `directory` is no parameter of `shell`. The command that would leave a file does not run.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /usr/bin/touch, <home>/ran ], directory: / } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }
+- read: ran
+  expect: !absent

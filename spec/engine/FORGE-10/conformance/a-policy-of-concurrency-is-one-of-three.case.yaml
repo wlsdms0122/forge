@@ -1,0 +1,17 @@
+name: a-policy-of-concurrency-is-one-of-three
+note: >-
+  Each of them, and another word.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1d, concurrency: queue }, expect: { result: { id: a } } }
+- { call: schedule.create, params: { id: b, workflow: ran.yaml, every: 1d, concurrency: replace }, expect: { result: { id: b } } }
+- { call: schedule.create, params: { id: c, workflow: ran.yaml, every: 1d, concurrency: both }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.list, expect: { result: { schedules: !holding [ { id: a, concurrency: queue }, { id: b, concurrency: replace } ] } } }

@@ -1,0 +1,44 @@
+name: a-summary-without-tags-is-the-whole-answer
+note: >-
+  The conversation answers with a text and no tags.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              compact_mode: { case: builtin }
+              body:
+                closure:
+                  returns: String
+                  body: [ { value: { agent: one } }, { value: { call: { procedure: compact } } } ]
+                  result:
+                    agent: |-
+                      on
+                      [{"tell": "prompt"}]
+  summary.txt: |-
+    sum up
+    [{"say": "just this"}]
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  compaction_prompt = "summary.txt"
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output: !matching |
+        just this[\s\S]*
+        on

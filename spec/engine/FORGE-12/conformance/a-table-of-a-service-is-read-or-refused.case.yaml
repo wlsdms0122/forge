@@ -1,0 +1,11 @@
+name: a-table-of-a-service-is-read-or-refused
+note: >-
+  An empty `command` is one that is not there, and the table is skipped. A key it does not have refuses the file.
+config: |
+  [service.a]
+  command = []
+steps:
+- { call: service.status, expect: { result: { services: [] } } }
+- { call: daemon.reload, expect: { result: { skipped: [ { table: service.a, reason: !matching command } ] } } }
+- write: { config.toml: "[service.a]\ncommand = ['/usr/bin/true']\nspawn = true\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'service\.a.*spawn' } } }

@@ -16,7 +16,7 @@ enum CompactionPrompt {
         
         First go through the conversation in order inside <analysis> tags. For each stretch note what was asked, what you did, what was decided and why, and the exact names and values involved. Check that nothing a later turn would need is missing.
         
-        Then write the summary inside <summary> tags, with these sections:
+        Then write the summary inside <summary> tags. It opens a new conversation with nothing before it, so its first sentence says what it is: the summary of an earlier conversation, which it replaced and which goes on from here. After that sentence come these sections:
         
         1. Request and intent: everything asked of you, in detail, with the standing instructions and constraints that still hold.
         2. Decisions: what was decided and why. Where an approach was rejected or corrected, say what replaced it.

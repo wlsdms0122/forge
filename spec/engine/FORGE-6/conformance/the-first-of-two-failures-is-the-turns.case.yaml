@@ -1,0 +1,46 @@
+name: the-first-of-two-failures-is-the-turns
+note: >-
+  The start fails with 4 and the end of the same call with 5.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: code, type: String, value: '' }
+          - let: tried
+            value:
+              try:
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          on:
+                            call:
+                              procedure: events
+                              arguments:
+                                tool_start:
+                                  closure:
+                                    parameters: [ { use: Forge.ToolUse } ]
+                                    returns: 'Forge.ToolDecision?'
+                                    body:
+                                      - { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 4 ] } } } }
+                                    result: null
+                                tool_end:
+                                  closure:
+                                    parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                                    returns: 'String?'
+                                    body:
+                                      - { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 5 ] } } } }
+                                    result: null
+                          body: { closure: { returns: String, result: { agent: '[{"tool": "Read"}]' } } }
+                catch: [ { set: code, value: { format: '${code}', with: { code: { ref: 'tried.details["exit_code"]' } } } } ]
+        result: { ref: code }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: '4' } }

@@ -1,0 +1,33 @@
+name: a-send-holds-no-slot
+note: >-
+  One step may go at a time. While one run waits for the service, another's command goes to its end.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [pool]
+  maximum_concurrent_steps = 1
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: a } } }
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { call: workflow.dispatch, params: { path: main.yaml, async: true } }
+- { from: a, expect: { kind: service.message } }
+- { call: workflow.dispatch, params: { path: ran.yaml }, expect: { result: { status: ok } } }

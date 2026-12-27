@@ -1,0 +1,8 @@
+name: a-command-of-the-daemon-asks-it
+note: >-
+  `workflow health`, `token issue`, `policy list` and `reload`, each the answer of its method.
+steps:
+- { run: [ workflow, health, --json ], expect: { json: { slots: !present , runs: !present , flags: [] } } }
+- { run: [ token, issue, admin:me, --json ], expect: { json: { principal: admin:me, token: !present , id: !present } } }
+- { run: [ policy, list, --json ], expect: { json: { policy: !present , failures: [] } } }
+- { run: [ reload, --json ], expect: { json: { applied: [], restart: [], skipped: [] } } }

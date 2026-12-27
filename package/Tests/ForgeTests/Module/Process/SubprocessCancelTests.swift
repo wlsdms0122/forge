@@ -33,18 +33,26 @@ struct SubprocessCancelTests {
     }
     
     @Test("the termination signal is sent exactly once")
-    func spawnGuardTerminatesExactlyOnce() {
+    func spawnGuardTerminatesExactlyOnce() throws {
         // Given
-        let firstGuard = SpawnGuard()
+        let process = try ChildProcess(
+            command: ["/usr/bin/true"],
+            cwd: nil,
+            environment: [:],
+            standardInput: nil,
+            standardOutput: STDOUT_FILENO,
+            standardError: STDERR_FILENO
+        )
+        process.onExit { _ in }
+        
+        let startedFirst = SpawnGuard()
+        let cancelledFirst = SpawnGuard()
         
         // When, Then
-        #expect(!firstGuard.markStarted(), "start before cancel does not terminate")
-        #expect(firstGuard.markCancelled(), "if already started, cancel terminates")
-        let secondGuard = SpawnGuard()
-        #expect(!secondGuard.markCancelled(), "cancel before start does not terminate (flag only)")
-        #expect(secondGuard.markStarted(), "if already cancelled, start terminates")
-        let thirdGuard = SpawnGuard()
-        #expect(!thirdGuard.markStarted(), "without cancellation, no termination")
+        #expect(!startedFirst.start(process), "start before cancel does not terminate")
+        #expect(startedFirst.cancel() === process, "if already started, cancel terminates")
+        #expect(cancelledFirst.cancel() == nil, "cancel before start does not terminate (flag only)")
+        #expect(cancelledFirst.start(process), "if already cancelled, start terminates")
     }
     
     @Test("without cancellation, it runs to completion normally")

@@ -1,0 +1,20 @@
+name: the-files-of-the-working-directory-are-listed
+note: >-
+  In the order of their paths, with the bytes each holds. A file in a hidden folder, a hidden file
+  and one outside are not there.
+files:
+  document/b.txt: |
+    four
+  document/Z.txt: |
+
+  document/a/c.txt: |
+    é
+  document/.hidden: |
+    x
+  document/a/.kept/d.txt: |
+    x
+  other/e.txt: |
+    x
+steps:
+- call: resource.list
+  expect: { result: !only { resources: [ !only { path: Z.txt, size: 0, mtime: !matching '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$' }, { path: a/c.txt, size: 3 }, { path: b.txt, size: 5 } ] } }

@@ -1,0 +1,16 @@
+name: an-argument-of-another-type-does-not-build
+note: >-
+  `command` is a text where an array of texts is declared.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: /bin/echo } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }

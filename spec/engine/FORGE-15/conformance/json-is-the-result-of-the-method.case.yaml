@@ -1,0 +1,11 @@
+name: json-is-the-result-of-the-method
+note: >-
+  One line, which is the result and not the answer around it.
+files:
+  document/main.yaml: |
+    procedures: { main: { access: public, parameters: [ v: Int ], returns: Int, result: { ref: v } } }
+steps:
+- run: [workflow, dispatch, main.yaml, --inputs, '{"v":3}', --json]
+  expect: { exit: 0, output: !matching '^[^\n]*\n$', error: "", json: !only { run_id: !present , path: main.yaml, status: ok, duration_ms: !present , output: 3 } }
+- run: [workflow, dispatch, main.yaml, --inputs, '{"v":3}']
+  expect: { exit: 0, output: !matching main.yaml, json: !absent }

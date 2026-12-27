@@ -50,7 +50,8 @@ struct InstanceTests {
 
         // Then
         #expect(try Instance.canonicalSocket(instance: "x", env: env) == "/cfg/forge/x/forged.sock")
-        #expect(try Instance.clientSocket(instance: "x", env: env) == "/from/env.sock")
+        #expect(try Instance.clientSocket(instance: nil, env: env) == "/from/env.sock")
+        #expect(try Instance.clientSocket(instance: "x", env: env) == "/cfg/forge/x/forged.sock", "--instance beats FORGE_SOCKET")
         #expect(try Instance.clientSocket(instance: "x", env: ["XDG_CONFIG_HOME": "/cfg"]) == "/cfg/forge/x/forged.sock")
     }
     

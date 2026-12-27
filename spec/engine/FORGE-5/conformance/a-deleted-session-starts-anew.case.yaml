@@ -1,0 +1,35 @@
+name: a-deleted-session-starts-anew
+note: >-
+  The name stands for nothing after it, and the conversation it opens next is another.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: session.delete
+  params: { name: kept }
+  expect: { result: !only { name: kept, deleted: true } }
+- call: session.show
+  params: { name: kept }
+  expect: { error: { type: SessionStoreError } }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new work
+    new work

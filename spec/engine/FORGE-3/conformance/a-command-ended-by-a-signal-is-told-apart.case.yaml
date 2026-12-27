@@ -1,0 +1,24 @@
+name: a-command-ended-by-a-signal-is-told-apart
+note: >-
+  `KILL` is the signal 9. A command that exited with 9 is told as 9.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'kill -9 $$' ] } } } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { type: nonzero_exit, details: { exit_code: 137, stdout: '', stderr: !present } } } }

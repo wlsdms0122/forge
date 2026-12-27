@@ -1,0 +1,17 @@
+name: an-argument-beyond-ascii-arrives-as-written
+note: >-
+  The letter is one code point that a file system would write as two. The bytes the program is
+  handed are the ones of the text.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$1" | xxd -p', _, "\u00e9 $HOME" ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "c3a92024484f4d45\n" } }

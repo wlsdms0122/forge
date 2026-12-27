@@ -41,7 +41,7 @@ Copy `agent/ember.yaml` to `agent/<name>.yaml`. The name of the file is the agen
 
 In `policy/`, give it the lines `agent/ember.yaml` has. It has a principal, a memory, questions and letters of its own.
 
-`ember/turn.yaml` belongs to Forge and changes with it, so copy it anew with each release and keep what is yours in the file of the agent.
+`ember/turn.yaml` is not meant to be changed. Keep what is yours in the file of the agent, and copy the other anew when you want what a release changed in it.
 
 ## What to expect of it
 

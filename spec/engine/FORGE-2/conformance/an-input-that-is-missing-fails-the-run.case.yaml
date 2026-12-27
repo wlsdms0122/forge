@@ -1,0 +1,15 @@
+name: an-input-that-is-missing-fails-the-run
+note: >-
+  The parameter is neither optional nor has a default. The failure is the run's.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        parameters: [ v: String ]
+        returns: Any
+        result: { ref: v }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }

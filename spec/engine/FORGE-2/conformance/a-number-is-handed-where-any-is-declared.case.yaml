@@ -1,0 +1,19 @@
+name: a-number-is-handed-where-any-is-declared
+note: >-
+  An Any asks for neither an Int nor a Double, so a number that is whole is an Int, however it is written.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ v: Any ]
+        returns: String
+        result: { format: "${v}", with: { v: { ref: v } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: 3 } }
+  expect: { result: { status: ok, output: '3' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: 3.0 } }
+  expect: { result: { status: ok, output: '3' } }

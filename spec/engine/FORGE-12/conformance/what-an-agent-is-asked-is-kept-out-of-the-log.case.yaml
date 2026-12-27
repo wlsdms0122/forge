@@ -1,0 +1,31 @@
+name: what-an-agent-is-asked-is-kept-out-of-the-log
+note: >-
+  The run is in the log and what its agent was asked is not.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+  [interceptors]
+  logging = false
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - { value: { agent: heard-in-the-log } }
+                  result: { agent: again }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
+- { read: log/forge.log.jsonl, within: 10, expect: !matching '^(?!(.|\n)*"heard-in-the-log)(.|\n)*"kind":"workflow\.completed"' }

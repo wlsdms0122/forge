@@ -12,9 +12,9 @@ extension WorkflowRunResult {
     // The value the run returned as the wire writes it, which a run that
     // failed has none of.
     var output: JSONValue? {
-        guard case let .returned(value) = outcome else { return nil }
+        guard case let .returned(_, json) = outcome else { return nil }
 
-        return try? ValueBridge.json(value)
+        return json
     }
 
     var failure: RunFailure? {

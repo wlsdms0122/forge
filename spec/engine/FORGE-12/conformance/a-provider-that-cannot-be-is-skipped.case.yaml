@@ -1,0 +1,23 @@
+name: a-provider-that-cannot-be-is-skipped
+note: >-
+  One without the setting it needs, one of a kind there is not, one with a setting its kind does not have
+  and one without a kind, each told with a reason. The one that can be is there.
+steps:
+- write:
+    config.toml: |
+      [provider.claude]
+      kind = "claude-cli"
+      executable = "<agent>"
+      [provider.bare]
+      kind = "openai-compat"
+      [provider.other]
+      kind = "other"
+      [provider.more]
+      kind = "codex-cli"
+      endpoint = "http://127.0.0.1:1"
+      [provider.none]
+      executable = "codex"
+      [service.idle]
+      auto_spawn = false
+- call: daemon.reload
+  expect: { result: { applied: [], skipped: !holding [ !only { table: provider.bare, reason: !matching endpoint }, { table: provider.other }, { table: provider.more, reason: !matching endpoint }, { table: provider.none, reason: !matching kind }, { table: service.idle, reason: !matching command } ] } }

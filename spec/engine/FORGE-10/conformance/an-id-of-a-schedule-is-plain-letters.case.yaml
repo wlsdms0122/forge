@@ -1,0 +1,12 @@
+name: an-id-of-a-schedule-is-plain-letters
+note: >-
+  A letter outside the ones an id is made of.
+files:
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- { call: schedule.create, params: { id: 일정, workflow: one.yaml, every: 1d }, expect: { error: { type: ProtocolError, message: !present } } }

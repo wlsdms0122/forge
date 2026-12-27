@@ -1,0 +1,26 @@
+name: a-run-a-schedule-started-names-it
+note: >-
+  The schedule fires once, and the run leaves its origin in a file.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+    "system:schedule:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: from
+            value: { call: { procedure: origin } }
+        result: { shell: [ /bin/sh, -c, 'printf "%s %s" "$1" "$2" > "$0"', <home>/told, { ref: from.kind }, { format: "${id}", with: { id: { ref: from.id } } } ] }
+steps:
+- call: schedule.create
+  params: { id: once, workflow: main.yaml, after: 1s }
+  expect: { result: { id: once } }
+- read: told
+  within: 15
+  expect: schedule once

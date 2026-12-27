@@ -1,0 +1,12 @@
+name: a-file-that-is-cut-is-told-beside-it
+note: >-
+  What stands in the output is the file's alone. A file that is written whole has nothing said of it.
+files:
+  document/a.txt: abcd
+steps:
+- run: [ resource, read, a.txt, --max-bytes, '3' ]
+  expect: { exit: 0, output: "abc\n", error: !matching a.txt }
+- run: [ resource, read, a.txt ]
+  expect: { exit: 0, output: "abcd\n", error: '' }
+- run: [ resource, read, a.txt, --max-bytes, '3', --json ]
+  expect: { exit: 0, json: { body: abc, truncated: true }, error: '' }

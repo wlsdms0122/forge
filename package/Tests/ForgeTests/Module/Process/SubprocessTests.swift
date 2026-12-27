@@ -237,6 +237,128 @@ struct SubprocessTests {
         #expect(fed == stdoutWithoutNewlines, "the line callback missed part of stdout, which breaks the premise for deleting raw re-parsing")
     }
     
+    @Test("a variable arrives as it was written, in the characters it was written with", arguments: ["\u{C1A1}", "\u{1109}\u{1169}\u{11BC}", "caf\u{E9}"])
+    func variableArrivesAsWritten(text: String) async throws {
+        // Given
+        
+        // When
+        let result = try await Subprocess.run(
+            executable: "/bin/sh", arguments: ["-c", "printf %s \"$WORD\""],
+            cwd: nil, environment: ["WORD": text])
+        
+        // Then
+        #expect(Array(result.stdout.utf8) == Array(text.utf8))
+    }
+    
+    @Test("a word, a variable or a folder that holds a null character starts nothing and exits 127")
+    func nullCharacterStartsNothing() async throws {
+        // Given
+        
+        // When
+        let results = [
+            try await Subprocess.run(executable: "/bin/echo", arguments: ["a\0b"], cwd: nil, environment: nil),
+            try await Subprocess.run(executable: "/bin/echo", arguments: [], cwd: nil, environment: ["A": "a\0b"]),
+            try await Subprocess.run(executable: "/bin/echo", arguments: [], cwd: "/\0", environment: nil),
+            try await Subprocess.run(executable: "", arguments: [], cwd: nil, environment: nil)
+        ]
+        
+        // Then
+        #expect(results.map(\.exitCode) == [127, 127, 127, 127])
+        #expect(results.allSatisfy { result in result.stderr.hasPrefix("forge: cannot start") && result.stdout.isEmpty })
+    }
+    
+    @Test("an end by a signal is 128 and the signal's number")
+    func signalIsToldApartFromStatus() async throws {
+        // Given
+        
+        // When
+        let killed = try await Subprocess.run(
+            executable: "/bin/sh", arguments: ["-c", "kill -9 $$"], cwd: nil, environment: nil)
+        let exited = try await Subprocess.run(
+            executable: "/bin/sh", arguments: ["-c", "exit 9"], cwd: nil, environment: nil)
+        
+        // Then
+        #expect(killed.exitCode == 137)
+        #expect(exited.exitCode == 9)
+    }
+    
+    @Test("a name without a slash is a program on the PATH the command is given, whatever it is spelled as")
+    func nameIsLookedUpOnTheGivenPath() async throws {
+        // Given
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("forge-subproc-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        
+        // Without an interpreter line, as `execvp` runs one.
+        for name in ["A=1", "-i"] {
+            let file = folder.appendingPathComponent(name)
+            try "echo ran $1".write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
+        
+        // When
+        let results = [
+            try await Subprocess.run(executable: "A=1", arguments: ["one"], cwd: nil, environment: ["PATH": folder.path]),
+            try await Subprocess.run(executable: "-i", arguments: ["two"], cwd: nil, environment: ["PATH": folder.path]),
+            try await Subprocess.run(executable: "sh", arguments: [], cwd: nil, environment: ["PATH": folder.path])
+        ]
+        
+        // Then
+        #expect(results.map(\.stdout) == ["ran one\n", "ran two\n", ""])
+        #expect(results.map(\.exitCode) == [0, 0, 127])
+    }
+    
+    @Test("a process that is stopped still runs, and one that ended before it was asked about is told of")
+    func endIsToldApartFromStop() async throws {
+        // Given
+        func start(_ command: String...) throws -> ChildProcess {
+            try ChildProcess(
+                command: command,
+                cwd: nil,
+                environment: ["PATH": "/bin:/usr/bin"],
+                standardInput: nil,
+                standardOutput: STDOUT_FILENO,
+                standardError: STDERR_FILENO
+            )
+        }
+        
+        let stopped = try start("sleep", "60")
+        let exits = OrderedCollector<Int32>()
+        stopped.onExit { code in exits.append(code) }
+        
+        // When
+        kill(stopped.processIdentifier, SIGSTOP)
+        try await Task.sleep(for: .milliseconds(100))
+        
+        let isRunning = stopped.isRunning
+        kill(stopped.processIdentifier, SIGKILL)
+        
+        let gone = try (0..<50).map { index in try start("sh", "-c", "exit \(index)") }
+        try await Task.sleep(for: .milliseconds(300))
+        
+        for process in gone { process.onExit { code in exits.append(code) } }
+        
+        let deadline = ContinuousClock.now + .seconds(20)
+        
+        while exits.elements.count < 51, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        
+        // Then
+        #expect(isRunning)
+        #expect(exits.elements.sorted() == Array(0..<50) + [137])
+    }
+    
+    @Test("without a text the command reads an end at once")
+    func inputIsEmptyWithoutText() async throws {
+        // Given
+        
+        // When
+        let result = try await Subprocess.run(executable: "/bin/cat", arguments: [], cwd: nil, environment: nil)
+        
+        // Then
+        #expect(result.exitCode == 0)
+        #expect(result.stdout.isEmpty)
+    }
+    
     // MARK: - Public
     // MARK: - Private
 }

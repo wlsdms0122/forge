@@ -1,0 +1,41 @@
+name: what-the-end-handler-returns-is-read-beside-the-output
+note: >-
+  The output stays what the tool returned, and the turn's end tells what was added.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: seen, type: 'Forge.Turn?' }
+          - value:
+              call:
+                procedure: invoke
+                arguments:
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        turn_end:
+                          closure: { parameters: [ { turn: Forge.Turn } ], body: [ { set: seen, value: { ref: turn } } ] }
+                        tool_end:
+                          closure:
+                            parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                            returns: 'String?'
+                            result: mind the gap
+                  body:
+                    closure: { returns: String, result: { agent: '[{"tool": "Read", "output": "fine"}, {"tell": "read"}]' } }
+        result: { ref: seen }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output:
+        text: !matching '"output": "fine", "added": \["mind the gap"\]'
+        tools: [ { outcome: { output: fine }, added_context: mind the gap } ]
+        unread: []

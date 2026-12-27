@@ -1,0 +1,14 @@
+name: a-daemon-knows-no-run-from-before-it-started
+note: >-
+  The run ended before the restart.
+files:
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch
+  params: { path: one.yaml }
+  keep: { run: result.run_id }
+- restart: true
+- call: workflow.watch
+  params: { run_id: <run> }
+  expect: { result: { runs: [] } }

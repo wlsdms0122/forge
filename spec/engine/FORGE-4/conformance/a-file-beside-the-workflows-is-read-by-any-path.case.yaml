@@ -1,0 +1,23 @@
+name: a-file-beside-the-workflows-is-read-by-any-path
+note: >-
+  Under a folder of the working directory, by an absolute path outside it, and below a part that
+  begins with a dot.
+files:
+  document/part/a.txt: |
+    a
+  other/b.txt: |
+    b
+  document/.kept/c.txt: |
+    c
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: [ { resource: part/a.txt }, { resource: <home>/other/b.txt }, { resource: .kept/c.txt } ]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: [ "a\n", "b\n", "c\n" ] } }

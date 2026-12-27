@@ -1,0 +1,47 @@
+name: a-catch-takes-a-child-whose-backend-gave-no-answer
+note: >-
+  Nothing listens at the port. No `catch` in the child takes that, and one around the child does.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { dispatch: child.yaml } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, message: { ref: tried.message } } } } ]
+        result: { ref: told }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } } } ]
+                catch: [ { set: told, value: caught } ]
+        result: { ref: told }
+config: |
+  [provider.local]
+  kind = "openai-compat"
+  endpoint = "http://127.0.0.1:1/v1"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { type: child_run_failed, message: !matching BackendUnavailable } } }

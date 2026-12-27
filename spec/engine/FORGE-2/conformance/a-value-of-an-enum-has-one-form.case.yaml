@@ -1,0 +1,37 @@
+name: a-value-of-an-enum-has-one-form
+note: >-
+  A name the enum does not have, a case without the fields it carries, one that carries nothing with
+  fields, one with a field too few, too many or of another type, and no case at all.
+files:
+  document/main.yaml: |
+    types:
+      Target:
+        enum: { local: {}, remote: { host: String, port: Double } }
+    procedures:
+      main:
+        access: public
+        parameters: [ targets: Array<Target>, last: Target? ]
+        returns: Any
+        result: { dictionary: { targets: { ref: targets }, last: { ref: last } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [ elsewhere ] } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [ remote ] } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [ { local: {} } ] } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [ { remote: { host: h } } ] } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [ { remote: { host: h, port: 80, more: 1 } } ] } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [ { remote: { host: h, port: x } } ] } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { targets: [ {} ] } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }

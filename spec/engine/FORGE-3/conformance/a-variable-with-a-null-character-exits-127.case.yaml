@@ -1,0 +1,28 @@
+name: a-variable-with-a-null-character-exits-127
+note: >-
+  The system hands a program no such variable, so the command is not started. The daemon answers,
+  and answers again.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: shell, arguments: { command: [ /bin/echo, ran ], env: { dictionary: { A: "a\0b" } } } } } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { type: nonzero_exit, details: { exit_code: 127, stdout: '', stderr: !present } } } }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { type: nonzero_exit, details: { exit_code: 127, stdout: '', stderr: !present } } } }

@@ -1,0 +1,20 @@
+name: a-file-that-does-not-read-is-left
+note: >-
+  The file is torn. The service does not start, and the file is as it was.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+  restart_crash_loop_limit = 2
+files:
+  state/.keep: ''
+  state/mailbox.json: |
+    {"letters": [
+steps:
+  - call: service.status
+    within: 15
+    expect: { result: { services: [ { name: "mailbox", state: "failed" } ] } }
+  - read: state/mailbox.json
+    expect: !matching "^\\{\"letters\": \\[\\s*$"

@@ -107,9 +107,9 @@ procedures:
         type: Array<String>
         value: []
       - let: choice
-        value: { unwrap: { of: { as?: { of: { ref: 'entry["choice"]' }, type: String } }, then: [ { set: parts, value: { of: { ref: parts }, appending: { ref: choice } } } ] } }
+        value: { unwrap: { of: { as?: { of: { ref: 'entry?["choice"]' }, type: String } }, then: [ { set: parts, value: { of: { ref: parts }, appending: { ref: choice } } } ] } }
       - let: text
-        value: { unwrap: { of: { as?: { of: { ref: 'entry["text"]' }, type: String } }, then: [ { set: parts, value: { of: { ref: parts }, appending: { ref: text } } } ] } }
+        value: { unwrap: { of: { as?: { of: { ref: 'entry?["text"]' }, type: String } }, then: [ { set: parts, value: { of: { ref: parts }, appending: { ref: text } } } ] } }
     result:
       format: "You asked: ${title}\nThe answer: ${answer}"
       with: { title: { ref: title }, answer: { call: { procedure: Standard.Text.joined, arguments: [ { ref: parts }, ". " ] } } }

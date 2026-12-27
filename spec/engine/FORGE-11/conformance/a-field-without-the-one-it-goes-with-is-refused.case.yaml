@@ -1,0 +1,11 @@
+name: a-field-without-the-one-it-goes-with-is-refused
+note: >-
+  Each field the tables write beside another, alone.
+steps:
+- { call: job.create, params: { id: a, title: A } }
+- { call: job.update, params: { id: a, note: n, ref_note: x }, expect: { error: { type: ProtocolError } } }
+- { call: job.update, params: { id: a, item_desc: x }, expect: { error: { type: ProtocolError } } }
+- { call: job.update, params: { id: a, item_status: x }, expect: { error: { type: ProtocolError } } }
+- { call: job.list, params: { origin_key: a }, expect: { error: { type: ProtocolError } } }
+- { call: job.list, params: { origin_value: a }, expect: { error: { type: ProtocolError } } }
+- { call: job.show, params: { id: a }, expect: { result: { job: { comments: [] } } } }

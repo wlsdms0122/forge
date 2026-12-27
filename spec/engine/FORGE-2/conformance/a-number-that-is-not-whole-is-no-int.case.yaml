@@ -1,0 +1,15 @@
+name: a-number-that-is-not-whole-is-no-int
+note: >-
+  Nothing is rounded.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        parameters: [ v: Int ]
+        returns: Any
+        result: { ref: v }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: 1.5 } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }

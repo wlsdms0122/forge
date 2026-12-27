@@ -1,0 +1,47 @@
+name: a-name-may-be-entered-around-another-session
+note: >-
+  The innermost turn goes into the outermost session and the one after it into the session in between.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: outer } } }
+              body:
+                closure:
+                  body:
+                    - { value: { agent: outer } }
+                    - value:
+                        call:
+                          procedure: invoke
+                          arguments:
+                            session: { case: { named: { name: inner } } }
+                            body:
+                              closure:
+                                body:
+                                  - { value: { agent: inner } }
+                                  - value:
+                                      call:
+                                        procedure: invoke
+                                        arguments:
+                                          session: { case: { named: { name: outer } } }
+                                          body: { closure: { returns: String, result: { agent: outer } } }
+                                  - { value: { agent: inner } }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new outer
+    new inner
+    resume outer
+    resume inner

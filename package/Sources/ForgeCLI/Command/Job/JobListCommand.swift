@@ -49,6 +49,8 @@ struct JobListCommand: ParsableCommand {
             return
         }
         
+        result.reportLoadFailures()
+        
         let jobs = result["jobs"]?.arrayValue ?? []
         
         if jobs.isEmpty {

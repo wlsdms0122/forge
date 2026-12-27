@@ -37,13 +37,13 @@ struct ResourceTemplate {
             rendered += before
 
             guard let close = rest[open.upperBound...].firstIndex(of: "}") else {
-                throw RunRefused("resource template: '${' is never closed")
+                throw ResourceError("resource template: '${' is never closed")
             }
 
             let name = String(rest[open.upperBound..<close])
 
             guard let value = inputs[name] else {
-                throw RunRefused("resource template reads '\(name)', and no input of that name was handed")
+                throw ResourceError("resource template reads '\(name)', and no input of that name was handed")
             }
 
             rendered += ValueBridge.text(value)

@@ -1,0 +1,10 @@
+name: a-command-of-jobs-sends-what-it-is-given
+note: >-
+  Every command of `job` with every option, read back by the methods.
+steps:
+- { call: job.create, params: { id: p, title: P } }
+- { run: [ job, create, --title, A, --id, a, --status, open, --brief, b, --refs, '["r"]', --plan, '["x"]', --origin, '{"k":"v"}', --parent-job, p, --json ], expect: { exit: 0, json: !only { id: a, title: A, status: open } } }
+- { run: [ job, update, a, --note, n, --brief, c, --ref, r, --ref-note, why, --item, "1", --item-desc, y, --item-status, done, --status, shut, --json ], expect: { exit: 0, json: { id: a, status: shut } } }
+- { run: [ job, show, a, --json ], expect: { json: { job: { title: A, status: shut, brief: c, refs: [ { ref: r, note: why } ], plan: [ { id: 1, desc: y, status: done } ], origin: { k: v }, parent_job: p, comments: [ { note: n } ] } } } }
+- { run: [ job, list, --status, shut, --origin-key, k, --origin-value, v, --json ], expect: { json: { jobs: [ { id: a } ] } } }
+- { run: [ job, delete, a, --json ], expect: { json: { id: a, deleted: true } } }

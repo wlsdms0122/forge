@@ -1,0 +1,12 @@
+name: a-folder-is-not-read
+note: >-
+  The path is that of a folder.
+files:
+  document/a.txt: |
+    a
+  document/part/.kept/b.txt: |
+    b
+steps:
+- call: resource.read
+  params: { path: part }
+  expect: { error: { type: ResourceError, message: !present } }

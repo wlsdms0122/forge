@@ -1,0 +1,29 @@
+name: a-question-asked-without-waiting-stays-open
+note: >-
+  The call was answered as it was taken, and the question is there to be answered.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", async: true, payload: { ask: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ] } } }
+    expect: { result: { status: "dispatched" } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { title: "Which?" } ] } }
+    within: 10
+    keep: { id: "result.open.0.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "no" } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [], answered: [], closed: [ { id: "<id>", outcome: "answered", answer: { choice: "no" } } ] } }

@@ -1,0 +1,13 @@
+name: a-path-is-under-the-folder-of-the-file
+note: >-
+  The working directory is written without a root, and a workflow is found under it.
+config: |
+  [directory]
+  working = "elsewhere"
+files:
+  elsewhere/main.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok } }

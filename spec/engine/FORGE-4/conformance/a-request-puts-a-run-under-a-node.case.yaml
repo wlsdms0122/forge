@@ -1,0 +1,18 @@
+name: a-request-puts-a-run-under-a-node
+note: >-
+  The run's events stand under the node the request names.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: 1
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml, root: { root_id: chain, parent_id: node } }
+  open: run
+- from: run
+  expect: { event: workflow.started, root_id: chain, parent_node_id: node }

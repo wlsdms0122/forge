@@ -22,11 +22,11 @@ struct ScheduleSetEnabledMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
-        guard let id = request.params["id"]?.stringValue else {
-            throw ProtocolError("schedule.set_enabled: 'id' (string) required")
-        }
+        _ = try await workRegistry.requireLiveRecord(runID: claims.runID, context: "schedule.set_enabled")
+        
+        let id = try request.fields.requiredText("id")
 
-        guard let enabled = request.params["enabled"]?.boolValue else {
+        guard let enabled = try? request.fields.bool("enabled") else {
             throw ProtocolError("schedule.set_enabled: 'enabled' (bool) required")
         }
 
@@ -39,12 +39,12 @@ struct ScheduleSetEnabledMethod: Sendable {
         )
 
         try await store.setEnabled(
-            id: id,
+            id: authorized.id,
             enabled: enabled,
             authorizedWorkflow: authorized.workflow
         )
 
-        return ["id": .string(id), "enabled": .bool(enabled)]
+        return ["id": .string(authorized.id), "enabled": .bool(enabled)]
     }
 
     // MARK: - Private

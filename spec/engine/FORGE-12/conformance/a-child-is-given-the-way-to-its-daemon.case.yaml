@@ -1,0 +1,18 @@
+name: a-child-is-given-the-way-to-its-daemon
+note: >-
+  What a command of a run finds in its environment. The first `forge` of its `PATH` is the daemon's.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf "%s\n" "$FORGE_BIN" "$FORGE_SOCKET" "$FORGE_STATE" "$(command -v forge)" "${FORGE_ACCESS_TOKEN:+token}" > "$0"', <home>/told ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok } }
+- read: told
+  expect: "<forge>\n<home>/forged.sock\n<home>/state\n<forge>\ntoken\n"

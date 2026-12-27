@@ -1,0 +1,10 @@
+name: a-field-the-method-does-not-have-is-passed-over
+note: >-
+  `input` is not `inputs`. The run starts as if it had not been written.
+files:
+  document/main.yaml: |
+    procedures: { main: { access: public, parameters: [ v: Int? ], returns: Int?, result: { ref: v } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, input: { v: 1 } }
+  expect: { result: { status: ok, output: null } }

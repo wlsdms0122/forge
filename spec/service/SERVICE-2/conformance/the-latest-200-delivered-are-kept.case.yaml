@@ -1,0 +1,56 @@
+name: the-latest-200-delivered-are-kept
+note: >-
+  A run sends and takes 201 letters, one after another. The first is forgotten and the second is the
+  oldest that is left.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+  document/many.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        body:
+          - var: sent
+            type: Int
+            value: 0
+          - value:
+              loop:
+                while: { of: { ref: sent }, is_not: 201 }
+                body:
+                  - let: letter
+                    value: { call: { procedure: send, arguments: { service: mailbox, payload: { dictionary: { send: { dictionary: { to: a, text: { format: "${n}", with: { n: { ref: sent } } } } } } } } } }
+                  - let: taken
+                    value: { call: { procedure: send, arguments: { service: mailbox, payload: { dictionary: { take: { dictionary: { name: a } } } } } } }
+                  - set: sent
+                    value: { of: { ref: sent }, plus: 1 }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, "<mailbox> list --json | tr , '\\n' | grep -c taken_at" ] } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", inputs: { service: "mailbox", payload: { list: {} } } }
+    expect: { result: { status: "ok" } }
+  - call: workflow.dispatch
+    params: { path: "many.yaml" }
+    expect: { result: { status: "ok", output: !matching "^200\\s*$" } }
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { delivered: !holding [ { text: "1" }, { text: "200" } ] } }

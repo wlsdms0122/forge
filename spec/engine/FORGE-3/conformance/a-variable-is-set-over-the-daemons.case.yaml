@@ -1,0 +1,18 @@
+name: a-variable-is-set-over-the-daemons
+note: >-
+  One variable the daemon has, `HOME`, takes the value of the call, one it does not have is there,
+  and one the call does not name stays.
+environment: { KEPT: daemon }
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$HOME:$A:$KEPT"' ], env: { dictionary: { HOME: mine, A: new } } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "mine:new:daemon\n" } }

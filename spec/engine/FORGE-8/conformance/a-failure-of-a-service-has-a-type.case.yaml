@@ -1,0 +1,32 @@
+name: a-failure-of-a-service-has-a-type
+note: >-
+  The same two failures, as a `catch` reads them and as a request is refused with them.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        body:
+          - { var: told, type: Any, value: nothing }
+          - let: tried
+            value:
+              try:
+                body: [ { value: { call: { procedure: send, arguments: { service: a } } } } ]
+                catch: [ { set: told, value: { ref: tried.type } } ]
+        result: { ref: told }
+steps:
+- { call: token.issue, params: { principal: system:admin }, keep: { token: result.token } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { output: service_unavailable } } }
+- { call: service.send, params: { service: a }, expect: { error: { type: ServiceUnavailable } } }
+- { call: service.register, open: a, params: { service: a } }
+- { run: [ workflow, dispatch, main.yaml, --json ], open: run }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, error: { message: no room } } }
+- { from: run, expect: { output: service_failed } }
+- { call: daemon.status, open: asks }
+- { tell: asks, text: '{"id":"s","method":"service.send","params":{"token":"<token>","service":"a"}}' }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, error: { message: no room } } }
+- { from: asks, expect: { id: s, error: { type: ServiceFailed, message: no room } } }

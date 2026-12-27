@@ -1,0 +1,11 @@
+name: a-value-of-another-type-refuses-the-file
+note: >-
+  The key takes an integer and is given a text.
+stopped: true
+config: |
+  [pool]
+  maximum_active_runs = "7"
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching '\[pool\].*maximum_active_runs' }

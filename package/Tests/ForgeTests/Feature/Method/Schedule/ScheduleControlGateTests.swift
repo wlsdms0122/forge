@@ -28,7 +28,7 @@ struct ScheduleControlGateTests {
         let authority = TokenAuthority()
         let (store, id) = try await seedSchedule(directory, authority)
         let del = ScheduleDeleteMethod(
-            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
+            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let attacker = authority.mint(TokenClaims(principal: "cli:attacker"))
         do {
             _ = try await del.handle(RPCRequest(id: "d", method: "schedule.delete",
@@ -51,7 +51,7 @@ struct ScheduleControlGateTests {
         let authority = TokenAuthority()
         let (store, id) = try await seedSchedule(directory, authority)
         let del = ScheduleDeleteMethod(
-            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
+            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let owner = authority.mint(TokenClaims(principal: "cli:owner"))
         let result = try await del.handle(RPCRequest(id: "d", method: "schedule.delete",
                 params: ["token": .string(owner), "id": .string(id)]), claims: try #require(authority.verify(owner)))
@@ -94,7 +94,7 @@ struct ScheduleControlGateTests {
         let create = ScheduleCreateMethod(
             store: store, workflows: try WorkflowReader(directory: nil), policyStore: policyStore, workRegistry: registry)
         let toggle = ScheduleSetEnabledMethod(store: store, policyStore: policyStore, workRegistry: registry)
-        let delete = ScheduleDeleteMethod(store: store, policyStore: policyStore, workRegistry: registry)
+        let delete = ScheduleDeleteMethod(store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), policyStore: policyStore, workRegistry: registry)
 
         // When
         await #expect(throws: TokenRejected.self) {

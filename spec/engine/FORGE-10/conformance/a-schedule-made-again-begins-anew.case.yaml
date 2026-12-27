@@ -1,0 +1,19 @@
+name: a-schedule-made-again-begins-anew
+note: >-
+  One fires and is deleted, and another is made under its id. It has done nothing yet.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1s } }
+- { read: ran, within: 15, expect: !present }
+- { call: schedule.delete, params: { id: a } }
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1d } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, last_attempt_at: !absent , last_outcome: !absent } ] } } }

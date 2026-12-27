@@ -44,7 +44,7 @@ struct ForgeCommand: AsyncParsableCommand {
                 The socket is <instanceHome>/forged.sock, where instanceHome =
                 <XDG_CONFIG_HOME|~/.config>/forge/<instance> and instance =
                 --instance > FORGE_INSTANCE > "default". serve binds it; a client
-                falls back to it but honors FORGE_SOCKET first (a spawned child
+                without --instance honors FORGE_SOCKET first (a spawned child
                 reaches its exact daemon). The client never reads config;
                 config (--config) is a `serve`-only input.
 

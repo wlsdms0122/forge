@@ -1,0 +1,35 @@
+name: a-run-another-dispatched-names-it
+note: >-
+  The same as one started by a request of the first run: the child names the run that called
+  `dispatch`.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: answered
+            value: { dispatch: child.yaml }
+          - let: from
+            type: Forge.Origin
+            value: { as: { of: { ref: answered }, type: Forge.Origin } }
+          - let: own
+            value: { call: { procedure: run } }
+        result: { dictionary: { kind: { ref: from.kind }, parent: { of: { ref: from.id }, is: { ref: own.run_id } } } }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Forge.Origin
+        result: { call: { procedure: origin } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { kind: workflow, parent: true } } }

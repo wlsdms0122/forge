@@ -1,0 +1,21 @@
+name: a-path-is-walked-part-by-part
+note: >-
+  Fields, elements from either end, every value of an object in the order of their names, every
+  element of an array, what follows a wildcard and the whole.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"o":{"b":2,"a":1,"B":3},"l":[10,20,30],"z z":{"0":"n"},"m":[{"k":1}]}', outputs: { field: { path: '$.o.a', type: json }, spaced: { path: '$.z z.0', type: json }, first: { path: '$.l[0]', type: json }, last: { path: '$.l[-1]', type: json }, farthest: { path: '$.l[-3]', type: json }, values: { path: '$.o.*', type: json }, all: { path: '$.l[*]', type: json }, after: { path: '$.o.*[0]', type: json }, within: { path: '$.m[*][0].k', type: json }, blanks: { path: ' $.l[ 1 ] ', type: json } } } }
+  expect: { result: { status: ok, output: { field: 1, spaced: 'n', first: 10, last: 30, farthest: 10, values: [ 3, 1, 2 ], all: [ 10, 20, 30 ], after: 3, within: 1, blanks: 20 } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '[1, 2]', outputs: { whole: { path: '$', type: json } } } }
+  expect: { result: { status: ok, output: { whole: [ 1, 2 ] } } }

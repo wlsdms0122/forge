@@ -1,0 +1,10 @@
+name: a-cut-file-says-so
+note: >-
+  The bytes the whole file holds are told beside it.
+files:
+  document/a.txt: |
+    abc
+steps:
+- call: resource.read
+  params: { path: a.txt, maximum_bytes: 3 }
+  expect: { result: { size: 4, truncated: true, body: !matching '^abc' } }

@@ -1,0 +1,26 @@
+name: a-folder-is-no-file
+note: >-
+  The path is that of a folder.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { value: { shell: [ /usr/bin/true ] } }, { set: told, value: { resource: part } } ]
+                catch: [ { set: told, value: { ref: tried.type } } ]
+        result: { ref: told }
+  document/part/a.txt: |
+    a
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, output: !absent , error: { type: ResourceError, message: !present } } }

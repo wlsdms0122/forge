@@ -254,7 +254,7 @@ struct JobEventsLedgerTests {
                 params: ["token": .string(runToken), "id": "jr"]), claims: try #require(authority.verify(runToken)))
         job = await store.lookup("jr")
         #expect(job?.events.map(\.kind) == [.runAttached])
-        #expect(job?.events.first?.run == "tok-r", "attachment key = accessor id (same as comment.by)")
+        #expect(job?.events.first?.run == "wf-1", "the run is named by its id, not by its token's")
         #expect(job?.events.first?.detail == "job.show")
         let dict = shown["job"]?.objectValue
         #expect((dict?["events"]?.arrayValue)?.count ?? 0 == 0)

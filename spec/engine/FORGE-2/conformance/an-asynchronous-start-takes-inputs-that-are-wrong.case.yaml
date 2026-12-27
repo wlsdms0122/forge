@@ -1,0 +1,17 @@
+name: an-asynchronous-start-takes-inputs-that-are-wrong
+note: >-
+  The input is of another type, which fails the run and does not refuse the start.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        parameters: [ v: Int ]
+        result: { ref: v }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true, inputs: { v: x } }
+  expect: { result: { status: running, run_id: !present } }

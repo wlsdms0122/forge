@@ -1,0 +1,16 @@
+name: a-schedule-file-that-does-not-read-is-told
+note: >-
+  It is left out of the list and named among the failures, and its id is not free.
+files:
+  state/schedule/a.yaml: '{"workflow": "ran.yaml"}'
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.list, expect: { result: { schedules: [], failures: [ !only { path: a.yaml, reason: !present , mtime: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' } ] } } }
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1d }, expect: { error: { type: ProtocolError, message: !present } } }

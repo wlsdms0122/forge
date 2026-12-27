@@ -1,0 +1,15 @@
+name: a-request-that-sends-is-answered-by-the-service
+note: >-
+  The request stays open until the service answers, and its result is the answer. An ack without a
+  result answers with an empty object.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { run: [ service, send, a, --payload, "{}", --json ], open: one }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, result: { said: it } } }
+- { from: one, expect: !only { said: it } }
+- { run: [ service, send, a, --payload, "{}", --json ], open: two }
+- { from: a, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id> } }
+- { from: two, expect: !only {} }

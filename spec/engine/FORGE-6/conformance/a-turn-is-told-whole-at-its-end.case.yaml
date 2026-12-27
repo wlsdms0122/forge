@@ -1,0 +1,52 @@
+name: a-turn-is-told-whole-at-its-end
+note: >-
+  One call succeeded and one failed, in the order they started. No tool handler is there, and the calls
+  are told all the same.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: seen, type: 'Forge.Turn?' }
+          - value:
+              call:
+                procedure: invoke
+                arguments:
+                  on:
+                    call:
+                      procedure: events
+                      arguments:
+                        turn_end:
+                          closure: { parameters: [ { turn: Forge.Turn } ], body: [ { set: seen, value: { ref: turn } } ] }
+                  body:
+                    closure:
+                      returns: String
+                      result:
+                        agent: |-
+                          work
+                          [{"tool": "Bash", "id": "a", "input": {"command": "ls"}, "output": "one"}, {"tool": "Read", "id": "b", "subagent": "helper", "input": {"file": "x"}, "error": "no such file"}, {"say": "done"}]
+        result: { ref: seen }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output: !only
+        prompt: !matching '^work'
+        failed: false
+        text: done
+        unread: []
+        tools:
+          - !only
+            use: !only { id: a, name: Bash, input: { command: ls }, command: ls, subagent: false }
+            outcome: !only { status: !present, output: one }
+            added_context: null
+          - !only
+            use: !only { id: b, name: Read, input: { file: x }, command: null, subagent: true }
+            outcome: !only { status: !present, output: no such file }
+            added_context: null

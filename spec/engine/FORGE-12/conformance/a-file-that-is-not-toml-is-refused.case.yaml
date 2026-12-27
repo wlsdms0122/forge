@@ -1,0 +1,9 @@
+name: a-file-that-is-not-toml-is-refused
+note: >-
+  The file does not read as the notation it is in.
+stopped: true
+config: "[pool\n"
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching config.toml }

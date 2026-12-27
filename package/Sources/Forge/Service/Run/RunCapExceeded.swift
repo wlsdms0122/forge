@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct RunCapExceeded: WorkFailure {
+struct RunCapExceeded: ForgeError {
     // MARK: - Property
     let message: String
     

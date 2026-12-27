@@ -1,0 +1,17 @@
+name: a-verb-takes-its-arguments-in-any-order
+note: >-
+  The arguments are written in another order than the verb declares them, and each arrives as its
+  own.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { stdin: read, env: { dictionary: { A: set } }, command: [ /bin/sh, -c, 'printf "%s:" "$A"; cat' ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "set:read" } }

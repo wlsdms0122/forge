@@ -1,0 +1,14 @@
+name: a-run-answers-what-main-returned
+note: >-
+  A run that ends well answers `ok` and the value, beside the id, the path and the time.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: !only { run_id: !matching '.', path: main.yaml, status: ok, duration_ms: !present , output: 1 } }

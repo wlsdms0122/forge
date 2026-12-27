@@ -1,0 +1,18 @@
+name: a-bool-is-spelled-in-these-ways
+note: >-
+  The three words for each, in letters of either case and with blanks around, the bools themselves
+  and the numbers 1 and 0.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"a":true,"b":"TRUE","c":" yes ","d":"1","e":1,"f":false,"g":"False","h":"no","i":"0","j":0}', outputs: { a: { path: $.a, type: bool }, b: { path: $.b, type: bool }, c: { path: $.c, type: bool }, d: { path: $.d, type: bool }, e: { path: $.e, type: bool }, f: { path: $.f, type: bool }, g: { path: $.g, type: bool }, h: { path: $.h, type: bool }, i: { path: $.i, type: bool }, j: { path: $.j, type: bool } } } }
+  expect: { result: { status: ok, output: { a: true, b: true, c: true, d: true, e: true, f: false, g: false, h: false, i: false, j: false } } }

@@ -18,9 +18,7 @@ struct WorkflowDescribeMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        guard let path = request.params["path"]?.stringValue, !path.isEmpty else {
-            throw ProtocolError("workflow.describe: 'path' (string) required")
-        }
+        let path = try request.fields.requiredText("path")
 
         let workflow = try await workflows.workflow(at: path)
         let contract = workflow.contract

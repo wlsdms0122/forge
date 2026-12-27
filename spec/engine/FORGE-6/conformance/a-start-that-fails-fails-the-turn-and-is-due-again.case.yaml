@@ -1,0 +1,49 @@
+name: a-start-that-fails-fails-the-turn-and-is-due-again
+note: >-
+  The first call of the handler fails, and the turn does not go. The next turn calls it again.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    context_start:
+                      closure:
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, up ] }
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', '[ -e "$0" ] || { touch "$0"; exit 4; }', <home>/failed ] }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - let: tried
+                      value: { try: { body: [ { value: { agent: never } } ], catch: [ { let: caught, value: true } ] } }
+                  result: { agent: work }
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new work
+- read: seen
+  expect: |
+    up
+    up

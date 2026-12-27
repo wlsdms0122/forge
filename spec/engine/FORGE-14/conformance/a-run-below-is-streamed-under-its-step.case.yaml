@@ -1,0 +1,26 @@
+name: a-run-below-is-streamed-under-its-step
+note: >-
+  A `dispatch` starts it, and the row it stands in is the node of that step.
+files:
+  policy/all.yaml: '"*": ["*"]'
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+  document/many.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Int
+        failing: anything
+        body: [ { let: rounds, value: { each: { of: [0], as: outer, body: [ { let: rounds, value: { each: { of: [0], as: inner, body: [ { value: { call: { procedure: dispatch, arguments: { path: one.yaml } } } } ] } } } ] } } } ]
+        result: 1
+steps:
+- call: workflow.dispatch_stream
+  params: { path: many.yaml }
+  open: stream
+  keep: { run: result.run_id }
+- seek: stream
+  expect: { event: step.started, action: Forge.dispatch }
+  keep: { node: node_id }
+- from: stream
+  expect: { event: workflow.started, workflow_name: one.yaml, root_id: <run>, parent_run_id: <run>, parent_node_id: <node>, async: !absent , unawaited: !absent }

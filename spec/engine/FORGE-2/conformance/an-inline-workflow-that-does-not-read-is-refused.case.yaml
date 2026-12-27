@@ -1,0 +1,7 @@
+name: an-inline-workflow-that-does-not-read-is-refused
+note: >-
+  `resault` is no key of a procedure, so it is refused as a file that writes it is.
+steps:
+- call: workflow.dispatch
+  params: { spec: { returns: Int, resault: 1 } }
+  expect: { error: { type: WorkflowValidationError, message: !present } }

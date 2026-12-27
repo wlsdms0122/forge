@@ -1,0 +1,22 @@
+name: the-agent-has-the-variables-of-the-invoke
+note: >-
+  `env_extra` is set over what the daemon has.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              env_extra: { dictionary: { WHOSE: mine } }
+              body: { closure: { returns: String, result: { agent: '[{"tell": "$WHOSE"}]' } } }
+environment: { WHOSE: the daemon }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: mine } }

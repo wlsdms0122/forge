@@ -1,0 +1,18 @@
+name: a-message-of-a-run-says-which-run
+note: >-
+  A step of a run sends, and the envelope names the run and the workflow it is.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: a, payload: { dictionary: { text: hi } } } } }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { call: workflow.dispatch, open: run, params: { path: main.yaml, async: true }, keep: { run: result.run_id } }
+- from: a
+  expect: { envelope: { run_id: <run>, origin: { kind: rpc }, principal: "cli:main.yaml" }, payload: !only { text: hi } }

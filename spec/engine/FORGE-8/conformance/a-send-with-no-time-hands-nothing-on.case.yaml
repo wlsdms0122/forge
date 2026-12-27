@@ -1,0 +1,12 @@
+name: a-send-with-no-time-hands-nothing-on
+note: >-
+  A `timeout` of zero has passed as the step begins. The first message the service is handed is the one sent after.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: send, arguments: { service: a, timeout: 0 } } } } }
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: failed, error: { type: timeout, seconds: 0 } } } }
+- { call: service.send, params: { service: a, payload: { next: true }, async: true } }
+- { from: a, expect: { kind: service.message, payload: { next: true } } }

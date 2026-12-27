@@ -19,11 +19,9 @@ struct HookCallMethod: Sendable {
 
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        guard let hook = request.params["hook"]?.stringValue, !hook.isEmpty else {
-            throw ProtocolError("hook.call: 'hook' (string) required")
-        }
+        let hook = try request.fields.requiredText("hook")
 
-        let reply = try await relay.call(hook, payload: request.params["payload"] ?? .null)
+        let reply = try await relay.call(hook, payload: request.fields["payload"] ?? .null)
 
         return ["output": .string(reply.output), "exit_code": .int(Int(reply.exitCode))]
     }

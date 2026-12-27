@@ -1,0 +1,7 @@
+name: a-hook-that-could-not-ask-blocks-its-tool
+note: >-
+  It was handed no JSON, and exits with the code a backend blocks a tool on.
+steps:
+- run: [ hook, any ]
+  input: no json
+  expect: { exit: 2, output: '', error: !present }

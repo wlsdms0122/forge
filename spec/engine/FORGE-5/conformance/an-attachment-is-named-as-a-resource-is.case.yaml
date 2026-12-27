@@ -1,0 +1,36 @@
+name: an-attachment-is-named-as-a-resource-is
+note: >-
+  One by a path under the working directory, one by an absolute path, and both go with what they hold.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', 'mkdir -p "$0"', <home>/document/shot ] } } }
+          - value:
+              call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/shot/one, '89504e470d0a1a0a' ] } }
+          - { value: { call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/two, '474946383961' ] } } } }
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result:
+                    call:
+                      procedure: agent
+                      arguments: { prompt: '[{"tell": "attachments"}]', attachments: [ shot/one, <home>/document/two ] }
+executables:
+  make: |
+    #!/usr/bin/python3
+    import sys
+    open(sys.argv[1], 'wb').write(bytes.fromhex(sys.argv[2]))
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching 'iVBORw0KGgo=.*R0lGODlh' } }

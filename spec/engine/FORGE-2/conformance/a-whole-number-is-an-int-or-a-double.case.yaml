@@ -1,0 +1,15 @@
+name: a-whole-number-is-an-int-or-a-double
+note: >-
+  JSON tells the two apart by nothing, so the parameter does.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        parameters: [ { i: Int }, { d: Double } ]
+        returns: "Dictionary<String, Any>"
+        result: { dictionary: { i: { ref: i }, d: { of: { ref: d }, plus: 0.5 } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { i: 2, d: 2 } }
+  expect: { result: { status: ok, output: { i: 2, d: 2.5 } } }

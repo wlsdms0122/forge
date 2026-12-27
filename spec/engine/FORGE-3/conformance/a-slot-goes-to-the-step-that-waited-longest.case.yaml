@@ -1,0 +1,40 @@
+name: a-slot-goes-to-the-step-that-waited-longest
+note: >-
+  One command holds the only slot while two more come, one after the other. They run in the order
+  they came.
+config: |
+  [pool]
+  maximum_concurrent_steps = 1
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ name: String, wait: Bool ]
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0/ran"; while [ $2 = true ] && [ ! -e "$0/go" ]; do sleep 0.02; done', <home>, { ref: name } , { format: '${w}', with: { w: { ref: wait } } } ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: first, wait: true }, async: true }
+  expect: { result: { status: running } }
+- read: ran
+  within: 10
+  expect: "first\n"
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: second, wait: false }, async: true }
+  expect: { result: { status: running } }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { free_slots: 0, queued_waiters: 1 } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: third, wait: false }, async: true }
+  expect: { result: { status: running } }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { free_slots: 0, queued_waiters: 2 } }
+- write: { go: '' }
+- read: ran
+  within: 10
+  expect: "first\nsecond\nthird\n"

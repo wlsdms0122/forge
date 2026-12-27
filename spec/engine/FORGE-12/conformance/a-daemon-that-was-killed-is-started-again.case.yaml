@@ -1,0 +1,9 @@
+name: a-daemon-that-was-killed-is-started-again
+note: >-
+  It leaves its socket and its record behind, and the next one starts over them.
+steps:
+- call: daemon.status
+  keep: { pid: result.daemon.pid }
+- restart: killed
+- call: daemon.status
+  expect: { result: { daemon: { pid: !other <pid> } } }

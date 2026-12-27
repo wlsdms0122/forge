@@ -1,0 +1,22 @@
+name: a-question-that-is-left-waits-for-its-answer
+note: >-
+  The call is answered at once, the question is open as one that was left, and nobody waits.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", body: "b", subject: "s" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ !only { id: "<id>", group: "g", title: "Which?", body: "b", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], subject: "s", from: !present , asked_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", left: true } ] } }

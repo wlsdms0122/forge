@@ -1,0 +1,50 @@
+name: a-run-that-goes-starts-what-it-is-granted
+note: >-
+  The policy grants the run one workflow and not the other. It starts the one, holds a schedule of
+  it and lets go of it, and it is refused the other in each way.
+files:
+  policy/all.yaml: '{"system:admin": ["*"], "cli:hold.yaml": ["one.yaml"]}'
+  document/hold.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/token, <home>/go ] } } }
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: hold.yaml, async: true }
+  keep: { id: result.run_id }
+- read: token
+  within: 10
+  expect: !present
+  keep: { run: . }
+- { call: workflow.dispatch, as: <run>, params: { path: one.yaml }, expect: { result: { status: ok, output: 1 } } }
+- { call: schedule.create, as: <run>, params: { id: mine, workflow: one.yaml, every: 1d }, expect: { result: { id: mine } } }
+- { call: schedule.set_enabled, as: <run>, params: { id: mine, enabled: false }, expect: { result: { enabled: false } } }
+- { call: schedule.delete, as: <run>, params: { id: mine }, expect: { result: { deleted: true } } }
+- { call: schedule.create, params: { id: theirs, workflow: ran.yaml, every: 1d }, expect: { result: { id: theirs } } }
+- { call: workflow.dispatch, as: <run>, params: { path: ran.yaml }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: workflow.dispatch_stream, as: <run>, params: { path: ran.yaml }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: workflow.dispatch, as: <run>, params: { spec: { returns: Int, result: 1 } }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: schedule.create, as: <run>, params: { id: more, workflow: ran.yaml, every: 1d }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: schedule.set_enabled, as: <run>, params: { id: theirs, enabled: false }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: schedule.delete, as: <run>, params: { id: theirs }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: workflow.cancel, as: <run>, params: { run_id: <id> }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: theirs, enabled: true } ] } } }
+- { read: ran, expect: !absent }

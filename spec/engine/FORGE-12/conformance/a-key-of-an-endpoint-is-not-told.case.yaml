@@ -1,0 +1,11 @@
+name: a-key-of-an-endpoint-is-not-told
+note: >-
+  The status says the key is set, and holds it nowhere.
+config: |
+  [provider.far]
+  kind = "openai-compat"
+  endpoint = "http://127.0.0.1:1/v1"
+environment: { FORGE_PROVIDER_FAR_API_KEY: hushhush }
+steps:
+- run: [status, --json]
+  expect: { output: !matching '^(?!.*hushhush).*kind=openai-compat[^"]*127\.0\.0\.1[^"]*set' }

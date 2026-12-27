@@ -1,0 +1,21 @@
+name: an-input-of-another-type-runs-nothing
+note: >-
+  The parameter is an `Int` and a text is handed. The statement that would leave a file does not run.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ v: Int ]
+        returns: Any
+        failing: anything
+        body:
+          - value: { call: { procedure: shell, arguments: { command: [ /usr/bin/touch, <home>/touched ] } } }
+        result: { ref: v }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { v: "1" } }
+  expect: { result: { status: failed, output: !absent , error: { type: InputValidationError, message: !present } } }
+- read: touched
+  expect: !absent

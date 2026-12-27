@@ -1,0 +1,31 @@
+name: an-allowed-tool-runs-though-the-permission-refuses-it
+note: >-
+  The rules of the agent refuse the call, and the handler allows it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure: { parameters: [ { use: Forge.ToolUse } ], returns: 'Forge.ToolDecision?', result: { case: allow } }
+              body:
+                closure:
+                  returns: String
+                  result: { agent: '[{"tool": "Bash", "input": {"command": "touch <home>/ran"}, "run": true, "refused": true}]' }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: ran
+  expect: ''

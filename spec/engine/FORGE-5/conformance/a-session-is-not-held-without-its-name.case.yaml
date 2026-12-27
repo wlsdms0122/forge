@@ -1,0 +1,13 @@
+name: a-session-is-not-held-without-its-name
+note: >-
+  The request lacks what it has to say.
+steps:
+- call: session.hold
+  params: { pid: 1, command: '' }
+  expect: { error: { type: ProtocolError } }
+- call: session.hold
+  params: { name: kept, command: '' }
+  expect: { error: { type: ProtocolError } }
+- call: session.hold
+  params: { name: kept, pid: 1 }
+  expect: { error: { type: ProtocolError } }

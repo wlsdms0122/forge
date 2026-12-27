@@ -14,10 +14,10 @@ struct TokenClaims: Sendable, Codable {
     let id: String
 
     // MARK: - Initializer
-    init(principal: String, runID: String? = nil, id: String = UUID().uuidString) {
+    init(principal: String, runID: String? = nil, id: String? = nil) {
         self.principal = principal
         self.runID = runID
-        self.id = id
+        self.id = id ?? runID ?? UUID().uuidString
     }
 
     // MARK: - Public

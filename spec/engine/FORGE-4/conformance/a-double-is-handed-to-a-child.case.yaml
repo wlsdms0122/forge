@@ -1,0 +1,28 @@
+name: a-double-is-handed-to-a-child
+note: >-
+  The input is written with a fraction, and so is a `Double`.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: child.yaml, inputs: { dictionary: { d: 30.0 } } } } }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ d: Double ]
+        returns: Any
+        failing: anything
+        result: { ref: d }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: 30 } }

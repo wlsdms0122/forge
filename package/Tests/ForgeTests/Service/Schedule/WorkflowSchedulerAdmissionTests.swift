@@ -27,7 +27,7 @@ struct WorkflowSchedulerAdmissionTests {
             runID: "occupier",
             workflowName: "other",
             rootID: "occupier",
-            origin: .manual,
+            origin: .rpc,
             principal: "t"
         )
         let reader = try fixture.reader(directory: workflows)

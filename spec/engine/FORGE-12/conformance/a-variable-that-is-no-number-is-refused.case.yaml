@@ -1,0 +1,9 @@
+name: a-variable-that-is-no-number-is-refused
+note: >-
+  The variable's text is not what its key takes, so the daemon does not start and names it.
+stopped: true
+environment: { FORGE_POOL_MAXIMUM_ACTIVE_RUNS: many }
+steps:
+- run: [serve]
+  as: null
+  expect: { exit: 1, error: !matching FORGE_POOL_MAXIMUM_ACTIVE_RUNS }

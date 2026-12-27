@@ -265,7 +265,7 @@ struct WorkflowSchedulerLedgerTests {
 
         // When
         await sut.tickOnce()
-        try await Task.sleep(for: .milliseconds(400))
+        try await fixture.wait { !fixture.read(marker).isEmpty }
 
         // Then
         #expect(fixture.read(marker) == "x")

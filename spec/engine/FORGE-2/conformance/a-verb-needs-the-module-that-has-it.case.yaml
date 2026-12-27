@@ -1,0 +1,15 @@
+name: a-verb-needs-the-module-that-has-it
+note: >-
+  `shell` is Forge's, and the file does not write that it uses Forge.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /usr/bin/true ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }

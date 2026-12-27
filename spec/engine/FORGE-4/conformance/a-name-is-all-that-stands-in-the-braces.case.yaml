@@ -1,0 +1,18 @@
+name: a-name-is-all-that-stands-in-the-braces
+note: >-
+  The blanks are parts of the name, which an input of the name alone is not.
+files:
+  document/letter.txt: |
+    ${ s }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: resource, arguments: { content: letter.txt, inputs: { dictionary: { ' s ': x } } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "x\n" } }

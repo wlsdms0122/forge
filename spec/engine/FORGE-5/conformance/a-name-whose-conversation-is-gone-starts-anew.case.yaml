@@ -1,0 +1,36 @@
+name: a-name-whose-conversation-is-gone-starts-anew
+note: >-
+  The agent no longer knows the conversation, and the turn goes again as the first of a new one. The
+  settings stay.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              permission: full
+              body: { closure: { returns: String, result: { agent: arguments } } }
+environment: { AGENT_STUB_LOG: <home>/turns, AGENT_STUB_LOST: <home>/lost }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- write: { lost: '' }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '--session-id.*bypass' } }
+- read: turns
+  expect: |
+    new arguments
+    resume arguments
+    new arguments
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { turns: 1, permission: full } } }

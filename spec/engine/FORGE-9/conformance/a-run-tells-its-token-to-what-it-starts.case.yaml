@@ -1,0 +1,34 @@
+name: a-run-tells-its-token-to-what-it-starts
+note: >-
+  The command of a `shell` step speaks to the daemon with nothing said of who it is, and it is the
+  run: what the run is not granted is refused it.
+files:
+  policy/all.yaml: '{"system:admin": ["*"], "cli:main.yaml": ["one.yaml"]}'
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" workflow dispatch one.yaml > /dev/null && echo one; if ! "$FORGE_BIN" workflow dispatch ran.yaml 2> /dev/null; then echo refused; fi' ] } } }
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "one\nrefused\n" } }
+- read: ran
+  expect: !absent

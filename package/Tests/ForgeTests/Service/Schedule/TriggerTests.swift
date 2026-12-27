@@ -12,22 +12,22 @@ import Testing
 @Suite("Trigger Tests")
 struct TriggerTests {
     // MARK: - Property
-    private let seoul = TimeZone(identifier: "Asia/Seoul")!
+    private let seoul = NamedTimeZone.seoul
     
     // MARK: - Initializer
     // MARK: - Test
     // MARK: - parseTrigger fail-loud (misplaced timezone/days rejected — single RPC validation)
     @Test("Rejects timezone and days in the wrong place")
     func parseTriggerRejectsMisplacedTimezoneDays() {
-        #expect(throws: (any Error).self) { try ScheduleCreateMethod.parseTrigger(["every": "1h", "timezone": "Asia/Seoul"]) }
-        #expect(throws: (any Error).self) { try ScheduleCreateMethod.parseTrigger(["after": "30m", "timezone": "Asia/Seoul"]) }
-        #expect(throws: (any Error).self) { try ScheduleCreateMethod.parseTrigger(["every": "1h", "days": ["mon"]]) }
-        #expect(throws: (any Error).self) { try ScheduleCreateMethod.parseTrigger(
+        #expect(throws: (any Error).self) { try parse(["every": "1h", "timezone": "Asia/Seoul"]) }
+        #expect(throws: (any Error).self) { try parse(["after": "30m", "timezone": "Asia/Seoul"]) }
+        #expect(throws: (any Error).self) { try parse(["every": "1h", "days": ["mon"]]) }
+        #expect(throws: (any Error).self) { try parse(
                 ["once": "2099-01-01 09:00:00", "timezone": "Asia/Seoul", "days": ["mon"]]) }
-        #expect(throws: Never.self) { try ScheduleCreateMethod.parseTrigger(["every": "1h"]) }
-        #expect(throws: Never.self) { try ScheduleCreateMethod.parseTrigger(["after": "30m"]) }
+        #expect(throws: Never.self) { try parse(["every": "1h"]) }
+        #expect(throws: Never.self) { try parse(["after": "30m"]) }
         #expect(throws: Never.self) {
-            try ScheduleCreateMethod.parseTrigger(
+            try parse(
                 ["at": "09:20", "timezone": "Asia/Seoul", "days": ["mon", "wed"]])
         }
     }
@@ -45,7 +45,7 @@ struct TriggerTests {
     @Test("Compound-unit interval parsing")
     func intervalParseCompound() throws {
         #expect(try Interval.parse("1h30m") == 5400)
-        #expect(try Interval.parse("1h 30m") == 5400)
+        #expect(throws: (any Error).self) { try Interval.parse("1h 30m") }
         #expect(try Interval.parse("2d12h") == 216000)
         #expect(try Interval.parse("1h30m15s") == 5415)
     }
@@ -174,7 +174,7 @@ struct TriggerTests {
     func parseHHmm() {
         #expect(Trigger.parseHHmm("09:20")?.0 == 9)
         #expect(Trigger.parseHHmm("09:20")?.1 == 20)
-        #expect(Trigger.parseHHmm("0:5")?.0 == 0)
+        #expect(Trigger.parseHHmm("0:5") == nil)
         #expect(Trigger.parseHHmm("24:00") == nil)
         #expect(Trigger.parseHHmm("09:60") == nil)
         #expect(Trigger.parseHHmm("0920") == nil)
@@ -223,9 +223,13 @@ struct TriggerTests {
     }
     
     // MARK: - Private
+    private func parse(_ params: [String: JSONValue]) throws -> Trigger {
+        try ScheduleCreateMethod.parseTrigger(RPCObject(params, context: "schedule.create"))
+    }
+    
     private func seoulCal() -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = seoul
+        calendar.timeZone = seoul.timeZone
         
         return calendar
     }

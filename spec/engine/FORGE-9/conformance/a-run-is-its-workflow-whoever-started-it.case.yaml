@@ -1,0 +1,35 @@
+name: a-run-is-its-workflow-whoever-started-it
+note: >-
+  A runner and a schedule may start both workflows, and the workflow they start may start neither. Its
+  command is refused each time, and told that the one who asked is the workflow.
+files:
+  policy/all.yaml: '{"system:admin": ["*"], "system:runner": ["*"], "system:schedule:*": ["*"]}'
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" workflow dispatch ran.yaml 2>> "$0/said"; echo $? >> "$0/exits"', <home> ] } } }
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- call: token.issue
+  params: { principal: system:runner }
+  keep: { runner: result.token }
+- call: workflow.dispatch
+  as: <runner>
+  params: { path: main.yaml }
+  expect: { result: { status: ok } }
+- { read: exits, expect: "5\n" }
+- { call: schedule.create, params: { id: a, workflow: main.yaml, after: 1s }, expect: { result: { id: a } } }
+- { read: exits, within: 10, expect: "5\n5\n" }
+- { read: said, expect: !matching 'cli:main\.yaml[\s\S]*cli:main\.yaml' }
+- { read: ran, expect: !absent }

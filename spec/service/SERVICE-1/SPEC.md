@@ -22,6 +22,8 @@ A service comes with Forge where both hold:
 
 One that needs an account, or a product of someone else's, does not.
 
+A workflow comes with Forge where others make their own of it, or have to agree with it on a name. Its spec says only what they rest on.
+
 ### Beside the engine
 
 - The engine does not know the services. A service is declared in the instance's configuration, registers as any program's does, and reaches Forge through its command line alone.
@@ -77,3 +79,5 @@ What a service is to the daemon, how it registers, is restarted and is answered 
 - **The services inside the daemon.** A change to how questions are kept would then be a change to the engine, and an instance that asks no one would hold them all the same.
 
 ## Notes
+
+**Note.** That a change is in the file before anyone hears of it, and that of two takes at once one gets a thing, no case can show to hold always. The cases show what is there after a crash, and the rest is the work of tests that try many times.

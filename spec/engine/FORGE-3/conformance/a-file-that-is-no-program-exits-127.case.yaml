@@ -1,0 +1,24 @@
+name: a-file-that-is-no-program-exits-127
+note: >-
+  The file is there and may not be run.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: shell, arguments: { command: [ /etc/hosts ] } } } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { type: nonzero_exit, details: { exit_code: 127, stdout: '', stderr: !matching '.' } } } }

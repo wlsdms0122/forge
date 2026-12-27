@@ -350,8 +350,13 @@ package actor Server {
         ) {
         case let .fd(fd):
             let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
-            try? handle.write(contentsOf: Data((token + "\n").utf8))
-            try? handle.close()
+            do {
+                try handle.write(contentsOf: Data((token + "\n").utf8))
+                try handle.close()
+            } catch {
+                FileHandle.standardError.write(Data(
+                    "forge: bootstrap token not written to descriptor \(fd): \(error)\n".utf8))
+            }
             unsetenv("FORGE_BOOTSTRAP_FD")
         
         case .stdout:

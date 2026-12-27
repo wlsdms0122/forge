@@ -1,0 +1,41 @@
+name: an-answer-that-is-taken-closes-its-question
+note: >-
+  Which run took it is said, and the next take finds nothing.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes" } } }
+    expect: { result: !only {} }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", inputs: { service: "inbox", payload: { take: { group: "g" } } } }
+    expect: { result: { status: "ok" } }
+    keep: { run: "result.run_id" }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [], answered: [], closed: [ { id: "<id>", outcome: "answered", left: true, answer: { choice: "yes" }, answered_from: !only { run_id: '', origin: !present }, answered_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", taken_from: !only { run_id: "<run>", root_id: "<run>", origin: !present  }, closed_at: !matching "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", remembered: false } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { take: { group: "g" } } }
+    expect: { result: { answers: [], remaining: 0 } }

@@ -1,0 +1,20 @@
+name: a-verb-is-called-by-either-of-its-names
+note: >-
+  The short name, the full one, and the arguments by position under the full one.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+        - { call: { procedure: shell, arguments: { command: [ /bin/echo, short ] } } }
+        - { call: { procedure: Forge.shell, arguments: { command: [ /bin/echo, full ] } } }
+        - { call: { procedure: shell, arguments: [ [ /bin/echo, position ], null, { dictionary: {} }, null, null ] } }
+        - { shell: [ /bin/echo, mapping ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: [ "short\n", "full\n", "position\n", "mapping\n" ] } }

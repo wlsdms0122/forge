@@ -1,0 +1,29 @@
+name: a-service-acts-for-its-own-name-alone
+note: >-
+  The token is the one the daemon gave the service it looks after. With it the service registers and
+  is controlled under its name, and neither under another's.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [service.one]
+  command = ["/bin/sh", "-c", 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; exec sleep 300', "<home>/token"]
+
+  [service.two]
+  command = ["/bin/sleep", "300"]
+  auto_spawn = false
+steps:
+- read: token
+  within: 10
+  expect: !present
+  keep: { one: . }
+- { call: service.register, as: <one>, params: { service: two }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.ack, as: <one>, params: { service: two, message_id: m, result: {} }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.run, as: <one>, params: { name: two }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.restart, as: <one>, params: { name: two }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.shutdown, as: <one>, params: { name: two }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: service.register, as: <one>, open: line, params: { service: one }, expect: { result: { registered: true } } }
+- { call: service.ack, as: <one>, params: { service: one, message_id: m, result: {} }, expect: { result: { ok: true } } }
+- { call: service.run, as: <one>, params: { name: one }, expect: { result: { name: one, state: running } } }
+- { call: service.status, expect: { result: { services: [ { name: one, registered: true }, { name: two, state: stopped, registered: false } ] } } }

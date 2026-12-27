@@ -1,0 +1,35 @@
+name: an-end-handler-that-fails-fails-the-turn
+note: >-
+  The agent starts no other tool.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_end:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                        returns: 'String?'
+                        body: [ { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 4 ] } } } } ]
+                        result: null
+              body:
+                closure:
+                  returns: String
+                  result: { agent: '[{"tool": "Read"}, {"tool": "Bash", "input": {"command": "touch <home>/ran"}, "run": true}]' }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 4 } } }
+- read: ran
+  expect: !absent

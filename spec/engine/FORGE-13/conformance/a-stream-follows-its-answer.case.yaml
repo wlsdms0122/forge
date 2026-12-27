@@ -1,0 +1,20 @@
+name: a-stream-follows-its-answer
+note: >-
+  The first line answers the request. Those that follow have a kind and no id, and the connection takes
+  another request after the last.
+files:
+  document/main.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: stream
+  expect: !only { id: case, result: !present }
+- from: stream
+  expect: { id: !absent , kind: workflow.event }
+- seek: stream
+  expect: { id: !absent , kind: workflow.result }
+- tell: stream
+  text: '{"id":"after","method":"daemon.status"}'
+- from: stream
+  expect: { id: after, result: !present }

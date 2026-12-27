@@ -254,6 +254,8 @@ struct EffectActionTests {
             return "/resource-root/" + relative
         }
         
+        func folder(_ path: String?) async -> String? { path }
+        
         // MARK: - Private
     }
     
@@ -287,11 +289,13 @@ struct EffectActionTests {
                     pool: WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max),
                     runID: "wf-test",
                     rootID: "wf-root",
-                    origin: .manual,
+                    origin: .rpc,
+                    types: [:],
                     bridge: EventBridge(
                         runID: "wf-test",
                         workflowName: "observed",
                         verbs: try ForgeVocabulary.shipped.get().verbs,
+                        types: [:],
                         publish: publish
                     )
                 )

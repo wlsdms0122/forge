@@ -1,0 +1,10 @@
+name: a-main-that-is-not-public-is-no-workflow
+note: >-
+  `main` is there and is the file's own, so a run cannot start from it.
+files:
+  document/main.yaml: |
+    procedures: { main: { returns: Int, result: 1 } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }

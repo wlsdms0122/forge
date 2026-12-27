@@ -1,0 +1,8 @@
+name: an-inline-workflow-that-does-not-build-is-refused
+note: >-
+  It loads, and returns a text where it says it returns an `Int`, so it does not build, and no run of
+  it begins.
+steps:
+- call: workflow.dispatch
+  params: { spec: { returns: Int, result: a } }
+  expect: { error: { type: WorkflowValidationError, message: !present } }

@@ -14,6 +14,8 @@ enum SessionStoreError: ForgeError {
     /// The file reads, and what it holds is no record of this version.
     case unrecognized(String, reason: String)
     case held(String)
+    /// Whoever asks for the session is waited for by the invoke that holds it.
+    case heldAround(String)
     
     // MARK: - Property
     var message: String {
@@ -36,6 +38,9 @@ enum SessionStoreError: ForgeError {
         
         case let .held(name):
             "session is held: \(name)"
+        
+        case let .heldAround(name):
+            "session '\(name)' is held by an invoke that waits for this step: it cannot be entered from here"
         }
     }
     

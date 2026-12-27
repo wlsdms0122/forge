@@ -1,0 +1,34 @@
+name: a-handler-begins-no-step-once-its-invoke-is-out-of-time
+note: >-
+  The time of the invoke passes while the turn goes. A step of the handler of its end does not begin.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              timeout: 2
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    turn_end:
+                      closure:
+                        parameters: [ { turn: Forge.Turn } ]
+                        body: [ { value: { shell: [ /usr/bin/touch, <home>/ended ] } } ]
+              body: { closure: { returns: String, result: { agent: '[{"do": "sleep 15"}, {"say": "late"}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: {} }
+  expect: { result: { status: failed, error: { type: timeout } } }
+- call: workflow.list_active
+  within: 10
+  expect: { result: { runs: [] } }
+- read: ended
+  expect: !absent

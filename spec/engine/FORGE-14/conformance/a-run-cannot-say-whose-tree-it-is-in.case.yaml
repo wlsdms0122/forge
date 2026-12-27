@@ -1,0 +1,19 @@
+name: a-run-cannot-say-whose-tree-it-is-in
+note: >-
+  A command of a run starts another with parameters and a root of its own. Both are those of the run.
+files:
+  policy/all.yaml: '"*": ["*"]'
+  document/one.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/main.sh ] } } } } }
+  main.sh: |
+    "$FORGE_BIN" workflow dispatch one.yaml --root-id other --parameters '{"a":2}' --origin '{"kind":"other"}' > /dev/null
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml, parameters: { a: 1 } }
+  open: stream
+  keep: { run: result.run_id }
+- seek: stream
+  expect: { event: workflow.started, workflow_name: one.yaml, root_id: <run>, parameters: !only { a: 1 }, origin: { kind: workflow } }

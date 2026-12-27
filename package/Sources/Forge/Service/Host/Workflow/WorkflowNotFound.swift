@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct WorkflowNotFound: WorkFailure {
+struct WorkflowNotFound: ForgeError {
     // MARK: - Property
     let message: String
 

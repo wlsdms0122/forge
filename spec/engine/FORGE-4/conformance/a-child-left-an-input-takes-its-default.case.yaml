@@ -1,0 +1,28 @@
+name: a-child-left-an-input-takes-its-default
+note: >-
+  Nothing is handed, and `inputs` has none.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { dispatch: child.yaml }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ who: { type: String, default: nobody } ]
+        returns: Any
+        failing: anything
+        result: { ref: who }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: nobody } }

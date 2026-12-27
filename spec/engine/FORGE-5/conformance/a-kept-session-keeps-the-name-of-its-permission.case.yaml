@@ -1,0 +1,44 @@
+name: a-kept-session-keeps-the-name-of-its-permission
+note: >-
+  The name says something else since the session was made, and the next invoke hands over what it says
+  now.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              permission: careful
+              body: { closure: { returns: String, result: { agent: arguments } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [permission.careful]
+  claude-cli = ["--first"]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '--first' } }
+- write:
+    config.toml: |
+      [provider.claude]
+      kind = "claude-cli"
+      executable = "<agent>"
+  
+      [permission.careful]
+      claude-cli = ["--second"]
+- call: daemon.reload
+  params: {}
+  expect: { result: !present }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '--second' } }

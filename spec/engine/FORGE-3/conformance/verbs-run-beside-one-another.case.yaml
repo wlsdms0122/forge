@@ -1,0 +1,26 @@
+name: verbs-run-beside-one-another
+note: >-
+  Two commands of a fan-out each wait for a file the other leaves, so neither ends unless both run
+  at once. There are just the two slots they need.
+config: |
+  [pool]
+  maximum_concurrent_steps = 2
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: Standard.Concurrent.allKeyed
+            arguments:
+            - dictionary:
+                a: { closure: { returns: String, result: { shell: [ /bin/sh, -c, 'touch <home>/a; until [ -e <home>/b ]; do sleep 0.02; done; printf a' ] } } }
+                b: { closure: { returns: String, result: { shell: [ /bin/sh, -c, 'touch <home>/b; until [ -e <home>/a ]; do sleep 0.02; done; printf b' ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { a: a, b: b } } }

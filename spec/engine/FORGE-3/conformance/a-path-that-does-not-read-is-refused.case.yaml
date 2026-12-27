@@ -1,0 +1,57 @@
+name: a-path-that-does-not-read-is-refused
+note: >-
+  Each breaks the grammar of a path in another way, the last two by asking an array of values for a
+  field.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: a } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$a' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$.' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$..a' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$.a.' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$[' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$[a]' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$[''a'']' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$[0:1]' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$.*a' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$.*.a' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$[*].a' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{}', outputs: { v: '$[*].*' } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputDeclarationError, message: !present } } }

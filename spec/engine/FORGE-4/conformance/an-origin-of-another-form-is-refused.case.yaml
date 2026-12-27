@@ -1,0 +1,37 @@
+name: an-origin-of-another-form-is-refused
+note: >-
+  A text for an object, a field that has to be there and is not, and one of another type. No run
+  starts.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { shell: [ /usr/bin/touch, <home>/ran ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, origin: button }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, origin: { id: '7' } }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, origin: { kind: 7 } }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, origin: { kind: button, id: 7 } }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, root: chain }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, root: { parent_id: node } }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, root: { root_id: 7 } }
+  expect: { error: { type: ProtocolError, message: !present } }
+- read: ran
+  expect: !absent

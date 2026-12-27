@@ -1,0 +1,17 @@
+name: a-file-is-read-with-any-token
+note: >-
+  A runner, which the policy grants nothing.
+files:
+  document/a.txt: |
+    a
+steps:
+- call: token.issue
+  params: { principal: system:runner }
+  keep: { runner: result.token }
+- call: resource.read
+  as: <runner>
+  params: { path: a.txt }
+  expect: { result: { body: "a\n" } }
+- call: resource.list
+  as: <runner>
+  expect: { result: { resources: [ { path: a.txt } ] } }

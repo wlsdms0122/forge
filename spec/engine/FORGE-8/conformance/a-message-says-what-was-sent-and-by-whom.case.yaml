@@ -1,0 +1,13 @@
+name: a-message-says-what-was-sent-and-by-whom
+note: >-
+  An operator sends. The payload comes as it was, and of a run there is nothing to say but that
+  there is none.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- call: service.send
+  within: 5
+  params: { service: a, payload: { text: hi, deep: { n: [ 1, 2.5, null, true ] } }, async: true }
+  expect: { result: !only { service: a, message_id: !present , status: dispatched } }
+  keep: { id: result.message_id }
+- from: a
+  expect: !only { kind: service.message, service: a, message_id: <id>, envelope: !only { run_id: "", origin: { kind: rpc }, principal: system:admin }, payload: !only { text: hi, deep: { n: [ 1, 2.5, null, true ] } } }

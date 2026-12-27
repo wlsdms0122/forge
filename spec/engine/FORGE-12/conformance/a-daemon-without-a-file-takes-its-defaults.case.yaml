@@ -1,0 +1,30 @@
+name: a-daemon-without-a-file-takes-its-defaults
+note: >-
+  A daemon of another instance, in whose home there is nothing. A run starts it, asks it and asks it to
+  end, and it exits 0 and takes its socket and its record away.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/other.sh ] } } }
+  other.sh: |
+    home="$XDG_CONFIG_HOME/forge/y"
+    unset FORGE_SOCKET
+    "$FORGE_BIN" serve --instance y >/dev/null 2>&1 &
+    until [ -e "$home/runtime.json" ]; do sleep 0.02; done
+    "$FORGE_BIN" status --instance y --json > <home>/told
+    kill -TERM $!
+    wait $!
+    echo "exit $?, $(ls "$home")" | tr '\n' ' ' > <home>/ended
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok } }
+- read: told
+  expect: !matching '"toml":null.*"key":"provider.claude","source":"default","value":"kind=claude-cli'
+- read: ended
+  expect: !matching '^exit 0, (?!.*(forged\.sock|runtime\.json))'

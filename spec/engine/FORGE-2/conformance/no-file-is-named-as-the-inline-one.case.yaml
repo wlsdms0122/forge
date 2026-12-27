@@ -1,0 +1,14 @@
+name: no-file-is-named-as-the-inline-one
+note: >-
+  A file of that very name is there, and the spelling stands for a workflow without a file alone.
+files:
+  document/<inline>: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- call: workflow.dispatch
+  params: { path: "<inline>" }
+  expect: { error: { type: ResourceError, message: !present } }

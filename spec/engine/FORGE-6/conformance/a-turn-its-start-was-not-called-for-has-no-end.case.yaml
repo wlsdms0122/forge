@@ -1,0 +1,45 @@
+name: a-turn-its-start-was-not-called-for-has-no-end
+note: >-
+  The handler of the context fails before the turn, and neither handler of the turn is called.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    context_start:
+                      closure:
+                        body: [ { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', exit 4 ] } } } } ]
+                    turn_start:
+                      closure:
+                        parameters: [ { prompt: String } ]
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, start ] }
+                    turn_end:
+                      closure:
+                        parameters: [ { turn: Forge.Turn } ]
+                        body:
+                          - value:
+                              call:
+                                procedure: shell
+                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, end ] }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 4 } } }
+- read: seen
+  expect: !absent

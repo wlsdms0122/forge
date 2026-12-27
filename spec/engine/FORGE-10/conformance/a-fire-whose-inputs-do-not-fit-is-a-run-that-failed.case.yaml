@@ -1,0 +1,15 @@
+name: a-fire-whose-inputs-do-not-fit-is-a-run-that-failed
+note: >-
+  A run that is handed what its workflow does not take is a run, and it fails. So the fire is
+  launched, and the schedule goes.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- { call: schedule.create, params: { id: a, workflow: one.yaml, after: 1s, inputs: { nobody: 1 } } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [], flags: [] } } }

@@ -1,0 +1,12 @@
+name: the-last-to-register-has-the-name
+note: >-
+  A second connection registers the name. The first is closed by the daemon, with nothing more said
+  on it, and a message goes to the second.
+steps:
+- { call: service.register, open: first, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { call: service.register, open: second, params: { service: a, schema: { of: second } } }
+- { from: first, expect: !absent }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a, schema: { of: second } } ] } } }
+- { call: service.send, params: { service: a, payload: { x: 1 }, async: true }, expect: { result: { status: dispatched } } }
+- { from: second, expect: { kind: service.message, payload: { x: 1 } } }

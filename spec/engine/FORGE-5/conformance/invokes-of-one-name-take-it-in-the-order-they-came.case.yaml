@@ -1,0 +1,94 @@
+name: invokes-of-one-name-take-it-in-the-order-they-came
+note: >-
+  The first holds it for its whole body. The second and the third wait, and each goes on as the one
+  before it ends.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: String }, { timeout: 'Double?' } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              timeout: { ref: timeout }
+              body:
+                closure:
+                  body:
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, { ref: who } ] }
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments:
+                            command:
+                              - /bin/sh
+                              - '-c'
+                              - 'until [ -e "$0" ]; do sleep 0.02; done'
+                              - { format: '<home>/go-${who}', with: { who: { ref: who } } }
+  document/seed.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+steps:
+- call: workflow.dispatch
+  params: { path: seed.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true, inputs: { who: a } }
+  expect: { result: { status: running } }
+- read: seen
+  within: 10
+  expect: |
+    a
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true, inputs: { who: b } }
+  expect: { result: { status: running } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { waiting: 1 } } }
+  within: 10
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true, inputs: { who: c } }
+  expect: { result: { status: running } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { waiting: 2 } } }
+  within: 10
+- read: seen
+  expect: |
+    a
+- write: { go-a: '' }
+- read: seen
+  within: 10
+  expect: |
+    a
+    b
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { waiting: 1 } } }
+  within: 10
+- write: { go-b: '' }
+- read: seen
+  within: 10
+  expect: |
+    a
+    b
+    c
+- write: { go-c: '' }

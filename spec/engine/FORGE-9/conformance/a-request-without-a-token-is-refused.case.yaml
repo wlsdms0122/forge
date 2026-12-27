@@ -1,0 +1,12 @@
+name: a-request-without-a-token-is-refused
+note: >-
+  Left out, empty, and a value that is no text are each no token.
+steps:
+- call: service.list
+  as: null
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: service.list
+  as: ""
+  expect: { error: { type: ProtocolError, message: !present } }
+- send: '{"id":"1","method":"service.list","params":{"token":7}}'
+  expect: { id: "1", error: { type: ProtocolError, message: !present } }

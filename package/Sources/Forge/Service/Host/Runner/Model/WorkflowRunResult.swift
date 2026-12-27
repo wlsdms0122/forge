@@ -12,7 +12,8 @@ import Warp
 // in, and its duration.
 struct WorkflowRunResult: Sendable {
     enum Outcome: Sendable {
-        case returned(Warp.Value)
+        /// The value, and the JSON it is written as.
+        case returned(Warp.Value, json: JSONValue)
         case failed(RunFailure)
     }
 
@@ -38,27 +39,25 @@ struct WorkflowRunResult: Sendable {
     let outcome: Outcome
     let durationMs: Int
 
-    // The result as the wire writes it, where the value leaves as JSON.
+    // The result as the wire writes it.
     var jsonValue: JSONValue {
-        get throws {
-            var object: [String: JSONValue] = [
-                "run_id": .string(runID),
-                "path": .string(workflowName),
-                "duration_ms": .int(durationMs)
-            ]
+        var object: [String: JSONValue] = [
+            "run_id": .string(runID),
+            "path": .string(workflowName),
+            "duration_ms": .int(durationMs)
+        ]
 
-            switch outcome {
-            case let .returned(value):
-                object["status"] = "ok"
-                object["output"] = try ValueBridge.json(value)
+        switch outcome {
+        case let .returned(_, json):
+            object["status"] = "ok"
+            object["output"] = json
 
-            case let .failed(failure):
-                object["status"] = "failed"
-                object["error"] = failure.object.jsonValue
-            }
-
-            return .object(object)
+        case let .failed(failure):
+            object["status"] = "failed"
+            object["error"] = failure.object.jsonValue
         }
+
+        return .object(object)
     }
 
     // MARK: - Initializer

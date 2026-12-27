@@ -1,0 +1,5 @@
+name: an-id-of-a-job-is-plain-letters
+note: >-
+  A letter outside the ones an id is made of.
+steps:
+- { call: job.create, params: { id: 일감, title: A }, expect: { error: { type: ProtocolError, message: !present } } }

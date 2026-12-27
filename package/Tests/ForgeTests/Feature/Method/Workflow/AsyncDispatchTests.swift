@@ -161,7 +161,7 @@ struct AsyncDispatchTests {
             runID: "wf-first",
             workflowName: "first.yaml",
             rootID: "wf-first",
-            origin: .manual,
+            origin: .rpc,
             principal: "system:rpc"
         )
         

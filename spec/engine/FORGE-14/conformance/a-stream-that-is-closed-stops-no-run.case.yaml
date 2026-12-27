@@ -1,0 +1,21 @@
+name: a-stream-that-is-closed-stops-no-run
+note: >-
+  The run waits for a file as its stream is closed, and ends as it would have.
+files:
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+steps:
+- call: workflow.dispatch_stream
+  params: { path: wait.yaml }
+  open: stream
+  keep: { run: result.run_id }
+- read: begun
+  within: 10
+  expect: !present
+- close: stream
+- write: { go: "" }
+- call: workflow.watch
+  params: { run_id: <run> }
+  within: 10
+  expect: { result: { runs: [ { state: ended, status: ok } ] } }

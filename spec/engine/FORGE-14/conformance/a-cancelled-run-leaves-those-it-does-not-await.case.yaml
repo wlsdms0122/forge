@@ -1,0 +1,30 @@
+name: a-cancelled-run-leaves-those-it-does-not-await
+note: >-
+  The run started another without waiting. Cancelling the first leaves the second as it was.
+files:
+  policy/all.yaml: '"*": ["*"]'
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/main.sh ] } } } } }
+  main.sh: |
+    "$FORGE_BIN" workflow dispatch wait.yaml --async > /dev/null
+    while :; do sleep 0.02; done
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true }
+  keep: { run: result.run_id }
+- read: begun
+  within: 10
+  expect: !present
+- call: workflow.cancel
+  params: { run_id: <run> }
+- call: workflow.watch
+  within: 10
+  expect: { result: { runs: [ { run_id: <run>, state: ended }, { workflow_name: wait.yaml, state: running, async: true } ] } }
+- write: { go: "" }
+- call: workflow.watch
+  within: 10
+  expect: { result: { runs: !holding [ { workflow_name: wait.yaml, state: ended, status: ok } ] } }

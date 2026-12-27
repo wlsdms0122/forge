@@ -1,0 +1,13 @@
+name: words-that-are-no-command-are-refused
+note: >-
+  An option no command has, an argument that is missing, a word that is no command and a common option
+  before the words.
+steps:
+- run: [workflow, active, --all]
+  expect: { exit: 64 }
+- run: [workflow, cancel]
+  expect: { exit: 64 }
+- run: [workflows]
+  expect: { exit: 64 }
+- run: [--instance, x, workflow, active]
+  expect: { exit: 64 }

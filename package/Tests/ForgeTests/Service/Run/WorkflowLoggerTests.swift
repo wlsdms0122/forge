@@ -20,7 +20,7 @@ struct WorkflowLoggerTests {
         let bus = WorkflowEventBus()
         let logger = WorkflowLogger(bus: bus)
         let context = WorkflowExecutionContext(
-            runID: "wf-test-1", workflowName: "router", origin: .manual)
+            runID: "wf-test-1", workflowName: "router", origin: .rpc)
         
         // When
         let records = try await LogSinkCapture.capture("wflogger-flow") { capture in
@@ -48,7 +48,7 @@ struct WorkflowLoggerTests {
         #expect(started.kind == "workflow.started")
         #expect(started.payload["workflow_name"] == .string("router"))
         if case let .object(origin) = started.payload["origin"] ?? .null {
-            #expect(origin["kind"] == .string("manual"))
+            #expect(origin["kind"] == .string("rpc"))
         } else {
             Issue.record("origin should be object {kind: manual}")
         }

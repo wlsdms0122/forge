@@ -1,0 +1,21 @@
+name: an-expression-finds-its-group-or-its-match
+note: >-
+  The first group of the first match, the match where there is no group, and `^` and `$` at each
+  line. A `.` does not pass a line.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "id=1 id=2\nname=n\n", outputs: { group: { regex: 'id=([0-9]+)' }, match: { regex: 'id=[0-9]+' }, line: { regex: '^name=.*$' } } } }
+  expect: { result: { status: ok, output: { group: '1', match: 'id=1', line: 'name=n' } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: "a\nb", outputs: { v: { regex: 'a.b' } } } }
+  expect: { result: { status: failed, output: !absent , error: { type: OutputResolutionError, message: !present } } }

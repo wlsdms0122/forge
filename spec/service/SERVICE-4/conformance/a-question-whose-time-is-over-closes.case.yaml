@@ -1,0 +1,30 @@
+name: a-question-whose-time-is-over-closes
+note: >-
+  The step waits for half a second and no longer.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/timed.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: inbox, timeout: 0.5, payload: { dictionary: { ask: { dictionary: { title: "Which?", choices: [] } } } } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "timed.yaml" }
+    expect: { result: { status: "failed", error: { type: "timeout" } } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [], closed: [ { outcome: "unanswered" } ] } }
+    within: 10

@@ -49,8 +49,6 @@ struct SummaryCompaction: Sendable {
     // The prompt that carries the summary into a conversation that starts empty.
     func opening(_ prompt: String, after summary: String) -> String {
         """
-        This conversation continues an earlier one, which this summary replaced.
-
         <summary>
         \(summary)
         </summary>

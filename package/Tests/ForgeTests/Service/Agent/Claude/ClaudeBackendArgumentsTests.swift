@@ -55,7 +55,7 @@ struct ClaudeBackendArgumentsTests {
         
         // Then
         #expect(adjacent(sut, "--model", "sonnet"))
-        #expect(Array(sut.suffix(7)) == Self.words + ["--verbose"])
+        #expect(Array(sut.dropLast(2).suffix(7)) == Self.words + ["--verbose"])
     }
     
     @Test("without a permission claude is handed only what Forge writes itself, which no permission may hold")
@@ -71,7 +71,8 @@ struct ClaudeBackendArgumentsTests {
         // Then
         let sut = Set((first + later + attached).filter { argument in argument.hasPrefix("-") })
         
-        #expect(sut == ClaudeBackend.ownOptions.union(["--verbose"]))
+        // `-p` is `--print`, spelled short.
+        #expect(sut == ClaudeBackend.ownOptions.subtracting(["-p"]).union(["--verbose"]))
     }
     
     @Test("output format flags are always attached, since parsing depends on them")
@@ -97,6 +98,18 @@ struct ClaudeBackendArgumentsTests {
         // Then
         #expect(!sut.contains("--session-id"))
         #expect(!sut.contains("--resume"))
+    }
+    
+    @Test("a prompt stands past every option, whatever it begins with", arguments: ["do work", "- one\n- two", "--model", "--"])
+    func promptIsNoOption(prompt: String) throws {
+        // Given
+        let configuration = try configuration()
+        
+        // When
+        let sut = arguments(configuration, user: prompt, session: [], extra: ["--verbose"])
+        
+        // Then
+        #expect(sut.suffix(3) == ["--verbose", "--", prompt])
     }
     
     // MARK: - Public

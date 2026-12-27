@@ -1,0 +1,23 @@
+name: a-returned-value-is-written-as-json
+note: >-
+  Each kind of value in its form: a null, a bool, numbers, a text, an array and a dictionary whose
+  keys are numbers.
+files:
+  document/main.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: "Dictionary<String, Any>"
+        result:
+          dictionary:
+            n: null
+            b: true
+            i: 1
+            d: 0.5
+            s: a
+            l: [ 1, 2 ]
+            k: { dictionary: [ [ 1, x ], [ 2, y ] ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { output: !only { n: null, b: true, i: 1, d: 0.5, s: a, l: [ 1, 2 ], k: !only { '1': x, '2': y } } } }

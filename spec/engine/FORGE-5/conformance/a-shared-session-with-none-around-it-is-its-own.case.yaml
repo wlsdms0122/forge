@@ -1,0 +1,25 @@
+name: a-shared-session-with-none-around-it-is-its-own
+note: >-
+  The settings are the invoke's, and nothing is kept.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: shared }
+              permission: full
+              body: { closure: { returns: String, result: { agent: arguments } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '--session-id.*bypass' } }
+- call: session.list
+  params: {}
+  expect: { result: !only { sessions: [] } }

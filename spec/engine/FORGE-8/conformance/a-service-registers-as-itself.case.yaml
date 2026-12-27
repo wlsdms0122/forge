@@ -1,0 +1,15 @@
+name: a-service-registers-as-itself
+note: >-
+  A service the daemon looks after registers with the token it was given, and its status says so.
+  Shut down, its registration is gone with it.
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sh", "-c", 'sleep 300 | "$FORGE_BIN" service register a']
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ { state: running, registered: true } ] } } }
+- { call: service.shutdown, params: { name: a }, expect: { result: { state: stopped } } }
+- { call: service.status, within: 5, expect: { result: { services: [ { registered: false } ] } } }

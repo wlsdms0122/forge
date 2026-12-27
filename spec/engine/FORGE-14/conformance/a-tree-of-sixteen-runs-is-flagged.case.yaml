@@ -1,0 +1,30 @@
+name: a-tree-of-sixteen-runs-is-flagged
+note: >-
+  The run and 14 it started are 15 and raise nothing. One more does.
+files:
+  policy/all.yaml: '"*": ["*"]'
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/main.sh ] } } } } }
+  main.sh: |
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do "$FORGE_BIN" workflow dispatch wait.yaml --async > /dev/null; done
+    touch <home>/fifteen
+    until [ -e <home>/more ]; do sleep 0.02; done
+    "$FORGE_BIN" workflow dispatch wait.yaml --async > /dev/null
+    until [ -e <home>/go ]; do sleep 0.02; done
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, async: true }
+  keep: { run: result.run_id }
+- read: fifteen
+  within: 15
+  expect: !present
+- call: workflow.health
+  expect: { result: { flags: [], runs: { active: 15, oldest: [ !only { run_id: <run>, workflow_name: main.yaml, state: running, age_ms: !present }, !present , !present , !present , !present ], trees: [ !only { root_id: <run>, runs: 15, names: !only { main.yaml: 1, wait.yaml: 14 } } ] } } }
+- write: { more: "" }
+- call: workflow.health
+  within: 10
+  expect: { result: { flags: [ !only { kind: big_tree, class: anomaly, root_id: <run>, runs: 16, names: !present } ] } }

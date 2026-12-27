@@ -1,0 +1,21 @@
+name: an-int-is-a-whole-number-or-a-text-that-spells-one
+note: >-
+  A number, one written with a fraction of nothing, the two ends of what an `Int` holds, and texts
+  with a sign, a zero before or blanks around.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"a":5,"b":1.0,"c":9223372036854775807,"d":"-9223372036854775808","e":"+7","f":"007","g":" 5\n"}', outputs: { a: { path: $.a, type: int }, b: { path: $.b, type: int }, d: { path: $.d, type: int }, e: { path: $.e, type: int }, f: { path: $.f, type: int }, g: { path: $.g, type: int } } } }
+  expect: { result: { status: ok, output: { a: 5, b: 1, d: -9223372036854775808, e: 7, f: 7, g: 5 } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '9223372036854775807', outputs: { v: { line: 0, type: int } } } }
+  expect: { result: { status: ok, output: { v: 9223372036854775807 } } }

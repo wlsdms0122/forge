@@ -1,0 +1,50 @@
+name: a-run-settles-no-question
+note: >-
+  A run answers what was left outside it and forgets what is remembered. Both are refused, and a
+  caller outside every run does both.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { title: "Which?", choices: [ { id: "yes", title: "Yes" }, { id: "no", title: "No" } ], group: "g", subject: "s" } } }
+    expect: { result: { id: !present  } }
+    keep: { id: "result.id" }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", inputs: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes" } } } }
+    expect: { result: { status: "failed", error: { type: "ServiceFailed", message: !matching "run" } } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { id: "<id>" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", remember: true } } }
+    expect: { result: !only {} }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", inputs: { service: "inbox", payload: { forget: { group: "g" } } } }
+    expect: { result: { status: "failed", error: { type: "ServiceFailed" } } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { remembered: [ { group: "g" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { forget: { group: "g" } } }
+    expect: { result: !only {} }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { remembered: [] } }

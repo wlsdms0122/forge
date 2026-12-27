@@ -1,0 +1,10 @@
+name: a-message-nobody-waits-for-is-not-called-off
+note: >-
+  It is sent with `async`, and its connection closes. What comes next is the next message.
+steps:
+- { call: service.register, open: a, params: { service: a } }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }
+- { run: [ service, send, a, --payload, "{}", --async ], expect: { exit: 0 } }
+- { from: a, expect: { kind: service.message } }
+- { call: service.send, params: { service: a, payload: { next: true }, async: true } }
+- { from: a, expect: { kind: service.message, payload: { next: true } } }

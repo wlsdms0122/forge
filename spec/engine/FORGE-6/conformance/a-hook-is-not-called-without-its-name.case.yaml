@@ -1,0 +1,7 @@
+name: a-hook-is-not-called-without-its-name
+note: >-
+  The request lacks what it has to say.
+steps:
+- call: hook.call
+  params: { payload: {} }
+  expect: { error: { type: ProtocolError } }

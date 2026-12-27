@@ -1,0 +1,8 @@
+name: a-file-without-a-provider-has-the-default
+note: >-
+  The table that holds the providers is there and has none in it.
+config: |
+  [provider]
+steps:
+- call: daemon.status
+  expect: { result: { config: { values: !holding [ { key: provider.claude, source: default } ] } } }

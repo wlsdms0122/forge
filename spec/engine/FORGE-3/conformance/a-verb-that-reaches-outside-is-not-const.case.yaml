@@ -1,0 +1,21 @@
+name: a-verb-that-reaches-outside-is-not-const
+note: >-
+  A const procedure of the file calls `run`, which reads and changes nothing and yet is not const.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: get } }
+      get:
+        const: true
+        returns: Any
+        failing: anything
+        result: { call: { procedure: run } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { error: { type: WorkflowValidationError, message: !present } }

@@ -1,0 +1,19 @@
+name: a-principal-the-daemon-makes-is-issued-to-nobody
+note: >-
+  What a run, a service and a schedule act as is the daemon's to give, so an admin is refused it as
+  well.
+steps:
+- call: token.issue
+  params: { principal: "cli:main.yaml" }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: token.issue
+  params: { principal: "service:one" }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: token.issue
+  params: { principal: "system:schedule:one" }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: token.issue
+  params: { principal: "anyone" }
+  expect: { error: { type: ProtocolError, message: !present } }
+- call: token.issue
+  expect: { error: { type: ProtocolError, message: !present } }

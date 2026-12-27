@@ -1,0 +1,12 @@
+name: a-value-is-the-files-before-the-variables
+note: >-
+  Both name a cap. The file's is in force and told as the file's.
+config: |
+  [pool]
+  maximum_active_runs = 7
+environment: { FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "8" }
+steps:
+- call: daemon.status
+  expect: { result: { config: { toml: <home>/config.toml, values: !holding [ !only { key: pool.maximum_active_runs, value: "7", source: toml } ] } } }
+- call: workflow.health
+  expect: { result: { runs: { cap: 7 } } }

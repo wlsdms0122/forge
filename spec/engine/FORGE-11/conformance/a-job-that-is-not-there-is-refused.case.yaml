@@ -1,0 +1,10 @@
+name: a-job-that-is-not-there-is-refused
+note: >-
+  Shown, updated and deleted, and with nothing named.
+steps:
+- { call: job.show, params: { id: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.update, params: { id: a, note: x }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.delete, params: { id: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.show, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.update, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: job.delete, expect: { error: { type: ProtocolError, message: !present } } }

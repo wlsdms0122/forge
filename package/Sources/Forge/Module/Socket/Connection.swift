@@ -19,6 +19,7 @@ actor Connection {
     private var lineBuffer = LineBuffer()
     private var continuation: AsyncStream<Data>.Continuation?
     private var source: (any DispatchSourceRead)?
+    private var departing: (any DispatchSourceRead)?
     private var closed = false
     
     // MARK: - Initializer
@@ -76,6 +77,7 @@ actor Connection {
         guard !closed else { return }
         
         closed = true
+        departing?.cancel()
         
         continuation?.finish()
         continuation = nil
@@ -87,6 +89,46 @@ actor Connection {
         } else {
             closeDescriptor()
         }
+    }
+    
+    /// Returns once the peer can read no more, or the connection is closed. The
+    /// end of what the peer writes does not say so: it may have ended its own
+    /// side alone.
+    func departure() async {
+        guard !closed else { return }
+        
+        let queue = kqueue()
+        var change = kevent(
+            ident: UInt(fd),
+            filter: Int16(EVFILT_WRITE),
+            flags: UInt16(EV_ADD | EV_CLEAR),
+            fflags: 0,
+            data: 0,
+            udata: nil
+        )
+        kevent(queue, &change, 1, nil, 0, nil)
+        
+        let (departures, departed) = AsyncStream<Void>.makeStream()
+        let source = DispatchSource.makeReadSource(fileDescriptor: queue, queue: readQueue)
+        
+        source.setEventHandler { [weak source] in
+            var event = kevent()
+            var now = timespec()
+            
+            guard kevent(queue, nil, 0, &event, 1, &now) > 0, event.flags & UInt16(EV_EOF) != 0 else { return }
+            
+            source?.cancel()
+        }
+        source.setCancelHandler {
+            _ = Darwin.close(queue)
+            departed.finish()
+        }
+        source.resume()
+        departing = source
+        
+        for await _ in departures { }
+        
+        source.cancel()
     }
     
     // MARK: - Private
@@ -125,15 +167,15 @@ actor Connection {
         }
     }
     
-    // Runs once the source is cancelled and its handlers have returned.
+    // Runs once the source is cancelled and its handlers have returned. A peer
+    // that ended its own side alone may still read, so the descriptor stays
+    // until `close`.
     private func finish() {
-        closed = true
-        
         continuation?.finish()
         continuation = nil
         source = nil
         
-        closeDescriptor()
+        if closed { closeDescriptor() }
     }
     
     // Queued behind the writes already accepted, so they reach the peer first.

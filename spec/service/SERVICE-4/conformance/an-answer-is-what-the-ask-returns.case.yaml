@@ -1,0 +1,27 @@
+name: an-answer-is-what-the-ask-returns
+note: >-
+  A `send` that asks is answered with the choice, the text and that no memory gave it.
+config: |
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - open: asked
+    run: [ "service", "send", "inbox", "--json", "--payload", "{\"ask\": {\"title\": \"Which?\", \"choices\": [{\"id\": \"yes\", \"title\": \"Yes\"}, {\"id\": \"no\", \"title\": \"No\"}]}}" ]
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { title: "Which?" } ] } }
+    within: 10
+    keep: { id: "result.open.0.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", text: "now" } } }
+    expect: { result: !only {} }
+  - from: asked
+    expect: !only { choice: "yes", text: "now", remembered: false }

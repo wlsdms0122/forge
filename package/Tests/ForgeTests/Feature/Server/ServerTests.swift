@@ -16,7 +16,7 @@ struct ServerTests {
     }
     
     // MARK: - Property
-    /// The Auth column of document/API.md, section 4.
+    /// The table of FORGE-9, "What each may ask".
     private static let access: [String: String] = [
         "workflow.dispatch": "token",
         "workflow.dispatch_stream": "token",
@@ -137,7 +137,7 @@ struct ServerTests {
         }
         
         for run in ["holder", "waiter"] {
-            try await pool.register(runID: run, workflowName: "wf", rootID: run, origin: .manual, principal: "t")
+            try await pool.register(runID: run, workflowName: "wf", rootID: run, origin: .rpc, principal: "t")
         }
         
         try await pool.acquireStepSlot(runID: "holder")

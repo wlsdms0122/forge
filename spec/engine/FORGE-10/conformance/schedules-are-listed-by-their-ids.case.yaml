@@ -1,0 +1,20 @@
+name: schedules-are-listed-by-their-ids
+note: >-
+  Eight are made in no order, and the list has one.
+files:
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- { call: schedule.create, params: { id: e, workflow: one.yaml, every: 1d } }
+- { call: schedule.create, params: { id: h, workflow: one.yaml, every: 1d } }
+- { call: schedule.create, params: { id: b, workflow: one.yaml, every: 1d } }
+- { call: schedule.create, params: { id: a, workflow: one.yaml, every: 1d } }
+- { call: schedule.create, params: { id: g, workflow: one.yaml, every: 1d } }
+- { call: schedule.create, params: { id: c, workflow: one.yaml, every: 1d } }
+- { call: schedule.create, params: { id: f, workflow: one.yaml, every: 1d } }
+- { call: schedule.create, params: { id: d, workflow: one.yaml, every: 1d } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a }, { id: b }, { id: c }, { id: d }, { id: e }, { id: f }, { id: g }, { id: h } ] } } }

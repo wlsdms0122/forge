@@ -1,0 +1,17 @@
+name: a-number-of-json-that-no-double-holds
+note: >-
+  A text that holds the number is not JSON.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ text: String, outputs: "Dictionary<String, Any>" ]
+        returns: "Dictionary<String, Any>"
+        failing: [extract_refused]
+        result: { call: { procedure: extract, arguments: { text: { ref: text }, outputs: { ref: outputs } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { text: '{"a":1e400}', outputs: { v: { path: $.a } } } }
+  expect: { result: { status: failed, error: { type: OutputResolutionError } } }

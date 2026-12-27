@@ -1,0 +1,8 @@
+name: an-answer-has-the-id-of-its-request
+note: >-
+  The answer is a line of two fields, and the id is as the client wrote it.
+steps:
+- send: '{"id":"one, 하나","method":"workflow.list_active","params":{"token":"none"}}'
+  expect: !only { id: "one, 하나", error: !only { type: TokenRejected, message: !present } }
+- send: '{"id":"two","method":"daemon.status"}'
+  expect: !only { id: two, result: !present }

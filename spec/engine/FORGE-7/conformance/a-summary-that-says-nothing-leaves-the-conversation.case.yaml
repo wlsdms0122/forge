@@ -1,0 +1,57 @@
+name: a-summary-that-says-nothing-leaves-the-conversation
+note: >-
+  The compaction fails, and the next turn goes into the conversation there was.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              compact_mode: { case: builtin }
+              body: { closure: { returns: Bool, body: [ { value: { agent: one } } ], result: { call: { procedure: compact } } } }
+  summary.txt: |-
+    sum up
+    [{"tokens": 5}]
+  document/next.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: two } } }
+config: |
+  [provider.claude]
+  kind = "claude-cli"
+  executable = "<agent>"
+
+  [session]
+  compaction_prompt = "summary.txt"
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendProtocolViolation } } }
+- call: workflow.dispatch
+  params: { path: next.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new one
+    resume sum up
+    resume two
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { compactions: 0, turns: 2 } } }

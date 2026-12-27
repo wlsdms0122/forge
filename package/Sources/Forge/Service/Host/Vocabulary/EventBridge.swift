@@ -21,6 +21,7 @@ struct EventBridge: Sendable {
     let runID: String
     let workflowName: String
     let verbs: Set<Name>
+    let types: [Name: TypeDeclaration]
     let publish: @Sendable (WorkflowEvent) async -> Void
     
     // MARK: - Initializer
@@ -28,11 +29,13 @@ struct EventBridge: Sendable {
         runID: String,
         workflowName: String,
         verbs: Set<Name>,
+        types: [Name: TypeDeclaration],
         publish: @escaping @Sendable (WorkflowEvent) async -> Void
     ) {
         self.runID = runID
         self.workflowName = workflowName
         self.verbs = verbs
+        self.types = types
         self.publish = publish
     }
     
@@ -129,7 +132,7 @@ struct EventBridge: Sendable {
                 runID: runID,
                 workflowName: workflowName,
                 stepID: step,
-                output: try? ValueBridge.json(result)
+                output: try? ValueBridge.json(result, in: types)
             ))
             
             return result
@@ -139,7 +142,7 @@ struct EventBridge: Sendable {
                 runID: runID,
                 workflowName: workflowName,
                 stepID: step,
-                errorType: ErrorObject(failure: error).type,
+                errorType: ErrorObject(failure: error, in: types).type,
                 errorMessage: Self.message(of: error, at: invocation.trace)
             ))
             

@@ -1,0 +1,12 @@
+name: a-connection-that-is-closed-frees-each-of-its-names
+note: >-
+  One connection has two names, and another takes one of them. The other name goes with the connection.
+steps:
+- { call: token.issue, params: { principal: system:admin }, keep: { token: result.token } }
+- { call: service.register, open: one, params: { service: a } }
+- { tell: one, text: '{"id":"b","method":"service.register","params":{"token":"<token>","service":"b"}}' }
+- { from: one, expect: { id: b, result: { registered: true, service: b } } }
+- { call: service.list, expect: { result: { services: [ { service: a }, { service: b } ] } } }
+- { call: service.register, open: two, params: { service: a } }
+- { from: one, expect: !absent }
+- { call: service.list, within: 5, expect: { result: { services: [ { service: a } ] } } }

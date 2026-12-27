@@ -1,0 +1,7 @@
+name: a-client-takes-the-socket-it-is-given
+note: >-
+  `FORGE_SOCKET` is before the instance `FORGE_INSTANCE` names, at whose socket nobody is.
+environment: { FORGE_SOCKET: <home>/nobody.sock }
+steps:
+- run: [workflow, active]
+  expect: { exit: 5, error: !matching nobody.sock }

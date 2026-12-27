@@ -1,0 +1,44 @@
+name: a-run-that-goes-asks-the-rest
+note: >-
+  Each method any token may ask, with the token of a run that still goes and is granted nothing by
+  the policy. What a method answers of its own refusal shows that it was let ask.
+files:
+  policy/all.yaml: '{"system:admin": ["*"]}'
+  document/note.txt: hello
+  document/hold.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/token, <home>/go ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: hold.yaml, async: true }
+- read: token
+  within: 10
+  expect: !present
+  keep: { run: . }
+- { call: workflow.describe, as: <run>, params: { path: hold.yaml }, expect: { result: { path: hold.yaml } } }
+- { call: workflow.list_active, as: <run>, expect: { result: !present , error: !absent } }
+- { call: workflow.watch, as: <run>, open: watching, expect: { error: !absent } }
+- { call: workflow.health, as: <run>, expect: { result: !present , error: !absent } }
+- { call: schedule.list, as: <run>, expect: { result: { schedules: [] } } }
+- { call: job.create, as: <run>, params: { id: a, title: A }, expect: { result: { id: a } } }
+- { call: job.show, as: <run>, params: { id: a }, expect: { result: { job: { id: a } } } }
+- { call: job.list, as: <run>, expect: { result: { jobs: [ { id: a } ] } } }
+- { call: job.update, as: <run>, params: { id: a, status: done }, expect: { result: { id: a } } }
+- { call: job.delete, as: <run>, params: { id: a }, expect: { result: { id: a } } }
+- { call: session.list, as: <run>, expect: { result: { sessions: [] } } }
+- { call: session.show, as: <run>, params: { name: a }, expect: { error: { type: SessionStoreError } } }
+- { call: session.delete, as: <run>, params: { name: a }, expect: { error: { type: SessionStoreError } } }
+- { call: session.hold, as: <run>, params: { name: a, pid: 1, command: a }, expect: { error: { type: SessionStoreError } } }
+- { call: resource.list, as: <run>, expect: { result: !present , error: !absent } }
+- { call: resource.read, as: <run>, params: { path: note.txt }, expect: { result: !present , error: !absent } }
+- { call: policy.list, as: <run>, expect: { result: { policy: { "system:admin": [ "*" ] } } } }
+- { call: policy.check, as: <run>, params: { principal: a, workflow: b }, expect: { result: { allowed: false } } }
+- { call: hook.call, as: <run>, params: { hook: none }, expect: { error: { type: BackendHookUnknown } } }
+- { call: service.list, as: <run>, expect: { result: { services: [] } } }
+- { call: service.status, as: <run>, expect: { result: { services: [] } } }
+- { call: service.send, as: <run>, params: { service: none, payload: {} }, expect: { error: { type: ServiceUnavailable } } }

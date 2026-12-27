@@ -14,6 +14,9 @@ struct ToolOutcome: Sendable, Equatable {
     // What the tool returned, or why it did not.
     let output: String
 
+    // Why a call failed that was still going as its agent ended.
+    static let unended = "the turn ended before the tool did"
+
     // MARK: - Initializer
     init(status: ToolStatus = .succeeded, output: String) {
         self.status = status

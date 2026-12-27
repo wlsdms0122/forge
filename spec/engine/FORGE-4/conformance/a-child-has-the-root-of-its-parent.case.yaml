@@ -1,0 +1,48 @@
+name: a-child-has-the-root-of-its-parent
+note: >-
+  Three runs, each the child of the one before. The last has an id of its own and the root of the
+  first.
+files:
+  policy/all.yaml: |
+    "system:admin": ["*"]
+    "cli:*": ["*"]
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - let: own
+            value: { call: { procedure: run } }
+          - let: last
+            value: { dispatch: middle.yaml }
+        result: { dictionary: { own: { ref: own }, last: { ref: last } } }
+  document/middle.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { dispatch: child.yaml }
+  document/child.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: run } }
+steps:
+- call: workflow.dispatch_stream
+  params: { path: main.yaml }
+  open: run
+  expect: { result: { status: streaming } }
+  keep: { first: result.run_id }
+- seek: run
+  expect: { event: workflow.started, workflow_name: child.yaml }
+  keep: { last: run_id }
+- seek: run
+  expect: { kind: workflow.result, result: { output: { own: !only { run_id: <first>, root_id: <first> }, last: !only { run_id: <last>, root_id: <first> } } } }

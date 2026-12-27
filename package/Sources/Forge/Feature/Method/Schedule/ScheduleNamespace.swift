@@ -34,6 +34,7 @@ struct ScheduleNamespace: Sendable {
         )
         let delete = ScheduleDeleteMethod(
             store: store,
+            ledger: ledger,
             policyStore: policyStore,
             workRegistry: workRegistry
         )
