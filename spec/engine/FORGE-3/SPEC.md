@@ -30,9 +30,9 @@ A parameter of an optional type is null where it is left out, and one with a def
 |---|---|---|---|---|
 | `shell` | a command | | yes | here |
 | `extract` | nothing | yes | | here |
-| `dispatch` | another workflow | | | [FORGE-4](../FORGE-4/SPEC.md#running-another-workflow) |
-| `run`, `origin` | what the daemon knows of the run | | | [FORGE-4](../FORGE-4/SPEC.md#which-run-this-is) |
-| `resource`, `locate` | a file | | | [FORGE-4](../FORGE-4/SPEC.md#a-file-of-the-workflows) |
+| `dispatch` | another workflow | | | [FORGE-16](../FORGE-16/SPEC.md#running-another-workflow) |
+| `run`, `origin` | what the daemon knows of the run | | | [FORGE-16](../FORGE-16/SPEC.md#which-run-this-is) |
+| `resource`, `locate` | a file | | | [FORGE-16](../FORGE-16/SPEC.md#a-file-of-the-workflows) |
 | `invoke` | a session with an agent | | | [FORGE-5](../FORGE-5/SPEC.md) |
 | `agent` | a turn of the agent | | yes | [FORGE-5](../FORGE-5/SPEC.md) |
 | `events` | nothing | yes | | [FORGE-6](../FORGE-6/SPEC.md) |

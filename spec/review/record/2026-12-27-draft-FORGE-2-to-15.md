@@ -29,7 +29,6 @@ Commit `ce84067e`. Scope FORGE-2, FORGE-3, FORGE-4, FORGE-5, FORGE-6, FORGE-7, F
 | E2 | yes | lint |
 | E3 | yes | what was left to the owner is judged, and FORGE-4-5 deferred |
 
-- **FORGE-4-5**, B3, deferred: the path of a file is `content` to `resource`, and `path` to `locate`, `dispatch` and `resource.read`. Renaming it breaks workflows that are written, and keeping it leaves two names.
 - **FORGE-3-6**, B5, rejected: `BackendNonzeroExit` for a command as for an agent. It says one thing of both, that a program ended badly, and one `catch` takes it.
 - **FORGE-4-1**, B1, rejected in part: `BackendProtocolViolation` stays out of what a parent may catch. The backend and Forge then no longer understand each other, which another try would hide. FORGE-5 says what sets it apart from `MalformedOutput`.
 - **FORGE-10-6**, B3, rejected in part: a schedule has its path as `workflow`, since among its own fields `path` would not say of what.

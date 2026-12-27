@@ -36,7 +36,7 @@ A run is told as a row:
 | `workflow_name` | its [path](../FORGE-2/SPEC.md#the-path) |
 | `state` | `queued` until its body begins, `running` from then on, `cancelling` once it is cancelled, `ended` |
 | `principal` | who started it |
-| `origin` | what started it, a [`kind` and an `id`](../FORGE-4/SPEC.md) |
+| `origin` | what started it, a [`kind` and an `id`](../FORGE-16/SPEC.md) |
 | `root_id` | the run at the top of its tree |
 | `parent_run_id` | the run that started it, left out where none did |
 | `async` | whether it was started without being awaited |

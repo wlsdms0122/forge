@@ -75,7 +75,7 @@ The type of a refusal is said by the spec whose rule refuses. These belong to no
 | `workflow.dispatch`, `workflow.describe` | | [FORGE-2](../FORGE-2/SPEC.md#starting-one) |
 | `workflow.dispatch_stream`, `workflow.watch` | yes | [FORGE-14](../FORGE-14/SPEC.md) |
 | `workflow.list_active`, `workflow.health`, `workflow.cancel` | | [FORGE-14](../FORGE-14/SPEC.md) |
-| `resource.list`, `resource.read` | | [FORGE-4](../FORGE-4/SPEC.md) |
+| `resource.list`, `resource.read` | | [FORGE-16](../FORGE-16/SPEC.md) |
 | `session.list`, `session.show`, `session.delete` | | [FORGE-5](../FORGE-5/SPEC.md) |
 | `session.hold` | yes | [FORGE-5](../FORGE-5/SPEC.md) |
 | `hook.call` | | [FORGE-6](../FORGE-6/SPEC.md) |

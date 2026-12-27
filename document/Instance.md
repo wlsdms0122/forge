@@ -128,4 +128,4 @@ forge job show release
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-8](../spec/engine/FORGE-8/SPEC.md) |
 | `forge job create`, `update`, `show`, `list` | keeps tickets | [FORGE-11](../spec/engine/FORGE-11/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-9](../spec/engine/FORGE-9/SPEC.md) |
-| `forge resource list`, `read` | shows the files of the working directory | [FORGE-4](../spec/engine/FORGE-4/SPEC.md#the-files-of-the-working-directory) |
+| `forge resource list`, `read` | shows the files of the working directory | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#the-files-of-the-working-directory) |

@@ -11,7 +11,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { call: { procedure: resource, arguments: { content: letter.txt, inputs: { dictionary: { s: 'a "b"', i: 1, b: true, n: null, l: [ 0.5, x ] } } } } }
+        result: { call: { procedure: resource, arguments: { path: letter.txt, inputs: { dictionary: { s: 'a "b"', i: 1, b: true, n: null, l: [ 0.5, x ] } } } } }
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }

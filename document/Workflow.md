@@ -107,11 +107,11 @@ procedures:
       call:
         procedure: resource
         arguments:
-          content: prompt/letter.md
+          path: prompt/letter.md
           inputs: { dictionary: { text: { as: { of: { ref: greeting }, type: String } } } }
 ```
 
-Here `prompt/letter.md` holds a text such as `${text}, and good night.` Both paths are under the working directory. The policy has to let this workflow start the other one, as [Instance.md](Instance.md#say-who-may-start-what) shows. A command of yours that needs the path of a file gets it from `locate`. All of these are [FORGE-4](../spec/engine/FORGE-4/SPEC.md).
+Here `prompt/letter.md` holds a text such as `${text}, and good night.` Both paths are under the working directory. The policy has to let this workflow start the other one, as [Instance.md](Instance.md#say-who-may-start-what) shows. A command of yours that needs the path of a file gets it from `locate`. All of these are [FORGE-16](../spec/engine/FORGE-16/SPEC.md).
 
 ## Speak with an agent
 
@@ -277,11 +277,11 @@ Commands and turns share the slots of the instance, so more pieces than there ar
 |---|---|---|
 | `shell` | runs a command and returns what it printed | [FORGE-3](../spec/engine/FORGE-3/SPEC.md#running-a-command) |
 | `extract` | picks named values out of a text | [FORGE-3](../spec/engine/FORGE-3/SPEC.md#reading-values-out-of-a-text) |
-| `dispatch` | runs another workflow and returns its answer | [FORGE-4](../spec/engine/FORGE-4/SPEC.md#running-another-workflow) |
-| `resource` | reads a file and fills in its places | [FORGE-4](../spec/engine/FORGE-4/SPEC.md#a-file-of-the-workflows) |
-| `locate` | returns the absolute path of a file | [FORGE-4](../spec/engine/FORGE-4/SPEC.md#a-file-of-the-workflows) |
-| `run` | tells the id of this run and of the first of its chain | [FORGE-4](../spec/engine/FORGE-4/SPEC.md#which-run-this-is) |
-| `origin` | tells what started this run | [FORGE-4](../spec/engine/FORGE-4/SPEC.md#which-run-this-is) |
+| `dispatch` | runs another workflow and returns its answer | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#running-another-workflow) |
+| `resource` | reads a file and fills in its places | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#a-file-of-the-workflows) |
+| `locate` | returns the absolute path of a file | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#a-file-of-the-workflows) |
+| `run` | tells the id of this run and of the first of its chain | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#which-run-this-is) |
+| `origin` | tells what started this run | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#which-run-this-is) |
 | `invoke` | opens a session with an agent around a body | [FORGE-5](../spec/engine/FORGE-5/SPEC.md#opening-a-session) |
 | `agent` | sends the session a turn and returns the answer | [FORGE-5](../spec/engine/FORGE-5/SPEC.md#a-turn) |
 | `events` | makes the handlers an `invoke` takes under `on` | [FORGE-6](../spec/engine/FORGE-6/SPEC.md#events) |

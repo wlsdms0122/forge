@@ -17,7 +17,7 @@ files:
           - let: tried
             value:
               try:
-                body: [ { value: { shell: [ /usr/bin/true ] } }, { set: told, value: { call: { procedure: resource, arguments: { content: letter.txt, inputs: { dictionary: { s: x } } } } } } ]
+                body: [ { value: { shell: [ /usr/bin/true ] } }, { set: told, value: { call: { procedure: resource, arguments: { path: letter.txt, inputs: { dictionary: { s: x } } } } } } ]
                 catch: [ { set: told, value: { ref: tried.type } } ]
         result: { ref: told }
 steps:
