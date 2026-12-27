@@ -11,7 +11,7 @@ public struct TicketChange: Equatable, Sendable {
     public let id: TicketID
     public let note: String?
     public let brief: String?
-    public let ref: Reference?
+    public let reference: Reference?
     public let item: PlanItemChange?
     public let status: Status?
     
@@ -20,14 +20,14 @@ public struct TicketChange: Equatable, Sendable {
         id: TicketID,
         note: String? = nil,
         brief: String? = nil,
-        ref: Reference? = nil,
+        reference: Reference? = nil,
         item: PlanItemChange? = nil,
         status: Status? = nil
     ) {
         self.id = id
         self.note = note
         self.brief = brief
-        self.ref = ref
+        self.reference = reference
         self.item = item
         self.status = status
     }

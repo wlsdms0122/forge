@@ -27,18 +27,18 @@ struct RequestTests {
                 title: "t",
                 status: .todo,
                 brief: "b",
-                refs: [Reference(ref: "r", note: "n")],
-                plan: [PlanItemDraft(id: 2, desc: "d", status: .done), PlanItemDraft(desc: "e")],
+                references: [Reference(address: "r", note: "n")],
+                plan: [PlanItemDraft(id: 2, description: "d", status: .done), PlanItemDraft(description: "e")],
                 parentJob: id
             )),
             .show(TicketReference(id: id)),
-            .list(TicketFilter(status: .blocked, ref: "r", parentJob: id)),
+            .list(TicketFilter(status: .blocked, address: "r", parentJob: id)),
             .update(TicketChange(
                 id: id,
                 note: "n",
                 brief: "b",
-                ref: Reference(ref: "r"),
-                item: PlanItemChange(id: 1, desc: "d", status: .dropped),
+                reference: Reference(address: "r"),
+                item: PlanItemChange(id: 1, description: "d", status: .dropped),
                 status: .done
             )),
             .delete(TicketReference(id: id))
@@ -76,5 +76,6 @@ struct RequestTests {
         #expect(throws: (any Error).self) { try result.get() }
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

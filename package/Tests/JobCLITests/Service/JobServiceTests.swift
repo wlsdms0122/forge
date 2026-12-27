@@ -107,6 +107,7 @@ struct JobServiceTests {
         #expect(actions.compactMap { action in action["kind"] as? String } == ["create", "show", "list", "update", "delete"])
     }
     
+    // MARK: - Public
     // MARK: - Private
     private func host() throws -> ServiceHost<JobService> {
         ServiceHost(try JobService(files: files) { Date(timeIntervalSince1970: 60) })

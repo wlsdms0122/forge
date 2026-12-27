@@ -11,7 +11,7 @@ import Job
 extension TicketFilter: Codable {
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case status
-        case ref
+        case address = "ref"
         case parentJob = "parent_job"
     }
     
@@ -20,7 +20,7 @@ extension TicketFilter: Codable {
         
         self.init(
             status: try container.decodeIfPresent(Status.self, forKey: .status),
-            ref: try container.decodeIfPresent(String.self, forKey: .ref),
+            address: try container.decodeIfPresent(String.self, forKey: .address),
             parentJob: try container.decodeIfPresent(TicketID.self, forKey: .parentJob)
         )
     }
@@ -29,7 +29,7 @@ extension TicketFilter: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         
         try container.encodeIfPresent(status, forKey: .status)
-        try container.encodeIfPresent(ref, forKey: .ref)
+        try container.encodeIfPresent(address, forKey: .address)
         try container.encodeIfPresent(parentJob, forKey: .parentJob)
     }
 }

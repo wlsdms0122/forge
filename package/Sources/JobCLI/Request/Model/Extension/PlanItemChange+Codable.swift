@@ -11,7 +11,7 @@ import Job
 extension PlanItemChange: Codable {
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case id
-        case desc
+        case description = "desc"
         case status
     }
     
@@ -20,7 +20,7 @@ extension PlanItemChange: Codable {
         
         self.init(
             id: try container.decode(Int.self, forKey: .id),
-            desc: try container.decodeIfPresent(String.self, forKey: .desc),
+            description: try container.decodeIfPresent(String.self, forKey: .description),
             status: try container.decodeIfPresent(Status.self, forKey: .status)
         )
     }
@@ -29,7 +29,7 @@ extension PlanItemChange: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         
         try container.encode(id, forKey: .id)
-        try container.encodeIfPresent(desc, forKey: .desc)
+        try container.encodeIfPresent(description, forKey: .description)
         try container.encodeIfPresent(status, forKey: .status)
     }
 }

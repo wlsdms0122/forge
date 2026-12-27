@@ -31,8 +31,8 @@ struct CreateCommand: ParsableCommand {
     @Option(help: "What is to be done.")
     var brief: String?
     
-    @Option(help: "What to read for it, a JSON array: [{\"ref\":\"id|path|url\",\"note\":\"why\"}] or [\"ref\", ...].")
-    var refs: String?
+    @Option(name: .customLong("refs"), help: "What to read for it, a JSON array: [{\"ref\":\"id|path|url\",\"note\":\"why\"}] or [\"ref\", ...].")
+    var references: String?
     
     @Option(help: "The steps, a JSON array: [{\"id\"?:int,\"desc\":\"...\",\"status\"?:\"...\"}] or [\"desc\", ...]. An item without an id gets the next number.")
     var plan: String?
@@ -52,7 +52,7 @@ struct CreateCommand: ParsableCommand {
     // MARK: - Initializer
     // MARK: - Public
     func run() throws {
-        let refs = try refs.map { text in
+        let references = try references.map { text in
             try JSONArgument<[ReferenceParameter]>(text, of: "--refs").value.map(\.value)
         }
         let plan = try plan.map { text in
@@ -63,7 +63,7 @@ struct CreateCommand: ParsableCommand {
             title: title,
             status: status,
             brief: brief ?? "",
-            refs: refs ?? [],
+            references: references ?? [],
             plan: plan ?? [],
             parentJob: parentJob
         )

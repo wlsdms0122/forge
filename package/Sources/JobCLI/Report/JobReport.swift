@@ -48,8 +48,8 @@ struct JobReport {
         ]
         let sections: [(title: String, entries: [String])] = [
             ("brief", job.brief.isEmpty ? [] : lines(of: job.brief)),
-            ("refs", job.refs.map(line(reference:))),
-            ("plan", job.plan.map { item in "  \(item.id). [\(name(of: item.status))] \(plain(item.desc))" }),
+            ("refs", job.references.map(line(reference:))),
+            ("plan", job.plan.map { item in "  \(item.id). [\(name(of: item.status))] \(plain(item.description))" }),
             ("children", result.children.map { child in
                 "  \(child.id)  [\(name(of: child.status))]  \(plain(child.title))"
             }),
@@ -67,7 +67,7 @@ struct JobReport {
     private func line(reference: Reference) -> String {
         let note = reference.note.map { note in "  \(plain(note))" } ?? ""
         
-        return "  \(plain(reference.ref))\(note)"
+        return "  \(plain(reference.address))\(note)"
     }
     
     private func lines(comment: Comment) -> [String] {

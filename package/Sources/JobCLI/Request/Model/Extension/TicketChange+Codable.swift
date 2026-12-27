@@ -13,7 +13,7 @@ extension TicketChange: Codable {
         case id
         case note
         case brief
-        case ref
+        case reference = "ref"
         case item
         case status
     }
@@ -25,7 +25,7 @@ extension TicketChange: Codable {
             id: try container.decode(TicketID.self, forKey: .id),
             note: try container.decodeIfPresent(String.self, forKey: .note),
             brief: try container.decodeIfPresent(String.self, forKey: .brief),
-            ref: try container.decodeIfPresent(ReferenceParameter.self, forKey: .ref)?.value,
+            reference: try container.decodeIfPresent(ReferenceParameter.self, forKey: .reference)?.value,
             item: try container.decodeIfPresent(PlanItemChange.self, forKey: .item),
             status: try container.decodeIfPresent(Status.self, forKey: .status)
         )
@@ -37,7 +37,7 @@ extension TicketChange: Codable {
         try container.encode(id, forKey: .id)
         try container.encodeIfPresent(note, forKey: .note)
         try container.encodeIfPresent(brief, forKey: .brief)
-        try container.encodeIfPresent(ref, forKey: .ref)
+        try container.encodeIfPresent(reference, forKey: .reference)
         try container.encodeIfPresent(item, forKey: .item)
         try container.encodeIfPresent(status, forKey: .status)
     }

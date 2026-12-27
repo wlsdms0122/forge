@@ -14,7 +14,7 @@ extension TicketDraft: Codable {
         case title
         case status
         case brief
-        case refs
+        case references = "refs"
         case plan
         case parentJob = "parent_job"
     }
@@ -27,7 +27,7 @@ extension TicketDraft: Codable {
             title: try container.decode(String.self, forKey: .title),
             status: try container.decodeIfPresent(Status.self, forKey: .status),
             brief: try container.decodeIfPresent(String.self, forKey: .brief) ?? "",
-            refs: try container.decodeIfPresent([ReferenceParameter].self, forKey: .refs)?.map(\.value) ?? [],
+            references: try container.decodeIfPresent([ReferenceParameter].self, forKey: .references)?.map(\.value) ?? [],
             plan: try container.decodeIfPresent([PlanItemParameter].self, forKey: .plan)?.map(\.value) ?? [],
             parentJob: try container.decodeIfPresent(TicketID.self, forKey: .parentJob)
         )
@@ -40,7 +40,7 @@ extension TicketDraft: Codable {
         try container.encode(title, forKey: .title)
         try container.encodeIfPresent(status, forKey: .status)
         try container.encode(brief, forKey: .brief)
-        try container.encode(refs, forKey: .refs)
+        try container.encode(references, forKey: .references)
         try container.encode(plan.map(PlanItemParameter.init), forKey: .plan)
         try container.encodeIfPresent(parentJob, forKey: .parentJob)
     }

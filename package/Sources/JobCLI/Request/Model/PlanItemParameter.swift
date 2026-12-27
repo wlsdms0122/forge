@@ -12,7 +12,7 @@ import Job
 struct PlanItemParameter: Codable {
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case id
-        case desc
+        case description = "desc"
         case status
     }
     
@@ -25,8 +25,8 @@ struct PlanItemParameter: Codable {
     }
     
     init(from decoder: any Decoder) throws {
-        if let desc = try? decoder.singleValueContainer().decode(String.self) {
-            self.value = PlanItemDraft(desc: desc)
+        if let description = try? decoder.singleValueContainer().decode(String.self) {
+            self.value = PlanItemDraft(description: description)
             
             return
         }
@@ -35,7 +35,7 @@ struct PlanItemParameter: Codable {
         
         self.value = PlanItemDraft(
             id: try container.decodeIfPresent(Int.self, forKey: .id),
-            desc: try container.decode(String.self, forKey: .desc),
+            description: try container.decode(String.self, forKey: .description),
             status: try container.decodeIfPresent(Status.self, forKey: .status)
         )
     }
@@ -45,7 +45,7 @@ struct PlanItemParameter: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         
         try container.encodeIfPresent(value.id, forKey: .id)
-        try container.encode(value.desc, forKey: .desc)
+        try container.encode(value.description, forKey: .description)
         try container.encodeIfPresent(value.status, forKey: .status)
     }
     

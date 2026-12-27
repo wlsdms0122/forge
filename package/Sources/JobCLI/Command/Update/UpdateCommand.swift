@@ -32,17 +32,17 @@ struct UpdateCommand: ParsableCommand {
     @Option(help: "Put another brief in place of the one there is.")
     var brief: String?
     
-    @Option(help: "Add something to read for the work: an id, a path, an address.")
-    var ref: String?
+    @Option(name: .customLong("ref"), help: "Add something to read for the work: an id, a path, an address.")
+    var reference: String?
     
     @Option(name: .customLong("ref-note"), help: "Why --ref is worth reading.")
-    var refNote: String?
+    var referenceNote: String?
     
     @Option(help: "The number of an item of the plan. Where there is none, it is added.")
     var item: Int?
     
     @Option(name: .customLong("item-desc"), help: "What --item is. A new one needs it.")
-    var itemDesc: String?
+    var itemDescription: String?
     
     @Option(name: .customLong("item-status"), help: "How far --item has come.")
     var itemStatus: Status?
@@ -56,9 +56,9 @@ struct UpdateCommand: ParsableCommand {
     // MARK: - Initializer
     // MARK: - Lifecycle
     func validate() throws {
-        guard refNote == nil || ref != nil else { throw ValidationError("--ref-note goes with --ref") }
+        guard referenceNote == nil || reference != nil else { throw ValidationError("--ref-note goes with --ref") }
         
-        guard (itemDesc == nil && itemStatus == nil) || item != nil else {
+        guard (itemDescription == nil && itemStatus == nil) || item != nil else {
             throw ValidationError("--item-desc and --item-status go with --item")
         }
     }
@@ -69,8 +69,8 @@ struct UpdateCommand: ParsableCommand {
             id: id,
             note: note,
             brief: brief,
-            ref: ref.map { ref in Reference(ref: ref, note: refNote) },
-            item: item.map { item in PlanItemChange(id: item, desc: itemDesc, status: itemStatus) },
+            reference: reference.map { address in Reference(address: address, note: referenceNote) },
+            item: item.map { item in PlanItemChange(id: item, description: itemDescription, status: itemStatus) },
             status: status
         )))
         .print(asJSON: json) { (result: ChangeResult) in JobReport().text(of: result) }

@@ -5,8 +5,8 @@
 //  Created by JSilver on 12/28/26.
 //
 
-import Testing
 @testable import Job
+import Testing
 
 @Suite("TicketID Tests")
 struct TicketIDTests {
@@ -58,5 +58,6 @@ struct TicketIDTests {
         #expect(sut.description.count == 10)
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

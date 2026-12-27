@@ -9,13 +9,13 @@
 public struct PlanItemChange: Equatable, Sendable {
     // MARK: - Property
     public let id: Int
-    public let desc: String?
+    public let description: String?
     public let status: Status?
     
     // MARK: - Initializer
-    public init(id: Int, desc: String? = nil, status: Status? = nil) {
+    public init(id: Int, description: String? = nil, status: Status? = nil) {
         self.id = id
-        self.desc = desc
+        self.description = description
         self.status = status
     }
     

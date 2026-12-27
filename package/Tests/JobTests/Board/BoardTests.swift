@@ -6,8 +6,8 @@
 //
 
 import Foundation
-import Testing
 @testable import Job
+import Testing
 
 @Suite("Board Tests")
 struct BoardTests {
@@ -22,9 +22,9 @@ struct BoardTests {
         
         // When
         let ticket = try sut.make("a", plan: [
-            PlanItemDraft(desc: "x"),
-            PlanItemDraft(id: 4, desc: "y", status: .doing),
-            PlanItemDraft(desc: "z")
+            PlanItemDraft(description: "x"),
+            PlanItemDraft(id: 4, description: "y", status: .doing),
+            PlanItemDraft(description: "z")
         ])
         
         // Then
@@ -34,15 +34,15 @@ struct BoardTests {
     
     @Test("a ticket that says it wrong is not made", arguments: [
         (TicketDraft(title: " "), Refusal.blank("title")),
-        (TicketDraft(title: "t", refs: [Reference(ref: "")]), .blank("ref")),
-        (TicketDraft(title: "t", plan: [PlanItemDraft(desc: "")]), .blank("desc")),
-        (TicketDraft(title: "t", plan: [PlanItemDraft(id: 0, desc: "x")]), .itemBelowOne(0)),
+        (TicketDraft(title: "t", references: [Reference(address: "")]), .blank("ref")),
+        (TicketDraft(title: "t", plan: [PlanItemDraft(description: "")]), .blank("desc")),
+        (TicketDraft(title: "t", plan: [PlanItemDraft(id: 0, description: "x")]), .itemBelowOne(0)),
         (
-            TicketDraft(title: "t", plan: [PlanItemDraft(id: 2, desc: "x"), PlanItemDraft(id: 2, desc: "y")]),
+            TicketDraft(title: "t", plan: [PlanItemDraft(id: 2, description: "x"), PlanItemDraft(id: 2, description: "y")]),
             .itemTwice(2)
         ),
         (
-            TicketDraft(title: "t", plan: [PlanItemDraft(id: .max, desc: "x"), PlanItemDraft(desc: "y")]),
+            TicketDraft(title: "t", plan: [PlanItemDraft(id: .max, description: "x"), PlanItemDraft(description: "y")]),
             .noNumberLeft
         ),
         (TicketDraft(title: "t", parentJob: "none"), .missing("none")),
@@ -65,23 +65,23 @@ struct BoardTests {
     func updateWrites() throws {
         // Given
         var sut = Board.empty
-        try sut.make("a", plan: [PlanItemDraft(desc: "x", status: .todo)], refs: [Reference(ref: "r", note: "old")])
+        try sut.make("a", plan: [PlanItemDraft(description: "x", status: .todo)], references: [Reference(address: "r", note: "old")])
         
         // When
         _ = try sut.update(
-            TicketChange(id: "a", note: "n", ref: Reference(ref: "r"), item: PlanItemChange(id: 1, status: .done)),
+            TicketChange(id: "a", note: "n", reference: Reference(address: "r"), item: PlanItemChange(id: 1, status: .done)),
             by: .run("r-1"),
             at: Date(timeIntervalSince1970: 5)
         )
         let ticket = try sut.update(
-            TicketChange(id: "a", ref: Reference(ref: "r", note: "new"), item: PlanItemChange(id: 3, desc: "y")),
+            TicketChange(id: "a", reference: Reference(address: "r", note: "new"), item: PlanItemChange(id: 3, description: "y")),
             by: .person,
             at: Date(timeIntervalSince1970: 6)
         )
         
         // Then
-        #expect(ticket.plan == [PlanItem(id: 1, desc: "x", status: .done), PlanItem(id: 3, desc: "y", status: nil)])
-        #expect(ticket.refs == [Reference(ref: "r", note: "new")])
+        #expect(ticket.plan == [PlanItem(id: 1, description: "x", status: .done), PlanItem(id: 3, description: "y", status: nil)])
+        #expect(ticket.references == [Reference(address: "r", note: "new")])
         #expect(ticket.comments == [Comment(ts: Date(timeIntervalSince1970: 5), by: .run("r-1"), note: "n")])
         #expect(ticket.createdBy == .person)
         #expect(ticket.updatedAt == Date(timeIntervalSince1970: 6))
@@ -89,9 +89,9 @@ struct BoardTests {
     }
     
     @Test("an update that is refused writes nothing of it", arguments: [
-        (TicketChange(id: "a", note: "n", item: PlanItemChange(id: 9)), Refusal.newItemWithoutDesc(9)),
-        (TicketChange(id: "a", note: "n", item: PlanItemChange(id: 0, desc: "x")), .itemBelowOne(0)),
-        (TicketChange(id: "a", note: "n", ref: Reference(ref: " ")), .blank("ref")),
+        (TicketChange(id: "a", note: "n", item: PlanItemChange(id: 9)), Refusal.newItemWithoutDescription(9)),
+        (TicketChange(id: "a", note: "n", item: PlanItemChange(id: 0, description: "x")), .itemBelowOne(0)),
+        (TicketChange(id: "a", note: "n", reference: Reference(address: " ")), .blank("ref")),
         (TicketChange(id: "b", note: "n"), .missing("b")),
         (TicketChange(id: "broken", note: "n"), .unreadable("broken"))
     ])
@@ -191,15 +191,15 @@ struct BoardTests {
     func list() throws {
         // Given
         var sut = Board.empty
-        try sut.make("a", refs: [Reference(ref: "x")], at: 1)
-        try sut.make("b", refs: [Reference(ref: "x")], parent: "a", at: 2)
+        try sut.make("a", references: [Reference(address: "x")], at: 1)
+        try sut.make("b", references: [Reference(address: "x")], parent: "a", at: 2)
         try sut.make("c", at: 3)
         _ = try sut.update(TicketChange(id: "a", status: .doing), by: .person, at: Date(timeIntervalSince1970: 4))
         
         // When
         let all = sut.list(TicketFilter())
-        let referring = sut.list(TicketFilter(ref: "x"))
-        let both = sut.list(TicketFilter(status: .doing, ref: "x"))
+        let referring = sut.list(TicketFilter(address: "x"))
+        let both = sut.list(TicketFilter(status: .doing, address: "x"))
         let parts = sut.list(TicketFilter(parentJob: "A"))
         
         // Then
@@ -209,5 +209,6 @@ struct BoardTests {
         #expect(parts.map(\.id) == ["b"])
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

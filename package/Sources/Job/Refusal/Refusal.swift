@@ -15,8 +15,9 @@ public enum Refusal: Error, Equatable, CustomStringConvertible {
     case itemBelowOne(Int)
     case itemTwice(Int)
     case noNumberLeft
-    case newItemWithoutDesc(Int)
+    case newItemWithoutDescription(Int)
     
+    // MARK: - Property
     public var description: String {
         switch self {
         case let .blank(field):
@@ -43,8 +44,12 @@ public enum Refusal: Error, Equatable, CustomStringConvertible {
         case .noNumberLeft:
             "there is no number after the highest of the plan's items"
         
-        case let .newItemWithoutDesc(id):
+        case let .newItemWithoutDescription(id):
             "the plan has no item \(id), and a new one needs a 'desc'"
         }
     }
+    
+    // MARK: - Initializer
+    // MARK: - Public
+    // MARK: - Private
 }

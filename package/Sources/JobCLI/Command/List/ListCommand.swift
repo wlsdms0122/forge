@@ -18,8 +18,8 @@ struct ListCommand: ParsableCommand {
     @Option(help: "Only those of this status.")
     var status: Status?
     
-    @Option(help: "Only those that refer to this.")
-    var ref: String?
+    @Option(name: .customLong("ref"), help: "Only those that refer to this.")
+    var address: String?
     
     @Option(name: .customLong("parent-job"), help: "Only the parts of the ticket of this id.")
     var parentJob: TicketID?
@@ -30,7 +30,7 @@ struct ListCommand: ParsableCommand {
     // MARK: - Initializer
     // MARK: - Public
     func run() throws {
-        try ServiceAnswer(to: .list(TicketFilter(status: status, ref: ref, parentJob: parentJob)))
+        try ServiceAnswer(to: .list(TicketFilter(status: status, address: address, parentJob: parentJob)))
             .print(asJSON: json) { (result: ListResult) in JobReport().text(of: result) }
     }
     

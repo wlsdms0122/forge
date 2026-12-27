@@ -57,5 +57,6 @@ struct ReplacedFileDirectoryTests {
         withExtendedLifetime(sut) {}
     }
     
+    // MARK: - Public
     // MARK: - Private
 }

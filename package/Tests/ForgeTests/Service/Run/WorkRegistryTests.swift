@@ -5,9 +5,9 @@
 //  Created by JSilver on 8/8/26.
 //
 
+@testable import Forge
 import Foundation
 import Testing
-@testable import Forge
 
 @Suite("WorkRegistry Tests")
 struct WorkRegistryTests {
@@ -18,11 +18,11 @@ struct WorkRegistryTests {
     func updateSpanChangesOnlySpan() async {
         // Given
         let registry = WorkRegistry()
-
+        
         // When
         await registerOne(registry, span: "s-root")
         let before = await registry.lookup(runID: "r-test")
-
+        
         // Then
         #expect(before?.nodeID == "s-root")
         await registry.updateSpan(runID: "r-test", nodeID: "s-invoke")
@@ -39,15 +39,15 @@ struct WorkRegistryTests {
         // Given
         let registry = WorkRegistry()
         await registry.register(WorkRecord(
-                runID: "r-full", workflowName: "wf",
-                principal: "cli:wf", origin: .schedule("sched-1"),
-                rootID: "root-1", nodeID: "n0",
-                correlator: "corr-9", parameters: ["session": .string("s1")]))
-
+            runID: "r-full", workflowName: "wf",
+            principal: "cli:wf", origin: .schedule("sched-1"),
+            rootID: "root-1", nodeID: "n0",
+            correlator: "corr-9", parameters: ["session": .string("s1")]))
+        
         // When
         await registry.updateSpan(runID: "r-full", nodeID: "n1")
         let record = await registry.lookup(runID: "r-full")
-
+        
         // Then
         #expect(record?.nodeID == "n1", "Span updated")
         #expect(record?.origin.kind == "schedule", "Origin preserved")
@@ -66,25 +66,24 @@ struct WorkRegistryTests {
     func releaseRemovesRecord() async {
         // Given
         let registry = WorkRegistry()
-
+        
         // When
         await registerOne(registry, span: "s-root")
         await registry.release(runID: "r-test")
         let after = await registry.lookup(runID: "r-test")
-
+        
         // Then
         #expect(after == nil)
     }
     
-    // MARK: - touch lifetime gate (regression guard for the finding confirmed in the 08-03 audit)
     @Test("A finished run is not folded into an operator")
     func requireLiveRecordDoesNotFoldStaleIntoOperator() async throws {
         // Given
         let registry = WorkRegistry()
-
+        
         // When
         let operatorRecord = try await registry.requireLiveRecord(runID: nil, context: "t")
-
+        
         // Then
         #expect(operatorRecord == nil)
         await registerOne(registry, span: nil)
@@ -102,10 +101,10 @@ struct WorkRegistryTests {
     // MARK: - Private
     private func registerOne(_ registry: WorkRegistry, span: String?) async {
         await registry.register(WorkRecord(
-                runID: "r-test", workflowName: "response",
-                principal: "cli:response", origin: .rpc,
-                rootID: "t-abc", nodeID: span,
-                correlator: nil, parameters: nil
+            runID: "r-test", workflowName: "response",
+            principal: "cli:response", origin: .rpc,
+            rootID: "t-abc", nodeID: span,
+            correlator: nil, parameters: nil
         ))
     }
 }

@@ -15,7 +15,7 @@ public struct Ticket: Codable, Equatable, Sendable {
         case title
         case status
         case brief
-        case refs
+        case references = "refs"
         case plan
         case parentJob = "parent_job"
         case comments
@@ -31,7 +31,7 @@ public struct Ticket: Codable, Equatable, Sendable {
     public let title: String
     public private(set) var status: Status?
     public private(set) var brief: String
-    public private(set) var refs: [Reference]
+    public private(set) var references: [Reference]
     public private(set) var plan: [PlanItem]
     /// The ticket this one is a part of.
     public let parentJob: TicketID?
@@ -55,7 +55,7 @@ public struct Ticket: Codable, Equatable, Sendable {
         self.title = draft.title
         self.status = draft.status
         self.brief = draft.brief
-        self.refs = draft.refs
+        self.references = draft.references
         self.plan = try Self.numbered(draft.plan)
         self.parentJob = draft.parentJob
         self.comments = []
@@ -65,13 +65,13 @@ public struct Ticket: Codable, Equatable, Sendable {
         self.updatedAt = now
         self.updatedBy = author
         
-        guard !refs.contains(where: { reference in reference.ref.isBlank }) else { throw .blank("ref") }
+        guard !references.contains(where: { reference in reference.address.isBlank }) else { throw .blank("ref") }
     }
     
     // MARK: - Public
     /// The run that asks for the change takes the ticket up by it.
     mutating func apply(_ change: TicketChange, by author: Author, at now: Date) throws(Refusal) {
-        if let reference = change.ref { try add(reference) }
+        if let reference = change.reference { try add(reference) }
         if let item = change.item { try set(item) }
         if let note = change.note { comments.append(Comment(ts: now, by: author, note: note)) }
         if let brief = change.brief { self.brief = brief }
@@ -107,7 +107,7 @@ public struct Ticket: Codable, Equatable, Sendable {
         var items: [PlanItem] = []
         
         for draft in drafts {
-            guard !draft.desc.isBlank else { throw .blank("desc") }
+            guard !draft.description.isBlank else { throw .blank("desc") }
             
             if draft.id == nil {
                 guard highest < .max else { throw .noNumberLeft }
@@ -115,7 +115,7 @@ public struct Ticket: Codable, Equatable, Sendable {
                 highest += 1
             }
             
-            items.append(PlanItem(id: draft.id ?? highest, desc: draft.desc, status: draft.status))
+            items.append(PlanItem(id: draft.id ?? highest, description: draft.description, status: draft.status))
         }
         
         return items
@@ -123,30 +123,30 @@ public struct Ticket: Codable, Equatable, Sendable {
     
     /// A reference the ticket has already is not added twice.
     private mutating func add(_ reference: Reference) throws(Refusal) {
-        guard !reference.ref.isBlank else { throw .blank("ref") }
+        guard !reference.address.isBlank else { throw .blank("ref") }
         
-        guard let index = refs.firstIndex(where: { known in known.ref == reference.ref }) else {
-            refs.append(reference)
+        guard let index = references.firstIndex(where: { known in known.address == reference.address }) else {
+            references.append(reference)
             
             return
         }
         
-        if let note = reference.note { refs[index].note = note }
+        if let note = reference.note { references[index].note = note }
     }
     
     private mutating func set(_ change: PlanItemChange) throws(Refusal) {
         guard change.id >= 1 else { throw .itemBelowOne(change.id) }
-        guard change.desc.map({ desc in !desc.isBlank }) ?? true else { throw .blank("desc") }
+        guard change.description.map({ description in !description.isBlank }) ?? true else { throw .blank("desc") }
         
         guard let index = plan.firstIndex(where: { item in item.id == change.id }) else {
-            guard let desc = change.desc else { throw .newItemWithoutDesc(change.id) }
+            guard let description = change.description else { throw .newItemWithoutDescription(change.id) }
             
-            plan.append(PlanItem(id: change.id, desc: desc, status: change.status))
+            plan.append(PlanItem(id: change.id, description: description, status: change.status))
             
             return
         }
         
-        if let desc = change.desc { plan[index].desc = desc }
+        if let description = change.description { plan[index].description = description }
         if let status = change.status { plan[index].status = status }
     }
 }

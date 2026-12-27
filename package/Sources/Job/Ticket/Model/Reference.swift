@@ -7,13 +7,18 @@
 
 /// Something outside the ticket to read for the work.
 public struct Reference: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case address = "ref"
+        case note
+    }
+    
     // MARK: - Property
-    public let ref: String
+    public let address: String
     public internal(set) var note: String?
     
     // MARK: - Initializer
-    public init(ref: String, note: String? = nil) {
-        self.ref = ref
+    public init(address: String, note: String? = nil) {
+        self.address = address
         self.note = note
     }
     

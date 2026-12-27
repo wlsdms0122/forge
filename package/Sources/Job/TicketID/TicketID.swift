@@ -7,7 +7,7 @@
 
 /// The name of a ticket, and of the file it is kept in. Two that differ in
 /// nothing but the case of letters are one.
-public struct TicketID: Hashable, Sendable, CustomStringConvertible {
+public struct TicketID: Hashable, Codable, Sendable, CustomStringConvertible {
     // MARK: - Property
     public static let form = "1 to 250 characters, each an ASCII letter or digit, '.', '_' or '-', the first not '.'"
     
@@ -28,6 +28,17 @@ public struct TicketID: Hashable, Sendable, CustomStringConvertible {
         self.description = text
     }
     
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let text = try container.decode(String.self)
+        
+        guard let id = TicketID(text) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "an id is \(Self.form)")
+        }
+        
+        self = id
+    }
+    
     /// A new one, eight digits of chance.
     public static func random() -> TicketID {
         let digits = String(UInt32.random(in: .min ... .max), radix: 16)
@@ -46,6 +57,12 @@ public struct TicketID: Hashable, Sendable, CustomStringConvertible {
     
     public func hash(into hasher: inout Hasher) {
         hasher.combine(description.lowercased())
+    }
+    
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        
+        try container.encode(description)
     }
     
     // MARK: - Private

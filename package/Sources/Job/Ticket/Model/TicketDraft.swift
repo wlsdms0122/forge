@@ -13,7 +13,7 @@ public struct TicketDraft: Equatable, Sendable {
     public let title: String
     public let status: Status?
     public let brief: String
-    public let refs: [Reference]
+    public let references: [Reference]
     public let plan: [PlanItemDraft]
     public let parentJob: TicketID?
     
@@ -23,7 +23,7 @@ public struct TicketDraft: Equatable, Sendable {
         title: String,
         status: Status? = nil,
         brief: String = "",
-        refs: [Reference] = [],
+        references: [Reference] = [],
         plan: [PlanItemDraft] = [],
         parentJob: TicketID? = nil
     ) {
@@ -31,7 +31,7 @@ public struct TicketDraft: Equatable, Sendable {
         self.title = title
         self.status = status
         self.brief = brief
-        self.refs = refs
+        self.references = references
         self.plan = plan
         self.parentJob = parentJob
     }

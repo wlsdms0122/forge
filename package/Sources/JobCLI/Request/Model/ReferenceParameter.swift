@@ -11,7 +11,7 @@ import Job
 /// A reference as a request writes it: a text is one without a note.
 struct ReferenceParameter: Decodable {
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case ref
+        case address = "ref"
         case note
     }
     
@@ -20,8 +20,8 @@ struct ReferenceParameter: Decodable {
     
     // MARK: - Initializer
     init(from decoder: any Decoder) throws {
-        if let ref = try? decoder.singleValueContainer().decode(String.self) {
-            self.value = Reference(ref: ref)
+        if let address = try? decoder.singleValueContainer().decode(String.self) {
+            self.value = Reference(address: address)
             
             return
         }
@@ -29,7 +29,7 @@ struct ReferenceParameter: Decodable {
         let container = try decoder.container(knowing: CodingKeys.self)
         
         self.value = Reference(
-            ref: try container.decode(String.self, forKey: .ref),
+            address: try container.decode(String.self, forKey: .address),
             note: try container.decodeIfPresent(String.self, forKey: .note)
         )
     }
