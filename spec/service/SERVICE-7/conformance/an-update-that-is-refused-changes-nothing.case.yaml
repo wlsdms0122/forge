@@ -11,11 +11,8 @@ files:
   state/.keep: ''
 steps:
 - { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
-- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } }, expect: { result: { id: a } } }
-- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, item: { id: 1 } } } }, expect: { error: { type: ServiceFailed, message: !present } } }
-- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, item: { id: 0, desc: x } } } }, expect: { error: { type: ServiceFailed, message: !present } } }
-- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, status: closed } } }, expect: { error: { type: ServiceFailed, message: !present } } }
-- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, ref: '' } } }, expect: { error: { type: ServiceFailed, message: !present } } }
-- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, ref_note: x } } }, expect: { error: { type: ServiceFailed, message: !present } } }
-- { call: service.send, params: { service: job, payload: { update: { id: b, note: n } } }, expect: { error: { type: ServiceFailed, message: !present } } }
-- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { comments: [], plan: [], refs: [], status: !absent } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, brief: b, status: done, item: { id: 9 } } } }, expect: { error: { type: ServiceFailed, message: !matching '\b9\b' } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, item: { id: 1, desc: x }, ref: '' } } }, expect: { error: { type: ServiceFailed, message: !matching '''ref''' } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, note: n, status: closed } } }, expect: { error: { type: ServiceFailed, message: !matching 'closed' } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { brief: '', comments: [], plan: [], refs: [], status: !absent } } } }

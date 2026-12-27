@@ -61,6 +61,37 @@ struct BoardTests {
         #expect(sut.list(TicketFilter()).map(\.id) == ["kept"])
     }
     
+    @Test("a reference a new ticket writes twice is one, with the note written last")
+    func referencesAreAdded() throws {
+        // Given
+        var sut = Board.empty
+        
+        // When
+        let ticket = try sut.make("a", references: [
+            Reference(address: "r"),
+            Reference(address: "q", note: "old"),
+            Reference(address: "r", note: "why"),
+            Reference(address: "q", note: "new"),
+            Reference(address: "q")
+        ])
+        
+        // Then
+        #expect(ticket.references == [Reference(address: "r", note: "why"), Reference(address: "q", note: "new")])
+    }
+    
+    @Test("a ticket names its parent as the parent spells its id")
+    func parentIsSpelledOneWay() throws {
+        // Given
+        var sut = Board.empty
+        try sut.make("Parent")
+        
+        // When
+        let ticket = try sut.make("a", parent: "pARENT")
+        
+        // Then
+        #expect(ticket.parentJob?.description == "Parent")
+    }
+    
     @Test("an update writes what it holds and leaves the rest")
     func updateWrites() throws {
         // Given

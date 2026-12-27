@@ -5,11 +5,11 @@ Release: 0.14.0
 
 ## Summary
 
-Three services are built with Forge and carry its version: the [inbox](../SERVICE-4/SPEC.md), which holds the questions programs ask a person, the [mailbox](../SERVICE-2/SPEC.md), which holds the letters agents leave each other, and [job](../SERVICE-7/SPEC.md), which holds the tickets of work. Beside them stand workflows and policies to copy into an instance. This spec says what belongs there and what the services do alike.
+Three services are built with Forge and carry its version: the [inbox](../SERVICE-4/SPEC.md), which holds the questions programs ask a person, the [mailbox](../SERVICE-2/SPEC.md), which holds the letters agents leave each other, and [job](../SERVICE-7/SPEC.md), which holds the records of work. Beside them stand workflows and policies to copy into an instance. This spec says what belongs there and what the services do alike.
 
 ## Motivation
 
-Two things every composition of agents comes to need are a way to ask a person and a way for one agent to tell another something. Neither can be a workflow, since a run ends and what it held is gone. Neither is the engine's, which knows nothing of questions or letters ([FORGE-1](../../engine/FORGE-1/SPEC.md#when-a-capability-is-a-verb)). If each user wrote a service of their own, a screen for one instance could not show the questions of another.
+Three things every composition of agents comes to need are a way to ask a person, a way for one agent to tell another something, and a record of work that outlives whoever does it. None can be a workflow, since a run ends and what it held is gone. None is the engine's, which knows nothing of questions, letters or jobs ([FORGE-1](../../engine/FORGE-1/SPEC.md#when-a-capability-is-a-verb)). If each user wrote a service of their own, a screen for one instance could not show the questions of another.
 
 ## Rules
 
@@ -36,7 +36,7 @@ The inbox and the mailbox both keep something for whoever comes for it, and they
 
 ### A request
 
-A payload is an object of one key, the kind, which holds its parameters: `{"list": {}}`. A kind or a parameter the service does not know, and a request it cannot carry out, is refused: the `send` fails with `service_failed`, and the message says why. `forge service describe` prints what the service takes.
+A payload is an object of one key, the kind, which holds its parameters: `{"list": {}}`. A kind or a parameter the service does not know, and a request it cannot carry out, is refused: the `send` fails with `service_failed`, and the message says why. A parameter the service knows, or a field of one, that is null is one that is left out. `forge service describe` prints what the service takes.
 
 | what | how it is written |
 |---|---|
@@ -58,7 +58,7 @@ What waits under a name is handed over by a `take`.
 
 ### What is kept
 
-A service keeps everything in one file. `job` keeps a file for each ticket, and [says itself](../SERVICE-7/SPEC.md#what-is-kept) what becomes of one that does not read.
+A service keeps everything in one file. `job` keeps a file for each job, and [says itself](../SERVICE-7/SPEC.md#what-is-kept) what becomes of one that does not read.
 
 - A change is in the file before anyone hears of it. The file is replaced whole, so a crash leaves the one before or the one after.
 - Where the file cannot be written, the service stops.

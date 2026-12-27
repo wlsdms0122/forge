@@ -8,7 +8,7 @@
 import Foundation
 
 /// A directory with a file of its own for each value, for as long as this lives
-/// no one else's.
+/// no one else's. A date is read again as the one that was written, whole.
 public struct ReplacedFileDirectory<Value: Codable> {
     public struct Content {
         // MARK: - Property
@@ -28,6 +28,7 @@ public struct ReplacedFileDirectory<Value: Codable> {
     private let path: String
     private let name: String
     private let lock: FileLock
+    private let wire = Wire(precision: .exact)
     
     // MARK: - Initializer
     /// Makes the directory where there is none. `name` is what an error calls a
@@ -64,7 +65,7 @@ public struct ReplacedFileDirectory<Value: Codable> {
             let name = url.deletingPathExtension().lastPathComponent
             
             do {
-                values[name] = try Wire().value(Value.self, from: Data(contentsOf: self.url(of: name)))
+                values[name] = try wire.value(Value.self, from: Data(contentsOf: self.url(of: name)))
             } catch {
                 unreadable.append(name)
             }
@@ -75,7 +76,9 @@ public struct ReplacedFileDirectory<Value: Codable> {
     
     /// Whole or not at all, as `ReplacedFile` writes.
     public func write(_ value: Value, as fileName: String) throws {
-        try FileReplacement(name: name, path: url(of: fileName).path).write(value)
+        // One name for every draft: with a suffix, the longest name of a file would be too long.
+        try FileReplacement(name: name, path: url(of: fileName).path, draft: path + "/.draft")
+            .write(try wire.data(from: value))
     }
     
     public func remove(_ fileName: String) throws {

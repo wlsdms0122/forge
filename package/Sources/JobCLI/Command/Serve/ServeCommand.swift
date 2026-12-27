@@ -16,7 +16,7 @@ struct ServeCommand: ParsableCommand {
         abstract: "Run the service, registered with forge as `job`.",
         discussion: """
             Runs until forge leaves, and exits 1 then: the daemon that supervises
-            it starts it again. It also exits 1 where a ticket cannot be written,
+            it starts it again. It also exits 1 where a job cannot be written,
             or another `serve` keeps the directory.
             
             The files are read as it starts, and a change of one by hand is not
@@ -25,7 +25,7 @@ struct ServeCommand: ParsableCommand {
             """
     )
     
-    @Option(help: "The directory the tickets are kept in, a file for each. It is made where there is none.")
+    @Option(help: "The directory the jobs are kept in, a file for each. It is made where there is none.")
     var directory: String
     
     // MARK: - Initializer

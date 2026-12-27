@@ -9,7 +9,7 @@
 public enum Status: String, Codable, CaseIterable, Sendable {
     case todo
     case doing
-    /// It waits for an answer from outside.
+    /// It waits for an answer from outside those who do it, or for another ticket.
     case blocked
     case done
     /// It is given up.

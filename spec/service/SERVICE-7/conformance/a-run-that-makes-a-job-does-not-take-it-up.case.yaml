@@ -1,0 +1,23 @@
+name: a-run-that-makes-a-job-does-not-take-it-up
+note: >-
+  It is told as who made it, and is on it only once it updates it.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, create, --title, A, --id, a ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, keep: { run: result.run_id }, expect: { result: { status: ok } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { created_by: !only { principal: "cli:main.yaml", run: <run> }, updated_by: !only { principal: "cli:main.yaml", run: <run> }, runs: [] } } } }

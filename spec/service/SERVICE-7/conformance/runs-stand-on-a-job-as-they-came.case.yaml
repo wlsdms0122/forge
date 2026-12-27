@@ -1,0 +1,26 @@
+name: runs-stand-on-a-job-as-they-came
+note: >-
+  In the order each first updated it.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, update, a, --note, x ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, keep: { one: result.run_id }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, keep: { two: result.run_id }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, keep: { three: result.run_id }, expect: { result: { status: ok } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { runs: [ { run: <one> }, { run: <two> }, { run: <three> } ] } } } }

@@ -1,0 +1,23 @@
+name: one-process-keeps-a-directory
+note: >-
+  A second forge-job is started on the directory of the first, says so and ends, and the first answers on.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/second.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, serve, --directory, <home>/state/job ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: workflow.dispatch, params: { path: second.yaml }, expect: { result: { status: failed, error: { type: BackendNonzeroExit, exit_code: 1, stderr: !matching 'another process' } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }

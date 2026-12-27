@@ -12,10 +12,10 @@ struct ShowCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "show",
-        abstract: "Show a ticket in full, the runs that go on it and its children."
+        abstract: "Show a job in full, the runs that go on it and its children."
     )
     
-    @Argument(help: "The id of the ticket.")
+    @Argument(help: "The id of the job.")
     var id: TicketID
     
     @Flag(help: "Print what the service answered, as JSON.")

@@ -12,7 +12,7 @@ struct ListCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "list",
-        abstract: "List the tickets, the one last updated first."
+        abstract: "List the jobs, the one last updated first."
     )
     
     @Option(help: "Only those of this status.")
@@ -21,7 +21,7 @@ struct ListCommand: ParsableCommand {
     @Option(name: .customLong("ref"), help: "Only those that refer to this.")
     var address: String?
     
-    @Option(name: .customLong("parent-job"), help: "Only the parts of the ticket of this id.")
+    @Option(name: .customLong("parent-job"), help: "Only the parts of the job of this id.")
     var parentJob: TicketID?
     
     @Flag(help: "Print what the service answered, as JSON.")

@@ -1,0 +1,18 @@
+name: a-reference-of-a-job-is-not-blank
+note: >-
+  As it is made and as it is added.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, refs: [ '' ] } } }, expect: { error: { type: ServiceFailed, message: !matching '''ref''' } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, refs: [ { ref: ' ', note: n } ] } } }, expect: { error: { type: ServiceFailed, message: !matching '''ref''' } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: a, ref: ' ' } } }, expect: { error: { type: ServiceFailed, message: !matching '''ref''' } } }

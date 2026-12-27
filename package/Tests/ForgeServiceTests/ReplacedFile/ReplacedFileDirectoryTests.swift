@@ -43,6 +43,37 @@ struct ReplacedFileDirectoryTests {
         #expect(one.values == ["a.b": [2]])
     }
     
+    @Test("the longest name a file can have is written again and again")
+    func longestName() throws {
+        // Given
+        let sut = try ReplacedFileDirectory<[Int]>(path: directory.path("values"), name: "value")
+        let name = String(repeating: "a", count: Int(NAME_MAX) - ".json".count)
+        
+        // When
+        try sut.write([1], as: name)
+        try sut.write([2], as: name)
+        
+        // Then
+        #expect(try sut.read().values == [name: [2]])
+    }
+    
+    @Test("a date is read as the one that was written, and one to the second reads as well", arguments: [
+        -0.25, 0, 0.1, 820_000_000.123_456_7, 820_000_000.999_999_9
+    ])
+    func dateIsWhole(interval: Double) throws {
+        // Given
+        let sut = try ReplacedFileDirectory<[Date]>(path: directory.path("values"), name: "value")
+        let date = Date(timeIntervalSinceReferenceDate: interval)
+        let path = directory.path("values/b.json")
+        try #"["2026-12-25T14:10:03Z"]"#.write(toFile: path, atomically: true, encoding: .utf8)
+        
+        // When
+        try sut.write([date], as: "a")
+        
+        // Then
+        #expect(try sut.read().values == ["a": [date], "b": [Date(timeIntervalSince1970: 1_798_207_803)]])
+    }
+    
     @Test("a directory is one holder's")
     func oneHolder() throws {
         // Given

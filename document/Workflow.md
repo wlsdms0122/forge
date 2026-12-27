@@ -234,7 +234,7 @@ procedures:
           timeout: 10
 ```
 
-What a payload may say is the service's to decide, and `forge service describe mailbox` prints it. Two services come with Forge, the [inbox](Inbox.md) and the [mailbox](Mailbox.md), and [Instance.md](Instance.md#run-a-service) says how to run one. Messages and their answers are [FORGE-8](../spec/engine/FORGE-8/SPEC.md).
+What a payload may say is the service's to decide, and `forge service describe mailbox` prints it. Three services come with Forge, the [inbox](Inbox.md), the [mailbox](Mailbox.md) and [`job`](Job.md), and [Instance.md](Instance.md#run-a-service) says how to run one. Messages and their answers are [FORGE-8](../spec/engine/FORGE-8/SPEC.md).
 
 ## Do several things at once
 

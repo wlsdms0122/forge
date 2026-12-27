@@ -12,10 +12,10 @@ struct UpdateCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "update",
-        abstract: "Write on a ticket: a comment, the brief, a reference, an item of the plan, the status.",
+        abstract: "Write on a job: a comment, the brief, a reference, an item of the plan, the status.",
         discussion: """
             What is left out stays as it is. All of one update is written, or none
-            of it. A run that updates a ticket takes it up.
+            of it. A run that updates a job takes it up.
             
             EXAMPLE
                 forge-job update <id> --item 2 --item-status done \\
@@ -23,7 +23,7 @@ struct UpdateCommand: ParsableCommand {
             """
     )
     
-    @Argument(help: "The id of the ticket.")
+    @Argument(help: "The id of the job.")
     var id: TicketID
     
     @Option(help: "Add a comment: what was done and why, and where it stands.")
@@ -47,7 +47,7 @@ struct UpdateCommand: ParsableCommand {
     @Option(name: .customLong("item-status"), help: "How far --item has come.")
     var itemStatus: Status?
     
-    @Option(help: "How far the ticket has come.")
+    @Option(help: "How far the job has come.")
     var status: Status?
     
     @Flag(help: "Print what the service answered, as JSON.")

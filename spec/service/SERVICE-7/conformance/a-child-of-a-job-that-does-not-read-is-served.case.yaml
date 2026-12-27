@@ -1,0 +1,24 @@
+name: a-child-of-a-job-that-does-not-read-is-served
+note: >-
+  With the parent it names, which no other job can be given.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: c, title: C, parent_job: p } } } }
+- { call: service.shutdown, params: { name: job } }
+- { write: { state/job/p.json: '{' } }
+- { call: service.run, params: { name: job } }
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [ { id: c, parent_job: p } ], unreadable: [ p ] } } }
+- { call: service.send, params: { service: job, payload: { list: { parent_job: p } } }, expect: { result: { jobs: [ { id: c } ] } } }
+- { call: service.send, params: { service: job, payload: { show: { id: c } } }, expect: { result: { job: { parent_job: p } } } }
+- { call: service.send, params: { service: job, payload: { update: { id: c, note: n } } }, expect: { result: { id: c } } }
+- { call: service.send, params: { service: job, payload: { create: { title: D, parent_job: p } } }, expect: { error: { type: ServiceFailed, message: !matching '''p''' } } }

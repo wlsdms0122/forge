@@ -12,14 +12,14 @@ struct DeleteCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "delete",
-        abstract: "Delete a ticket, once what came of it has been looked at.",
+        abstract: "Delete a job, once what came of it has been looked at.",
         discussion: """
-            A ticket stays until it is deleted, whatever its status. One that has
+            A job stays until it is deleted, whatever its status. One that has
             children is not deleted before them.
             """
     )
     
-    @Argument(help: "The id of the ticket.")
+    @Argument(help: "The id of the job.")
     var id: TicketID
     
     @Flag(help: "Print what the service answered, as JSON.")

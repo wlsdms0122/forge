@@ -1,0 +1,28 @@
+name: a-failure-is-on-a-job-as-the-row-of-its-run-tells-it
+note: >-
+  Of a long message both have the first 300 characters.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { value: { call: { procedure: send, arguments: { service: job, payload: { dictionary: { update: { dictionary: { id: a, note: x } } } } } } } }
+          - { value: { abort: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, keep: { run: result.run_id }, expect: { result: { status: failed, error: { message: !matching "x{400}$" } } } }
+- { call: workflow.watch, params: { run_id: <run> }, keep: { told: result.runs.0.error.message } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { runs: [ { result: failed, error: !only { type: aborted, message: <told> } } ] } } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { runs: [ { error: { message: !matching '^.{300}$' } } ] } } } }

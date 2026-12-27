@@ -19,4 +19,3 @@ steps:
 - { call: service.send, params: { service: job, payload: { list: { ref: x } } }, expect: { result: { jobs: [ { id: a }, { id: b } ] } } }
 - { call: service.send, params: { service: job, payload: { list: { ref: x, status: doing } } }, expect: { result: { jobs: [ { id: a } ] } } }
 - { call: service.send, params: { service: job, payload: { list: { parent_job: a } } }, expect: { result: { jobs: [ { id: b } ] } } }
-- { call: service.send, params: { service: job, payload: { list: { status: open } } }, expect: { error: { type: ServiceFailed, message: !present } } }

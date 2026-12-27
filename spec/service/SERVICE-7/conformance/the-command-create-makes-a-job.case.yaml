@@ -1,0 +1,24 @@
+name: the-command-create-makes-a-job
+note: >-
+  With every option it has.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <job>, create, --title, A, --id, a, --status, todo, --brief, b, --refs, '[{"ref":"r","note":"why"},"q"]', --plan, '[{"id":4,"desc":"x"},"y"]', --parent-job, p, --json ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: { job: { id: a, title: A, status: todo, brief: b, refs: [ { ref: r, note: why }, { ref: q } ], plan: [ { id: 4, desc: x }, { id: 5, desc: y } ], parent_job: p } } } }

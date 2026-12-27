@@ -48,16 +48,22 @@ public struct Ticket: Codable, Equatable, Sendable {
     }
     
     // MARK: - Initializer
-    init(_ draft: TicketDraft, id: TicketID, by author: Author, at now: Date) throws(Refusal) {
+    init(
+        _ draft: TicketDraft,
+        id: TicketID,
+        parentJob: TicketID?,
+        by author: Author,
+        at now: Date
+    ) throws(Refusal) {
         guard !draft.title.isBlank else { throw .blank("title") }
         
         self.id = id
         self.title = draft.title
         self.status = draft.status
         self.brief = draft.brief
-        self.references = draft.references
+        self.references = []
         self.plan = try Self.numbered(draft.plan)
-        self.parentJob = draft.parentJob
+        self.parentJob = parentJob
         self.comments = []
         self.runs = []
         self.createdAt = now
@@ -65,7 +71,7 @@ public struct Ticket: Codable, Equatable, Sendable {
         self.updatedAt = now
         self.updatedBy = author
         
-        guard !references.contains(where: { reference in reference.address.isBlank }) else { throw .blank("ref") }
+        for reference in draft.references { try add(reference) }
     }
     
     // MARK: - Public

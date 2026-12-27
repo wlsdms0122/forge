@@ -1,0 +1,30 @@
+name: a-file-of-another-job-does-not-read
+note: >-
+  A copy under another name is no job of that name, and the one it was made of is served.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+  document/copy.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/cp, <home>/state/job/a.json, <home>/state/job/b.json ] } } }
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
+- { read: state/job/a.json, expect: !present , keep: { text: . } }
+- { call: service.shutdown, params: { name: job } }
+- { call: workflow.dispatch, params: { path: copy.yaml }, expect: { result: { status: ok } } }
+- { call: service.run, params: { name: job } }
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [ { id: a } ], unreadable: [ b ] } } }
+- { call: service.send, params: { service: job, payload: { show: { id: b } } }, expect: { error: { type: ServiceFailed, message: !matching '''b''' } } }
+- { read: state/job/b.json, expect: <text> }
