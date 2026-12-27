@@ -20,14 +20,4 @@ extension JSONValue {
         
         self = value
     }
-    
-    init(arrayArgument text: String, flag: String) {
-        guard let value = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)),
-            case .array = value
-        else {
-            die("\(flag): expected a JSON array", code: 4)
-        }
-        
-        self = value
-    }
 }

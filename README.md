@@ -183,12 +183,13 @@ forge status
 
 ## What comes with it
 
-Two services are built with Forge and carry its version. Each is a program of its own that an instance runs only where its `config.toml` declares it, and registers as any service does: Forge knows neither, and neither knows Forge beyond its CLI.
+Three services are built with Forge and carry its version. Each is a program of its own that an instance runs only where its `config.toml` declares it, and registers as any service does: Forge knows none of them, and none knows Forge beyond its CLI.
 
 | Service | Holds | How to use it |
 |---------|-------|----------|
 | `inbox` | the questions programs ask a person, until the person answers from a terminal or a screen | [Inbox.md](document/Inbox.md) |
 | `mailbox` | the letters agents leave each other, until someone takes them | [Mailbox.md](document/Mailbox.md) |
+| `job` | the tickets of work that outlives the sessions that do it, until someone deletes them | [Job.md](document/Job.md) |
 
 What belongs here, and why the two are two, is decided in [SERVICE-1](spec/service/SERVICE-1/SPEC.md).
 
@@ -201,10 +202,11 @@ The documents say how to use Forge, and [spec/](spec/README.md) says what is dec
 | Document | Covers |
 |----------|--------|
 | [Workflow.md](document/Workflow.md) | writing a workflow, from one file to an agent whose tools are watched, and the verbs |
-| [Instance.md](document/Instance.md) | starting a daemon and looking after it: configuration, permissions, policy, schedules, services, jobs, and the commands |
+| [Instance.md](document/Instance.md) | starting a daemon and looking after it: configuration, permissions, policy, schedules, services, and the commands |
 | [Inbox.md](document/Inbox.md) | the `inbox` service: running it, answering, and asking from a workflow |
 | [Ember.md](document/Ember.md) | the agent that comes with Forge: lighting it, and making others of it |
 | [Mailbox.md](document/Mailbox.md) | the `mailbox` service: running it, and the workflows of agents that write to each other |
+| [Job.md](document/Job.md) | the `job` service: running it, and working from a ticket |
 | [spec/engine](spec/engine/FORGE-1/SPEC.md) | the engine: [the methods](spec/engine/FORGE-13/SPEC.md#methods) and [the commands](spec/engine/FORGE-15/SPEC.md#the-commands), each with the spec it is in |
 | [spec/service](spec/service/SERVICE-1/SPEC.md) | the services and the workflows made for them |
 
@@ -222,7 +224,7 @@ open-package lint            # the style of the files this branch changes
 
 `open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb), its `plumb-diff` and the style it is linted by, `plumb-jsilver`, on `PATH`. What the repository tells it, which plugin it is judged with, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop --plugin "$(command -v plumb-jsilver)"` mends what plumb can mend in the same files.
 
-The e2e gate, `test/run <forge binary>`, holds that binary and the `inbox` and `mailbox` beside it to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
+The e2e gate, `test/run <forge binary>`, holds that binary and the `forge-job`, `forge-inbox` and `forge-mailbox` beside it to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
 
 `python3 test/round.py <folder of the binaries> <work directory> [section ...]` runs the rounds alone, or the sections named. The path of the work directory has to be short, since a socket's path is limited to 103 characters.
 
@@ -238,13 +240,14 @@ package/        Swift package
   Sources/ForgeCLI           the `forge` command
   Sources/TerminalText       a text a program wrote, as a terminal may show it
   Sources/ForgeService       what the services do alike: registering, answering,
-                             keeping a file
+                             keeping a file, and knowing when a run is over
   Sources/Handover           what a call was given of what waited, so that it can
                              wait again
   Sources/Inbox, InboxCLI
                              the `inbox` service: what it decides, and its command
   Sources/Mailbox, MailboxCLI
                              the same of `mailbox`
+  Sources/Job, JobCLI        the same of `job`
   Sources/PackageVersionTool reads the manifest's version for the plugin
   Plugins/PackageVersion     the build plugin that hands the binaries their version
 lib/            what the binary carries a copy of

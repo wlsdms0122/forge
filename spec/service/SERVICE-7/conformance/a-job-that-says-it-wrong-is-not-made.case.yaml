@@ -1,0 +1,25 @@
+name: a-job-that-says-it-wrong-is-not-made
+note: >-
+  Each is refused, and none leaves a job.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: ' ' } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, status: backlog } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, refs: [ '' ] } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ { id: 0, desc: x } ] } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ { id: 2, desc: x }, { id: 2, desc: y } ] } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, plan: [ { desc: x, status: review } ] } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, parent_job: none } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, id: ../a } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, id: .a } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { create: { title: A, origin: { } } } }, expect: { error: { type: ServiceFailed, message: !present } } }
+- { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [] } } }

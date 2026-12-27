@@ -15,7 +15,6 @@ struct DaemonStatusMethod: Sendable {
     let bootedAt: Date
     let configSnapshot: ConfigSnapshot
     let scheduleStore: ScheduleStore
-    let jobStore: JobStore
     let supervisor: ServiceSupervisor
     let serviceBus: ServiceBus
     
@@ -33,7 +32,6 @@ struct DaemonStatusMethod: Sendable {
         let schedules = await scheduleStore.all()
         let services = await supervisor.statuses()
         let registered = Set(await serviceBus.listing().map(\.0))
-        let jobCount = await jobStore.all().count
         
         let daemon: JSONValue = [
             "instance": .string(instance),
@@ -49,7 +47,6 @@ struct DaemonStatusMethod: Sendable {
                 "total": .int(schedules.count),
                 "enabled": .int(schedules.filter { schedule in schedule.enabled }.count)
             ],
-            "jobs": .int(jobCount),
             "services": .array(services.map { record in
                 var object = record.fields
                 object["registered"] = .bool(registered.contains(record.name))

@@ -9,11 +9,11 @@ import Foundation
 
 // Temporary space for a single test. Held as a suite property, it opens fresh per test and is deleted when done.
 //
-//     @Suite("JobStore Tests")
-//     struct JobStoreTests {
-//         private let temporary = TemporaryDirectory("jobstore")
+//     @Suite("ScheduleStore Tests")
+//     struct ScheduleStoreTests {
+//         private let temporary = TemporaryDirectory("schedulestore")
 //
-//         @Test func loadsSeededJobs() throws {
+//         @Test func loadsSeededSchedules() throws {
 //             let directory = try temporary.make("seed")
 //             ...
 //         }

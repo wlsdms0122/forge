@@ -90,9 +90,9 @@ struct ServiceHostTests {
     }
     
     @Test("a payload that does not decode is answered with where and why, and so is an envelope", arguments: [
-        (#""payload": "never", "envelope": {"run_id": "", "origin": {"kind": "rpc"}}"#, "'payload'"),
-        (#""envelope": {"run_id": "", "origin": {"kind": "rpc"}}"#, "'payload' is missing"),
-        (#""payload": "now", "envelope": {"run_id": ""}"#, "'envelope.origin' is missing")
+        (#""payload": "never", "envelope": {"principal": "p", "run_id": "", "origin": {"kind": "rpc"}}"#, "'payload'"),
+        (#""envelope": {"principal": "p", "run_id": "", "origin": {"kind": "rpc"}}"#, "'payload' is missing"),
+        (#""payload": "now", "envelope": {"principal": "p", "run_id": ""}"#, "'envelope.origin' is missing")
     ])
     func malformedIsAnswered(content: String, reason: String) throws {
         // Given
@@ -136,7 +136,7 @@ struct ServiceHostTests {
     // MARK: - Public
     // MARK: - Private
     private func message(_ id: String, _ payload: String) -> Data {
-        let envelope = #"{"run_id": "r-2", "root_id": "r-1", "origin": {"kind": "workflow", "id": "r-1"}}"#
+        let envelope = #"{"principal": "p", "run_id": "r-2", "root_id": "r-1", "origin": {"kind": "workflow", "id": "r-1"}}"#
         
         return Data(
             (

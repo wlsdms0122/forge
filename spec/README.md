@@ -94,7 +94,7 @@ And beside it:
 | `within` | the seconds for which the step is done again until what comes of it is as expected |
 | `keep` | names for parts of what came of it, each at a dotted path |
 
-A name in angle brackets stands for what is kept under it, in a request and in an expectation, and five stand everywhere: `<home>`, `<forge>`, `<inbox>`, `<mailbox>` and `<agent>`, a program that answers as `claude` does and calls no model.
+A name in angle brackets stands for what is kept under it, in a request and in an expectation, and six stand everywhere: `<home>`, `<forge>`, `<inbox>`, `<mailbox>`, `<job>` and `<agent>`, a program that answers as `claude` does and calls no model.
 
 An expectation is a value, and each field it writes has to be there, whatever others are. A tag says otherwise:
 

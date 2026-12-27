@@ -15,7 +15,7 @@ struct TakeCommand: ParsableCommand {
         commandName: "take",
         abstract: "Take the letters that wait under a name, and show them.",
         discussion: """
-            Whoever else reads under the name does not get them any more. `mailbox
+            Whoever else reads under the name does not get them any more. `forge-mailbox
             list` shows what waits without taking it.
             """
     )

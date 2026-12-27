@@ -1,0 +1,16 @@
+name: a-job-is-made-and-shown
+note: >-
+  Every field is written, and shown with who made it.
+config: |
+  [service.job]
+  command = ["<job>", "serve", "--directory", "job"]
+  working_directory = "state"
+  restart_backoff_initial_milliseconds = 50
+  restart_backoff_maximum_milliseconds = 50
+files:
+  state/.keep: ''
+steps:
+- { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
+- { call: service.send, params: { service: job, payload: { create: { id: p, title: P } } } }
+- { call: service.send, params: { service: job, payload: { create: { id: a, title: A, status: todo, brief: b, refs: [ r, { ref: q, note: why } ], plan: [ x, { id: 4, desc: y, status: doing }, z ], parent_job: p } } }, expect: { result: !only { id: a, status: todo } } }
+- { call: service.send, params: { service: job, payload: { show: { id: a } } }, expect: { result: !only { active: [], children: [], job: !only { id: a, title: A, status: todo, brief: b, refs: [ !only { ref: r }, !only { ref: q, note: why } ], plan: [ !only { id: 5, desc: x }, !only { id: 4, desc: y, status: doing }, !only { id: 6, desc: z } ], parent_job: p, comments: [], runs: [], created_at: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$', updated_at: !present , created_by: !only { principal: "system:admin" }, updated_by: !only { principal: "system:admin" } } } } }

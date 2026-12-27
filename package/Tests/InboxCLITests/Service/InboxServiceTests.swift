@@ -198,7 +198,7 @@ struct InboxServiceTests {
     // MARK: - Private
     private func message(_ id: String, _ payload: String, run: String? = "r-1") -> Data {
         let root = run.map { run in #", "root_id": "\#(run)""# } ?? ""
-        let envelope = #"{"run_id": "\#(run ?? "")", "origin": {"kind": "rpc"}\#(root), "id": "n-1"}"#
+        let envelope = #"{"principal": "p", "run_id": "\#(run ?? "")", "origin": {"kind": "rpc"}\#(root), "id": "n-1"}"#
         let head = #""kind": "service.message", "service": "inbox", "message_id": "\#(id)""#
         
         return Data(#"{\#(head), "envelope": \#(envelope), "payload": \#(payload)}"#.utf8)

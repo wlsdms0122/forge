@@ -41,7 +41,6 @@ actor WorkflowRunner: RunDispatching {
     let pool: WorkflowPool
     let workRegistry: WorkRegistry
     let tokenAuthority: TokenAuthority
-    let jobStore: JobStore?
     let capabilities: CapabilitySet
     
     // MARK: - Initializer
@@ -52,7 +51,6 @@ actor WorkflowRunner: RunDispatching {
         pool: WorkflowPool,
         workRegistry: WorkRegistry,
         tokenAuthority: TokenAuthority,
-        jobStore: JobStore? = nil,
         capabilities: CapabilitySet
     ) {
         self.workflows = workflows
@@ -61,7 +59,6 @@ actor WorkflowRunner: RunDispatching {
         self.pool = pool
         self.workRegistry = workRegistry
         self.tokenAuthority = tokenAuthority
-        self.jobStore = jobStore
         self.capabilities = capabilities
     }
     
@@ -261,20 +258,6 @@ actor WorkflowRunner: RunDispatching {
                     )
                 }
             }
-        }
-        
-        await workRegistry.beginClose(runID: runID)
-        
-        if let jobStore {
-            let failure: String? = switch result.outcome {
-            case .returned:
-                nil
-            
-            case let .failed(failure):
-                "\(failure.object.type): \(failure.object.message)"
-            }
-            
-            await jobStore.closeRun(run: runID, failure: failure)
         }
         
         await workRegistry.release(runID: runID)

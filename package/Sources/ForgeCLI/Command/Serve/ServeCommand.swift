@@ -102,8 +102,8 @@ struct ServeCommand: AsyncParsableCommand {
                                                deleted on clean shutdown: a
                                                down/crashed-daemon diagnostic
                                                (clients discover via instance, not this).
-                <state_directory>/             what outlives a restart: jobs,
-                                               schedules, named agent sessions,
+                <state_directory>/             what outlives a restart: schedules,
+                                               named agent sessions,
                                                service pid files and logs, the
                                                fire and enabled ledgers.
                 <log_jsonl>                    structured JSONL event log.
@@ -112,7 +112,7 @@ struct ServeCommand: AsyncParsableCommand {
             RPC METHODS
                 Every method, its params, result shape, and the token it
                 demands, is written in spec/engine (FORGE-13, Methods). The
-                client subcommands (`forge workflow`, `schedule`, `job`,
+                client subcommands (`forge workflow`, `schedule`,
                 `resource`, `policy`, `token`, `service`, `status`, `reload`)
                 cover the same surface from a terminal.
 

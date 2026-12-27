@@ -1,7 +1,0 @@
-name: a-reference-says-what-it-refers-to
-note: >-
-  An empty text refers to nothing, in the short form as in the long, and an empty text is no item.
-steps:
-- { call: job.create, params: { title: A, refs: [ { ref: "" } ] }, expect: { error: { type: ProtocolError, message: !present } } }
-- { call: job.create, params: { title: A, refs: [ "" ] }, expect: { error: { type: ProtocolError, message: !present } } }
-- { call: job.create, params: { title: A, plan: [ "" ] }, expect: { error: { type: ProtocolError, message: !present } } }

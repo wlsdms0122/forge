@@ -11,7 +11,7 @@ import Foundation
 /// those that answer them.
 public struct ServiceHost<Hosted: Service> {
     // MARK: - Property
-    private var service: Hosted
+    var service: Hosted
     
     // MARK: - Initializer
     public init(_ service: Hosted) {
@@ -24,7 +24,7 @@ public struct ServiceHost<Hosted: Service> {
     public mutating func run() throws -> Never {
         let registration = try ForgeRegistration(service: Hosted.name, schema: Hosted.schema)
         
-        while let line = registration.readLine() {
+        while let line = registration.lines.readLine() {
             for answer in try take(line: line) { try registration.write(line: answer) }
         }
         
@@ -32,9 +32,15 @@ public struct ServiceHost<Hosted: Service> {
     }
     
     mutating func take(line: Data) throws -> [Data] {
-        let frame = try Wire().value(Frame<Hosted.Request>.self, from: line)
-        
-        return try replies(to: frame).flatMap { reply in try Acknowledgement(reply).lines }
+        try answers(to: try frame(from: line))
+    }
+    
+    func frame(from line: Data) throws -> Frame<Hosted.Request> {
+        try Wire().value(Frame<Hosted.Request>.self, from: line)
+    }
+    
+    mutating func answers(to frame: Frame<Hosted.Request>) throws -> [Data] {
+        try replies(to: frame).flatMap { reply in try Acknowledgement(reply).lines }
     }
     
     // MARK: - Private
