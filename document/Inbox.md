@@ -144,6 +144,7 @@ $ forge service send inbox --json --payload '{"take": {"group": "librarian/desk"
 
 - Leave the question where the work can go on, and ask it where it cannot, as before a command.
 - Take under a group of your own. Whoever else takes under it gets your answers.
+- The inbox wakes no one. `resource/workflow/inbox` has a workflow that leaves a question for an agent's session, and one that wakes the session once it is answered. [Ember.md](Ember.md) says how to set them up.
 - `inbox withdraw <id>` closes a question that needs no answer any more.
 
 ## Follow it from a screen

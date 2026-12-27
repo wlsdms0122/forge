@@ -1,7 +1,7 @@
 """round.py <forge> <inbox> <mailbox> <work directory> [--brief] [section ...]: what the workflows do, over a fake claude and no model.
 
 With `--brief` the race repeats fewer times, and the sections that measure and check nothing are left out."""
-import json, os, random, signal, socket, statistics, subprocess, sys, threading, time, traceback
+import json, os, random, shutil, signal, socket, statistics, subprocess, sys, threading, time, traceback
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from instance import HERE, PROJECT, Instance, until
@@ -9,6 +9,7 @@ from instance import HERE, PROJECT, Instance, until
 RESEARCHER, BUILDER, LISTEN, TELL = "agent/researcher.yaml", "agent/builder.yaml", "mailbox/listen.yaml", "mailbox/tell.yaml"
 x = Instance(sys.argv[1], sys.argv[4], {"inbox": sys.argv[2], "mailbox": sys.argv[3]}, claude=HERE / "fakeclaude.py")
 (x.home / "policy/all.yaml").write_text('"system:*": ["*"]\n"cli:agent/boots.yaml": [mailbox/listen.yaml]\n' + (PROJECT / "resource/policy/mailbox.yaml").read_text())
+shutil.copy(PROJECT / "resource/policy/ember.yaml", x.home / "policy/ember.yaml")
 BRIEF, CHOSEN = "--brief" in sys.argv[5:], [word for word in sys.argv[5:] if word != "--brief"]
 failures = []
 
@@ -276,10 +277,35 @@ def cancelled():
     (x.home / "config.toml").write_text(x.config); x.forge("reload"); x.quiet()
 
 
+def ember():
+    print("\n10. Ember: asleep, asked, answered and woken")
+    EMBER, HOME = "agent/ember.yaml", "ember/home"
+    def told(): return [t["prompt"] for t in x.turns() if "`ember/home`" in t["prompt"] or "ember-" in t["prompt"]]
+    asleep = x.run(EMBER)
+    check(asleep.get("output") == "" and not told(), "with nothing to hear no model is called", asleep)
+    x.run(EMBER, prompt=do(tools=["-"], mark="ember-1")); x.run(EMBER, prompt=do(tools=["-"], mark="ember-2"))
+    prompts = told()
+    check(len(prompts) == 3 and "This is who you are" in prompts[0] and "This is who you are" not in prompts[1] + prompts[2], "it is told who it is once, and goes on with one conversation", prompts)
+    bell = x.start("inbox/wake.yaml")
+    leave = "forge workflow dispatch inbox/leave.yaml --inputs '" + json.dumps({"to": "Ember/Home", "question": "Fiction?", "body": "nobody knows", "choices": ["yes", "no"]}) + "'"
+    x.run(EMBER, prompt=do(tools=[leave], mark="ember-3"))
+    question = until(lambda: next(iter(x.send("inbox", {"list": {}})["open"]), None))
+    check(question and question["group"] == HOME and question["left"] and [c["id"] for c in question["choices"]] == ["yes", "no"], "it leaves a question under its own name", question)
+    stray = x.run("inbox/leave.yaml", to="no such agent", question="Who?")
+    for ident, given in ((stray["output"]["id"], {"text": "nobody"}), (question["id"], {"choice": "yes", "text": "she would know"})): x.send("inbox", {"answer": {"id": ident, **given}})
+    heard = until(lambda: next((t for t in x.turns() if "You asked: Fiction?" in t["prompt"]), None), 15)
+    check(heard and heard["prompt"].endswith("A person has answered what you asked.\n\nYou asked: Fiction?\nThe answer: yes. she would know") and heard["session"] == x.turns()[-1]["session"], "the answer wakes it, in the same conversation, past one no agent asked for", heard)
+    x.end(x.start(EMBER)); x.quiet(3)
+    check(len([t for t in x.turns() if "You asked:" in t["prompt"]]) == 1, "and is told once")
+    x.forge("workflow", "cancel", next(run["run_id"] for run in x.active() if run["workflow_name"] == "inbox/wake.yaml")); x.end(bell)
+    x.tell(HOME, "a letter for ember"); x.quiet()
+    check(where("a letter for ember"), "a letter wakes it as well")
+
+
 print(x.forge("--version").stdout.strip(), flush=True); checked = x.forge("workflow", "check", *map(str, sorted((x.home / "document").rglob("*.yaml")))); print(checked.stdout + checked.stderr)
 x.boot()
 try:
-    for section in (joins, unread, empty, looks, names, race, dead, blocks, policy, cost, cancelled):
+    for section in (joins, unread, empty, looks, names, race, dead, blocks, policy, ember, cost, cancelled):
         if section.__name__ not in CHOSEN if CHOSEN else BRIEF and section in (cost, cancelled): continue
         try: section()
         except Exception: failures.append(section.__name__); traceback.print_exc(file=sys.stdout)
