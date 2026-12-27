@@ -144,7 +144,7 @@ struct MailboxServiceTests {
         
         // When
         let result = Result {
-            try sut.take(line: Data(#"{\#(frame), "envelope": {"run_id": "", "origin": {"kind": "rpc"}}}"#.utf8))
+            try sut.take(line: Data(#"{\#(frame), "envelope": {"principal": "p", "run_id": "", "origin": {"kind": "rpc"}}}"#.utf8))
         }
         
         // Then
@@ -224,8 +224,8 @@ struct MailboxServiceTests {
     
     private func message(_ id: String, _ payload: String, run: String? = "r-1") -> Data {
         let envelope = run.map { run in
-            #"{"run_id": "\#(run)", "root_id": "r-0", "origin": {"kind": "workflow", "id": "r-0"}, "id": "n-1"}"#
-        } ?? #"{"run_id": "", "origin": {"kind": "rpc"}}"#
+            #"{"principal": "p", "run_id": "\#(run)", "root_id": "r-0", "origin": {"kind": "workflow", "id": "r-0"}, "id": "n-1"}"#
+        } ?? #"{"principal": "p", "run_id": "", "origin": {"kind": "rpc"}}"#
         let head = #""kind": "service.message", "service": "mailbox", "message_id": "\#(id)""#
         
         return Data(#"{\#(head), "envelope": \#(envelope), "payload": \#(payload)}"#.utf8)
