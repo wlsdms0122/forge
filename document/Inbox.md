@@ -1,10 +1,10 @@
 # inbox
 
-`inbox` holds the questions programs ask a person, and hands the answer back to the one who asked. It is a service that comes with Forge: a workflow asks with `send`, and waits. A person answers from a screen or a terminal, whenever they come to it.
+`inbox` holds the questions programs ask a person, and hands the answers back. It is a service that comes with Forge: a workflow asks with `send`, and waits, or leaves the question and has the answer taken later. A person answers from a screen or a terminal, whenever they come to it.
 
 It does not know what a question is about. Whether to ask is up to the asker, and how a question looks is up to the screen. In between there is a text, some choices and an answer.
 
-What it takes and what it promises is decided in [SERVICE-3](../spec/service/SERVICE-3/SPEC.md), and what the services do alike in [SERVICE-1](../spec/service/SERVICE-1/SPEC.md). This page says how to use it.
+What it takes and what it promises is decided in [SERVICE-4](../spec/service/SERVICE-4/SPEC.md), and what the services do alike in [SERVICE-1](../spec/service/SERVICE-1/SPEC.md). This page says how to use it.
 
 ## Run it
 
@@ -130,6 +130,21 @@ procedures:
 - The `catch` is there because a `tool_start` handler that fails fails the whole turn. With it, a command is denied while the inbox is down.
 - A hook of `codex` has no answer that allows a call, and an `allow` fails its turn. On `codex` return `null` in its place, which leaves the call to the session's permission.
 - `send` takes a `timeout`. Without one a question waits as long as its run does.
+
+## Leave a question
+
+An agent that can go on without the answer leaves the question. It gets the `id` at once and no one waits. The question is there through any restart until a person answers it, and then the answer waits under its `group` until someone takes it:
+
+```console
+$ forge service send inbox --json --payload '{"leave": {"group": "librarian/desk", "title": "Where does my-years-at-sea.txt belong?", "choices": [{"id": "fiction", "title": "Fiction"}, {"id": "fact", "title": "Fact"}]}}'
+{"id":"f0a112c0"}
+$ inbox answer f0a112c0 fiction
+$ forge service send inbox --json --payload '{"take": {"group": "librarian/desk"}}'
+```
+
+- Leave the question where the work can go on, and ask it where it cannot, as before a command.
+- Take under a group of your own. Whoever else takes under it gets your answers.
+- `inbox withdraw <id>` closes a question that needs no answer any more.
 
 ## Follow it from a screen
 

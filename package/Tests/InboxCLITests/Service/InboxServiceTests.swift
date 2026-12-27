@@ -43,6 +43,36 @@ struct InboxServiceTests {
         ])
     }
     
+    @Test("an answer that is taken says what it is the answer to, from a service that started again in between")
+    func answerIsTaken() throws {
+        // Given
+        let question = #"{"title": "Which?", "choices": [{"id": "a", "title": "A"}], "group": "g", "subject": "s"}"#
+        var earlier = ServiceHost(try InboxService(file: file) { Date(timeIntervalSince1970: 1) })
+        let left = try earlier.take(line: message("m-1", #"{"leave": \#(question)}"#))
+        let id = try #require(try file.read()?.open.first?.id)
+        var sut = ServiceHost(try InboxService(file: file) { Date(timeIntervalSince1970: 2) })
+        
+        // When
+        _ = try sut.take(line: message("m-2", #"{"answer": {"id": "\#(id)", "choice": "a"}}"#, run: nil))
+        let lines = try sut.take(line: message("m-3", #"{"take": {"group": "g"}}"#))
+        
+        // Then
+        let line = try #require(lines.first)
+        let reply = try #require(JSONSerialization.jsonObject(with: line) as? [String: Any])
+        let result = try #require(reply["result"] as? [String: Any])
+        let answer = try #require((result["answers"] as? [[String: Any]])?.first)
+        #expect(left.map(text) == [#"{"message_id":"m-1","result":{"id":"\#(id)"}}"#])
+        #expect(result["remaining"] as? Int == 0)
+        #expect(Set(answer.keys) == [
+            "id", "title", "choices", "subject", "from", "asked_at", "choice", "remembered", "answered_at"
+        ])
+        #expect(answer["title"] as? String == "Which?")
+        #expect(answer["choice"] as? String == "a")
+        #expect(answer["asked_at"] as? String == "1970-01-01T00:00:01Z")
+        #expect(answer["answered_at"] as? String == "1970-01-01T00:00:02Z")
+        #expect(try file.read()?.answered.isEmpty == true)
+    }
+    
     @Test("a change is in the file by the time it is answered, and what changes nothing leaves the file alone")
     func changeIsKept() throws {
         // Given
@@ -63,7 +93,7 @@ struct InboxServiceTests {
         (#"{"ask": {"title": "Run?"}}"#, "malformed payload: 'payload.ask.choices' is missing"),
         (#"{"wait": {"revision": "one"}}"#, "'payload.wait.revision'"),
         (#"{"answer": {"id": "q", "remeber": true}}"#, "unknown key 'remeber' in 'answer'"),
-        (#"{}"#, "it holds one of: ask, list, wait, answer, forget"),
+        (#"{}"#, "it holds one of: ask, leave, take, withdraw, list, wait, answer, forget"),
         (#"{"answer": {"id": "q", "choice": "allow"}}"#, "no question 'q'")
     ])
     func malformedPayloadIsAnswered(payload: String, reason: String) throws {
@@ -161,7 +191,7 @@ struct InboxServiceTests {
         // Then
         let actions = try #require(schema?["actions"] as? [[String: Any]])
         let kinds = actions.compactMap { action in action["kind"] as? String }
-        #expect(kinds == ["ask", "list", "wait", "answer", "forget"])
+        #expect(kinds == ["ask", "leave", "take", "withdraw", "list", "wait", "answer", "forget"])
     }
     
     // MARK: - Public

@@ -26,12 +26,15 @@ public struct ClosedQuestion: Codable, Equatable, Sendable {
     public let question: Question
     public let outcome: Outcome
     public let closedAt: Date
+    /// Nil where the question was asked, or closed without an answer.
+    public let taking: Taking?
     
     // MARK: - Initializer
-    init(question: Question, outcome: Outcome, closedAt: Date) {
+    init(question: Question, outcome: Outcome, closedAt: Date, taking: Taking? = nil) {
         self.question = question
         self.outcome = outcome
         self.closedAt = closedAt
+        self.taking = taking
     }
     
     public init(from decoder: any Decoder) throws {
@@ -42,6 +45,7 @@ public struct ClosedQuestion: Codable, Equatable, Sendable {
         
         switch try container.decode(OutcomeName.self, forKey: .outcome) {
         case .answered:
+            self.taking = question.isLeft ? try Taking(from: decoder) : nil
             self.outcome = .answered(
                 try container.decode(Answer.self, forKey: .answer),
                 from: try container.decode(Sender.self, forKey: .answeredFrom),
@@ -49,6 +53,7 @@ public struct ClosedQuestion: Codable, Equatable, Sendable {
             )
         
         case .unanswered:
+            self.taking = nil
             self.outcome = .unanswered
         }
     }
@@ -56,6 +61,7 @@ public struct ClosedQuestion: Codable, Equatable, Sendable {
     // MARK: - Public
     public func encode(to encoder: any Encoder) throws {
         try question.encode(to: encoder)
+        try taking?.encode(to: encoder)
         
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(closedAt, forKey: .closedAt)

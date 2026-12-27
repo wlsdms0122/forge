@@ -9,6 +9,8 @@
 public struct Reply: Equatable, Sendable {
     public enum Content: Equatable, Sendable {
         case answer(Answer, remembered: Bool)
+        case left(Question.ID)
+        case answers([AnsweredQuestion], remaining: Int)
         case ledger(Ledger)
         case done
         case refusal(Refusal)

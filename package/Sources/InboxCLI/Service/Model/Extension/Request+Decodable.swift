@@ -13,6 +13,9 @@ import Inbox
 extension Request: Decodable {
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case ask
+        case leave
+        case take
+        case withdraw
         case list
         case wait
         case answer
@@ -33,6 +36,15 @@ extension Request: Decodable {
         switch key {
         case .ask:
             self = .ask(try container.decode(AskRequest.self, forKey: key))
+        
+        case .leave:
+            self = .leave(try container.decode(LeaveRequest.self, forKey: key))
+        
+        case .take:
+            self = .take(try container.decode(TakeRequest.self, forKey: key))
+        
+        case .withdraw:
+            self = .withdraw(try container.decode(WithdrawRequest.self, forKey: key))
         
         case .list:
             _ = try container.superDecoder(forKey: key).container(knowing: NoKeys.self)

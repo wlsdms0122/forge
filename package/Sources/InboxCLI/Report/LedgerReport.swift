@@ -20,6 +20,7 @@ struct LedgerReport {
         [
             ("remembered", ledger.remembered.map(line(remembered:))),
             ("closed", ledger.closed.map(line(closed:))),
+            ("answered, not taken yet", ledger.answered.map(line(answered:))),
             ("open", ledger.open.isEmpty ? ["  none"] : ledger.open.map(block(open:)))
         ]
             .filter { _, entries in !entries.isEmpty }
@@ -39,18 +40,28 @@ struct LedgerReport {
         "  \(visible(entry.group))  \(visible(entry.subject))  \(summary(entry.answer))"
     }
     
+    private func line(answered entry: AnsweredQuestion) -> String {
+        let end = summary(entry.answer, remembered: entry.remembered)
+        
+        return line(entry.question, at: entry.answeredAt, end: "\(end)  group \(visible(entry.question.group ?? ""))")
+    }
+    
     private func line(closed entry: ClosedQuestion) -> String {
         let end =
             switch entry.outcome {
             case let .answered(answer, _, remembered):
-                summary(answer) + (remembered ? " (remembered)" : "")
+                summary(answer, remembered: remembered)
             
             case .unanswered:
                 "unanswered"
             }
         
-        let head = "  \(entry.question.id)  \(time(entry.closedAt))  \(visible(entry.question.title))  \(end)"
-        let body = lines(of: entry.question)
+        return line(entry.question, at: entry.closedAt, end: end)
+    }
+    
+    private func line(_ question: Question, at date: Date, end: String) -> String {
+        let head = "  \(question.id)  \(time(date))  \(visible(question.title))  \(end)"
+        let body = lines(of: question)
         
         guard let first = body.first else { return head }
         
@@ -64,7 +75,9 @@ struct LedgerReport {
         lines += question.choices.map { choice in "      \(visible(choice.id)): \(visible(choice.title))" }
         
         if let group = question.group { lines.append("      group \(visible(group))") }
-        if !question.from.runID.isEmpty { lines.append("      from run \(visible(question.from.runID))") }
+        if !question.from.runID.isEmpty {
+            lines.append("      \(question.isLeft ? "left by" : "from") run \(visible(question.from.runID))")
+        }
         
         return lines.joined(separator: "\n")
     }
@@ -74,6 +87,10 @@ struct LedgerReport {
         (question.body ?? "")
             .split(whereSeparator: \.isNewline)
             .map { line in "      | \(visible(String(line)))" }
+    }
+    
+    private func summary(_ answer: Answer, remembered: Bool) -> String {
+        summary(answer) + (remembered ? " (remembered)" : "")
     }
     
     private func summary(_ answer: Answer) -> String {
