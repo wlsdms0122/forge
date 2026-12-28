@@ -49,7 +49,7 @@ Where a backend has Forge run the commands of its agent, the words are the comma
 | `prompt` | `String` | has to be handed | what the agent is sent |
 | `attachments` | `Array<String>` | none | [the files it goes with](#attachments) |
 
-An agent that answers again once work it left behind is over has given its last answer then. A `claude-cli` agent may end its turn without a text, and the text is then empty. The prompt reaches the agent as it is written, whatever it begins with. The turns of a session stand in one conversation, in the order they were sent. What the agent says before its last answer is no part of the value.
+An agent that answers again once work it left behind is over has given its last answer then. A `claude-cli` agent may end its turn without a text, and the text is then empty. The prompt reaches the agent as it is written, whatever it begins with. No file is read into it for being named in it: a file goes with the prompt as one of the [attachments](#attachments). The turns of a session stand in one conversation, in the order they were sent. What the agent says before its last answer is no part of the value.
 
 A session is around the statements of its body, and those of what the body calls and dispatches. It is not around a piece of a fan-out or a handler of a tool. An `agent` with no session around it is refused with `AgentSessionMissing`.
 
