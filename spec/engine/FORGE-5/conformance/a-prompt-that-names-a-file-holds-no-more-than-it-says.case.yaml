@@ -1,0 +1,31 @@
+name: a-prompt-that-names-a-file-holds-no-more-than-it-says
+note: >-
+  The prompt has the path of a file after an @, which a backend reads into it by itself. The agent tells what it was
+  sent, which is the prompt and nothing of the file.
+files:
+  document/told.txt: a word nobody sent
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+        - let: path
+          value: { call: { procedure: locate, arguments: { path: told.txt } } }
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result: { agent: { format: "@${path} is where\n[{\"tell\": \"prompt\"}]", with: { path: { ref: path } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect:
+    result:
+      status: ok
+      output: !matching '^@/.*told\.txt is where\n\[.*\]$'
