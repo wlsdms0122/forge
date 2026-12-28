@@ -24,7 +24,8 @@ struct ForgeExecutable {
         let process = Process()
         
         if let path {
-            process.executableURL = URL(fileURLWithPath: path)
+            // `Process` does not start a program by a relative URL that leads up.
+            process.executableURL = URL(fileURLWithPath: path).absoluteURL
             process.arguments = arguments
         } else {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
