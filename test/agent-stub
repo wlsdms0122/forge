@@ -35,6 +35,7 @@
 # next resume fail as claude does where it has no such conversation.
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -55,6 +56,13 @@ if option("--input-format") == "stream-json":
             prompt = block["text"]
         else:
             attachments.append({"type": block["type"], **block["source"]})
+
+# claude reads the files a prompt mentions into it, unless it is told not to.
+if not os.environ.get("CLAUDE_CODE_DISABLE_FILE_MENTIONS"):
+    for path in re.findall(r"@(/\S+)", prompt):
+        if os.path.isfile(path):
+            with open(path) as mentioned:
+                prompt += mentioned.read()
 
 resumed = option("--resume")
 fresh = option("--session-id")
