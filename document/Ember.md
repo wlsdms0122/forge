@@ -13,7 +13,7 @@ The [inbox](Inbox.md#run-it) and the [mailbox](Mailbox.md#run-it) have to run.
 
 ```toml
 [permission.ember]
-claude-cli = ["--tools", "Bash,Read,Glob,Grep,Edit,Write", "--allowedTools", "Read", "Glob", "Grep", "Bash(ls *)", "Bash(forge workflow dispatch inbox/leave.yaml *)", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config", "--disable-slash-commands"]
+claude-cli = ["--tools", "Bash,Read,Glob,Grep,Edit,Write", "--allowedTools", "Read", "Glob", "Grep", "Bash(ls *)", "Bash(forge workflow dispatch inbox/leave.yaml *)", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config"]
 ```
 
 3. `forge reload`, and set the bell, which wakes whoever's question was answered. One is enough for every agent of the instance. The run goes on for as long as the daemon does, and the schedule brings it back after a restart:
