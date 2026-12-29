@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-5
+Release: 0.17.0
 
 ## Summary
 

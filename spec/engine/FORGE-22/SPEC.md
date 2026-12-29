@@ -1,6 +1,7 @@
 # FORGE-22: Handlers of a session's events
 
 Status: accepted
+Release: 0.17.0
 Supersedes: FORGE-6
 
 ## Summary
