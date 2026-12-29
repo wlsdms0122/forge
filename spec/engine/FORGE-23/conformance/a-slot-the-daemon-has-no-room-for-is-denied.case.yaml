@@ -1,6 +1,6 @@
-name: a-slot-the-daemon-has-no-room-for-is-in-the-log
+name: a-slot-the-daemon-has-no-room-for-is-denied
 note: >-
-  The daemon takes no more runs as a slot of `every` comes. The slot was `launched`, and the log says what the run was refused for.
+  The daemon takes no more runs as a slot of `every` comes. No run begins, and the slot is `denied` for it.
 environment: { FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "1" }
 files:
   policy/all.yaml: '{"*": ["*"]}'
@@ -10,6 +10,5 @@ files:
 steps:
 - { call: workflow.dispatch, params: { path: wait.yaml, async: true } }
 - { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1s } }
-- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched } ], flags: [] } } }
-- { read: log/forge.log.jsonl, within: 10, expect: !matching '"kind":"schedule\.denied"' }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: denied, reason: run_cap_exceeded } ], flags: [ { kind: schedule_denied, schedule_id: a, reason: run_cap_exceeded } ] } } }
 - { read: said, expect: "begin\n" }

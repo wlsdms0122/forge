@@ -9,8 +9,7 @@ files:
 steps:
 - { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1s } }
 - { read: said, within: 15, expect: "begin\n" }
-- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched, last_attempt_at: !present } ] } }, keep: { first: result.schedules.0.last_attempt_at } }
-- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched, last_attempt_at: !other <first> } ] } } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: !absent , last_attempt_at: !present } ] } } }
 - { call: schedule.delete, params: { id: a } }
 - write: { go: '' }
 - { read: said, within: 15, expect: !matching '^begin\nend\nbegin\nend\n' }

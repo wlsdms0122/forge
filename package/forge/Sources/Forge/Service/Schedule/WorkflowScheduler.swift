@@ -186,7 +186,8 @@ actor WorkflowScheduler {
                 nextSlot = nil
             }
             
-            if let previous = ledgerMap[schedule.id], previous.state == .pending {
+            // A fire that waits for the run before it closes at its turn.
+            if let previous = ledgerMap[schedule.id], previous.state == .pending, running[schedule.id] == nil {
                 FileHandle.standardError.write(Data(
                     "forge: schedule '\(schedule.id)' previous attempt (recorded \(ISO8601.string(previous.recordedAt))) never closed: a fire path leaked the observability contract\n".utf8))
             }
@@ -216,10 +217,10 @@ actor WorkflowScheduler {
             if let nextSlot {
                 nextFire[schedule.id] = nextSlot
                 
-                await fireRecurring(schedule)
+                await fireRecurring(schedule, slot: fireAnchor)
             } else {
                 nextFire.removeValue(forKey: schedule.id)
-                fireOnce(schedule)
+                fireOnce(schedule, slot: fireAnchor)
             }
         }
         
@@ -237,7 +238,7 @@ actor WorkflowScheduler {
         }
     }
     
-    private func fireRecurring(_ schedule: Schedule) async {
+    private func fireRecurring(_ schedule: Schedule, slot: Date) async {
         let prior = running[schedule.id]
         
         if prior != nil, schedule.concurrency == .skip {
@@ -250,7 +251,7 @@ actor WorkflowScheduler {
                 ]),
                 category: "schedule"
             )
-            await ledger.close(id: schedule.id, .skipped)
+            await ledger.close(id: schedule.id, slot: slot, .skipped)
             
             return
         }
@@ -269,6 +270,7 @@ actor WorkflowScheduler {
             await Self.denyFireSlot(
                 ledger: ledger,
                 scheduleID: schedule.id,
+                slot: slot,
                 workflow: schedule.workflow,
                 reason: reason,
                 detail: detail
@@ -277,20 +279,20 @@ actor WorkflowScheduler {
             return
         }
         
-        await ledger.close(id: schedule.id, .launched)
-        
         if schedule.concurrency == .replace { prior?.task.cancel() }
         
         let priorTask = prior?.task
         let token = nextRunToken()
-        let task = Task { [weak self, runner] in
+        let task = Task { [weak self, runner, ledger] in
             if let priorTask { _ = await priorTask.value }
             
             await Self.dispatchScheduled(
                 target: target,
                 inputs: schedule.inputs ?? [:],
                 id: schedule.id,
-                runner: runner
+                slot: slot,
+                runner: runner,
+                ledger: ledger
             )
             await self?.finishRun(id: schedule.id, token: token)
         }
@@ -308,7 +310,7 @@ actor WorkflowScheduler {
         return runCounter
     }
     
-    private func fireOnce(_ schedule: Schedule) {
+    private func fireOnce(_ schedule: Schedule, slot: Date) {
         let runnerLocal = runner
         let workflowsLocal = workflows
         let ledgerLocal = ledger
@@ -328,6 +330,7 @@ actor WorkflowScheduler {
                 await Self.denyFireSlot(
                     ledger: ledgerLocal,
                     scheduleID: schedule.id,
+                    slot: slot,
                     workflow: schedule.workflow,
                     reason: reason,
                     detail: detail
@@ -336,26 +339,21 @@ actor WorkflowScheduler {
                 return
             }
             
-            // A one-shot has no later slot, so its slot closes by whether the
-            // run was admitted.
-            let refusal = await Self.dispatchScheduled(
+            await Self.dispatchScheduled(
                 target: target,
                 inputs: schedule.inputs ?? [:],
                 id: schedule.id,
+                slot: slot,
                 runner: runnerLocal,
-                onAdmission: { await ledgerLocal.close(id: schedule.id, .launched) }
+                ledger: ledgerLocal
             )
-            
-            if let refusal {
-                await ledgerLocal.close(id: schedule.id, .denied(reason: Self.reason(of: refusal)))
-            }
         }
     }
     
     /// A fire is denied here when its slot can be known not to start a run: the
     /// target does not resolve, or the policy refuses the fire's principal. The
     /// dispatch door enforces the policy again when the run is admitted, which
-    /// under `queue` comes after this slot has closed.
+    /// of a fire that waits is at its turn.
     private static func resolveFireTarget(
         _ schedule: Schedule,
         workflows: WorkflowReader,
@@ -400,6 +398,7 @@ actor WorkflowScheduler {
     private static func denyFireSlot(
         ledger: FireLedger,
         scheduleID: String,
+        slot: Date,
         workflow: String,
         reason: String,
         detail: String
@@ -416,7 +415,7 @@ actor WorkflowScheduler {
             level: .error,
             category: "schedule"
         )
-        await ledger.close(id: scheduleID, .denied(reason: reason))
+        await ledger.close(id: scheduleID, slot: slot, .denied(reason: reason))
     }
     
     /// The reason a refusal at the dispatch door closes a slot with.
@@ -429,16 +428,16 @@ actor WorkflowScheduler {
         }
     }
     
-    /// Runs the fire to its end, or answers the refusal of a run that was
-    /// never admitted.
-    @discardableResult
+    /// Closes the slot by whether its run is admitted, and runs one that is to
+    /// its end.
     private static func dispatchScheduled(
         target: Workflow,
         inputs: [String: JSONValue],
         id: String,
+        slot: Date,
         runner: WorkflowRunner,
-        onAdmission: @Sendable () async -> Void = {}
-    ) async -> (any Error)? {
+        ledger: FireLedger
+    ) async {
         let principal = firePrincipal(id)
         let runID = WorkflowRunner.newRunID()
         let admission: WorkflowRunner.Admission
@@ -467,7 +466,9 @@ actor WorkflowScheduler {
                 category: "schedule"
             )
             
-            return error
+            await ledger.close(id: id, slot: slot, .denied(reason: reason(of: error)))
+            
+            return
         }
         
         await Log.shared.append(
@@ -481,10 +482,8 @@ actor WorkflowScheduler {
             level: .info,
             category: "schedule"
         )
-        await onAdmission()
+        await ledger.close(id: id, slot: slot, .launched)
         
         _ = await runner.run(admission)
-        
-        return nil
     }
 }

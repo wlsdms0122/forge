@@ -69,6 +69,76 @@ struct WorkflowSchedulerAdmissionTests {
         }
     }
     
+    @Test("A repeating fire that waits for no run closes by whether its own was admitted", arguments: [true, false])
+    func repeatingFireClosesByItsAdmission(isRefused: Bool) async throws {
+        // Given
+        let workflows = try fixture.temporary.make("repeating-wf")
+        let schedules = try fixture.temporary.make("repeating-sched")
+        try fixture.write(.init(path: "wf.yaml", yaml: "returns: Int\nresult: 1"), to: workflows)
+        try "workflow: wf.yaml\nevery: 1s\n".write(
+            to: schedules.appendingPathComponent("again.yaml"),
+            atomically: true,
+            encoding: .utf8
+        )
+        let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
+        
+        if isRefused {
+            try await pool.register(
+                runID: "occupier",
+                workflowName: "other",
+                rootID: "occupier",
+                origin: .rpc,
+                principal: "t"
+            )
+        }
+        
+        let reader = try fixture.reader(directory: workflows)
+        let ledger = FireLedger(path: try fixture.temporary.file("repeating.json"))
+        let sut = WorkflowScheduler(
+            workflows: reader,
+            store: try fixture.scheduleStore(directory: schedules, ids: ["again": "wf.yaml"]),
+            ledger: ledger,
+            runner: fixture.runner(workflows: reader, pool: pool),
+            tickIntervalSeconds: 1
+        )
+        
+        // When
+        try await Task.sleep(for: .milliseconds(1_200))
+        await sut.tickOnce()
+        try await fixture.wait { await ledger.snapshot()["again"]?.state != .pending }
+        
+        // Then
+        #expect(
+            await ledger.snapshot()["again"]?.state
+                == .closed(isRefused ? .denied(reason: "run_cap_exceeded") : .launched)
+        )
+    }
+    
+    @Test("A fire that waits for the run before it has no outcome until its turn")
+    func waitingFireClosesAtItsTurn() async throws {
+        // Given
+        let marker = try fixture.marker("waiting")
+        let sut = try await fixture.scheduler(
+            workflows: [fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "S", sleep: 2.5, endTag: "E")],
+            scheduleYAML: ["waiting": "workflow: wf.yaml\nevery: 1s\nconcurrency: queue\n"]
+        )
+        try await Task.sleep(for: .milliseconds(1_200))
+        await sut.tickOnce()
+        try await fixture.wait { fixture.read(marker) == "S" }
+        
+        // When
+        try await Task.sleep(for: .milliseconds(1_200))
+        await sut.tickOnce()
+        let waiting = await sut.ledger.snapshot()["waiting"]?.state
+        try await fixture.wait { fixture.read(marker) == "SES" }
+        let begun = await sut.ledger.snapshot()["waiting"]?.state
+        await sut.stop()
+        
+        // Then
+        #expect(waiting == .pending)
+        #expect(begun == .closed(.launched))
+    }
+    
     // MARK: - Public
     // MARK: - Private
 }

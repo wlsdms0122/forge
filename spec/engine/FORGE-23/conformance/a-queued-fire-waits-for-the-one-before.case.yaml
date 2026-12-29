@@ -1,7 +1,7 @@
 name: a-queued-fire-waits-for-the-one-before
 note: >-
-  The first run waits for the file. The slots after it are launched, and none of their runs begins
-  until it is there.
+  The first run waits for the file. What comes of the slots after it is not known, and none of their
+  runs begins, until it is there.
 files:
   policy/all.yaml: '{"*": ["*"]}'
   document/main.yaml: |
@@ -15,8 +15,8 @@ files:
 steps:
 - { call: schedule.create, params: { id: a, workflow: main.yaml, every: 1s } }
 - { read: said, within: 15, expect: "begin\n" }
-- { call: schedule.list, expect: { result: { schedules: [ { last_outcome: launched } ] } }, keep: { first: result.schedules.0.last_attempt_at } }
-- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched, last_attempt_at: !other <first> } ] } } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: !absent , last_attempt_at: !present } ] } } }
 - { read: said, expect: "begin\n" }
 - write: { go: '' }
 - { read: said, within: 15, expect: !matching '^begin\nend\nbegin\n' }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched } ] } } }

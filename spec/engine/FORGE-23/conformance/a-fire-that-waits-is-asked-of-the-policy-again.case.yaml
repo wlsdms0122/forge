@@ -1,6 +1,6 @@
 name: a-fire-that-waits-is-asked-of-the-policy-again
 note: >-
-  A second slot waits behind the first run as the schedule is disabled and the policy no longer grants it. Its turn comes, no run begins, and the log says so.
+  A second slot waits behind the first run as the schedule is disabled and the policy no longer grants it. Its turn comes, no run begins, and the slot is `denied` for it.
 files:
   policy/all.yaml: '{"*": ["*"]}'
   document/wait.yaml: |
@@ -9,9 +9,8 @@ files:
 steps:
 - { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1s } }
 - { read: said, within: 15, expect: "begin\n" }
-- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched, last_attempt_at: !present } ] } }, keep: { first: result.schedules.0.last_attempt_at } }
-- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched, last_attempt_at: !other <first> } ] } } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: !absent , last_attempt_at: !present } ] } } }
 - { call: schedule.set_enabled, params: { id: a, enabled: false } }
 - write: { policy/all.yaml: '{}', go: '' }
-- { read: log/forge.log.jsonl, within: 15, expect: !matching '"kind":"schedule\.denied"' }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: denied, reason: policy_denied } ] } } }
 - { read: said, expect: "begin\nend\n" }
