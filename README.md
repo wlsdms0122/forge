@@ -234,7 +234,7 @@ The library is edited in `lib/Forge.yaml`. The binary carries a copy of it, `Lib
 
 ```
 manifest.toml   the open-package manifest: version, requirements, commands
-package/        Swift package
+package/forge/  Swift package
   Sources/Forge              the host: daemon, shell, agent sessions, policy,
                              config, and the embedded copy of the library
   Sources/ForgeCLI           the `forge` command

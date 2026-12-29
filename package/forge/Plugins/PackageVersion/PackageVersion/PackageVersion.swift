@@ -16,7 +16,7 @@ struct PackageVersion: BuildToolPlugin {
     // MARK: - Initializer
     // MARK: - Lifecycle
     func createBuildCommands(context: PluginContext, target: Target) throws -> [Command] {
-        let manifest = context.package.directoryURL.appending(path: "../manifest.toml").standardized
+        let manifest = context.package.directoryURL.appending(path: "../../manifest.toml").standardized
         let output = context.pluginWorkDirectoryURL.appending(path: "PackageVersion.swift")
 
         return [

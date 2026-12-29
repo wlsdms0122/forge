@@ -13,7 +13,7 @@ enum Series {
     // MARK: - Property
     static let specification = URL(filePath: #filePath)
         .deletingLastPathComponent()
-        .appending(path: "../../../../../spec")
+        .appending(path: "../../../../../../spec")
         .standardizedFileURL
     
     /// Parts of the paths of the only cases to ask, where whoever runs them

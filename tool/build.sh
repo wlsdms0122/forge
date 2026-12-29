@@ -6,7 +6,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-build=(swift build --package-path "$root/package" -c release)
+build=(swift build --package-path "$root/package/forge" -c release)
 
 "${build[@]}"
 

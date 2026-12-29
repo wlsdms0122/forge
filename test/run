@@ -16,14 +16,14 @@ for name in forge forge-job forge-inbox forge-mailbox; do
 done
 
 # The suite that asks the cases is built apart from the binaries it asks.
-swift build --package-path "$root/package" --build-tests || exit 1
+swift build --package-path "$root/package/forge" --build-tests || exit 1
 
 # A path short enough for the sockets under it.
 work="$(mktemp -d /tmp/forge-e2e-XXXXXX)"
 trap 'rm -rf "$work"' EXIT
 
 env -u FORGE_CONFORMANCE_ONLY FORGE_CONFORMANCE_BINARIES="$folder" \
-    swift test --package-path "$root/package" --skip-build --filter ForgeConformanceTests > "$work/cases" 2>&1 &
+    swift test --package-path "$root/package/forge" --skip-build --filter ForgeConformanceTests > "$work/cases" 2>&1 &
 cases=$!
 python3 -B "$root/test/round.py" "$folder" "$work" > "$work/round" 2>&1 &
 round=$!
