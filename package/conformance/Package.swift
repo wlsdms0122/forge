@@ -10,6 +10,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../forge"),
+        .package(path: "../forge-service"),
         .package(url: "https://github.com/jpsim/Yams.git", from: "5.1.0")
     ],
     targets: [
@@ -17,9 +18,9 @@ let package = Package(
             name: "ForgeConformanceTests",
             dependencies: [
                 .product(name: "forge", package: "forge"),
-                .product(name: "forge-inbox", package: "forge"),
-                .product(name: "forge-mailbox", package: "forge"),
-                .product(name: "forge-job", package: "forge"),
+                .product(name: "forge-inbox", package: "forge-service"),
+                .product(name: "forge-mailbox", package: "forge-service"),
+                .product(name: "forge-job", package: "forge-service"),
                 .product(name: "Yams", package: "Yams")
             ]
         )

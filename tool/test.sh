@@ -6,7 +6,7 @@ set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 failed=0
 
-for package in forge conformance; do
+for package in forge forge-service conformance; do
     swift test --package-path "$root/package/$package" "$@" || failed=1
 done
 
