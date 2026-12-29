@@ -45,8 +45,8 @@ final class AgentSession: @unchecked Sendable {
     // What Forge's compaction left of the conversation it replaced; the first
     // turn of the one in its place opens with it.
     var summary: String?
-    // Whether no turn has gone into the conversation since it was compacted.
-    var isCompacted: Bool
+    // Whether a turn has gone into the conversation since it was opened or last compacted.
+    var hasTurns: Bool
     // What `tool_end` handlers returned and no agent is known to have read,
     // since the last `turn_end`.
     var unread: [AddedContext] = []
@@ -76,7 +76,7 @@ final class AgentSession: @unchecked Sendable {
         usedAt: Date? = nil,
         due: Set<AgentSessionEvent> = Set(AgentSessionEvent.allCases),
         summary: String? = nil,
-        isCompacted: Bool = false
+        hasTurns: Bool = false
     ) {
         self.agent = agent
         self.backend = backend
@@ -89,7 +89,7 @@ final class AgentSession: @unchecked Sendable {
         self.usedAt = usedAt
         self.due = due
         self.summary = summary
-        self.isCompacted = isCompacted
+        self.hasTurns = hasTurns
     }
     
     // MARK: - Public

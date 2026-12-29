@@ -135,7 +135,9 @@ struct ClaudeBackend: CompactingBackend {
         
         let text = parsed.finalText
         let usage = parsed.usage?.agentUsage
-        claudeSession?.turnIndex = index + 1
+        claudeSession?.turnIndex = parsed.sawReset ? 0 : index + 1
+        
+        if let sessionID = parsed.sessionID { claudeSession?.sessionID = sessionID }
         
         let durationMs = (ContinuousClock.now - started).milliseconds
         
@@ -146,7 +148,8 @@ struct ClaudeBackend: CompactingBackend {
             stdoutLength: output.stdoutLength,
             durationMs: durationMs,
             contextTokens: parsed.contextTokens,
-            isCompacted: parsed.sawCompaction
+            isCompacted: parsed.sawCompaction,
+            isCleared: parsed.sawReset
         )
     }
     

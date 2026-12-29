@@ -9,8 +9,7 @@ import Foundation
 
 final class ClaudeSession: BackendSession, @unchecked Sendable {
     // MARK: - Property
-    let sessionID: String
-
+    var sessionID: String
     var turnIndex: Int
     var established: Bool
 

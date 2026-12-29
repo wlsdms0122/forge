@@ -114,9 +114,7 @@ struct AgentService: AgentServing {
         
         let session = binding.session
         
-        // A conversation no turn has gone into since it was opened or last
-        // compacted holds nothing to compact.
-        guard session.usedAt != nil, session.summary == nil, !session.isCompacted else { return false }
+        guard session.hasTurns else { return false }
         
         do {
             try await compact(session, for: .requested, with: binding.lifecycle, slots: slots)
@@ -268,7 +266,7 @@ struct AgentService: AgentServing {
             usedAt: ISO8601.parse(record.usedAt),
             due: record.due,
             summary: record.summary,
-            isCompacted: record.isCompacted
+            hasTurns: record.hasTurns
         )
     }
     
@@ -336,12 +334,38 @@ struct AgentService: AgentServing {
         from record: SessionRecord
     ) async throws {
         session.handle = session.backend.openSession()
-        session.contextTokens = nil
         session.usedAt = nil
-        session.isCompacted = false
-        // Both events happened again. A handler this happens during runs its
-        // turns in the new conversation, so its event is not due once more.
-        session.due = Set(AgentSessionEvent.allCases).subtracting(session.running)
+        // A handler this happens during runs its turns in the new
+        // conversation, so its event is not due once more.
+        try startOver(session, due: Set(AgentSessionEvent.allCases).subtracting(session.running))
+        
+        await Log.shared.append(
+            "session.lost",
+            LogPayload(["session": name.rawValue, "provider": record.provider]),
+            category: Self.category
+        )
+    }
+    
+    /// The agent left the conversation for an empty one, where the session goes on.
+    private func cleared(_ session: AgentSession) async throws {
+        try startOver(session, due: Set(AgentSessionEvent.allCases))
+        try await keep(session, isConfirmed: true) { _ in }
+        
+        await Log.shared.append(
+            "session.cleared",
+            LogPayload(session.name.map { name in ["session": name.rawValue] } ?? [:]),
+            category: Self.category
+        )
+    }
+    
+    /// The session's handle names a conversation that holds nothing yet.
+    private func startOver(_ session: AgentSession, due: Set<AgentSessionEvent>) throws {
+        session.contextTokens = nil
+        session.hasTurns = false
+        session.due = due
+        
+        guard case let .record(record, name, _) = session.keeping else { return }
+        
         session.keeping = .record(
             record.restarted(
                 handle: try session.backend.record(of: session.handle),
@@ -349,12 +373,6 @@ struct AgentService: AgentServing {
             ),
             name: name,
             isConfirmed: true
-        )
-        
-        await Log.shared.append(
-            "session.lost",
-            LogPayload(["session": name.rawValue, "provider": record.provider]),
-            category: Self.category
         )
     }
     
@@ -540,9 +558,15 @@ struct AgentService: AgentServing {
         
         session.usedAt = Date()
         
+        guard !result.isCleared else {
+            try await cleared(session)
+            
+            return result
+        }
+        
         guard result.isCompacted else {
             session.contextTokens = result.contextTokens ?? session.contextTokens
-            session.isCompacted = false
+            session.hasTurns = true
             
             try await keep(session, isConfirmed: true) { record in record.turns += 1 }
             
@@ -586,7 +610,7 @@ struct AgentService: AgentServing {
             
             // A handler that ran is on record before what comes after it can
             // fail; until a turn has finished there is no conversation to keep.
-            guard case let .record(record, _, isConfirmed) = session.keeping, record.turns > 0 else { continue }
+            guard case let .record(_, _, isConfirmed) = session.keeping, session.usedAt != nil else { continue }
             
             try await keep(session, isConfirmed: isConfirmed) { _ in }
         }
@@ -691,7 +715,7 @@ struct AgentService: AgentServing {
         if let name = session.name { payload["session"] = name.rawValue }
         
         session.contextTokens = result.contextTokens
-        session.isCompacted = true
+        session.hasTurns = false
         session.due.insert(.contextStart)
         
         await Log.shared.append("session.compacted", LogPayload(payload), category: Self.category)
@@ -744,7 +768,7 @@ struct AgentService: AgentServing {
         // A handler still running has not finished what its event calls for.
         record.due = session.due.union(session.running)
         record.summary = session.summary
-        record.isCompacted = session.isCompacted
+        record.hasTurns = session.hasTurns
         change(&record)
         session.keeping = .record(record, name: name, isConfirmed: isConfirmed)
         

@@ -22,6 +22,7 @@
 #   {"do": command}       runs a shell command that is no tool call
 #   {"tokens": size}      the conversation is this large from here on
 #   {"compact": true}     compacts the conversation inside the turn
+#   {"clear": true}       leaves the conversation for an empty one, as `/clear` does
 #   {"fail": text}        writes the text to stderr and exits with `exit`, or 1
 #
 # A tool has an `id` and an `input`, and one of these for its end: `output`,
@@ -38,6 +39,7 @@ import os
 import subprocess
 import sys
 import threading
+import uuid
 
 arguments = sys.argv[1:]
 
@@ -113,7 +115,15 @@ class Turn:
         self.write({"type": "assistant", "message": message})
 
     def answer(self):
-        self.write({"type": "result", "result": self.said, "usage": {"input_tokens": 1, "output_tokens": 1}})
+        self.write({
+            "type": "result", "result": self.said, "session_id": session,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+        })
+
+    def clear(self):
+        global session
+        self.write({"type": "conversation_reset", "trigger": "clear", "session_id": session})
+        session = str(uuid.uuid4())
 
     def hook(self, event, **payload):
         """What the hook decided, or an empty answer where the turn has none."""
@@ -217,6 +227,8 @@ class Turn:
                 self.tokens = step["tokens"]
             elif "compact" in step:
                 self.write(BOUNDARY)
+            elif "clear" in step:
+                self.clear()
             elif "fail" in step:
                 sys.stderr.write(step["fail"])
                 sys.exit(step.get("exit", 1))
