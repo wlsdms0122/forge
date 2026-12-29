@@ -9,7 +9,8 @@ import Foundation
 import PackagePlugin
 
 // Gives the target it is applied to `packageVersion`, read at every build
-// from the open-package manifest beside the Swift package.
+// from the open-package manifest at the root of the repository. The package of
+// that target stands two folders under it.
 @main
 struct PackageVersion: BuildToolPlugin {
     // MARK: - Property

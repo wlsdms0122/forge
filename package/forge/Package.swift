@@ -16,6 +16,7 @@ let package = Package(
         .executable(name: "forge-job", targets: ["JobCLI"])
     ],
     dependencies: [
+        .package(path: "../package-version"),
         .package(url: "https://github.com/wlsdms0122/warp-runtime-swift.git", exact: "0.1.0"),
         .package(url: "https://github.com/wlsdms0122/warp-frontend-yaml.git", exact: "0.3.0"),
         .package(url: "https://github.com/LebJe/TOMLKit.git", from: "0.6.0"),
@@ -33,7 +34,7 @@ let package = Package(
                 .product(name: "TOMLKit", package: "TOMLKit"),
                 .product(name: "Yams", package: "Yams")
             ],
-            plugins: ["PackageVersion"]
+            plugins: [.plugin(name: "PackageVersion", package: "package-version")]
         ),
         .executableTarget(
             name: "ForgeCLI",
@@ -57,7 +58,7 @@ let package = Package(
                 "TerminalText",
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
             ],
-            plugins: ["PackageVersion"]
+            plugins: [.plugin(name: "PackageVersion", package: "package-version")]
         ),
         .target(
             name: "Mailbox",
@@ -71,7 +72,7 @@ let package = Package(
                 "TerminalText",
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
             ],
-            plugins: ["PackageVersion"]
+            plugins: [.plugin(name: "PackageVersion", package: "package-version")]
         ),
         .target(name: "Job"),
         .executableTarget(
@@ -82,18 +83,7 @@ let package = Package(
                 "TerminalText",
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
             ],
-            plugins: ["PackageVersion"]
-        ),
-        .executableTarget(
-            name: "PackageVersionTool",
-            dependencies: [
-                .product(name: "TOMLKit", package: "TOMLKit")
-            ]
-        ),
-        .plugin(
-            name: "PackageVersion",
-            capability: .buildTool(),
-            dependencies: ["PackageVersionTool"]
+            plugins: [.plugin(name: "PackageVersion", package: "package-version")]
         ),
         .testTarget(
             name: "ForgeTests",

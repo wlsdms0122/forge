@@ -248,8 +248,9 @@ package/forge/  Swift package
   Sources/Mailbox, MailboxCLI
                              the same of `mailbox`
   Sources/Job, JobCLI        the same of `job`
-  Sources/PackageVersionTool reads the manifest's version for the plugin
+package/package-version/
   Plugins/PackageVersion     the build plugin that hands the binaries their version
+  Sources/PackageVersionTool reads the manifest's version for the plugin
 lib/            what the binary carries a copy of
   Forge.yaml                 the library the verbs are written in
   warp                       the interfaces of its types and of the native verbs
