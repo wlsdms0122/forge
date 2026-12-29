@@ -115,7 +115,7 @@ The events of a turn come between the `step.started` and the end of its step, in
 | `parameters` | an object that is written with every event of the run and every line of the log about it, and that the run does not see |
 | `correlator` | a text a [service](../FORGE-8/SPEC.md#a-message) is told with each message of the run. Forge reads nothing in it |
 
-A field of another form is refused with `ProtocolError`. A run started by another, by a step or with its token, has the parameters, the correlator and the tree of that one, and `{"kind": "workflow", "id": <its run_id>}` as its origin, whatever the request says. One a [schedule](../FORGE-10/SPEC.md#firing) starts has `{"kind": "schedule", "id": <its id>}`.
+A field of another form is refused with `ProtocolError`. A run started by another, by a step or with its token, has the parameters, the correlator and the tree of that one, and `{"kind": "workflow", "id": <its run_id>}` as its origin, whatever the request says. One a [schedule](../FORGE-23/SPEC.md#firing) starts has `{"kind": "schedule", "id": <its id>}`.
 
 ### Cancelling
 
@@ -160,7 +160,7 @@ The daemon writes what happens to the file [`[log]` `jsonl`](../FORGE-18/SPEC.md
 | `error` | a `type` and a `message`, null where nothing failed |
 | `message`, `subsystem`, `process`, `pid` | a text, `forge`, and the process that wrote it |
 
-The events of a run are written with their `event` as the `kind`, but for the two of a tool, which are not written. `schedule.fired` is a run a [schedule](../FORGE-10/SPEC.md#firing) started, and `schedule.denied` one that was refused it, with the `error` in the `payload`. Every other `kind`, and the `category` and `level` of each, is the implementation's. The previews are written, and `inputs`, `output` and `text` are not.
+The events of a run are written with their `event` as the `kind`, but for the two of a tool, which are not written. `schedule.fired` is a run a [schedule](../FORGE-23/SPEC.md#firing) started, and `schedule.denied` one that was refused it, with the `error` in the `payload`. Every other `kind`, and the `category` and `level` of each, is the implementation's. The previews are written, and `inputs`, `output` and `text` are not.
 
 Before a line would make a log larger than `maximum_bytes`, the file takes the name with `.1` at its end, in place of the one that had it, and a new one begins. A `maximum_bytes` that is not positive never does so.
 

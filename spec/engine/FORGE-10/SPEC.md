@@ -1,6 +1,7 @@
 # FORGE-10: Schedules
 
 Status: accepted
+Superseded-By: FORGE-23
 Release: 0.15.0
 
 ## Summary

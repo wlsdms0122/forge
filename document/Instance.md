@@ -87,7 +87,7 @@ forge schedule create --workflow greet.yaml --after 30m
 forge schedule list
 ```
 
-A schedule asks the policy as itself, so it needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. `--concurrency skip` passes over a fire while the run before it still goes. A schedule stays through restarts until you delete it. Triggers and fires are [FORGE-10](../spec/engine/FORGE-10/SPEC.md).
+A schedule asks the policy as itself, so it needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. `--concurrency skip` passes over a fire while the run before it still goes. A schedule stays through restarts until you delete it. Triggers and fires are [FORGE-23](../spec/engine/FORGE-23/SPEC.md).
 
 ## Watch what runs
 
@@ -122,7 +122,7 @@ The `job` service keeps records of work that several runs and people write on. [
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
 | `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
-| `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-10](../spec/engine/FORGE-10/SPEC.md) |
+| `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-23](../spec/engine/FORGE-23/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-8](../spec/engine/FORGE-8/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-17](../spec/engine/FORGE-17/SPEC.md) |
 | `forge resource list`, `read` | shows the files of the working directory | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#the-files-of-the-working-directory) |

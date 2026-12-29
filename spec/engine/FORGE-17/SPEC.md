@@ -33,7 +33,7 @@ A token is refused for what it is before a method looks at who holds it or at wh
 |---|---|---|
 | `cli:<path>` | a run of the workflow at the [path](../FORGE-2/SPEC.md#the-path), `<inline>` among them, and every process the run starts | the daemon, to the run as it starts |
 | `service:<name>` | the [service of that name](../FORGE-8/SPEC.md#services-the-daemon-looks-after) that the daemon looks after | the daemon, each time it starts the service |
-| `system:schedule:<id>` | a [schedule](../FORGE-10/SPEC.md) as it fires | nobody: the daemon alone acts as it |
+| `system:schedule:<id>` | a [schedule](../FORGE-23/SPEC.md) as it fires | nobody: the daemon alone acts as it |
 | `system:runner` | a program that runs workflows for others | an admin |
 | `system:admin` | whoever runs the instance | the daemon, to whoever starts it, and an admin |
 | `admin:<user>` | one of several who run it | an admin |
