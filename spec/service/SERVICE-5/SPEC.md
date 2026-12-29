@@ -21,7 +21,7 @@ agent   = the first part, the name of a file, agent/<agent>.yaml
 title   = one or more parts
 ```
 
-The whole is [a session's name](../../engine/FORGE-5/SPEC.md#which-session), and is in lowercase, so the file is named in lowercase too.
+The whole is [a session's name](../../engine/FORGE-21/SPEC.md#which-session), and is in lowercase, so the file is named in lowercase too.
 
 - A session is opened by the workflow of its agent, and by no other.
 - That workflow takes `prompt`, a text, and `session`, the whole name. With an empty `prompt` it has the session hear what is kept for it, and where nothing is, it ends without a turn.

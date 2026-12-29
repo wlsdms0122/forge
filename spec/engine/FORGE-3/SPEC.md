@@ -33,8 +33,8 @@ A parameter of an optional type is null where it is left out, and one with a def
 | `dispatch` | another workflow | | | [FORGE-16](../FORGE-16/SPEC.md#running-another-workflow) |
 | `run`, `origin` | what the daemon knows of the run | | | [FORGE-16](../FORGE-16/SPEC.md#which-run-this-is) |
 | `resource`, `locate` | a file | | | [FORGE-16](../FORGE-16/SPEC.md#a-file-of-the-workflows) |
-| `invoke` | a session with an agent | | | [FORGE-5](../FORGE-5/SPEC.md) |
-| `agent` | a turn of the agent | | yes | [FORGE-5](../FORGE-5/SPEC.md) |
+| `invoke` | a session with an agent | | | [FORGE-21](../FORGE-21/SPEC.md) |
+| `agent` | a turn of the agent | | yes | [FORGE-21](../FORGE-21/SPEC.md) |
 | `events` | nothing | yes | | [FORGE-6](../FORGE-6/SPEC.md) |
 | `compact` | the conversation of a session | | yes | [FORGE-7](../FORGE-7/SPEC.md) |
 | `send` | a service | | | [FORGE-8](../FORGE-8/SPEC.md) |
@@ -51,7 +51,7 @@ The `error` of a run that a failure ended has the failure's type, and its detail
 
 | type | `catch` reads | details |
 |---|---|---|
-| `BackendNonzeroExit`, of a program that ended badly, a command or [an agent](../FORGE-5/SPEC.md#a-turn) | `nonzero_exit` | `exit_code`, `stderr`, `stdout` |
+| `BackendNonzeroExit`, of a program that ended badly, a command or [an agent](../FORGE-21/SPEC.md#a-turn) | `nonzero_exit` | `exit_code`, `stderr`, `stdout` |
 | `timeout` | `timeout` | `seconds`, the `timeout` that was handed |
 | `OutputResolutionError` | `extract_refused` | none |
 | `OutputDeclarationError` | not taken | none |

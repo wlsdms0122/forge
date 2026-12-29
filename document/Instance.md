@@ -116,8 +116,8 @@ The `job` service keeps records of work that several runs and people write on. [
 | `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-20](../spec/engine/FORGE-20/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
 | `forge workflow dispatch` | starts a workflow | [FORGE-2](../spec/engine/FORGE-2/SPEC.md#starting-one) |
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
-| `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-5](../spec/engine/FORGE-5/SPEC.md#reading-and-dropping-what-is-kept) |
-| `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-5](../spec/engine/FORGE-5/SPEC.md#reading-and-dropping-what-is-kept) |
+| `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
+| `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-10](../spec/engine/FORGE-10/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-8](../spec/engine/FORGE-8/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-17](../spec/engine/FORGE-17/SPEC.md) |

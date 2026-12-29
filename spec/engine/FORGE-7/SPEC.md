@@ -45,7 +45,7 @@ Between two turns of one invoke Forge compacts nothing by itself. So a session w
 
 ### Asking for it
 
-`compact` takes nothing and compacts the conversation of the session around it, whatever the session's own `compact` says. It returns `true` once that is done, and `false` where there is nothing to compact: no turn has gone into the conversation since it was opened or last compacted. Outside a session it is refused as [an `agent` is](../FORGE-5/SPEC.md#a-turn).
+`compact` takes nothing and compacts the conversation of the session around it, whatever the session's own `compact` says. It returns `true` once that is done, and `false` where there is nothing to compact: no turn has gone into the conversation since it was opened or last compacted. Outside a session it is refused as [an `agent` is](../FORGE-21/SPEC.md#a-turn).
 
 ### Whose compaction
 
@@ -67,11 +67,11 @@ A session is the same after a compaction, with its name, its settings and its tu
 
 A compaction that fails fails the turn or the step it was done for, as a turn would. One that ended well and left the conversation as it was, and a summary that is empty, fail with `BackendProtocolViolation`. The session stays in the conversation it had.
 
-Where the backend no longer has the conversation it is asked to compact as an invoke takes the session up, the name [starts a new one](../FORGE-5/SPEC.md#what-a-named-session-keeps), and a `compact` step returns `false`.
+Where the backend no longer has the conversation it is asked to compact as an invoke takes the session up, the name [starts a new one](../FORGE-21/SPEC.md#what-a-named-session-keeps), and a `compact` step returns `false`.
 
 ## Interactions
 
-A kept session has the `compact` and the `compact_mode` it was made with ([FORGE-5](../FORGE-5/SPEC.md#what-a-named-session-keeps)). The prompt for the summary is the one text Forge cannot do without ([FORGE-1](../FORGE-1/SPEC.md#what-a-model-is-told)).
+A kept session has the `compact` and the `compact_mode` it was made with ([FORGE-21](../FORGE-21/SPEC.md#what-a-named-session-keeps)). The prompt for the summary is the one text Forge cannot do without ([FORGE-1](../FORGE-1/SPEC.md#what-a-model-is-told)).
 
 ## Alternatives considered
 

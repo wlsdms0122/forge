@@ -43,6 +43,7 @@ Forge works above the programs that run an agent, its backends. What a verb mean
 
 - Where a backend has no means of its own for it, Forge does it in the backend's place where it can, and refuses where it cannot. Nothing a workflow asked for is dropped in silence.
 - Where the meaning itself differs from one user to another, Forge holds a name, and the instance's configuration says what the name is in each backend's words. `permission` is one.
+- A word is Forge's where it means the same on every backend and Forge can keep it to that meaning, as `compact` is. Whatever else a backend can do is asked of it in its own words, in a prompt or in the configuration. Forge hands those over as they are, and neither takes them apart nor knows which there are.
 - What an agent does inside, which tools it has and how it is given them, is the backend's. Forge knows a tool only as an event of a session.
 
 ### What a model is told

@@ -64,7 +64,7 @@ A value is the file's, or else that of its variable, or else its default. What i
 
 A path that is not absolute is under the folder of the file, or under the home where no file is read, and `~` at its beginning is the home of the user. An empty path is none. A default path is under the home.
 
-The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-5](../FORGE-5/SPEC.md)'s, and what a `[service.<name>]` may write is [FORGE-8](../FORGE-8/SPEC.md)'s.
+The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-21](../FORGE-21/SPEC.md)'s, and what a `[service.<name>]` may write is [FORGE-8](../FORGE-8/SPEC.md)'s.
 
 `logging` says whether each request to an agent, its answer and its failure are written to the log.
 
@@ -115,7 +115,7 @@ The words handed to a command are its own, and Forge does not judge them, but fo
 | `claude-cli` | `-p`, `--print`, `--model`, `--input-format`, `--output-format`, `--session-id`, `--resume`, `--settings` |
 | `codex-cli` | `--model`, `--json`, `--image`, `-i`, and a `-c` whose key is under `hooks` or `shell_environment_policy` |
 
-**Note.** The words of the shipped names follow the versions of the commands, so they are told by `daemon.status` and not here. What a command does with them is not Forge's, and no case holds it. Another spelling a command takes for one of Forge's options is not looked for. How a pattern is held to what a model asks is measured with the agents of [FORGE-5](../FORGE-5/SPEC.md).
+**Note.** The words of the shipped names follow the versions of the commands, so they are told by `daemon.status` and not here. What a command does with them is not Forge's, and no case holds it. Another spelling a command takes for one of Forge's options is not looked for. How a pattern is held to what a model asks is measured with the agents of [FORGE-21](../FORGE-21/SPEC.md).
 
 ### Reading it again
 
@@ -188,7 +188,7 @@ A daemon that starts makes a [token](../FORGE-17/SPEC.md) of `system:admin` and 
 
 ## Interactions
 
-What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-5](../FORGE-5/SPEC.md), services in [FORGE-8](../FORGE-8/SPEC.md) and schedules in [FORGE-10](../FORGE-10/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
+What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-21](../FORGE-21/SPEC.md), services in [FORGE-8](../FORGE-8/SPEC.md) and schedules in [FORGE-10](../FORGE-10/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
 
 ## Alternatives considered
 

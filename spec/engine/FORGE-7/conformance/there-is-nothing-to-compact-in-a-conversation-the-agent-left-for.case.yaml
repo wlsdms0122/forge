@@ -1,0 +1,37 @@
+name: there-is-nothing-to-compact-in-a-conversation-the-agent-left-for
+note: >-
+  No turn has gone into it, in the invoke whose turn left the one before and in the next.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: Bool
+                  body: [ { value: { agent: '[{"clear": true}]' } } ]
+                  result: { call: { procedure: compact } }
+  document/next.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: Bool, result: { call: { procedure: compact } } } }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok, output: false } } }
+- { call: workflow.dispatch, params: { path: next.yaml }, expect: { result: { status: ok, output: false } } }
