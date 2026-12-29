@@ -24,6 +24,8 @@ enum StreamJSON {
         private var malformedLineCount = 0
         private var contextTokens: Int?
         private var sawCompaction = false
+        private var sawReset = false
+        private var sessionID: String?
         
         private let onEvent: AgentInvocation.EventHandler?
         
@@ -74,6 +76,7 @@ enum StreamJSON {
                 
                 answer = result.isEmpty ? lastAssistantText : result
                 lastAssistantText = ""
+                sessionID = object["session_id"] as? String
                 
                 if let rawUsage = object["usage"] as? [String: Any] {
                     usage = StreamUsage(
@@ -118,6 +121,10 @@ enum StreamJSON {
                     sawCompaction = true
                     contextTokens = nil
                 }
+            
+            case "conversation_reset":
+                sawReset = true
+                contextTokens = nil
             
             case "assistant":
                 let message = object["message"] as? [String: Any] ?? [:]
@@ -235,7 +242,9 @@ enum StreamJSON {
                 malformedLineCount: malformedLineCount,
                 sawTerminalResult: answer != nil,
                 contextTokens: contextTokens,
-                sawCompaction: sawCompaction
+                sawCompaction: sawCompaction,
+                sawReset: sawReset,
+                sessionID: sessionID
             )
         }
         

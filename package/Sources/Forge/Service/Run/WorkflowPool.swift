@@ -201,6 +201,7 @@ actor WorkflowPool {
         /// The run whose tree is watched, or nil for every run.
         let scope: String?
         let wake: AsyncStream<Void>.Continuation
+        let onMissedEnd: @Sendable () -> Void
         
         /// The runs that changed since the watcher took them, the last to
         /// change last. A run's state is read as it is taken.
@@ -607,13 +608,15 @@ actor WorkflowPool {
     }
     
     /// Begins a watch of the run and those below it, or of every run. The runs
-    /// it answers and the changes that follow leave no gap between them.
-    func watch(within scope: String?) -> Watch {
+    /// it answers and the changes that follow leave no gap between them. Where the
+    /// pool forgets an end the watcher did not take, it calls `onMissedEnd` and
+    /// ends the watch.
+    func watch(within scope: String?, onMissedEnd: @escaping @Sendable () -> Void = {}) -> Watch {
         let id = watcherSequence
         watcherSequence &+= 1
         
         let (changes, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let watcher = Watcher(scope: scope, wake: wake)
+        let watcher = Watcher(scope: scope, wake: wake, onMissedEnd: onMissedEnd)
         watchers[id] = watcher
         
         let known = Array(endedRuns.values) + Array(runs.values)
@@ -666,6 +669,7 @@ actor WorkflowPool {
     /// Ends the watches of whoever had not taken the end of the forgotten run.
     private func endWatches(missing forgotten: String) {
         for (id, watcher) in watchers where watcher.changed.contains(forgotten) {
+            watcher.onMissedEnd()
             unwatch(id)
         }
     }

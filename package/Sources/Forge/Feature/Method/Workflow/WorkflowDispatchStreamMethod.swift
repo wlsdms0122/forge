@@ -41,17 +41,6 @@ struct WorkflowDispatchStreamMethod: Sendable {
             Task { await Self.disconnect(sink, from: prepared.runID) }
         }
         
-        let acknowledgement: JSONValue = [
-            "id": .string(request.id),
-            "result": [
-                "run_id": .string(prepared.runID),
-                "path":        .string(prepared.workflow.path),
-                "status":      "streaming"
-            ]
-        ]
-        
-        await sink.emit(acknowledgement)
-        
         let runner = dispatchMethod.runner
         let eventBusLocal = eventBus
         let runTask = Task<Result<JSONValue, Error>, Never> {
@@ -79,6 +68,19 @@ struct WorkflowDispatchStreamMethod: Sendable {
             
             return result
         }
+        
+        let acknowledgement: JSONValue = [
+            "id": .string(request.id),
+            "result": [
+                "run_id": .string(prepared.runID),
+                "path":        .string(prepared.workflow.path),
+                "status":      "streaming"
+            ]
+        ]
+        
+        // The run goes by now, so a reader that has not read the answers before
+        // this one does not hold it up.
+        await sink.emit(acknowledgement)
         
         while let entry = await events.next() {
             var line = entry.event.fields

@@ -17,6 +17,8 @@ struct AgentInvocationResult: Sendable, Equatable {
     let contextTokens: Int?
     /// Whether the backend compacted the conversation during the turn.
     let isCompacted: Bool
+    /// Whether the agent left the conversation for an empty one during the turn.
+    let isCleared: Bool
     
     // MARK: - Initializer
     init(
@@ -25,7 +27,8 @@ struct AgentInvocationResult: Sendable, Equatable {
         toolEvents: [ToolEvent] = [],
         durationMs: Int,
         contextTokens: Int? = nil,
-        isCompacted: Bool = false
+        isCompacted: Bool = false,
+        isCleared: Bool = false
     ) {
         self.text = text
         self.usage = usage
@@ -33,6 +36,7 @@ struct AgentInvocationResult: Sendable, Equatable {
         self.durationMs = durationMs
         self.contextTokens = contextTokens
         self.isCompacted = isCompacted
+        self.isCleared = isCleared
     }
     
     init(_ response: BackendResponse, durationMs: Int) {
@@ -42,7 +46,8 @@ struct AgentInvocationResult: Sendable, Equatable {
             toolEvents: response.toolEvents,
             durationMs: durationMs,
             contextTokens: response.contextTokens,
-            isCompacted: response.isCompacted
+            isCompacted: response.isCompacted,
+            isCleared: response.isCleared
         )
     }
     
@@ -68,7 +73,8 @@ struct AgentInvocationResult: Sendable, Equatable {
             },
             durationMs: durationMs,
             contextTokens: contextTokens,
-            isCompacted: isCompacted
+            isCompacted: isCompacted,
+            isCleared: isCleared
         )
     }
     

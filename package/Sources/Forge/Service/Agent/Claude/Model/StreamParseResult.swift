@@ -18,6 +18,10 @@ struct StreamParseResult: Sendable, Equatable {
     var contextTokens: Int?
     /// Whether the conversation was compacted during the turn.
     var sawCompaction: Bool = false
+    /// Whether claude left the conversation for an empty one during the turn.
+    var sawReset: Bool = false
+    /// The conversation the turn ended in.
+    var sessionID: String?
     
     // MARK: - Initializer
     // MARK: - Public

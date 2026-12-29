@@ -56,9 +56,13 @@ endpoint = "http://localhost:11434/v1"
 [permission.review]
 claude-cli = ["--tools", "Read,Grep,Glob,Bash", "--allowedTools", "Bash(git *)", "--permission-mode", "dontAsk"]
 openai-compat = ["git *"]
+
+[permission.none]
+claude-cli = ["--tools", "", "--disallowedTools", "Read(//**)"]
+openai-compat = []
 ```
 
-A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-18](../spec/engine/FORGE-18/SPEC.md#backends).
+A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-18](../spec/engine/FORGE-18/SPEC.md#backends).
 
 ## Say who may start what
 
@@ -116,8 +120,8 @@ The `job` service keeps records of work that several runs and people write on. [
 | `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-20](../spec/engine/FORGE-20/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
 | `forge workflow dispatch` | starts a workflow | [FORGE-2](../spec/engine/FORGE-2/SPEC.md#starting-one) |
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
-| `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-5](../spec/engine/FORGE-5/SPEC.md#reading-and-dropping-what-is-kept) |
-| `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-5](../spec/engine/FORGE-5/SPEC.md#reading-and-dropping-what-is-kept) |
+| `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
+| `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-10](../spec/engine/FORGE-10/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-8](../spec/engine/FORGE-8/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-17](../spec/engine/FORGE-17/SPEC.md) |

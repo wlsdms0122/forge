@@ -67,6 +67,7 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
         
         if let contextTokens = response.contextTokens { responsePayload["context_tokens"] = contextTokens }
         if response.isCompacted { responsePayload["compacted"] = true }
+        if response.isCleared { responsePayload["cleared"] = true }
         
         for (key, value) in forge { responsePayload[key] = value }
         

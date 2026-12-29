@@ -128,6 +128,7 @@ procedures:
 ```
 
 - The `catch` is there because a `tool_start` handler that fails fails the whole turn. With it, a command is denied while the inbox is down.
+- An `allow` stands in for a permission that does not grant the call. What a rule of `claude` forbids or has a person asked about, in `--disallowedTools` or in your own settings, stays refused.
 - A hook of `codex` has no answer that allows a call, and an `allow` fails its turn. On `codex` return `null` in its place, which leaves the call to the session's permission.
 - `send` takes a `timeout`. Without one a question waits as long as its run does.
 

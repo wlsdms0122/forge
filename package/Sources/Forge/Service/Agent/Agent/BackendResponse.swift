@@ -14,11 +14,13 @@ struct BackendResponse: Sendable, Equatable {
     let toolEvents: [ToolEvent]
     let stdoutLength: Int
     let durationMs: Int
-    // The conversation's size as the turn ended, where the backend reports it.
+    /// The conversation's size as the turn ended, where the backend reports it.
     let contextTokens: Int?
-    // Whether the backend compacted the conversation during the turn.
+    /// Whether the backend compacted the conversation during the turn.
     let isCompacted: Bool
-
+    /// Whether the agent left the conversation for an empty one during the turn.
+    let isCleared: Bool
+    
     // MARK: - Initializer
     init(
         text: String,
@@ -27,7 +29,8 @@ struct BackendResponse: Sendable, Equatable {
         stdoutLength: Int = 0,
         durationMs: Int = 0,
         contextTokens: Int? = nil,
-        isCompacted: Bool = false
+        isCompacted: Bool = false,
+        isCleared: Bool = false
     ) {
         self.text = text
         self.usage = usage
@@ -36,8 +39,9 @@ struct BackendResponse: Sendable, Equatable {
         self.durationMs = durationMs
         self.contextTokens = contextTokens
         self.isCompacted = isCompacted
+        self.isCleared = isCleared
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

@@ -7,8 +7,8 @@
 
 import Foundation
 
-// A session as the store shows it: its record, and where its line stands.
-// What was said in it is not shown, since any run may ask for the entry.
+/// A session as the store shows it: its record, and where its line stands.
+/// What was said in it is not shown, since any run may ask for the entry.
 struct SessionEntry: Sendable, Equatable {
     // MARK: - Property
     let name: SessionName
@@ -21,7 +21,7 @@ struct SessionEntry: Sendable, Equatable {
     func json() throws -> JSONValue {
         var object = try JSONValue(encoding: record).objectValue ?? [:]
         object["summary"] = nil
-        object["is_compacted"] = nil
+        object["has_turns"] = nil
         object["handle"] = record.handle.objectValue.map { handle in
             .object(handle.filter { key, _ in key != AgentLoopBackend.messagesKey })
         }

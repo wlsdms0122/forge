@@ -1,0 +1,53 @@
+name: a-session-stands-anew-in-the-conversation-its-agent-left-for
+note: >-
+  The conversation before had two turns, a compaction and a size. The name and the settings stay.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              permission: read
+              on:
+                call:
+                  procedure: events
+                  arguments: { session_start: { closure: {} }, context_start: { closure: {} } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sleep, "1.1" ] } } }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml, inputs: { prompt: '[{"compact": true}]' } }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, params: { path: main.yaml, inputs: { prompt: '[{"tokens": 1200}, {"say": "hi"}]' } }, expect: { result: { status: ok } } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { turns: 2, compactions: 1, context_tokens: 1201, needs_session_start: false, needs_context_start: false } } }
+  keep: { before: result.session.created_at }
+- { call: workflow.dispatch, params: { path: wait.yaml }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, params: { path: main.yaml, inputs: { prompt: '[{"clear": true}]' } }, expect: { result: { status: ok } } }
+- call: session.show
+  params: { name: kept }
+  expect:
+    result:
+      session:
+        name: kept
+        permission: read
+        created_at: !other <before>
+        turns: 0
+        compactions: 0
+        context_tokens: !absent
+        needs_session_start: true
+        needs_context_start: true

@@ -15,12 +15,6 @@ struct ClaudeBackend: CompactingBackend {
         "-p", "--print", "--", "--model", "--input-format", "--output-format", "--session-id", "--resume", "--settings"
     ]
     
-    /// The variables claude runs with where the agent does not set them.
-    ///
-    /// By itself claude reads a file named after an `@` in the prompt into the message, whatever
-    /// the permission says.
-    private static let ownEnvironment = ["CLAUDE_CODE_DISABLE_FILE_MENTIONS": "1"]
-    
     /// What claude writes to stderr when `--resume` names a conversation it does not have.
     private static let missingConversation = "No conversation found with session ID"
     
@@ -141,7 +135,9 @@ struct ClaudeBackend: CompactingBackend {
         
         let text = parsed.finalText
         let usage = parsed.usage?.agentUsage
-        claudeSession?.turnIndex = index + 1
+        claudeSession?.turnIndex = parsed.sawReset ? 0 : index + 1
+        
+        if let sessionID = parsed.sessionID { claudeSession?.sessionID = sessionID }
         
         let durationMs = (ContinuousClock.now - started).milliseconds
         
@@ -152,7 +148,8 @@ struct ClaudeBackend: CompactingBackend {
             stdoutLength: output.stdoutLength,
             durationMs: durationMs,
             contextTokens: parsed.contextTokens,
-            isCompacted: parsed.sawCompaction
+            isCompacted: parsed.sawCompaction,
+            isCleared: parsed.sawReset
         )
     }
     
@@ -269,7 +266,7 @@ struct ClaudeBackend: CompactingBackend {
             executable: executable,
             arguments: arguments,
             cwd: configuration.workingDirectory,
-            environment: Self.ownEnvironment.merging(configuration.environment) { _, given in given },
+            environment: configuration.environment,
             stdin: input ?? "",
             onStdoutLine: lineHandler
         )

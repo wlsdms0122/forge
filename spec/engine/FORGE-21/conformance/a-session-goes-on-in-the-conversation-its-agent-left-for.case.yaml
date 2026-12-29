@@ -1,0 +1,29 @@
+name: a-session-goes-on-in-the-conversation-its-agent-left-for
+note: >-
+  The agent leaves the conversation inside the second turn. The next invoke takes up the one it left for.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml, inputs: { prompt: one } }, expect: { result: { status: ok } } }
+- { call: session.show, params: { name: kept }, keep: { first: result.session.handle.session_id } }
+- { call: workflow.dispatch, params: { path: main.yaml, inputs: { prompt: '[{"clear": true}]' } }, expect: { result: { status: ok } } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { handle: { session_id: !other <first> } } } }
+  keep: { second: result.session.handle.session_id }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: two } }
+  expect: { result: { status: ok, output: 'stub[resume:<second>] two' } }
