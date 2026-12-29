@@ -12,14 +12,14 @@ final class ClaudeSession: BackendSession, @unchecked Sendable {
     var sessionID: String
     var turnIndex: Int
     var established: Bool
-
+    
     // MARK: - Initializer
     init(sessionID: String, turnIndex: Int = 0, established: Bool = false) {
         self.sessionID = sessionID
         self.turnIndex = turnIndex
         self.established = established
     }
-
+    
     // MARK: - Public
     // MARK: - Private
 }

@@ -7,8 +7,8 @@
 
 import Foundation
 
-// A session as the store shows it: its record, and where its line stands.
-// What was said in it is not shown, since any run may ask for the entry.
+/// A session as the store shows it: its record, and where its line stands.
+/// What was said in it is not shown, since any run may ask for the entry.
 struct SessionEntry: Sendable, Equatable {
     // MARK: - Property
     let name: SessionName
