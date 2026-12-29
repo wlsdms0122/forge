@@ -97,16 +97,6 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "ForgeConformanceTests",
-            dependencies: [
-                "ForgeCLI",
-                "InboxCLI",
-                "MailboxCLI",
-                "JobCLI",
-                .product(name: "Yams", package: "Yams")
-            ]
-        ),
-        .testTarget(
             name: "TerminalTextTests",
             dependencies: ["TerminalText"]
         ),

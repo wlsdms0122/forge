@@ -248,6 +248,9 @@ package/forge/  Swift package
   Sources/Mailbox, MailboxCLI
                              the same of `mailbox`
   Sources/Job, JobCLI        the same of `job`
+package/conformance/
+  Tests/ForgeConformanceTests
+                             asks the four binaries every case of the spec
 package/package-version/
   Plugins/PackageVersion     the build plugin that hands the binaries their version
   Sources/PackageVersionTool reads the manifest's version for the plugin
@@ -259,7 +262,8 @@ lib/            what the binary carries a copy of
 resource/       what to copy into an instance
   workflow                   Ember, and what it and the smaller agents are made of
   policy                     who may start those
-tool/           build.sh (the binaries) and embed-library.sh (the library copy)
+tool/           build.sh (the binaries), test.sh (the suites) and embed-library.sh
+                (the library copy)
 plumb.toml      what plumb is told of this repository
 spec/           what is decided about Forge, as a series of specs
 document/       how to write a workflow, run an instance, and use each service
