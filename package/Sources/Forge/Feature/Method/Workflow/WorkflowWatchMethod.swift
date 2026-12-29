@@ -24,7 +24,10 @@ struct WorkflowWatchMethod: Sendable {
         sink: any EventSink
     ) async throws {
         let target = try target(of: request)
-        let watch = await pool.watch(within: target ?? claims.runID)
+        // The reader learns that an end is missing by the connection closing,
+        // and asks again. A line it does not read may hold up the ones after it,
+        // so the connection does not wait for them.
+        let watch = await pool.watch(within: target ?? claims.runID) { Task { await sink.disconnect() } }
         let targetRun = watch.runs.first { run in run.runID == target }
         
         if let ownRunID = claims.runID, let targetRun, !targetRun.isWithin(ownRunID) {
@@ -71,9 +74,5 @@ struct WorkflowWatchMethod: Sendable {
                 if run.runID == target, run.isEnded { return }
             }
         }
-        
-        // The pool ended the watch, so an end is missing from it. The reader
-        // learns of that by the connection closing, and asks again.
-        if !Task.isCancelled { await sink.close() }
     }
 }
