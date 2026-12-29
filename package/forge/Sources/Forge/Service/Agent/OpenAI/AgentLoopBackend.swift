@@ -15,8 +15,6 @@ struct AgentLoopBackend: Backend {
     private static let commandToolName = "run_command"
     /// What answers a call the turn failed before.
     private static let notRun = "not run: the turn failed before this call"
-    /// What opens a message Forge adds to the conversation in the user's place.
-    private static let additionNote = "The workflow that runs this turn added this. The user did not write it."
     
     let transport: any ChatTransport
     let translator: OpenAICompatibleTranslator
@@ -299,7 +297,7 @@ struct AgentLoopBackend: Backend {
             // goes beside them comes after the last.
             if !additions.isEmpty {
                 session.messages.append(
-                    ChatMessage(role: .user, content: ([Self.additionNote] + additions).joined(separator: "\n\n"))
+                    ChatMessage(role: .user, content: Self.message(ofWorkflow: additions))
                 )
             }
             
@@ -310,6 +308,15 @@ struct AgentLoopBackend: Backend {
     }
     
     // MARK: - Private
+    /// The texts as the workflow's, in a message that has the user's role.
+    private static func message(ofWorkflow texts: [String]) -> String {
+        """
+        <workflow>
+        \(texts.joined(separator: "\n\n"))
+        </workflow>
+        """
+    }
+    
     /// One call between the turn's observer's two ends, where there is one:
     /// how the call ended, what its end adds for the model to read, and what
     /// failed the turn at it. A call the observer denies or fails at does not

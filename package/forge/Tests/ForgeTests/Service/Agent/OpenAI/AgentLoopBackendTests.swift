@@ -437,7 +437,7 @@ struct AgentLoopBackendTests {
         #expect(observer.ended.isEmpty)
     }
     
-    @Test("what the ends of a round's calls add is one message after their answers, said not to be the user's")
+    @Test("what the ends of a round's calls add is one message after their answers, marked as the workflow's")
     func additionsComeAfterTheAnswersOfTheRound() async throws {
         // Given
         let first = commandCall("echo one")
@@ -458,7 +458,7 @@ struct AgentLoopBackendTests {
         #expect(messages.map(\.role) == [.user, .assistant, .tool, .tool, .user])
         #expect(
             messages.last?.content.plainText
-                == "The workflow that runs this turn added this. The user did not write it.\n\na word\n\nanother"
+                == "<workflow>\na word\n\nanother\n</workflow>"
         )
         #expect(observer.contextLimits == [nil, nil])
     }
@@ -590,7 +590,7 @@ struct AgentLoopBackendTests {
         
         #expect(told == ["after c1"])
         #expect(messages.map(\.role) == [.user, .assistant, .tool, .tool, .tool, .user, .user])
-        #expect(messages.dropLast().last?.content.plainText?.hasSuffix("\n\nafter c1") == true)
+        #expect(messages.dropLast().last?.content.plainText == "<workflow>\nafter c1\n</workflow>")
         #expect(unread.elements == ["after c1"])
     }
     
