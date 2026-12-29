@@ -53,7 +53,7 @@ The repository's `resource/workflow/` has agents hear their letters. `mailbox/li
 
 ```toml
 [permission.correspond]
-claude-cli = ["--tools", "Bash", "--allowedTools", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config"]
+claude-cli = ["--tools", "Bash", "--allowedTools", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--disallowedTools", "Read(//**)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config"]
 ```
 
 3. Copy `resource/policy/mailbox.yaml` into the instance's `policy/`. A daemon refuses every start no rule allows, and the file allows those the letters take. Whoever starts the first agent needs a line as well, and the file has one for the token the daemon began with.

@@ -145,6 +145,7 @@ procedures:
 - `model` is a backend of the instance, or a backend and a model of it, as `claude:opus`.
 - `permission` names what the agent may do. `read`, `write` and `full` are there from the start, and [Instance.md](Instance.md#choose-backends-and-permissions) says how to make others.
 - `attachments` of an `agent` are paths of images and other files that go with the prompt.
+- The text of an `agent` goes to the backend as it is written, and the backend may have a use for it: `claude` reads in the file of an `@/path/to/file`, runs a `/command` at the beginning, and leaves the conversation for an empty one at `/clear`. In the first turn after a compaction of Forge's own (`builtin`) the summary stands before the text, so a command there is not run. Where the text holds what somebody else wrote, [the permission](Instance.md#choose-backends-and-permissions) is what keeps the agent from a file.
 
 Sessions and turns are [FORGE-21](../spec/engine/FORGE-21/SPEC.md).
 
@@ -174,7 +175,7 @@ The model and the permission are those the session was first made with. To chang
 
 ## Handle the events of a session
 
-An `invoke` takes handlers under `on`. `context_start` is where an agent is told what it always has to know: it runs when the conversation is new and again after each compaction, so you never ask which it is. `tool_start` stands before each tool the agent calls and may deny it.
+An `invoke` takes handlers under `on`. `context_start` is where an agent is told what it always has to know: it runs when the conversation is new or was emptied and again after each compaction, so you never ask which it is. `tool_start` stands before each tool the agent calls and may deny it.
 
 ```yaml runnable
 uses: [Forge]
