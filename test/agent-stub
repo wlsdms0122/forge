@@ -27,8 +27,8 @@
 #
 # A tool has an `id` and an `input`, and one of these for its end: `output`,
 # `error`, `run` (runs the input's `command` and returns what it printed),
-# `refused` (its own permission rules refuse the call, unless a hook allows it)
-# or `open` (the process ends before the call does). `subagent` is the name of
+# `refused` (its own permission rules refuse the call, unless a hook allows it),
+# `forbidden` (they refuse it whatever a hook says) or `open` (the process ends before the call does). `subagent` is the name of
 # the subagent that makes the call.
 #
 # AGENT_STUB_LOG is a file each run adds a line to: its session mode and the
@@ -175,7 +175,7 @@ class Turn:
         if decision == "deny":
             return end(before["hookSpecificOutput"].get("permissionDecisionReason", ""), True, before)
 
-        if step.get("refused") and decision != "allow":
+        if step.get("forbidden") or (step.get("refused") and decision != "allow"):
             return end("refused by the permission rules", True, before)
 
         if step.get("open"):

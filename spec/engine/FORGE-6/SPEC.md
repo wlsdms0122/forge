@@ -1,6 +1,7 @@
 # FORGE-6: Handlers of a session's events
 
 Status: accepted
+Superseded-By: FORGE-22
 Release: 0.15.0
 
 ## Summary
@@ -19,7 +20,7 @@ What an agent must have read before its first task, it must read again once its 
 
 | event | handed | returns | happens |
 |---|---|---|---|
-| `session_start` | | | the session begins, or begins again because its conversation is gone or left |
+| `session_start` | | | the session begins, or begins again because its conversation is gone |
 | `context_start` | | | the conversation holds nothing of the context the handler builds |
 | `turn_start` | the prompt, a `String` | | a turn is about to go |
 | `turn_end` | a `Forge.Turn` | | the turn is over |
@@ -30,7 +31,7 @@ Handlers of the first four run in the session: an `agent` in one is a turn of it
 
 ### Events of a session
 
-`session_start` happens as a session is made, as one that lost its conversation starts anew, and as [the agent leaves it for an empty one](../FORGE-21/SPEC.md#the-conversation). `context_start` happens with it, and at every compaction, whoever did it. An event that happened is due until a handler has run for it to its end.
+`session_start` happens as a session is made, and as one that lost its conversation starts anew. `context_start` happens with it, and at every compaction, whoever did it. An event that happened is due until a handler has run for it to its end.
 
 No turn goes into a conversation while an event is due that the invoke has a handler for: the handler runs first, `session_start` before `context_start`. An event without a handler stays due, past the invoke where the session is kept, and the first invoke that brings one runs it. An event that is not due calls nothing, so a body that sends no turn has neither handler called.
 
@@ -94,7 +95,7 @@ Handlers of calls made at once run beside one another, and a turn is over once t
 
 Where a backend does not tell of the end of a call, its `tool_end` comes as the agent ends, with the end the agent's own record has of it, and with `failed` where it has none.
 
-No session is around a tool handler, so an `agent` or a `compact` in it is refused as one outside every invoke. An `invoke` in it opens a session of its own, and [may not name the one its turn belongs to](../FORGE-21/SPEC.md#one-at-a-time).
+No session is around a tool handler, so an `agent` or a `compact` in it is refused as one outside every invoke. An `invoke` in it opens a session of its own, and [may not name the one its turn belongs to](../FORGE-5/SPEC.md#one-at-a-time).
 
 A backend that cannot be made to call the two, or cannot be told what a handler decided, fails the turn with `BackendHookUnsupported`. In the first case the agent is not started, and an invoke without a handler for either is not asked for it. In the second the tool does not run.
 
@@ -131,7 +132,7 @@ Each `turn_end` is handed, in `unread`, the texts its own invoke's `tool_end` re
 
 ### Two invokes on one session
 
-An invoke that [joins](../FORGE-21/SPEC.md#which-session) a session adds its handlers to those around it until it ends. For each event the handler of the invoke around runs first, and then the joining one's.
+An invoke that [joins](../FORGE-5/SPEC.md#which-session) a session adds its handlers to those around it until it ends. For each event the handler of the invoke around runs first, and then the joining one's.
 
 - A start that fails around is the failure of both, and the joining one's is not called. An end is called for both, whatever the first did, and where both fail the failure of the one around is the event's.
 - A denial of either stands, and what the one around denied the joining one is not asked about. Past that the decision is the joining one's, and the one around's where it returned null.
@@ -153,7 +154,7 @@ A name is gone with the process it was given for. One no process waits under is 
 
 ## Interactions
 
-Sessions, names and the settings a joining invoke has are [FORGE-21](../FORGE-21/SPEC.md). What a compaction is, and when one is done, is [FORGE-7](../FORGE-7/SPEC.md).
+Sessions, names and the settings a joining invoke has are [FORGE-5](../FORGE-5/SPEC.md). What a compaction is, and when one is done, is [FORGE-7](../FORGE-7/SPEC.md).
 
 ## Alternatives considered
 

@@ -79,7 +79,7 @@ The type of a refusal is said by the spec whose rule refuses. These belong to no
 | `resource.list`, `resource.read` | | [FORGE-16](../FORGE-16/SPEC.md) |
 | `session.list`, `session.show`, `session.delete` | | [FORGE-21](../FORGE-21/SPEC.md) |
 | `session.hold` | yes | [FORGE-21](../FORGE-21/SPEC.md) |
-| `hook.call` | | [FORGE-6](../FORGE-6/SPEC.md) |
+| `hook.call` | | [FORGE-22](../FORGE-22/SPEC.md) |
 | `service.register` | yes | [FORGE-8](../FORGE-8/SPEC.md) |
 | `service.send`, `service.list`, `service.ack`, `service.run`, `service.shutdown`, `service.restart`, `service.status` | | [FORGE-8](../FORGE-8/SPEC.md) |
 | `token.issue`, `policy.list`, `policy.check` | | [FORGE-17](../FORGE-17/SPEC.md) |

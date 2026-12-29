@@ -37,6 +37,8 @@ What a capability is, is the first row it meets.
 
 Whether a language model is behind the capability decides nothing. A program that makes an image is a command.
 
+**Note.** A run ends with its daemon, and so does the command it waits for. Work that has to outlast a restart, as what another machine makes under a number it gave, is held by a service that keeps the number.
+
 ### Backends
 
 Forge works above the programs that run an agent, its backends. What a verb means is Forge's and is the same on each. How it is done is the backend's.

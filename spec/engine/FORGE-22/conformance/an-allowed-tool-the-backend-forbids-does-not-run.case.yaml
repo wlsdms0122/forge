@@ -1,0 +1,50 @@
+name: an-allowed-tool-the-backend-forbids-does-not-run
+note: >-
+  A rule of the agent forbids the call whatever a handler decides. The handler allows it, and the call is over as one
+  that failed.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure: { parameters: [ { use: Forge.ToolUse } ], returns: 'Forge.ToolDecision?', result: { case: allow } }
+                    tool_end:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                        returns: 'String?'
+                        body:
+                          - { var: word, type: String, value: other }
+                          - value:
+                              switch:
+                                of: { ref: outcome.status }
+                                cases:
+                                  succeeded: { then: [ { set: word, value: succeeded } ] }
+                                  failed: { then: [ { set: word, value: failed } ] }
+                                  denied: { then: [ { set: word, value: denied } ] }
+                          - value: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', 'echo "$1" >> "$0"', <home>/seen, { ref: word } ] } } }
+                        result: null
+              body:
+                closure:
+                  returns: String
+                  result: { agent: '[{"tool": "Bash", "input": {"command": "touch <home>/ran"}, "run": true, "forbidden": true}]' }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: ran
+  expect: !absent
+- read: seen
+  expect: |
+    failed
