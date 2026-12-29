@@ -1,0 +1,21 @@
+name: a-prompt-is-handed-over-as-it-is-written
+note: >-
+  The prompt begins as a command of a backend does and names a file after an @. The agent tells what it was sent.
+files:
+  document/told.txt: a word nobody sent
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body: { closure: { returns: String, result: { agent: "/word @<home>/document/told.txt\n[{\"tell\": \"prompt\"}]" } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: "/word @<home>/document/told.txt\n[{\"tell\": \"prompt\"}]" } }

@@ -33,9 +33,9 @@ A parameter of an optional type is null where it is left out, and one with a def
 | `dispatch` | another workflow | | | [FORGE-16](../FORGE-16/SPEC.md#running-another-workflow) |
 | `run`, `origin` | what the daemon knows of the run | | | [FORGE-16](../FORGE-16/SPEC.md#which-run-this-is) |
 | `resource`, `locate` | a file | | | [FORGE-16](../FORGE-16/SPEC.md#a-file-of-the-workflows) |
-| `invoke` | a session with an agent | | | [FORGE-5](../FORGE-5/SPEC.md) |
-| `agent` | a turn of the agent | | yes | [FORGE-5](../FORGE-5/SPEC.md) |
-| `events` | nothing | yes | | [FORGE-6](../FORGE-6/SPEC.md) |
+| `invoke` | a session with an agent | | | [FORGE-21](../FORGE-21/SPEC.md) |
+| `agent` | a turn of the agent | | yes | [FORGE-21](../FORGE-21/SPEC.md) |
+| `events` | nothing | yes | | [FORGE-22](../FORGE-22/SPEC.md) |
 | `compact` | the conversation of a session | | yes | [FORGE-7](../FORGE-7/SPEC.md) |
 | `send` | a service | | | [FORGE-8](../FORGE-8/SPEC.md) |
 
@@ -51,7 +51,7 @@ The `error` of a run that a failure ended has the failure's type, and its detail
 
 | type | `catch` reads | details |
 |---|---|---|
-| `BackendNonzeroExit`, of a program that ended badly, a command or [an agent](../FORGE-5/SPEC.md#a-turn) | `nonzero_exit` | `exit_code`, `stderr`, `stdout` |
+| `BackendNonzeroExit`, of a program that ended badly, a command or [an agent](../FORGE-21/SPEC.md#a-turn) | `nonzero_exit` | `exit_code`, `stderr`, `stdout` |
 | `timeout` | `timeout` | `seconds`, the `timeout` that was handed |
 | `OutputResolutionError` | `extract_refused` | none |
 | `OutputDeclarationError` | not taken | none |
@@ -60,7 +60,7 @@ The `error` of a run that a failure ended has the failure's type, and its detail
 
 A step is a call of a verb that is not const, from its beginning to its answer or its failure. What is told of each is [FORGE-14](../FORGE-14/SPEC.md)'s.
 
-A step holds a slot while a program or a model works for it: a `shell` while its command runs, and an `agent` and a `compact` while the backend does, except while a call of the turn waits for [its handler](../FORGE-6/SPEC.md#events-of-a-tool). The instance has as many slots as [`maximum_concurrent_steps`](../FORGE-18/SPEC.md#the-configuration) says, for all of its runs together. A step that finds none free waits, and a slot that comes free goes to the step that has waited longest. A step that waits is ended with its run as one that works is.
+A step holds a slot while a program or a model works for it: a `shell` while its command runs, and an `agent` and a `compact` while the backend does, except while a call of the turn waits for [its handler](../FORGE-22/SPEC.md#events-of-a-tool). The instance has as many slots as [`maximum_concurrent_steps`](../FORGE-18/SPEC.md#the-configuration) says, for all of its runs together. A step that finds none free waits, and a slot that comes free goes to the step that has waited longest. A step that waits is ended with its run as one that works is.
 
 A verb that waits for the work of another holds no slot, so a run can wait for a child whatever the number of slots.
 

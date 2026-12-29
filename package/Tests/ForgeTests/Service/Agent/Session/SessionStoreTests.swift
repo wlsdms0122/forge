@@ -269,6 +269,25 @@ struct SessionStoreTests {
         #expect(sut.summary == nil)
     }
     
+    @Test(
+        "a record that does not say whether its conversation has turns has them unless a summary waits",
+        arguments: [("null", true), (#""the summary""#, false)]
+    )
+    func recordWithoutTurnsSaysSoByItsSummary(summary: String, expected: Bool) throws {
+        // Given
+        let written = """
+        {"provider":"codex","handle":{},"permission":null,"created_at":"2026-11-20T09:00:00Z",
+         "used_at":"2026-11-20T09:00:00Z","turns":1,"compact":"auto","compactions":1,
+         "needs_session_start":false,"needs_context_start":true,"summary":\(summary)}
+        """
+        
+        // When
+        let sut = try JSONDecoder().decode(SessionRecord.self, from: Data(written.utf8))
+        
+        // Then
+        #expect(sut.hasTurns == expected)
+    }
+    
     @Test("a record writes the permission it was made without as null, and reads it back as none")
     func permissionLeftOutIsWrittenAsNull() async throws {
         // Given

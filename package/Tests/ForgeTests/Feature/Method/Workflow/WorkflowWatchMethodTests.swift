@@ -27,8 +27,9 @@ struct WorkflowWatchMethodTests {
             frames.append(frame)
         }
         
-        func close() async {
+        func disconnect() async {
             isClosed = true
+            isStalled = false
         }
         
         // MARK: - Public
@@ -202,7 +203,7 @@ struct WorkflowWatchMethodTests {
         #expect(await !sink.isClosed, "a watch its reader left closes nothing")
     }
     
-    @Test("A reader that missed an end the daemon has forgotten has its connection closed")
+    @Test("A reader that missed an end the daemon has forgotten has its connection closed, though it reads nothing")
     func forgottenEndClosesTheConnection() async throws {
         // Given
         let sink = StalledReader()
@@ -215,7 +216,6 @@ struct WorkflowWatchMethodTests {
             await pool.unregister(runID: "r\(index)")
         }
         
-        await sink.resume()
         try await sut.value
         
         // Then
@@ -223,7 +223,7 @@ struct WorkflowWatchMethodTests {
         #expect(await sink.frames.count == 1)
     }
     
-    @Test("The daemon closes the connection of a watcher it dropped after the lines it wrote")
+    @Test("The daemon closes the connection of a watcher it dropped")
     func droppedWatcherReadsTheConnectionEnd() async throws {
         // Given
         let authority = TokenAuthority()

@@ -112,7 +112,7 @@ A path that is absolute, that is no spelling of a path, that leads to a file tha
 
 ## Interactions
 
-A `dispatch` holds [no slot](../FORGE-3/SPEC.md#steps-and-slots) while it waits. The session a child finds around it where its parent calls `dispatch` inside an `invoke` is [FORGE-5](../FORGE-5/SPEC.md)'s.
+A `dispatch` holds [no slot](../FORGE-3/SPEC.md#steps-and-slots) while it waits. The session a child finds around it where its parent calls `dispatch` inside an `invoke` is [FORGE-21](../FORGE-21/SPEC.md)'s.
 
 ## Alternatives considered
 

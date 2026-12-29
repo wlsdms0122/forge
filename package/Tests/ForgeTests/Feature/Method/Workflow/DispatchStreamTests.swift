@@ -40,6 +40,34 @@ struct DispatchStreamTests {
         // MARK: - Private
     }
     
+    /// A reader that takes nothing until it is let to.
+    private actor StalledSink: EventSink {
+        // MARK: - Property
+        private(set) var frames: [JSONValue] = []
+        
+        private var isStalled = true
+        private var waiters: [CheckedContinuation<Void, Never>] = []
+        
+        // MARK: - Initializer
+        // MARK: - Lifecycle
+        func emit(_ frame: JSONValue) async {
+            if isStalled { await withCheckedContinuation { waiter in waiters.append(waiter) } }
+            
+            frames.append(frame)
+        }
+        
+        // MARK: - Public
+        func resume() {
+            isStalled = false
+            
+            for waiter in waiters { waiter.resume() }
+            
+            waiters = []
+        }
+        
+        // MARK: - Private
+    }
+    
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
@@ -123,6 +151,41 @@ struct DispatchStreamTests {
         
         let lines = await sink.snapshot()
         #expect(lines.isEmpty, "No stream lines should be emitted on denial: \(lines)")
+    }
+    
+    @Test("A run ends though its reader takes not even the first line")
+    func runEndsBeforeItsFirstLineIsRead() async throws {
+        // Given
+        let (sut, _, _) = try makeMethod()
+        let pool = await sut.dispatchMethod.runner.pool
+        let watch = await pool.watch(within: nil)
+        let sink = StalledSink()
+        let request = RPCRequest(
+            id: "r-stalled",
+            method: "workflow.dispatch_stream",
+            params: ["spec": ["returns": "Int", "result": 1]]
+        )
+        
+        // When
+        let stream = Task {
+            try await sut.handle(request, claims: TokenClaims(principal: "system:rpc"), sink: sink)
+        }
+        var isEnded = false
+        
+        for await _ in watch.changes {
+            while let run = await pool.nextChange(of: watch.id) { isEnded = run.isEnded }
+            
+            if isEnded { break }
+        }
+        
+        // Then
+        #expect(isEnded)
+        #expect(await sink.frames.isEmpty)
+        
+        await sink.resume()
+        try await stream.value
+        #expect(await sink.frames.first?["id"] == "r-stalled")
+        #expect(await sink.frames.last?["kind"] == "workflow.result")
     }
     
     @Test("The run a stream's first line names is in the pool by then")

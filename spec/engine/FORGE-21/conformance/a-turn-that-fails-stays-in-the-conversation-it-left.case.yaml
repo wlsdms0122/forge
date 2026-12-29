@@ -1,0 +1,25 @@
+name: a-turn-that-fails-stays-in-the-conversation-it-left
+note: >-
+  The agent leaves the conversation and the turn fails after it.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml, inputs: { prompt: one } }, expect: { result: { status: ok } } }
+- { call: session.show, params: { name: kept }, keep: { first: result.session.handle.session_id } }
+- { call: workflow.dispatch, params: { path: main.yaml, inputs: { prompt: '[{"clear": true}, {"fail": "no"}]' } }, expect: { result: { status: failed } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { prompt: two } }
+  expect: { result: { status: ok, output: 'stub[resume:<first>] two' } }

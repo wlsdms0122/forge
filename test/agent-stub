@@ -22,12 +22,13 @@
 #   {"do": command}       runs a shell command that is no tool call
 #   {"tokens": size}      the conversation is this large from here on
 #   {"compact": true}     compacts the conversation inside the turn
+#   {"clear": true}       leaves the conversation for an empty one, as `/clear` does
 #   {"fail": text}        writes the text to stderr and exits with `exit`, or 1
 #
 # A tool has an `id` and an `input`, and one of these for its end: `output`,
 # `error`, `run` (runs the input's `command` and returns what it printed),
-# `refused` (its own permission rules refuse the call, unless a hook allows it)
-# or `open` (the process ends before the call does). `subagent` is the name of
+# `refused` (its own permission rules refuse the call, unless a hook allows it),
+# `forbidden` (they refuse it whatever a hook says) or `open` (the process ends before the call does). `subagent` is the name of
 # the subagent that makes the call.
 #
 # AGENT_STUB_LOG is a file each run adds a line to: its session mode and the
@@ -35,10 +36,10 @@
 # next resume fail as claude does where it has no such conversation.
 import json
 import os
-import re
 import subprocess
 import sys
 import threading
+import uuid
 
 arguments = sys.argv[1:]
 
@@ -56,13 +57,6 @@ if option("--input-format") == "stream-json":
             prompt = block["text"]
         else:
             attachments.append({"type": block["type"], **block["source"]})
-
-# claude reads the files a prompt mentions into it, unless it is told not to.
-if not os.environ.get("CLAUDE_CODE_DISABLE_FILE_MENTIONS"):
-    for path in re.findall(r"@(/\S+)", prompt):
-        if os.path.isfile(path):
-            with open(path) as mentioned:
-                prompt += mentioned.read()
 
 resumed = option("--resume")
 fresh = option("--session-id")
@@ -121,7 +115,15 @@ class Turn:
         self.write({"type": "assistant", "message": message})
 
     def answer(self):
-        self.write({"type": "result", "result": self.said, "usage": {"input_tokens": 1, "output_tokens": 1}})
+        self.write({
+            "type": "result", "result": self.said, "session_id": session,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+        })
+
+    def clear(self):
+        global session
+        self.write({"type": "conversation_reset", "trigger": "clear", "session_id": session})
+        session = str(uuid.uuid4())
 
     def hook(self, event, **payload):
         """What the hook decided, or an empty answer where the turn has none."""
@@ -173,7 +175,7 @@ class Turn:
         if decision == "deny":
             return end(before["hookSpecificOutput"].get("permissionDecisionReason", ""), True, before)
 
-        if step.get("refused") and decision != "allow":
+        if step.get("forbidden") or (step.get("refused") and decision != "allow"):
             return end("refused by the permission rules", True, before)
 
         if step.get("open"):
@@ -225,6 +227,8 @@ class Turn:
                 self.tokens = step["tokens"]
             elif "compact" in step:
                 self.write(BOUNDARY)
+            elif "clear" in step:
+                self.clear()
             elif "fail" in step:
                 sys.stderr.write(step["fail"])
                 sys.exit(step.get("exit", 1))

@@ -34,7 +34,7 @@ procedures:
     result: { ref: kept }
   session_name:
     description: The name of a session as forge holds it, in lowercase. Refuses what forge would take for none.
-    # The rule of FORGE-5, *Which session*. Forge applies its own only in the
+    # The rule of FORGE-21, *Which session*. Forge applies its own only in the
     # run that is woken, which the sender does not hear of.
     parameters: [ text: String ]
     returns: String
