@@ -13,8 +13,9 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ $# -eq 3 ] || { echo "usage: tool/lay-out.sh <folder> <folder of forge> <folder of the services>" >&2; exit 2; }
 folder="$1" forge="$2" services="$3"
+names=(job inbox mailbox)
 
-for product in "$forge/forge" "$services"/forge-{job,inbox,mailbox}; do
+for product in "$forge/forge" "${names[@]/#/$services/forge-}"; do
     [ -f "$product" ] || { echo "no product at $product" >&2; exit 1; }
 done
 
@@ -23,7 +24,7 @@ mkdir -p "$folder/bin" "$folder/lib/forge"
 cp -R "$root/resource/package" "$folder/lib/forge/package"
 install -m 0755 "$forge/forge" "$folder/bin/forge"
 
-for service in job inbox mailbox; do
+for service in "${names[@]}"; do
     program="lib/forge/package/$service/bin/forge-$service"
     
     mkdir -p "$(dirname "$folder/$program")"

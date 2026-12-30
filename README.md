@@ -193,7 +193,7 @@ Three services are built with Forge and carry its version. Each is a program of 
 
 What belongs here, and why the two are two, is decided in [SERVICE-9](spec/service/SERVICE-9/SPEC.md).
 
-`resource/package` holds the packages that come with Forge. A daemon finds them beside its binary, in `../lib/forge/package`, and there is nothing to copy or to declare. With the inbox come `inbox:leave.yaml`, which leaves a question for an agent's session, and `inbox:wake.yaml`, by which whoever answers wakes the session. With the mailbox comes `mailbox:tell.yaml`, which leaves a letter for an agent and wakes it. The other folders of `resource/` hold what to copy into an instance. **Ember** is an agent to use as it is or to make your own of: it sleeps until a clock, a person, an answer or a letter wakes it, and asks a person what only a person can decide. [Ember.md](document/Ember.md) says how to light it. Under it, `resource/workflow/mailbox` has an agent's session hear its letters, and `resource/workflow/agent` has, beside Ember, two smaller agents to begin from ([Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other)).
+`resource/package` holds the packages that come with Forge. A daemon finds them beside its binary, in `../lib/forge/package`, and there is nothing to copy or to declare. With the inbox come `inbox:leave.yaml`, which leaves a question for an agent's session, and `inbox:wake.yaml`, by which whoever answers wakes the session. With the mailbox comes `mailbox:tell.yaml`, which leaves a letter for an agent and wakes it. **Ember** is an agent to use as it is or to make your own of: it sleeps until a clock, a person, an answer or a letter wakes it, and asks a person what only a person can decide. How it lives is in the package `ember`, with the first agent to copy, and [Ember.md](document/Ember.md) says how to light it. The other folders of `resource/` hold two smaller agents that write to each other ([Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other)).
 
 ## Documents
 
@@ -261,8 +261,8 @@ lib/            what the binary carries a copy of
   prompt                     the prompt of Forge's compaction
 resource/       what comes with Forge beside the binaries
   package                    the packages
-  workflow                   to copy into an instance: Ember, and what it and the
-                             smaller agents are made of
+  workflow                   to copy into an instance: two agents that write to
+                             each other
   policy                     to copy as well: who may start those
 tool/           build.sh (the binaries), test.sh (the suites) and embed-library.sh
                 (the library copy)

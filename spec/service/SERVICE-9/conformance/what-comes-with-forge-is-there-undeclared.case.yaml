@@ -1,12 +1,14 @@
 name: what-comes-with-forge-is-there-undeclared
 note: >-
   The configuration names none of the services and none of the packages. A question, a letter and a job are kept, each
-  in its place under `state/`. The daemon starts again, and what is sent before a service registers waits for it.
+  in its place under `state/`. The daemon starts again, and what is sent before a service registers waits for it. What is sent starts one that is `waiting` as well, which a case has no way to bring about in time, so the two keys are read.
 shipped: true
 steps:
   - call: service.list
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" }, { service: "job" } ] } }
+  - call: daemon.status
+    expect: { result: { config: { values: !holding [ { key: "service.inbox", value: !matching "auto_spawn=true +spawn_on_send=true" }, { key: "service.mailbox", value: !matching "auto_spawn=true +spawn_on_send=true" }, { key: "service.job", value: !matching "auto_spawn=true +spawn_on_send=true" } ] } } }
   - call: workflow.dispatch
     params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?" } }
     expect: { result: { status: "ok", output: !only { id: !present  } } }

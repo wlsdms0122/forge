@@ -38,7 +38,7 @@ procedures:
                   returns: String
                   body:
                     - let: answer
-                      value: { call: { procedure: dispatch, arguments: { path: mailbox/listen.yaml, inputs: { dictionary: { to: { ref: name }, prompt: { ref: words } } } } } }
+                      value: { call: { procedure: dispatch, arguments: { path: listen.yaml, inputs: { dictionary: { to: { ref: name }, prompt: { ref: words } } } } } }
                   result: { as: { of: { ref: answer }, type: String } }
     result: { ref: spoken }
   introduction:

@@ -12,45 +12,16 @@ config: |
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
 files:
-  document/agent/moss.yaml: |
+  document/copy.yaml: |
     uses: [Forge]
     procedures:
       main:
-        description: >-
-          Ember, an agent that lives between its wakings. A copy of this file is an agent of its own, by the
-          name of the file, and what makes it itself is its role, its permission and the folder it works in.
         access: public
-        parameters:
-          - prompt: { type: String, default: "", hint: what it is asked; left out it hears what is kept for it }
-          - session: { type: String, default: moss/home, hint: "the conversation it goes on with, <agent>/<title>" }
-        returns: String
+        returns: Any
         failing: anything
-        result:
-          call:
-            procedure: invoke
-            arguments:
-              permission: ember
-              session: { case: { named: { name: { ref: session } } } }
-              body:
-                closure:
-                  returns: String
-                  body:
-                    - let: answer
-                      value:
-                        call:
-                          procedure: dispatch
-                          arguments:
-                            path: ember/turn.yaml
-                            inputs:
-                              dictionary:
-                                session: { ref: session }
-                                prompt: { ref: prompt }
-                                role: |-
-                                  You look after the folder you work in. Notice what has changed since you were last awake, keep things where they belong, and tell the person what they would want to know.
-                  result: { as: { of: { ref: answer }, type: String } }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, "sed s#ember/home#moss/home# agent/ember.yaml > agent/moss.yaml" ] } } }
   policy/moss.yaml: |
-    "cli:agent/moss.yaml": [ember/turn.yaml]
-    "system:admin": [agent/moss.yaml]
+    "cli:agent/moss.yaml": ["ember:turn.yaml"]
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -72,6 +43,9 @@ steps:
   - call: service.list
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "copy.yaml" }
+    expect: { result: { status: "ok" } }
   - call: service.send
     params: { service: "mailbox", payload: { send: { to: "ember/home", text: "for ember" } } }
     expect: { result: !present  }

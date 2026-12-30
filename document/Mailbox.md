@@ -47,9 +47,9 @@ A letter holds 8,000 UTF-16 units. Keep what is longer in a file and send its pa
 
 ## Agents that write to each other
 
-`mailbox:tell.yaml` leaves a letter and starts the workflow that opens the reader's session, with an empty `prompt`. It comes with the mailbox. The repository's `resource/workflow/` has agents hear their letters. `mailbox/listen.yaml` has a session hear them, between the tool calls of a turn and as turns of their own. `agent/researcher.yaml` and `agent/builder.yaml` are two agents to begin from, and the commands of the second are allowed one by one through the [inbox](Inbox.md).
+`mailbox:tell.yaml` leaves a letter and starts the workflow that opens the reader's session, with an empty `prompt`. It comes with the mailbox. `ember:listen.yaml` has a session hear its letters, between the tool calls of a turn and as turns of their own, and comes with [Ember](Ember.md). An agent that is made of Ember has all of this, and one that leaves no questions can call it by itself, with `to`, the name of its session, and `prompt`. In the repository, `resource/workflow/agent/researcher.yaml` and `builder.yaml` are two that only write to each other, and the commands of the second are allowed one by one through the [inbox](Inbox.md).
 
-1. Copy `resource/workflow/mailbox` and `resource/workflow/agent` into the instance's `document/`.
+1. Copy `resource/workflow/agent` into the instance's `document/`.
 2. Declare the permission the two agents name in `config.toml`. It lets `claude` run the one command that writes a letter, and nothing else:
 
 ```toml

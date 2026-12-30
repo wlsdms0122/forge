@@ -21,6 +21,8 @@ forge workflow dispatch greet.yaml
 
 You need neither a configuration nor a permission for this. The daemon runs as you, so what you ask of it is asked by whoever runs the instance, and that is allowed everything. What a workflow starts is somebody else, and may start [what you say](#say-who-may-start-what).
 
+To have an agent of your own rather than a workflow, go on with [Ember.md](Ember.md#light-it).
+
 `forge status --wait` returns once the daemon has started its services, and exits 1 where one is not there. Of a service with `spawn_on_send` it waits for the registration, and of any other only for the process. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-28](../spec/engine/FORGE-28/SPEC.md).
 
 ## Write a first configuration
