@@ -278,7 +278,9 @@ package actor Server {
         
         let leftover = await workflowPool.drain()
         
-        if !leftover.isEmpty {
+        if leftover.isEmpty {
+            await workflowScheduler.drain()
+        } else {
             FileHandle.standardError.write(Data(
                 "forge: shutdown drain grace expired with \(leftover.count) run(s) still live: \(leftover.map(\.runID).joined(separator: ", "))\n".utf8))
         }

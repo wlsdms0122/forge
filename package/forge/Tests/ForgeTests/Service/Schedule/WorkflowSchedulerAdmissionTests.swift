@@ -139,6 +139,47 @@ struct WorkflowSchedulerAdmissionTests {
         #expect(begun == .closed(.launched))
     }
     
+    @Test("A fire that waits is denied by the time a scheduler of an ending daemon is drained")
+    func waitingFireIsDeniedAsTheDaemonEnds() async throws {
+        // Given
+        let workflows = try fixture.temporary.make("ending-wf")
+        let schedules = try fixture.temporary.make("ending-sched")
+        let marker = try fixture.marker("ending")
+        try fixture.write(
+            fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "S", sleep: 30),
+            to: workflows
+        )
+        try "workflow: wf.yaml\nevery: 1s\nconcurrency: queue\n".write(
+            to: schedules.appendingPathComponent("ending.yaml"),
+            atomically: true,
+            encoding: .utf8
+        )
+        let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 4)
+        let reader = try fixture.reader(directory: workflows)
+        let ledger = FireLedger(path: try fixture.temporary.file("ending.json"))
+        let sut = WorkflowScheduler(
+            workflows: reader,
+            store: try fixture.scheduleStore(directory: schedules, ids: ["ending": "wf.yaml"]),
+            ledger: ledger,
+            runner: fixture.runner(workflows: reader, pool: pool),
+            tickIntervalSeconds: 1
+        )
+        try await Task.sleep(for: .milliseconds(1_200))
+        await sut.tickOnce()
+        try await fixture.wait { fixture.read(marker) == "S" }
+        try await Task.sleep(for: .milliseconds(1_200))
+        await sut.tickOnce()
+        
+        // When
+        await pool.beginShutdown()
+        await sut.stop()
+        await sut.drain()
+        
+        // Then
+        #expect(await ledger.snapshot()["ending"]?.state == .closed(.denied(reason: "daemon_shutting_down")))
+        #expect(fixture.read(marker) == "S")
+    }
+    
     // MARK: - Public
     // MARK: - Private
 }

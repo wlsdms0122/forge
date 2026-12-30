@@ -86,8 +86,12 @@ actor WorkflowScheduler {
         tickerTask = nil
         
         for (_, handle) in running { handle.task.cancel() }
-        
-        running.removeAll()
+    }
+    
+    /// Waits until every fire has closed its slot, which one that waits for a
+    /// run does once that run is over.
+    func drain() async {
+        for handle in Array(running.values) { await handle.task.value }
     }
     
     func tickOnce() async {
