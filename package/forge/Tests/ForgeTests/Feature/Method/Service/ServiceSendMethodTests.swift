@@ -39,7 +39,8 @@ struct ServiceSendMethodTests {
         let supervisor = ServiceSupervisor(
             services: [ServiceConfig(name: "svc", command: ["/bin/sleep", "60"], autoSpawn: false, spawnOnSend: true)],
             directory: directory,
-            tokenAuthority: TokenAuthority()
+            tokenAuthority: TokenAuthority(),
+            lastRegistered: { _ in nil }
         )
         await supervisor.boot()
         let sut = ServiceSendMethod(

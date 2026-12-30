@@ -37,7 +37,8 @@ actor ConfigSnapshot {
         
         report = ConfigReport(
             tomlPath: read.tomlPath,
-            entries: read.entries.map { entry in entry.isReadAtStart ? held[entry.key] ?? entry : entry }
+            entries: read.entries.map { entry in entry.isReadAtStart ? held[entry.key] ?? entry : entry },
+            skipped: read.skipped
         )
         self.invoke = invoke
         

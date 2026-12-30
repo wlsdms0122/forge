@@ -57,9 +57,6 @@ enum ConfigLoader {
         var autoSpawn: Bool?
         var spawnOnSend: Bool?
         var logFile: String?
-        var backoffInitialMilliseconds: Int?
-        var backoffMaximumMilliseconds: Int?
-        var crashLoopLimit: Int?
         
         // MARK: - Initializer
         // MARK: - Public
@@ -345,7 +342,7 @@ enum ConfigLoader {
             )
         )
         
-        return (config, ConfigReport(tomlPath: tomlURL?.path, entries: entries))
+        return (config, ConfigReport(tomlPath: tomlURL?.path, entries: entries, skipped: config.skipped))
     }
     
     static func parse(_ url: URL) throws -> PartialConfig {
@@ -522,16 +519,6 @@ enum ConfigLoader {
             }
             
             let spawnOnSend = service.spawnOnSend ?? false
-            let defaultRestart = ServiceConfig.RestartPolicy()
-            let restart = ServiceConfig.RestartPolicy(
-                backoffInitial: service.backoffInitialMilliseconds.map { milliseconds in
-                    .milliseconds(milliseconds)
-                } ?? defaultRestart.backoffInitial,
-                backoffMax: service.backoffMaximumMilliseconds.map { milliseconds in
-                    .milliseconds(milliseconds)
-                } ?? defaultRestart.backoffMax,
-                crashLoopLimit: service.crashLoopLimit ?? defaultRestart.crashLoopLimit
-            )
             
             var command = service.command
             
@@ -546,8 +533,7 @@ enum ConfigLoader {
                 environment: service.environment,
                 autoSpawn: service.autoSpawn ?? !spawnOnSend,
                 spawnOnSend: spawnOnSend,
-                logFile: service.logFile.map { logFile in resolveURL(logFile, anchor: anchor) },
-                restart: restart
+                logFile: service.logFile.map { logFile in resolveURL(logFile, anchor: anchor) }
             )
         }
         
@@ -611,10 +597,7 @@ enum ConfigLoader {
             "environment",
             "auto_spawn",
             "spawn_on_send",
-            "log_file",
-            "restart_backoff_initial_milliseconds",
-            "restart_backoff_maximum_milliseconds",
-            "restart_crash_loop_limit"
+            "log_file"
         ])
         
         var service = PartialService(name: name)
@@ -624,9 +607,6 @@ enum ConfigLoader {
         service.autoSpawn = try block.bool("auto_spawn")
         service.spawnOnSend = try block.bool("spawn_on_send")
         service.logFile = try block.path("log_file")
-        service.backoffInitialMilliseconds = try block.positiveInt("restart_backoff_initial_milliseconds")
-        service.backoffMaximumMilliseconds = try block.positiveInt("restart_backoff_maximum_milliseconds")
-        service.crashLoopLimit = try block.positiveInt("restart_crash_loop_limit")
         
         if let environment = try block.table("environment") {
             for key in environment.keys { service.environment[key] = try environment.string(key) }

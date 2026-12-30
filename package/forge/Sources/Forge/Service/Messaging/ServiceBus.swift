@@ -10,6 +10,7 @@ import Foundation
 actor ServiceBus {
     // MARK: - Property
     private var handles: [String: ServiceHandle] = [:]
+    private var freed: [String: Date] = [:]
     
     // MARK: - Initializer
     init() {
@@ -42,12 +43,19 @@ actor ServiceBus {
         guard handles[service] === handle else { return }
         
         handles.removeValue(forKey: service)
+        freed[service] = Date()
         
         await handle.close()
     }
     
     func handle(service: String) -> ServiceHandle? {
         handles[service]
+    }
+    
+    /// The last moment a service of the name was registered, which is now while
+    /// one is.
+    func lastRegistered(_ service: String) -> Date? {
+        handles[service] == nil ? freed[service] : Date()
     }
     
     func listing() -> [(String, JSONValue?)] {

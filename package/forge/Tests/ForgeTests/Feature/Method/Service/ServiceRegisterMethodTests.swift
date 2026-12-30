@@ -106,7 +106,7 @@ struct ServiceRegisterMethodTests {
         let home = try temporary.make()
         let bus = ServiceBus()
         let service = ServiceNamespace(
-            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
+            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: bus,
             messenger: ServiceMessenger(serviceBus: bus, workRegistry: WorkRegistry())
         )

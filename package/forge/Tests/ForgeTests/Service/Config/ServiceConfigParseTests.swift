@@ -28,7 +28,6 @@ struct ServiceConfigParseTests {
         working_directory = "./svc"
         log_file   = "./log/slack.log"
         auto_spawn = false
-        restart_crash_loop_limit = 9
         environment.PYTHONPATH = "../runtime"
 
         [service.bare]
@@ -52,11 +51,9 @@ struct ServiceConfigParseTests {
         #expect(slack.workingDirectory?.path == temporaryDirectory.appendingPathComponent("svc").path)
         #expect(slack.logFile?.path == temporaryDirectory.appendingPathComponent("log/slack.log").path)
         #expect(!slack.autoSpawn)
-        #expect(slack.restart.crashLoopLimit == 9)
         #expect(slack.environment == ["PYTHONPATH": "../runtime"])
         let bare = try #require(config.services.first { service in service.name == "bare" })
         #expect(bare.autoSpawn, "auto_spawn defaults to true")
-        #expect(bare.restart.crashLoopLimit == 5, "builtin default")
         #expect(bare.workingDirectory == nil)
         let tabled = try #require(config.services.first { service in service.name == "tabled" })
         #expect(tabled.environment == ["A": "1"])

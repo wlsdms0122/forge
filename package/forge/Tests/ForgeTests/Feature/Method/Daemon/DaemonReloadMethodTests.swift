@@ -37,7 +37,8 @@ struct DaemonReloadMethodTests {
             supervisor = ServiceSupervisor(
                 services: config.services,
                 directory: home.appendingPathComponent("services"),
-                tokenAuthority: TokenAuthority()
+                tokenAuthority: TokenAuthority(),
+                lastRegistered: { _ in nil }
             )
             sut = DaemonReloadMethod(
                 configPath: nil,

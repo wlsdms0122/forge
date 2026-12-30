@@ -44,6 +44,24 @@ struct DaemonStatusMethodTests {
         let runtime = try #require(result["runtime"]?.objectValue)
     }
     
+    @Test("A daemon that is ending is neither ready nor starting")
+    func endingDaemonIsStopping() async throws {
+        // Given
+        let home = try temporary.make("ending")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let (sut, _) = try makeMethod(home, socket: home.appendingPathComponent("forged.sock").path)
+        await sut.supervisor.boot()
+        let before = try await sut.handle(request([:]))
+        
+        // When
+        await sut.supervisor.beginShutdown()
+        
+        // Then
+        let after = try await sut.handle(request([:]))
+        #expect(before["state"] == .string("ready"))
+        #expect(after["state"] == .string("stopping"))
+    }
+    
     @Test("status queries stay open even without a token")
     func worksWithoutToken() async throws {
         // Given
@@ -82,7 +100,7 @@ struct DaemonStatusMethodTests {
             bootedAt: .fixture,
             configSnapshot: ConfigSnapshot(report),
             scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: try temporary.file("enabled-\(UUID().uuidString.prefix(6)).json")),
-            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
+            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: ServiceBus())
         
         // When
@@ -108,7 +126,7 @@ struct DaemonStatusMethodTests {
             configSnapshot: ConfigSnapshot((try? ConfigLoader.loadResolved(configPath: nil, instanceHome: home, environment: [:]).report)
                 ?? ConfigReport(tomlPath: nil, entries: [])),
             scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: try temporary.file("enabled.json")),
-            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
+            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: ServiceBus())
         
         return (method, authority)

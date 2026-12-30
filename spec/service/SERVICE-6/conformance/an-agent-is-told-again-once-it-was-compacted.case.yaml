@@ -14,13 +14,9 @@ config: |
   [service.inbox]
   command = ["<inbox>", "serve", "--file", "inbox.json"]
   working_directory = "state"
-  restart_backoff_initial_milliseconds = 50
-  restart_backoff_maximum_milliseconds = 50
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
-  restart_backoff_initial_milliseconds = 50
-  restart_backoff_maximum_milliseconds = 50
   [session]
   context_limit = 250000
 files:

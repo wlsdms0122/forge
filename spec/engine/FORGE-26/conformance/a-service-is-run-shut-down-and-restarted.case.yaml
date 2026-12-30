@@ -11,7 +11,7 @@ config: |
   command = ["/bin/sleep", "300"]
   auto_spawn = false
 steps:
-- { call: service.run, params: { name: a }, expect: { result: !only { name: a, state: running, auto_spawn: false, crashes: 0, pid: !present , started_at: !present } }, keep: { pid: result.pid } }
+- { call: service.run, params: { name: a }, expect: { result: !only { name: a, state: running, auto_spawn: false, pid: !present , started_at: !present } }, keep: { pid: result.pid } }
 - { call: service.run, params: { name: a }, expect: { result: { state: running, pid: <pid> } } }
 - { call: service.restart, params: { name: a }, expect: { result: { state: running, pid: !other <pid> } } }
 - { call: service.shutdown, params: { name: a }, expect: { result: { state: stopped, pid: !absent , started_at: !absent , last_exit_code: !present } } }

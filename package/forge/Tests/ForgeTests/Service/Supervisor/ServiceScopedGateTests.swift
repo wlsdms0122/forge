@@ -152,7 +152,7 @@ struct ServiceScopedGateTests {
         // Given
         let authority = TokenAuthority()
         let sup = ServiceSupervisor(services: [], directory: FileManager.default.temporaryDirectory,
-            tokenAuthority: authority)
+            tokenAuthority: authority, lastRegistered: { _ in nil })
         let method = ServiceShutdownMethod(supervisor: sup)
         let jira = authority.mint(TokenClaims(principal: "service:jira"))
         

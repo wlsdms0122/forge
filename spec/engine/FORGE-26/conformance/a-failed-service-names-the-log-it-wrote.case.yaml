@@ -1,0 +1,19 @@
+name: a-failed-service-names-the-log-it-wrote
+note: >-
+  The log is named where the program wrote in it since it was started, and not for what it holds from before.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.silent]
+  command = ["/usr/bin/false"]
+
+  [service.telling]
+  command = ["/bin/sh", "-c", "echo why; exit 1"]
+files:
+  state/services/silent.log: |
+    from before
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ { name: silent, state: failed, log_file: !absent }, { name: telling, state: failed, log_file: <home>/state/services/telling.log } ] } } }
+- { read: state/services/telling.log, expect: "why\n" }

@@ -16,5 +16,5 @@ config: |
 steps:
 - call: service.status
   within: 5
-  expect: { result: !only { services: [ !only { name: a, state: stopped, auto_spawn: false, crashes: 0, registered: false }, !only { name: b, state: running, auto_spawn: true, crashes: 0, registered: false, pid: !present , started_at: !present } ] } }
+  expect: { result: !only { services: [ !only { name: a, state: stopped, auto_spawn: false, registered: false }, !only { name: b, state: running, auto_spawn: true, registered: false, pid: !present , started_at: !present } ] } }
 - { call: service.list, expect: { result: { services: [] } } }

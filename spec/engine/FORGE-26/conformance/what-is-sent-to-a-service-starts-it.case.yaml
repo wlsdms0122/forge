@@ -40,6 +40,6 @@ executables:
         bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"process": os.getpid()}}) + "\n")
         bridge.stdin.flush()
 steps:
-- { call: service.status, expect: { result: { services: [ !only { name: a, state: waiting, auto_spawn: false, crashes: 0, registered: false } ] } } }
+- { call: service.status, expect: { result: { services: [ !only { name: a, state: waiting, auto_spawn: false, registered: false } ] } } }
 - { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok, output: { process: !present } } }, keep: { process: result.output.process } }
 - { call: service.status, expect: { result: { services: [ { state: running, registered: true, pid: <process> } ] } } }
