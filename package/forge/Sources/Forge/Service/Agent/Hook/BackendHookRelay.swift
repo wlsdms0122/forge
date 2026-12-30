@@ -20,7 +20,7 @@ final class BackendHookRelay: @unchecked Sendable {
     private var answers: [String: Answer] = [:]
     
     // MARK: - Initializer
-    init(executable: String = SubprocessEnv.executablePath()) {
+    init(executable: String = SubprocessEnv.executable.path) {
         self.executable = executable
     }
     

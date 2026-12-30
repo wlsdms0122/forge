@@ -26,7 +26,7 @@ A file is read when something names its path, as it is then. Forge keeps no list
 
 ### The path
 
-A workflow is identified by its path as it is written. An absolute path names that file, and any other names the file under the working directory. A path is one or more parts with a `/` between two, and an absolute one has a `/` before the first. No part is empty, `.` or `..`. Any other spelling is refused with `ResourceError`, and so is `<inline>`.
+A workflow is identified by its path as it is written, and one that a workflow of a [package](../FORGE-27/SPEC.md) names without the name of a package by the [address](../FORGE-27/SPEC.md#a-path-without-a-name) that stands for. An absolute path names that file, one with a `:` in its first part is [an address](../FORGE-27/SPEC.md#an-address) and names a file of a package, and any other names the file under the working directory. A path is one or more parts with a `/` between two, and an absolute one has a `/` before the first. No part is empty, `.` or `..`. Any other spelling is refused with `ResourceError`, and so is `<inline>`.
 
 **Note.** What a policy grants is matched against the path as written, so a file must not be reachable under a second spelling.
 

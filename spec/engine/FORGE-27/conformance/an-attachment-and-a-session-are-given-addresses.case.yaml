@@ -1,0 +1,78 @@
+name: an-attachment-and-a-session-are-given-addresses
+note: >-
+  An agent runs in a folder of a package, and is sent a file of it. A run of the instance names both by their address, and one of the package without its name. Where there is no package of the name, nothing of the session runs.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/part/word: ''
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              cwd: part
+              body:
+                closure:
+                  returns: Any
+                  result:
+                    - { call: { procedure: agent, arguments: { prompt: '[{"tell": "directory"}]' } } }
+                    - { call: { procedure: agent, arguments: { prompt: '[{"tell": "attachments"}]', attachments: [ one ] } } }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { value: { call: { procedure: shell, arguments: { command: [ <home>/make, <home>/package/tool/workflow/one ] } } } }
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              cwd: 'tool:part'
+              body:
+                closure:
+                  returns: Any
+                  result:
+                    - { call: { procedure: agent, arguments: { prompt: '[{"tell": "directory"}]' } } }
+                    - { call: { procedure: agent, arguments: { prompt: '[{"tell": "attachments"}]', attachments: [ 'tool:one' ] } } }
+  document/none.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              cwd: 'none:part'
+              body:
+                closure:
+                  returns: String
+                  result: { call: { procedure: shell, arguments: { command: [ touch, <home>/ran ] } } }
+executables:
+  make: |
+    #!/usr/bin/python3
+    import sys
+    open(sys.argv[1], 'wb').write(bytes.fromhex('89504e470d0a1a0a'))
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok, output: [ !matching '/package/tool/workflow/part', !matching 'iVBORw0KGgo=' ] } } }
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok, output: [ !matching '/package/tool/workflow/part', !matching 'iVBORw0KGgo=' ] } } }
+- { call: workflow.dispatch, params: { path: none.yaml }, expect: { result: { status: failed, error: { type: ResourceError } } } }
+- { read: ran, expect: !absent }

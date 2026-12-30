@@ -1,0 +1,7 @@
+name: a-folder-of-packages-that-a-variable-names-is-missed
+note: >-
+  The variable names a folder that is not there, and the file writes none.
+environment:
+  FORGE_PACKAGE_DIRECTORY: "<home>/none"
+steps:
+- { call: daemon.status, expect: { result: { state: degraded, reasons: [ { table: directory.package, reason: !matching '/none' } ] } } }

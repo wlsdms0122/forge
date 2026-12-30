@@ -1,0 +1,31 @@
+name: what-a-package-writes-wrongly-is-skipped-by-itself
+note: >-
+  A table there is no rule for, a service with a key it does not have and one without a command leave the rest there.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+    [later]
+    key = 1
+    [service.a]
+    command = ["/usr/bin/true"]
+    auto_spawn = false
+    [service.b]
+    command = ["/usr/bin/true"]
+    spawn = true
+    [service.c]
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: service.status, expect: { result: { services: [ { name: a } ] } } }
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok } } }
+- { call: daemon.reload, expect: { result: { skipped: !holding [ { table: package.tool, reason: !matching later }, { table: package.tool, reason: !matching spawn }, { table: package.tool, reason: !matching 'service\.c' } ] } } }

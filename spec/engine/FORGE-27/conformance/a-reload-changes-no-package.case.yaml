@@ -1,0 +1,50 @@
+name: a-reload-changes-no-package
+note: >-
+  The one there is goes on where it was and with what it declared, whether it is turned off, its folder is elsewhere or gone, or its `package.toml` changed. One that is written since is not there, and one that was wrong is told of until the daemon starts again. All wait for a restart.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  document/move.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ from: String, to: String ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ mv, { ref: from }, { ref: to } ], cwd: <home> } } }
+  package/wrong/package.toml: 'format = 1'
+steps:
+- write: { package/tool/package.toml: "format = 1\nname = 'tool'\n[service.t]\ncommand = ['/usr/bin/true']\n" }
+- { call: daemon.reload, expect: { result: { applied: [], restart: [], skipped: [ { table: package.wrong } ], services: { added: [] } } } }
+- { call: workflow.dispatch, params: { path: move.yaml, inputs: { from: package/tool, to: package/moved } }, expect: { result: { status: ok } } }
+- { call: daemon.reload, expect: { result: { applied: [], restart: [ package.tool ] } } }
+- { call: workflow.dispatch, params: { path: move.yaml, inputs: { from: package/moved, to: gone } }, expect: { result: { status: ok } } }
+- { call: daemon.reload, expect: { result: { applied: [], restart: [ package.tool ] } } }
+- { call: workflow.dispatch, params: { path: move.yaml, inputs: { from: gone, to: package/tool } }, expect: { result: { status: ok } } }
+- { call: daemon.reload, expect: { result: { applied: [], restart: [] } } }
+- write: { config.toml: "[directory]\npackage = 'package'\n[package.tool]\nenabled = false\n" }
+- { call: daemon.reload, expect: { result: { applied: [], restart: [ package.tool ] } } }
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok } } }
+- write:
+    package/wrong/package.toml: "format = 1\nname = 'later'\n[service.s]\ncommand = ['/usr/bin/true']\n"
+    package/wrong/workflow/main.yaml: "uses: [Forge]\nprocedures:\n  main: { access: public, returns: Any, result: done }\n"
+- { call: daemon.reload, expect: { result: { applied: [], restart: [ package.later, package.tool ], skipped: [ { table: package.wrong } ], services: { added: [] } } } }
+- { call: workflow.dispatch, params: { path: 'later:main.yaml' }, expect: { error: { type: WorkflowNotFound } } }
+- restart: true
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { error: { type: WorkflowNotFound } } }
+- { call: workflow.dispatch, params: { path: 'later:main.yaml' }, expect: { result: { status: ok } } }
+- write: { config.toml: "[directory]\npackage = 'package'\n" }
+- { call: daemon.reload, expect: { result: { applied: [], restart: [ package.tool ] } } }

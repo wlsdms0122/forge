@@ -8,8 +8,15 @@
 import Foundation
 
 enum Principal {
+    private static let runClass = "cli:"
+    
     /// Who a run of the workflow at `path` acts as, whoever started it.
-    static func run(of path: String) -> String { "cli:\(path)" }
+    static func run(of path: String) -> String { "\(runClass)\(path)" }
+    
+    /// The path of the workflow this principal is a run of, or nil for any other.
+    static func workflow(of principal: String) -> String? {
+        principal.hasPrefix(runClass) ? String(principal.dropFirst(runClass.count)) : nil
+    }
     
     static func matches(pattern: String, principal: String) -> Bool {
         if pattern == "*" { return true }

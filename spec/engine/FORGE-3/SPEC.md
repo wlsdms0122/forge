@@ -80,7 +80,7 @@ A verb that waits for the work of another holds no slot, so a run can wait for a
 | `stdin` | `String?` | nothing | the text it reads at its standard input, which ends after it |
 | `timeout` | `Double?` | no limit | [the seconds it may take](#a-timeout) |
 
-A program is named by a path where its name holds a `/`, under the folder the command runs in unless it is absolute. Any other name is looked for in the `PATH` the command is given. A `cwd` that is not absolute is under the working directory. It is a path as the system reads one, and `.` and `..` are parts of it.
+A program is named by a path where its name holds a `/`, under the folder the command runs in unless it is absolute. Any other name is looked for in the `PATH` the command is given. A `cwd` that is not absolute is under the working directory, or under [a package](../FORGE-27/SPEC.md#an-address) where it names one or a workflow of one writes it. It is a path as the system reads one, and `.` and `..` are parts of it.
 
 The program is handed each argument, each variable and its standard input as they are written, and no shell reads them on the way.
 

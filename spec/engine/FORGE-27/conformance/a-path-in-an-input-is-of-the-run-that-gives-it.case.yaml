@@ -1,0 +1,30 @@
+name: a-path-in-an-input-is-of-the-run-that-gives-it
+note: >-
+  A run of the instance hands a path without a name to a workflow of a package, whose step reads it. It is the package's.
+config: |
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["*"], "cli:*": ["tool:*"]}'
+  document/word: own
+  package/tool/package.toml: "format = 1\nname = 'tool'\n"
+  package/tool/workflow/word: tool
+  package/tool/workflow/path.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ path: String ]
+        returns: Any
+        failing: anything
+        result: { resource: { ref: path } }
+  document/path.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: 'tool:path.yaml', inputs: { dictionary: { path: word } } } } }
+steps:
+- { call: workflow.dispatch, params: { path: path.yaml }, expect: { result: { status: ok, output: tool } } }

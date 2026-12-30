@@ -1,0 +1,32 @@
+name: a-package-that-is-turned-off-is-not-there
+note: >-
+  Neither its workflow nor its service is there, though both read. One that does not read is turned off by the name of its folder, and one that is not there may be turned off as well. Nothing is missing.
+config: |
+  [directory]
+  package = "package"
+  [package.broken]
+  enabled = false
+  [package.none]
+  enabled = false
+  [package.tool]
+  enabled = false
+files:
+  package/broken/package.toml: 'format ='
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+    [service.a]
+    command = ["/usr/bin/true"]
+    auto_spawn = false
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { error: { type: WorkflowNotFound, message: !matching off } } }
+- { call: service.status, expect: { result: { services: [] } } }
+- { call: daemon.status, expect: { result: { state: ready, reasons: [], config: { values: !holding [ { key: package.none, value: (off), source: toml }, { key: package.tool, value: (off), source: toml } ] } } } }

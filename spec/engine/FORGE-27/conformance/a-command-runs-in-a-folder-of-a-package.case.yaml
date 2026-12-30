@@ -1,0 +1,75 @@
+name: a-command-runs-in-a-folder-of-a-package
+note: >-
+  A `cwd` that is an address, read as the system reads a path. In a package that is there, a folder that is not is as any other, and a package that is not there fails the step with a failure of Forge's.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/part/word: b
+  package/tool/workflow/word: a
+  document/root.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ cat, word ], cwd: 'tool:' } } }
+  document/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ cat, word ], cwd: 'tool:part' } } }
+  document/slash.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ cat, word ], cwd: 'tool:/part' } } }
+  document/back.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ cat, word ], cwd: 'tool:part/..' } } }
+  document/absent.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - var: told
+            type: Any
+          - let: tried
+            value:
+              try:
+                body: [ { set: told, value: { call: { procedure: shell, arguments: { command: [ cat, word ], cwd: 'tool:absent' } } } } ]
+                catch: [ { set: told, value: { dictionary: { type: { ref: tried.type }, details: { ref: tried.details } } } } ]
+        result: { ref: told }
+  document/none.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ cat, word ], cwd: 'none:part' } } }
+steps:
+- { call: workflow.dispatch, params: { path: root.yaml }, expect: { result: { status: ok, output: a } } }
+- { call: workflow.dispatch, params: { path: part.yaml }, expect: { result: { status: ok, output: b } } }
+- { call: workflow.dispatch, params: { path: slash.yaml }, expect: { result: { status: ok, output: b } } }
+- { call: workflow.dispatch, params: { path: back.yaml }, expect: { result: { status: ok, output: a } } }
+- { call: workflow.dispatch, params: { path: absent.yaml }, expect: { result: { status: ok, output: { type: nonzero_exit, details: { exit_code: 127 } } } } }
+- { call: workflow.dispatch, params: { path: none.yaml }, expect: { result: { status: failed, error: { type: ResourceError } } } }

@@ -1,0 +1,28 @@
+name: of-two-packages-of-one-name-neither-is-there
+note: >-
+  Two folders hold a package of the name, and what is told names both.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/first/package.toml: "format = 1\nname = 'tool'\n"
+  package/second/package.toml: "format = 1\nname = 'tool'\n"
+  package/first/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  package/second/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { error: { type: WorkflowNotFound } } }
+- { call: daemon.status, expect: { result: { reasons: [ { table: package.tool, reason: !matching 'first.*second|second.*first' } ] } } }

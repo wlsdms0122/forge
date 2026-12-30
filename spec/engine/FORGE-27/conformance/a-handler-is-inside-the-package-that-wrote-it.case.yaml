@@ -1,0 +1,57 @@
+name: a-handler-is-inside-the-package-that-wrote-it
+note: >-
+  A handler of a package's starts a workflow of it, by a path without a name, though a run of the instance's own sent the turn. A handler of the instance's own does not, though a run of the package sent it.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["*"], "cli:tool:wrap.yaml": ["<home>/document/turn.yaml"], "cli:wrap.yaml": ["tool:turn.yaml"]}'
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/wrap.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { on: { call: { procedure: events, arguments: { turn_start: { closure: { parameters: [ { prompt: String } ], body: [ { value: { call: { procedure: dispatch, arguments: { path: part.yaml } } } } ] } } } } }, body: { closure: { returns: Any, result: { call: { procedure: dispatch, arguments: { path: <home>/document/turn.yaml } } } } } } } }
+  package/tool/workflow/turn.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { agent: one }
+  package/tool/workflow/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  document/wrap.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { on: { call: { procedure: events, arguments: { turn_start: { closure: { parameters: [ { prompt: String } ], body: [ { value: { call: { procedure: dispatch, arguments: { path: 'tool:part.yaml' } } } } ] } } } } }, body: { closure: { returns: Any, result: { call: { procedure: dispatch, arguments: { path: 'tool:turn.yaml' } } } } } } } }
+  document/turn.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { agent: one }
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:wrap.yaml' }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, params: { path: wrap.yaml }, expect: { result: { status: failed, error: { message: !matching 'cli:wrap\.yaml' } } } }

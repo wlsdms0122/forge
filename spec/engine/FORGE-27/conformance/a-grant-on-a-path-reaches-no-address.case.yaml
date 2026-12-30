@@ -1,0 +1,23 @@
+name: a-grant-on-a-path-reaches-no-address
+note: >-
+  A pattern without a name in front matches nothing of a package that has a file at the same path, and one with it does.
+config: |
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["part/*"], "admin:a": ["tool:part/*"]}'
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/part/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:part/main.yaml' }, expect: { error: { type: PolicyDenied } } }
+- { call: token.issue, params: { principal: 'admin:a' }, keep: { token: result.token } }
+- { call: workflow.dispatch, params: { path: 'tool:part/main.yaml' }, as: <token>, expect: { result: { status: ok } } }

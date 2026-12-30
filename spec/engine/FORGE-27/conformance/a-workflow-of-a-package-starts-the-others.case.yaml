@@ -1,0 +1,30 @@
+name: a-workflow-of-a-package-starts-the-others
+note: >-
+  The policy grants nothing to the run of the package, and it starts another workflow of the same one.
+config: |
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["tool:main.yaml"]}'
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: 'tool:part.yaml' } } }
+  package/tool/workflow/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:part.yaml' }, expect: { error: { type: PolicyDenied } } }
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok, output: done } } }

@@ -84,7 +84,7 @@ A path that is not spelled as one, a file that is not there or is no text, a nam
 
 ### The files of the working directory
 
-What stands under the working directory can be listed and read by whoever holds a [token](../FORGE-17/SPEC.md), and nothing outside it can. A file is named by its path under the directory. It is not handed out where a part of that path begins with a `.`, or where a link on the way leads out of the directory.
+What stands under the working directory can be listed and read by whoever holds a [token](../FORGE-17/SPEC.md), and nothing outside it can. A file is named by its path under the directory. It is not handed out where a part of that path begins with a `.`, where the first part holds a `:` and so is [an address](../FORGE-27/SPEC.md#an-address), or where a link on the way leads out of the directory.
 
 `resource.list` answers with `resources`, a list in the order of the code points of the paths. It holds every such file but those below a link to a folder.
 

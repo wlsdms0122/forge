@@ -52,7 +52,7 @@ actor WorkflowReader {
         guard let url = try await workingDirectory.file(at: path) else {
             built[path] = nil
 
-            throw WorkflowNotFound("workflow not found: \(path)")
+            throw WorkflowNotFound("workflow \(workingDirectory.absence(of: path))")
         }
 
         // `resourceValues` reads a link's own values.

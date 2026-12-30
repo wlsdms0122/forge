@@ -228,6 +228,39 @@ struct PolicyStoreTests {
     }
 
 
+    @Test("a workflow of a package starts another of the same one, and nothing else unasked", arguments: [
+        ("cli:tool:a.yaml", "tool:b/c.yaml", true),
+        ("cli:tool:a.yaml", "other:b.yaml", false),
+        ("cli:tool:a.yaml", "b.yaml", false),
+        ("cli:tool:a.yaml", "tool/b.yaml", false),
+        ("cli:a.yaml", "tool:b.yaml", false),
+        ("cli:tool/a.yaml", "tool:b.yaml", false),
+        ("service:tool:a", "tool:b.yaml", false),
+        ("tool:a", "tool:b.yaml", false)
+    ])
+    func insideAnPackage(principal: String, workflow: String, isAllowed: Bool) async {
+        // Given
+        let sut = PolicyStore(directory: nil)
+        
+        // When
+        let allowed = await sut.allows(principal: principal, workflow: workflow)
+        
+        // Then
+        #expect(allowed == isAllowed)
+    }
+    
+    @Test("a pattern of the files reaches an address as it is written")
+    func patternOfAnAddress() async {
+        // Given
+        let sut = PolicyStore(seed: ["cli:tool:*": ["agent/*"], "a": ["tool:*"], "b": ["mail/*"]])
+        
+        // When
+        // Then
+        #expect(await sut.allows(principal: "cli:tool:x.yaml", workflow: "agent/y.yaml"))
+        #expect(await sut.allows(principal: "a", workflow: "tool:mail/x.yaml"))
+        #expect(await !sut.allows(principal: "b", workflow: "tool:mail/x.yaml"))
+    }
+    
     // MARK: - Private
     
     private func writePolicy(_ yaml: String, named filename: String, in directory: URL) throws {

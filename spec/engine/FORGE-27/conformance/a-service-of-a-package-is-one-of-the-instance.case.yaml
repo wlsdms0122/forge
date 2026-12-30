@@ -1,0 +1,35 @@
+name: a-service-of-a-package-is-one-of-the-instance
+note: >-
+  Its table is as one of the configuration is, and its relative paths are under the folder of the package.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+
+    [service.a]
+    command = ["bin/service", "a", "tool"]
+    working_directory = "part"
+    spawn_on_send = true
+  package/tool/part/word: ''
+executables:
+  package/tool/bin/service: |
+    #!/usr/bin/python3
+    # Registers under its name, and answers with where it runs and what it was handed.
+    import json, os, subprocess, sys
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", sys.argv[1]],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    for line in bridge.stdout:
+        message = json.loads(line)
+        if message["kind"] != "service.message": continue
+        answer = {"folder": os.path.realpath(os.getcwd()), "mark": sys.argv[2]}
+        bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": answer}) + "\n")
+        bridge.stdin.flush()
+steps:
+- { call: daemon.status, expect: { result: { config: { values: !holding [ { key: package.tool, value: !matching '/package/tool$', source: default }, { key: service.a, source: package (tool) } ] } } } }
+- { call: service.status, expect: { result: { services: [ { name: a, state: waiting } ] } } }
+- { call: service.send, params: { service: a, payload: {} }, expect: { result: { folder: !matching '/package/tool/part$', mark: tool } } }

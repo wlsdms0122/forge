@@ -11,6 +11,7 @@ actor DaemonReloadMethod {
     // MARK: - Property
     private let configPath: String?
     private let instanceHome: URL
+    private let packages: PackageSet
     private let hooks: BackendHookRelay
     private let configSnapshot: ConfigSnapshot
     private let pool: WorkflowPool
@@ -22,6 +23,7 @@ actor DaemonReloadMethod {
     init(
         configPath: String?,
         instanceHome: URL,
+        packages: PackageSet,
         hooks: BackendHookRelay,
         configSnapshot: ConfigSnapshot,
         pool: WorkflowPool,
@@ -29,6 +31,7 @@ actor DaemonReloadMethod {
     ) {
         self.configPath = configPath
         self.instanceHome = instanceHome
+        self.packages = packages
         self.hooks = hooks
         self.configSnapshot = configSnapshot
         self.pool = pool
@@ -55,7 +58,11 @@ actor DaemonReloadMethod {
     // MARK: - Private
     /// Everything that can refuse the file comes before the first change.
     private func reload() async throws -> JSONValue {
-        let (config, report) = try ConfigLoader.loadResolved(configPath: configPath, instanceHome: instanceHome)
+        let (config, report) = try ConfigLoader.loadResolved(
+            configPath: configPath,
+            instanceHome: instanceHome,
+            inForce: packages
+        )
         let invoke = try config.invokeConfiguration(hooks: hooks)
         
         let change = await configSnapshot.replace(with: report, invoke: invoke)

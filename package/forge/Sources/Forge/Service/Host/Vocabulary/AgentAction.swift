@@ -45,7 +45,7 @@ struct AgentAction: ForgeAction {
         var attachments: [Attachment] = []
         
         if case let .array(paths) = invocation[.attachments] {
-            for path in paths.map(ValueBridge.text) {
+            for path in paths.map(ValueBridge.text).map(environment.naming) {
                 attachments.append(
                     Attachment(path: path, data: try await environment.capabilities.resources.data(path))
                 )

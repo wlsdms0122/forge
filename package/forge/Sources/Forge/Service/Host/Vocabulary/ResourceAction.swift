@@ -36,7 +36,9 @@ struct ResourceAction: ForgeAction {
     // MARK: - Initializer
     // MARK: - Public
     func act(_ invocation: Invocation<Self>, in environment: ForgeEnvironment) async throws -> Warp.Value {
-        let body = try await environment.capabilities.resources.read(ValueBridge.text(invocation[.path]))
+        let body = try await environment.capabilities.resources.read(
+            environment.naming(ValueBridge.text(invocation[.path]))
+        )
         
         return .string(
             try ResourceTemplate(body).rendered(over: try ValueBridge.fields(invocation[.inputs]))

@@ -294,6 +294,7 @@ actor WorkflowRunner: RunDispatching {
                 dispatcher: self,
                 pool: pool,
                 runID: runID,
+                workflow: path,
                 rootID: LogContext.rootID ?? runID,
                 origin: origin,
                 types: types,

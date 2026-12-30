@@ -118,7 +118,7 @@ final class ServiceSupervisorTests {
         _ = try await supervisor.shutdown("svc")
 
         // Then
-        let binary = (SubprocessEnv.executablePath() as NSString).deletingLastPathComponent
+        let binary = SubprocessEnv.executable.deletingLastPathComponent().path
         #expect(path == "\(binary):/declared:/usr/bin:/bin")
     }
 

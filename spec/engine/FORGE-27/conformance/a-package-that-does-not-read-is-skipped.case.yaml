@@ -1,0 +1,55 @@
+name: a-package-that-does-not-read-is-skipped
+note: >-
+  Each is without what makes a folder a package. The daemon runs, and says of each what is wrong by the name of its folder.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/bare/file: ''
+  package/broken/package.toml: 'format ='
+  package/formless/package.toml: 'name = "formless"'
+  package/kept/package.toml: "format = 1\nname = 'instance'\n"
+  package/later/package.toml: "format = 2\nname = 'later'\n"
+  package/nameless/package.toml: 'format = 1'
+  package/tool/package.toml: "format = 1\nname = 'tool'\n"
+  package/wrong/package.toml: "format = 1\nname = 'a:b'\n"
+  package/formless/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  package/later/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- call: daemon.status
+  expect:
+    result:
+      state: degraded
+      reasons:
+      - { table: package.bare, reason: !matching 'package\.toml' }
+      - { table: package.broken, reason: !matching 'package\.toml' }
+      - { table: package.formless, reason: !matching format }
+      - { table: package.kept, reason: !matching instance }
+      - { table: package.later, reason: !matching format }
+      - { table: package.nameless, reason: !matching name }
+      - { table: package.wrong, reason: !matching name }
+- { call: workflow.dispatch, params: { path: 'later:main.yaml' }, expect: { error: { type: WorkflowNotFound } } }
+- { call: workflow.dispatch, params: { path: 'formless:main.yaml' }, expect: { error: { type: WorkflowNotFound } } }
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok } } }

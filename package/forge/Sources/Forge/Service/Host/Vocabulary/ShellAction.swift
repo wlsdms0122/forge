@@ -57,7 +57,9 @@ struct ShellAction: ForgeAction {
         }
         
         let words = command.map(ValueBridge.text)
-        let cwd = await environment.capabilities.resources.folder(invocation.string(.cwd))
+        let cwd = try await environment.capabilities.resources.folder(
+            invocation.string(.cwd).map(environment.naming)
+        )
         let variables = try ValueBridge.strings(invocation[.environment])
         let step = invocation.trace.step(sentFrom: environment.bridge.verbs)
         let result = try await environment.withStepSlot {

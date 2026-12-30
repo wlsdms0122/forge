@@ -1,0 +1,38 @@
+name: a-run-of-a-package-holds-the-schedules-of-it
+note: >-
+  It makes one of a workflow of its own package and deletes it without a grant, and makes none of what is not of it.
+config: |
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["*"]}'
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  document/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" schedule create --id a --workflow tool:part.yaml --after 1d --json && "$FORGE_BIN" schedule delete a --json; "$FORGE_BIN" schedule create --id b --workflow part.yaml --after 1d --json || true' ] } } }
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok, output: !matching '(?s)"id"\s*:\s*"a".*"id"\s*:\s*"a"' } } }
+- { call: schedule.list, expect: { result: { schedules: [] } } }

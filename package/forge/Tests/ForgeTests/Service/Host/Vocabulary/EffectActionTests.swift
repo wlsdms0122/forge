@@ -288,6 +288,7 @@ struct EffectActionTests {
                     dispatcher: MockDispatcher(recorder: recorder, result: dispatchResult),
                     pool: WorkflowPool(maximumConcurrentSteps: Int.max, maximumActiveRuns: Int.max),
                     runID: "wf-test",
+                    workflow: "test.yaml",
                     rootID: "wf-root",
                     origin: .rpc,
                     types: [:],
