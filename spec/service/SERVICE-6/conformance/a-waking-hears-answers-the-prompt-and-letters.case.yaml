@@ -11,11 +11,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
-files:
-  state/.keep: ''
 executables:
   bin/claude: |
     #!/usr/bin/python3

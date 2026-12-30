@@ -9,13 +9,9 @@ config: |
   executable = "<home>/bin/claude"
   [permission.ember]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
   [pool]
   maximum_concurrent_steps = 1
 files:
-  state/.keep: ''
   document/seed.yaml: |
     uses: [Forge]
     procedures:

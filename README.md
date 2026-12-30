@@ -183,7 +183,7 @@ forge status
 
 ## What comes with it
 
-Three services are built with Forge and carry its version. Each is a program of its own that registers as any service does. The inbox comes as a [package](document/Package.md) and runs in every instance that does not turn it off, and the others run where the `config.toml` of an instance declares them: Forge knows none of them, and none knows Forge beyond its CLI.
+Three services are built with Forge and carry its version. Each is a program of its own that registers as any service does. Each comes as a [package](document/Package.md) and runs in every instance that does not turn it off. Forge knows none of them, and none knows Forge beyond its CLI.
 
 | Service | Holds | How to use it |
 |---------|-------|----------|
@@ -193,7 +193,7 @@ Three services are built with Forge and carry its version. Each is a program of 
 
 What belongs here, and why the two are two, is decided in [SERVICE-9](spec/service/SERVICE-9/SPEC.md).
 
-`resource/package` holds the packages that come with Forge. A daemon finds them beside its binary, in `../lib/forge/package`, and there is nothing to copy or to declare: the inbox is there, with `inbox:leave.yaml`, which leaves a question for an agent's session, and `inbox:wake.yaml`, by which whoever answers wakes the session. The other folders of `resource/` hold what to copy into an instance. **Ember** is an agent to use as it is or to make your own of: it sleeps until a clock, a person, an answer or a letter wakes it, and asks a person what only a person can decide. [Ember.md](document/Ember.md) says how to light it. Under it, `resource/workflow/mailbox` has an agent's session hear its letters and tell others, and `resource/workflow/agent` has, beside Ember, two smaller agents to begin from ([Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other)).
+`resource/package` holds the packages that come with Forge. A daemon finds them beside its binary, in `../lib/forge/package`, and there is nothing to copy or to declare. With the inbox come `inbox:leave.yaml`, which leaves a question for an agent's session, and `inbox:wake.yaml`, by which whoever answers wakes the session. With the mailbox comes `mailbox:tell.yaml`, which leaves a letter for an agent and wakes it. The other folders of `resource/` hold what to copy into an instance. **Ember** is an agent to use as it is or to make your own of: it sleeps until a clock, a person, an answer or a letter wakes it, and asks a person what only a person can decide. [Ember.md](document/Ember.md) says how to light it. Under it, `resource/workflow/mailbox` has an agent's session hear its letters, and `resource/workflow/agent` has, beside Ember, two smaller agents to begin from ([Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other)).
 
 ## Documents
 
@@ -259,9 +259,11 @@ lib/            what the binary carries a copy of
   warp                       the interfaces of its types and of the native verbs
                              it is written over
   prompt                     the prompt of Forge's compaction
-resource/       what to copy into an instance
-  workflow                   Ember, and what it and the smaller agents are made of
-  policy                     who may start those
+resource/       what comes with Forge beside the binaries
+  package                    the packages
+  workflow                   to copy into an instance: Ember, and what it and the
+                             smaller agents are made of
+  policy                     to copy as well: who may start those
 tool/           build.sh (the binaries), test.sh (the suites) and embed-library.sh
                 (the library copy)
 plumb.toml      what plumb is told of this repository

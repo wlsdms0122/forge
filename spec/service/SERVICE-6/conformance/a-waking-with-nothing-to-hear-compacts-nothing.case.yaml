@@ -10,13 +10,8 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
   [session]
   context_limit = 250000
-files:
-  state/.keep: ''
 executables:
   bin/claude: |
     #!/usr/bin/python3

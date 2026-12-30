@@ -67,10 +67,16 @@ A service keeps everything in one file. `job` keeps a file for each job, and [sa
 
 ### In a package
 
-The inbox comes as the package `inbox`, which brings the service `inbox` and the [workflows](../SERVICE-8/SPEC.md#an-answer) that speak with it. It is used from where it lies, so an instance has it without having declared or copied anything.
+Each service comes as a package of its own name, which brings the service and [the workflows that speak with it](../SERVICE-8/SPEC.md). It is used from where it lies, so an instance has it without having declared or copied anything, and is without it once the package is turned off.
 
 - The service is started with the daemon, and again by what is sent to it.
-- It keeps its file, `inbox.json`, in the folder `FORGE_STATE` names.
+- What it keeps is in the folder `FORGE_STATE` names, where it is not started with another place.
+
+| package | workflows | what it keeps |
+|---|---|---|
+| `inbox` | `inbox:leave.yaml`, `inbox:wake.yaml` | `inbox.json` |
+| `mailbox` | `mailbox:tell.yaml` | `mailbox.json` |
+| `job` | | the directory `job` |
 
 ### What is there to copy
 

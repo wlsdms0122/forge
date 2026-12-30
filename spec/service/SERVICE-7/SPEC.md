@@ -122,7 +122,7 @@ A question in the [inbox](../SERVICE-4/SPEC.md) may end with the run that asked 
 
 ## Alternatives considered
 
-- **Jobs in the engine.** Every workflow could then share a job without anybody running a service. But what a job needs of the engine, who asks and whether a run is over, the engine tells any service, and which words a status has would be the engine's to say. That a job is shared only where the service runs is as with questions and letters: an instance declares what its workflows work with, and since the service comes with Forge, it is the same one wherever it is declared.
+- **Jobs in the engine.** Every workflow could then share a job without anybody running a service. But what a job needs of the engine, who asks and whether a run is over, the engine tells any service, and which words a status has would be the engine's to say. That a job is shared only where the service runs is as with questions and letters, and since the service comes with Forge, it is the same one wherever it runs.
 - **A status that is any text.** Each way of working would have words of its own, and whoever picks up a job made by another could not tell what is open.
 - **A run that takes a job up by reading it.** One that only looks at the parts of a job would be shown as doing them.
 - **The children on the parent.** The same fact would stand in two files, and a request would have to change both.

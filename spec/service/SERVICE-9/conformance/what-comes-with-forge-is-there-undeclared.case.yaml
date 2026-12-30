@@ -1,0 +1,35 @@
+name: what-comes-with-forge-is-there-undeclared
+note: >-
+  The configuration names none of the services and none of the packages. A question, a letter and a job are kept, each
+  in its place under `state/`. The daemon starts again, and what is sent before a service registers waits for it.
+shipped: true
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" }, { service: "job" } ] } }
+  - call: workflow.dispatch
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?" } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
+    keep: { id: "result.output.id" }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "a letter" } } }
+    expect: { result: { id: !present  } }
+  - call: service.send
+    params: { service: "job", payload: { create: { id: "tidy", title: "Tidy up" } } }
+    expect: { result: { id: "tidy" } }
+  - read: state/inbox.json
+    expect: !matching "Which\\?"
+  - read: state/mailbox.json
+    expect: !matching "a letter"
+  - read: state/job/tidy.json
+    expect: !matching "Tidy up"
+  - restart: true
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { id: "<id>", group: "ember/home" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { waiting: { ember/home: [ { text: "a letter" } ] } } }
+  - call: service.send
+    params: { service: "job", payload: { list: {} } }
+    expect: { result: { jobs: [ { id: "tidy" } ] } }

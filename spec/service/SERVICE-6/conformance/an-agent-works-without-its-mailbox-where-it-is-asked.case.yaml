@@ -1,6 +1,6 @@
 name: an-agent-works-without-its-mailbox-where-it-is-asked
 note: >-
-  No mailbox is declared. A waking with a prompt answers it, and one with nothing to hear fails.
+  The mailbox is turned off. A waking with a prompt answers it, and one with nothing to hear fails.
 shipped: true
 config: |
   [provider.claude]
@@ -10,8 +10,8 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-files:
-  state/.keep: ''
+  [package.mailbox]
+  enabled = false
 executables:
   bin/claude: |
     #!/usr/bin/python3

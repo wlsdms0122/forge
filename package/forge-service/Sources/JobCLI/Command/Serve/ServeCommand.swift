@@ -25,17 +25,29 @@ struct ServeCommand: ParsableCommand {
             """
     )
     
-    @Option(help: "The directory the jobs are kept in, a file for each. It is made where there is none.")
-    var directory: String
+    @Option(help: """
+        The directory the jobs are kept in, a file for each. It is made where there is none. Left out, it is `job` in \
+        the folder FORGE_STATE names, which a daemon gives to what it starts.
+        """)
+    var directory: String?
     
     // MARK: - Initializer
     // MARK: - Public
     func run() throws {
-        let files = try ReplacedFileDirectory<Ticket>(path: directory, name: "job")
+        let files = try ReplacedFileDirectory<Ticket>(path: try path(), name: "job")
         var host = WatchingServiceHost(try JobService(files: files))
         
         try host.run()
     }
     
     // MARK: - Private
+    private func path() throws -> String {
+        if let directory { return directory }
+        
+        guard let state = StateFolder() else {
+            throw ValidationError("There is no folder to keep the jobs in: write --directory, or set FORGE_STATE.")
+        }
+        
+        return state.path(of: "job")
+    }
 }

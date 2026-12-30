@@ -8,16 +8,12 @@ config: |
   executable = "<home>/bin/claude"
   [permission.ember]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
   [package.inbox]
   enabled = false
   [service.inbox]
   command = ["<inbox>", "serve", "--file", "inbox.json"]
   working_directory = "state"
 files:
-  state/.keep: ''
   document/seed.yaml: |
     uses: [Forge]
     procedures:
