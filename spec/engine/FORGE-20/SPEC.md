@@ -20,7 +20,7 @@ A command is `forge`, its words, its arguments and its options, in the table [be
 
 | option | |
 |---|---|
-| `--instance <name>` | [the instance to ask](../FORGE-18/SPEC.md#finding-the-daemon) |
+| `--instance <name>` | [the instance to ask](../FORGE-25/SPEC.md#finding-the-daemon) |
 | `--token <token>` | the [token](../FORGE-17/SPEC.md) to speak with, or else the one in `FORGE_ACCESS_TOKEN` |
 | `--json` | the answer as JSON, on every command that does not write lines of JSON as it is |
 
@@ -65,19 +65,19 @@ The status is of the request and not of the work it started. A run that fails wa
 | `workflow check <file>...` | none |
 | `resource list`, `resource read <path> [--max-bytes <count>]` | [`resource.*`](../FORGE-16/SPEC.md) |
 | `session list`, `session show <name>`, `session delete <name>`, `session hold <name> [-- <command>...]` | [`session.*`](../FORGE-21/SPEC.md) |
-| `hook <name>` | [`hook.call`](../FORGE-22/SPEC.md) |
+| `hook <name>` | [`hook.call`](../FORGE-24/SPEC.md) |
 | `service list`, `service describe <name>` | [`service.list`](../FORGE-8/SPEC.md) |
 | `service send <name> --payload <json> [--async]` | [`service.send`](../FORGE-8/SPEC.md) |
 | `service register <name> [--schema <json>]` | [`service.register`, `service.ack`](../FORGE-8/SPEC.md) |
 | `service run <name>`, `service shutdown <name>`, `service restart <name>`, `service status` | [the method of the same name](../FORGE-8/SPEC.md) |
 | `token issue <principal>` | [`token.issue`](../FORGE-17/SPEC.md) |
 | `policy list`, `policy check <principal> <path>` | [`policy.*`](../FORGE-17/SPEC.md) |
-| `schedule list`, `schedule delete <id>` | [`schedule.*`](../FORGE-10/SPEC.md) |
-| `schedule create (--workflow <path> \| --spec <json>) (--every <duration> \| --after <duration> \| --at <HH:mm> --timezone <zone> [--days <days>] \| --once <time> --timezone <zone>) [--id <id>] [--inputs <json>] [--concurrency <name>]` | [`schedule.create`](../FORGE-10/SPEC.md) |
-| `schedule enable <id>`, `schedule disable <id>` | [`schedule.set_enabled`](../FORGE-10/SPEC.md) |
-| `status` | [`daemon.status`](../FORGE-18/SPEC.md#what-the-daemon-tells-of-itself) |
-| `reload` | [`daemon.reload`](../FORGE-18/SPEC.md#reading-it-again) |
-| `serve [--instance <name>] [--config <file>]` | none: it is [the daemon](../FORGE-18/SPEC.md#starting-and-ending) |
+| `schedule list`, `schedule delete <id>` | [`schedule.*`](../FORGE-23/SPEC.md) |
+| `schedule create (--workflow <path> \| --spec <json>) (--every <duration> \| --after <duration> \| --at <HH:mm> --timezone <zone> [--days <days>] \| --once <time> --timezone <zone>) [--id <id>] [--inputs <json>] [--concurrency <name>]` | [`schedule.create`](../FORGE-23/SPEC.md) |
+| `schedule enable <id>`, `schedule disable <id>` | [`schedule.set_enabled`](../FORGE-23/SPEC.md) |
+| `status` | [`daemon.status`](../FORGE-25/SPEC.md#what-the-daemon-tells-of-itself) |
+| `reload` | [`daemon.reload`](../FORGE-25/SPEC.md#reading-it-again) |
+| `serve [--instance <name>] [--config <file>]` | none: it is [the daemon](../FORGE-25/SPEC.md#starting-and-ending) |
 
 An option is spelled with `-` where its field has `_`. `<json>` is one text of JSON, and `<days>` the days with a comma between them.
 
@@ -107,7 +107,7 @@ It registers once. It exits 0 as its input ends, and 1 where it is not registere
 
 ### Where there is no daemon
 
-`status` without a daemon to answer exits 5, and says whether [the record of one](../FORGE-18/SPEC.md#what-the-daemon-tells-of-itself) is left, with its `pid` and when it started. It needs no token.
+`status` without a daemon to answer exits 5, and says whether [the record of one](../FORGE-25/SPEC.md#what-the-daemon-tells-of-itself) is left, with its `pid` and when it started. It needs no token.
 
 ## Interactions
 

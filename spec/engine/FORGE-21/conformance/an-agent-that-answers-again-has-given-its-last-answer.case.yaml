@@ -19,7 +19,7 @@ executables:
     echo '{"type": "result", "result": "over", "usage": {"input_tokens": 1, "output_tokens": 1}}'
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<home>/claude"
 steps:
 - call: workflow.dispatch

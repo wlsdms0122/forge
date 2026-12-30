@@ -1,0 +1,30 @@
+name: a-permission-holds-for-every-provider-of-its-kind
+note: >-
+  Two providers are of claude's kind, one under the name of the kind. The agent of the other is handed
+  the words the permission has for the kind.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments: { model: work, permission: careful, body: { closure: { returns: String, result: { agent: arguments } } } }
+config: |
+  [provider.claude]
+  kind = "claude"
+
+  [provider.work]
+  kind = "claude"
+  executable = "<agent>"
+
+  [permission.careful]
+  claude = ["--allowed", "one"]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '--allowed one( |$)' } }

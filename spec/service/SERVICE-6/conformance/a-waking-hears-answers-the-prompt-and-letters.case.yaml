@@ -5,12 +5,12 @@ note: >-
 shipped: true
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<home>/bin/claude"
   [permission.ember]
-  claude-cli = ["--permission-mode", "dontAsk"]
+  claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
-  claude-cli = ["--permission-mode", "dontAsk"]
+  claude = ["--permission-mode", "dontAsk"]
   [service.inbox]
   command = ["<inbox>", "serve", "--file", "inbox.json"]
   working_directory = "state"

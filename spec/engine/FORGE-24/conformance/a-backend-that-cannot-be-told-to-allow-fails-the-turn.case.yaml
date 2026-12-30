@@ -1,0 +1,83 @@
+name: a-backend-that-cannot-be-told-to-allow-fails-the-turn
+note: >-
+  The hooks of codex have no answer that allows a call. The tool does not run. A handler that decides
+  nothing lets it through.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure: { parameters: [ { use: Forge.ToolUse } ], returns: 'Forge.ToolDecision?', result: { case: allow } }
+              body: { closure: { returns: String, result: { agent: work } } }
+  document/null.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_start:
+                      closure: { parameters: [ { use: Forge.ToolUse } ], returns: 'Forge.ToolDecision?', result: null }
+              body: { closure: { returns: String, result: { agent: work } } }
+executables:
+  codex: |
+    #!/usr/bin/python3
+    # A codex that says it trusts the hooks it is handed, and calls one tool.
+    import json, os, re, subprocess, sys
+
+    hooks = dict(re.findall(r'hooks\.(\w+)=\[.*?command=("(?:[^"\\]|\\.)*")', "\n".join(sys.argv)))
+
+    if sys.argv[-1] == "app-server":
+        listed = [
+            {"key": event, "eventName": event, "command": json.loads(command), "currentHash": "x", "trustStatus": "trusted", "enabled": True}
+            for event, command in hooks.items()
+        ]
+        print(json.dumps({"id": 1, "result": {"userAgent": "forge/9.0.0 (x)"}}), flush=True)
+        print(json.dumps({"id": 2, "result": {"data": [{"hooks": listed, "errors": []}]}}), flush=True)
+        sys.stdin.read()
+        sys.exit()
+
+    print(json.dumps({"type": "thread.started", "thread_id": "t"}), flush=True)
+    call = {"hook_event_name": "PreToolUse", "tool_use_id": "a", "tool_name": "Bash", "tool_input": {"command": "true"}}
+    ran = subprocess.run(["/bin/sh", "-c", json.loads(hooks["PreToolUse"])], input=json.dumps(call), capture_output=True, text=True)
+
+    if ran.returncode == 0 and "deny" not in ran.stdout:
+        open("<home>/ran", "w").close()
+
+    print(json.dumps({"type": "item.completed", "item": {"id": "m", "type": "agent_message", "text": "done"}}), flush=True)
+    print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 1, "output_tokens": 1}}), flush=True)
+config: |
+  [provider.codex]
+  kind = "codex"
+  executable = "<home>/codex"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendHookUnsupported } } }
+- read: ran
+  expect: !absent
+- call: workflow.dispatch
+  params: { path: null.yaml }
+  expect: { result: { status: ok, output: done } }
+- read: ran
+  expect: ''

@@ -6,7 +6,7 @@ config: |
   [pool]
   maximum_concurrent_steps = 1
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<home>/agent"
 files:
   document/main.yaml: |

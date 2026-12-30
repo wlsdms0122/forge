@@ -19,7 +19,7 @@ files:
               body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [session]

@@ -19,11 +19,11 @@ files:
               body: { closure: { returns: String, result: { agent: arguments } } }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [permission.careful]
-  claude-cli = ["--first"]
+  claude = ["--first"]
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }
@@ -31,11 +31,11 @@ steps:
 - write:
     config.toml: |
       [provider.claude]
-      kind = "claude-cli"
+      kind = "claude"
       executable = "<agent>"
   
       [permission.careful]
-      claude-cli = ["--second"]
+      claude = ["--second"]
 - call: daemon.reload
   params: {}
   expect: { result: !present }

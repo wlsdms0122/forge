@@ -3,7 +3,7 @@ note: >-
   Its next start is far off, and a shutdown ends the wait.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.a]

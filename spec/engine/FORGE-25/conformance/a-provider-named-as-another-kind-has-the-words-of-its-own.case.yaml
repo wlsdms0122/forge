@@ -1,0 +1,28 @@
+name: a-provider-named-as-another-kind-has-the-words-of-its-own
+note: >-
+  A provider goes by `codex` and is of claude's kind. Of a permission that has words for both kinds, its
+  agent is handed claude's.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments: { model: codex, permission: careful, body: { closure: { returns: String, result: { agent: arguments } } } }
+config: |
+  [provider.codex]
+  kind = "claude"
+  executable = "<agent>"
+
+  [permission.careful]
+  claude = ["--allowed", "one"]
+  codex = ["--allowed", "two"]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '--allowed one( |$)' } }

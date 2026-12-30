@@ -38,7 +38,7 @@ class Instance:
         claude.write_text(f'#!/usr/bin/env python3\nimport json, os, sys\nwith open("{self.root}/prompts", "a") as file: file.write(json.dumps(sys.argv[-1]) + "\\n")\n'
                           f'os.execv(sys.executable, [sys.executable, "{PROJECT}/test/agent-stub", *sys.argv[1:]])\n')
         claude.chmod(0o755)
-        (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude-cli"\nexecutable = "{claude}"\n[permission.correspond]\nclaude-cli = []\n' + "".join(
+        (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude"\nexecutable = "{claude}"\n[permission.correspond]\nclaude = []\n' + "".join(
             f'[service.{service}]\ncommand = ["{BINARIES}/forge-{service}", "serve", "--file", "{service}.json"]\nworking_directory = "state"\n'
             "restart_backoff_initial_milliseconds = 50\nrestart_backoff_maximum_milliseconds = 50\n" for service in services))
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "FORGE_", "ANTHROPIC_"))} | {"XDG_CONFIG_HOME": str(self.root), "FORGE_INSTANCE": "x"}

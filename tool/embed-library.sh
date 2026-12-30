@@ -16,7 +16,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 library="$root/lib/Forge.yaml"
 types="$root/lib/warp/Forge.interface.warpt"
 interface="$root/lib/warp/Native.interface.warpt"
-written="$root/package/Sources/Forge/Service/Host/Vocabulary/Library.swift"
+written="$root/package/forge/Sources/Forge/Service/Host/Vocabulary/Library.swift"
 
 literal() {
     echo "    static let $1 = \"\"\""
@@ -48,7 +48,7 @@ literal() {
 echo "$written"
 
 prompt="$root/lib/prompt/Compaction.prompt.md"
-written="$root/package/Sources/Forge/Service/Agent/Agent/CompactionPrompt.swift"
+written="$root/package/forge/Sources/Forge/Service/Agent/Agent/CompactionPrompt.swift"
 
 {
     echo "//"

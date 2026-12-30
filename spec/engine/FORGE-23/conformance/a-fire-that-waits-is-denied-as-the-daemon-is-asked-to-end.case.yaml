@@ -1,0 +1,16 @@
+name: a-fire-that-waits-is-denied-as-the-daemon-is-asked-to-end
+note: >-
+  A second slot waits behind the first run as the schedule is disabled and the daemon is asked to end. The run it waits for is cancelled, and it is `denied` for the end of the daemon.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; until [ -e "$1" ]; do sleep 0.02; done; echo end >> "$0"', <home>/said, <home>/go ] } } } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1s } }
+- { read: said, within: 15, expect: "begin\n" }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: !absent , last_attempt_at: !present } ] } } }
+- { call: schedule.set_enabled, params: { id: a, enabled: false } }
+- { restart: true }
+- { call: schedule.list, expect: { result: { schedules: [ { last_outcome: denied, reason: daemon_shutting_down } ] } } }
+- { read: said, expect: "begin\n" }

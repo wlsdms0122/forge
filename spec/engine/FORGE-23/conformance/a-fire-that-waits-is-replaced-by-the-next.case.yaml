@@ -1,0 +1,18 @@
+name: a-fire-that-waits-is-replaced-by-the-next
+note: >-
+  The first run does not heed the cancel of the second slot, so the third comes while the second waits. The run of the second begins cancelled and fails, as the log says, and its command does not begin. Then the third runs to its end.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'trap "" TERM; echo begin >> "$0"; [ "$(grep -c begin "$0")" = 1 ] || exit 0; while [ -e "$0" ]; do sleep 0.05; done', <home>/said ] } } } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1s, concurrency: replace } }
+- { read: said, within: 15, expect: "begin\n" }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: !absent , last_attempt_at: !present } ] } }, keep: { second: result.schedules.0.last_attempt_at } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: !absent , last_attempt_at: !other <second> } ] } } }
+- { call: schedule.set_enabled, params: { id: a, enabled: false } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched } ] } } }
+- { read: log/forge.log.jsonl, within: 10, expect: !matching '("kind":"schedule\.fired"[\s\S]*){3}' }
+- { read: log/forge.log.jsonl, within: 10, expect: !matching '("kind":"workflow\.failed"[\s\S]*){2}"kind":"workflow\.completed"' }
+- { read: said, expect: "begin\nbegin\n" }

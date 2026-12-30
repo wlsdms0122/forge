@@ -4,7 +4,7 @@ note: >-
   limit says, and a run begins the count anew.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.a]

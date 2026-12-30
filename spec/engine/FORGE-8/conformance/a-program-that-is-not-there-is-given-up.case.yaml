@@ -3,7 +3,7 @@ note: >-
   The command cannot be started, which counts as an ending.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.a]

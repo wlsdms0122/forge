@@ -22,7 +22,7 @@ forge status
 forge workflow dispatch greet.yaml
 ```
 
-A program that starts the daemon has no terminal to read. It sets `FORGE_BOOTSTRAP_FD` to the number of a descriptor, and the token is written there. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-18](../spec/engine/FORGE-18/SPEC.md).
+A program that starts the daemon has no terminal to read. It sets `FORGE_BOOTSTRAP_FD` to the number of a descriptor, and the token is written there. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-25](../spec/engine/FORGE-25/SPEC.md).
 
 ## Write a first configuration
 
@@ -39,7 +39,7 @@ maximum_concurrent_steps = 4    # commands and turns at once
 context_limit = 200000          # tokens past which a named conversation is summed up
 ```
 
-A key that is misspelled keeps the daemon from starting, and it says which. `forge status` prints every value in force and where it is from. After a change, `forge reload` puts in force what it can and names what waits for a restart. A run that has begun its session keeps what it began with. Every key, with its default and its variable, is in [FORGE-18](../spec/engine/FORGE-18/SPEC.md#the-configuration).
+A key that is misspelled keeps the daemon from starting, and it says which. `forge status` prints every value in force and where it is from. After a change, `forge reload` puts in force what it can and names what waits for a restart. A run that has begun its session keeps what it began with. Every key, with its default and its variable, is in [FORGE-25](../spec/engine/FORGE-25/SPEC.md#the-configuration).
 
 ## Choose backends and permissions
 
@@ -47,22 +47,22 @@ Without a `[provider.<name>]` table the instance has one backend, the `claude` c
 
 ```toml
 [provider.claude]
-kind = "claude-cli"
+kind = "claude"
 
 [provider.local]
 kind = "openai-compat"
 endpoint = "http://localhost:11434/v1"
 
 [permission.review]
-claude-cli = ["--tools", "Read,Grep,Glob,Bash", "--allowedTools", "Bash(git *)", "--permission-mode", "dontAsk"]
+claude = ["--tools", "Read,Grep,Glob,Bash", "--allowedTools", "Bash(git *)", "--permission-mode", "dontAsk"]
 openai-compat = ["git *"]
 
 [permission.none]
-claude-cli = ["--tools", "", "--disallowedTools", "Read(//**)"]
+claude = ["--tools", "", "--disallowedTools", "Read(//**)"]
 openai-compat = []
 ```
 
-A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-18](../spec/engine/FORGE-18/SPEC.md#backends).
+A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-25](../spec/engine/FORGE-25/SPEC.md#backends).
 
 ## Say who may start what
 
@@ -87,7 +87,7 @@ forge schedule create --workflow greet.yaml --after 30m
 forge schedule list
 ```
 
-A schedule asks the policy as itself, so it needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. `--concurrency skip` passes over a fire while the run before it still goes. A schedule stays through restarts until you delete it. Triggers and fires are [FORGE-10](../spec/engine/FORGE-10/SPEC.md).
+A schedule asks the policy as itself, so it needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. `--concurrency skip` passes over a fire while the run before it still goes. A schedule stays through restarts until you delete it. Triggers and fires are [FORGE-23](../spec/engine/FORGE-23/SPEC.md).
 
 ## Watch what runs
 
@@ -115,14 +115,14 @@ The `job` service keeps records of work that several runs and people write on. [
 
 | command | what it does | spec |
 |---|---|---|
-| `forge serve` | runs the daemon | [FORGE-18](../spec/engine/FORGE-18/SPEC.md) |
-| `forge status`, `forge reload` | shows the daemon and its values, reads `config.toml` again | [FORGE-18](../spec/engine/FORGE-18/SPEC.md) |
+| `forge serve` | runs the daemon | [FORGE-25](../spec/engine/FORGE-25/SPEC.md) |
+| `forge status`, `forge reload` | shows the daemon and its values, reads `config.toml` again | [FORGE-25](../spec/engine/FORGE-25/SPEC.md) |
 | `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-20](../spec/engine/FORGE-20/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
 | `forge workflow dispatch` | starts a workflow | [FORGE-2](../spec/engine/FORGE-2/SPEC.md#starting-one) |
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
 | `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
-| `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-10](../spec/engine/FORGE-10/SPEC.md) |
+| `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-23](../spec/engine/FORGE-23/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-8](../spec/engine/FORGE-8/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-17](../spec/engine/FORGE-17/SPEC.md) |
 | `forge resource list`, `read` | shows the files of the working directory | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#the-files-of-the-working-directory) |

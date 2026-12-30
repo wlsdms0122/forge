@@ -4,7 +4,7 @@ note: >-
   it starts the service anew, so there is one.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.a]

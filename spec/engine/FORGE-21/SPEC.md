@@ -25,7 +25,7 @@ A command can start an agent and hand back what it said. It cannot let two turns
 | `env_extra` | `Dictionary<String, String>` | no variable |
 | `cwd` | `String?` | the working directory |
 | `session` | `Forge.Session?` | a session of the invoke's own |
-| `on` | `Forge.Events?` | no handler ([FORGE-22](../FORGE-22/SPEC.md)) |
+| `on` | `Forge.Events?` | no handler ([FORGE-24](../FORGE-24/SPEC.md)) |
 | `compact`, `compact_mode` | `Forge.Compaction`, `Forge.CompactionMode` | `auto` ([FORGE-7](../FORGE-7/SPEC.md)) |
 | [`timeout`](../FORGE-3/SPEC.md#a-timeout) | `Double?` | no limit |
 | `body` | `() throws -> some Result` | |
@@ -50,7 +50,7 @@ Where a backend has Forge run the commands of its agent, the words are the comma
 | `prompt` | `String` | has to be handed | what the agent is sent |
 | `attachments` | `Array<String>` | none | [the files it goes with](#attachments) |
 
-An agent that answers again once work it left behind is over has given its last answer then. A `claude-cli` agent may end its turn without a text, and the text is then empty. What the agent says before its last answer is no part of the value.
+An agent that answers again once work it left behind is over has given its last answer then. A `claude` agent may end its turn without a text, and the text is then empty. What the agent says before its last answer is no part of the value.
 
 Forge hands the prompt over as it is written, whatever it begins with and whatever it names. What a backend makes of a text it has a use for, as `claude` does of a command at the beginning and of a path after an `@`, is the backend's, and [the words of a permission](#what-the-agent-may-do) are what keeps an agent from it. A turn that goes with [a summary of Forge's](../FORGE-7/SPEC.md#whose-compaction) begins with the summary, so a command at the beginning of its prompt is none to the backend.
 
@@ -75,13 +75,13 @@ A turn fails with one of these:
 
 The turns of a session stand in one conversation, in the order they were sent. A turn that fails leaves the session open, and the next goes into the same conversation.
 
-An agent may leave the conversation for an empty one in the middle of a turn, as `claude` does at `/clear`. Once that turn has ended well, the session goes on in the empty one. It is the same session, with its name and its settings, and it stands as one that has just been given its conversation: the time, the counts and the size [of its row](#reading-and-dropping-what-is-kept) begin anew, that turn not counted, and [both events of a session](../FORGE-22/SPEC.md#events-of-a-session) are due.
+An agent may leave the conversation for an empty one in the middle of a turn, as `claude` does at `/clear`. Once that turn has ended well, the session goes on in the empty one. It is the same session, with its name and its settings, and it stands as one that has just been given its conversation: the time, the counts and the size [of its row](#reading-and-dropping-what-is-kept) begin anew, that turn not counted, and [both events of a session](../FORGE-24/SPEC.md#events-of-a-session) are due.
 
 ### Attachments
 
 Each of the `attachments` is named by a path [as a workflow is](../FORGE-2/SPEC.md#the-path), and is read once, as the step begins. The kind of a file is told from its first bytes and not from its name. A file that is not there fails the step with `ResourceError`, and one of a kind the backend does not take with `BackendAttachmentUnsupported`, before any handler of the turn is called and before the turn is sent.
 
-| kind | `claude-cli` | `codex-cli` | `openai-compat` |
+| kind | `claude` | `codex` | `openai-compat` |
 |---|---|---|---|
 | PNG, JPEG, GIF, WebP | yes | yes | yes |
 | TIFF | yes | yes | no |
@@ -149,7 +149,7 @@ A row has these:
 | `compact` | `"auto"`, `"none"`, or its limit as a number |
 | `compact_mode` | `"auto"`, `"provider"` or `"builtin"` |
 | `compactions` | how many times the conversation was compacted |
-| `needs_session_start`, `needs_context_start` | whether the event is due ([FORGE-22](../FORGE-22/SPEC.md#events-of-a-session)) |
+| `needs_session_start`, `needs_context_start` | whether the event is due ([FORGE-24](../FORGE-24/SPEC.md#events-of-a-session)) |
 | `holder` | who holds the session, left out where no one does: `kind` `invoke` with the `run_id`, or `kind` `hold` with the `pid` and the `command` |
 | `waiting` | how many wait behind the holder |
 
@@ -159,7 +159,7 @@ A name nothing is kept under, a text that is no name, and a deletion of a sessio
 
 ## Interactions
 
-What a workflow does around the turns and tool calls of a session is [FORGE-22](../FORGE-22/SPEC.md), and how a conversation is made smaller is [FORGE-7](../FORGE-7/SPEC.md). That a meaning is the same on every backend and what cannot be done is refused is [FORGE-1](../FORGE-1/SPEC.md#backends).
+What a workflow does around the turns and tool calls of a session is [FORGE-24](../FORGE-24/SPEC.md), and how a conversation is made smaller is [FORGE-7](../FORGE-7/SPEC.md). That a meaning is the same on every backend and what cannot be done is refused is [FORGE-1](../FORGE-1/SPEC.md#backends).
 
 ## Alternatives considered
 

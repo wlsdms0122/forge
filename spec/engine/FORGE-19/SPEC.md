@@ -16,7 +16,7 @@ The command line, a service and a program of somebody's own all call one daemon,
 
 ### Lines
 
-A client connects to [the socket of the instance](../FORGE-18/SPEC.md#finding-the-daemon). Each side writes one JSON object per line, in UTF-8, and a line ends with a line feed.
+A client connects to [the socket of the instance](../FORGE-25/SPEC.md#finding-the-daemon). Each side writes one JSON object per line, in UTF-8, and a line ends with a line feed.
 
 A request:
 
@@ -79,12 +79,12 @@ The type of a refusal is said by the spec whose rule refuses. These belong to no
 | `resource.list`, `resource.read` | | [FORGE-16](../FORGE-16/SPEC.md) |
 | `session.list`, `session.show`, `session.delete` | | [FORGE-21](../FORGE-21/SPEC.md) |
 | `session.hold` | yes | [FORGE-21](../FORGE-21/SPEC.md) |
-| `hook.call` | | [FORGE-22](../FORGE-22/SPEC.md) |
+| `hook.call` | | [FORGE-24](../FORGE-24/SPEC.md) |
 | `service.register` | yes | [FORGE-8](../FORGE-8/SPEC.md) |
 | `service.send`, `service.list`, `service.ack`, `service.run`, `service.shutdown`, `service.restart`, `service.status` | | [FORGE-8](../FORGE-8/SPEC.md) |
 | `token.issue`, `policy.list`, `policy.check` | | [FORGE-17](../FORGE-17/SPEC.md) |
-| `schedule.list`, `schedule.create`, `schedule.set_enabled`, `schedule.delete` | | [FORGE-10](../FORGE-10/SPEC.md) |
-| `daemon.status`, `daemon.reload` | | [FORGE-18](../FORGE-18/SPEC.md) |
+| `schedule.list`, `schedule.create`, `schedule.set_enabled`, `schedule.delete` | | [FORGE-23](../FORGE-23/SPEC.md) |
+| `daemon.status`, `daemon.reload` | | [FORGE-25](../FORGE-25/SPEC.md) |
 
 ## Interactions
 

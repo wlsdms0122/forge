@@ -1,0 +1,51 @@
+{
+  "originHash" : "91550cd752e4bd3bfdf23e9456e35d2da89804bde6dd96c92257c003d8695095",
+  "pins" : [
+    {
+      "identity" : "swift-argument-parser",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-argument-parser.git",
+      "state" : {
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
+      }
+    },
+    {
+      "identity" : "tomlkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/LebJe/TOMLKit.git",
+      "state" : {
+        "revision" : "ec6198d37d495efc6acd4dffbd262cdca7ff9b3f",
+        "version" : "0.6.0"
+      }
+    },
+    {
+      "identity" : "warp-frontend-yaml",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/wlsdms0122/warp-frontend-yaml.git",
+      "state" : {
+        "revision" : "0902fdd833190e23665597bfac1116fc926264fc",
+        "version" : "0.3.0"
+      }
+    },
+    {
+      "identity" : "warp-runtime-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/wlsdms0122/warp-runtime-swift.git",
+      "state" : {
+        "revision" : "22416e4bc9c3c4208b9cd1c46e49a0f74ae6f7aa",
+        "version" : "0.1.0"
+      }
+    },
+    {
+      "identity" : "yams",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jpsim/Yams.git",
+      "state" : {
+        "revision" : "3d6871d5b4a5cd519adf233fbb576e0a2af71c17",
+        "version" : "5.4.0"
+      }
+    }
+  ],
+  "version" : 3
+}
