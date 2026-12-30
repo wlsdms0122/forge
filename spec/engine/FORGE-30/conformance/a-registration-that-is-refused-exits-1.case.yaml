@@ -4,4 +4,4 @@ note: >-
 steps:
 - { run: [ service, register, a ], as: junk, expect: { exit: 1, error: !matching TokenRejected } }
 - { run: [ service, register, "" ], expect: { exit: 1, error: !matching ProtocolError } }
-- { run: [ service, register, a ], as: null, expect: { exit: 4 } }
+- { run: [ service, register, a ], as: "", expect: { exit: 4 } }

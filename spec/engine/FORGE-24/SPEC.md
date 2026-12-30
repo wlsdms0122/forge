@@ -29,7 +29,7 @@ What an agent must have read before its first task, it must read again once its 
 
 Handlers of the first four run in the session: an `agent` in one is a turn of it. Handlers of the last two are isolated closures and run apart from it.
 
-A handler is of the run that opened its invoke, whichever run below it sent the turn: what it starts is [granted](../FORGE-17/SPEC.md#the-policy) to that run and started by it.
+A handler is of the run that opened its invoke, whichever run below it sent the turn: what it starts is [granted](../FORGE-29/SPEC.md#the-policy) to that run and started by it.
 
 ### Events of a session
 

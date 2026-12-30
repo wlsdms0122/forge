@@ -1,6 +1,6 @@
-name: a-first-token-is-written-to-a-descriptor
+name: a-token-is-written-to-a-descriptor
 note: >-
-  Three daemons of other instances, each started by a run. The first writes the token and a line feed to the descriptor and closes it, and the token is an admin's. The second has none, and says so on standard error and not on standard output. The third names one that is not open, and says that.
+  Three daemons of other instances, each started by a run. The first writes the token and a line feed to the descriptor and closes it, and the token is an admin's. The second is told of none, says nothing of it, and is asked without a token. The third names one that is not open, and says that.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -19,6 +19,7 @@ files:
     FORGE_BOOTSTRAP_FD=77 "$FORGE_BIN" serve --instance w >/dev/null 2> <home>/closed &
     third=$!
     up z; up w; sleep 0.5
+    "$FORGE_BIN" token issue system:runner --instance z --json > <home>/unasked
     kill -TERM $first $second $third
     wait
 steps:
@@ -26,5 +27,6 @@ steps:
 - { read: token, expect: !matching '^[^ \n]+\n$' }
 - { read: issued, expect: !matching '"principal":"system:admin"' }
 - { read: out, expect: "" }
-- { read: error, expect: !matching FORGE_BOOTSTRAP_FD }
+- { read: error, expect: "" }
+- { read: unasked, expect: !matching '"principal":"system:runner"' }
 - { read: closed, expect: !matching '77' }

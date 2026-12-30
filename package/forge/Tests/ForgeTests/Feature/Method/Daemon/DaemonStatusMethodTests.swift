@@ -80,7 +80,7 @@ struct DaemonStatusMethodTests {
         let router = RPCRouter(methods: DaemonNamespace(status: method, reload: reload).methods, authority: authority)
         
         // When
-        let result = try await router.dispatch(request([:]))
+        let result = try await router.dispatch(request([:]), isOwner: false)
         
         // Then
         #expect(result["daemon"] != nil, "daemon section returned even without a token")

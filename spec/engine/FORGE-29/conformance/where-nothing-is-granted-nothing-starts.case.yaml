@@ -1,6 +1,6 @@
 name: where-nothing-is-granted-nothing-starts
 note: >-
-  The policy holds no file, so an admin is refused as anyone is.
+  The policy holds no file, and a runner is refused.
 files:
   policy/note.txt: nothing
   document/ran.yaml: |
@@ -12,7 +12,11 @@ files:
         failing: anything
         result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
 steps:
+- call: token.issue
+  params: { principal: system:runner }
+  keep: { runner: result.token }
 - call: workflow.dispatch
+  as: <runner>
   params: { path: ran.yaml }
   expect: { error: { type: PolicyDenied, message: !present } }
 - read: ran

@@ -1,0 +1,9 @@
+name: an-empty-token-asks-nothing
+note: >-
+  An empty variable, and an empty option beside a variable that would do.
+steps:
+- run: [workflow, active]
+  as: ""
+  expect: { exit: 4, output: "", error: !matching FORGE_ACCESS_TOKEN }
+- run: [workflow, active, --token, ""]
+  expect: { exit: 4, output: "", error: !matching "--token" }

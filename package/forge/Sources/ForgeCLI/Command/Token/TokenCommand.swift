@@ -18,16 +18,19 @@ struct TokenCommand: ParsableCommand {
             kept only in memory. A restart invalidates every token, and
             clients re-issue on rejection.
 
-            `token issue` is a normal authenticated RPC: it requires a token
-            (FORGE_ACCESS_TOKEN / --token) like every other call, and only
-            mints under attenuation: an admin-tier presenter (system:admin /
-            admin:<user>) may delegate, anything else may not. A workflow
-            subprocess only ever holds the cli:<path> token of its run,
-            whoever started that, so an LLM cannot escalate with it.
+            You need no token of your own: a request without one, from the
+            user the daemon runs as, is system:admin's. Issue one for whoever
+            is to be somebody else: another user of this machine, or a
+            program that is to do no more than the policy grants it.
 
-            The first token is not minted here: the daemon mints a bootstrap
-            system:admin at boot and hands it to its launcher over an inherited
-            fd (FORGE_BOOTSTRAP_FD), which then delegates as needed.
+            Only an admin (system:admin / admin:<user>) may issue. What a
+            workflow starts holds the cli:<path> token of its run, whoever
+            started that, and is that run for as long as it holds it. forge
+            does not keep a program from dropping its token: what an agent
+            may run is what does.
+
+            A program that starts the daemon and wants a system:admin token
+            sets FORGE_BOOTSTRAP_FD to a descriptor it reads.
 
             Issuable principals: system:runner, system:admin, admin:<user>.
             cli:<path> tokens are minted internally at spawn only.

@@ -1,6 +1,6 @@
 name: an-admin-issues-a-token
 note: >-
-  Each of the three an admin may ask for, by the daemon's first token and by one issued from it. The
+  Each of the three an admin may ask for, by one the daemon handed over and by one issued from it. The
   token that comes is one to speak with.
 steps:
 - call: token.issue

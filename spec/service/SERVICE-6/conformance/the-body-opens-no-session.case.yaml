@@ -39,7 +39,6 @@ steps:
   - call: service.list
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
-  - write: { policy/more.yaml: "\"system:admin\": [ember/turn.yaml]\n" }
   - call: workflow.dispatch
     params: { path: "ember/turn.yaml", inputs: { session: "ember/home", role: "r", prompt: "p" } }
     within: 5

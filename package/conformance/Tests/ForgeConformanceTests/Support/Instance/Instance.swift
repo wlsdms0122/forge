@@ -77,10 +77,6 @@ final class Instance {
         
         try write(["policy/.keep": "", "document/.keep": "", "config.toml": setting.configuration])
         
-        if !setting.isShipped, !setting.files.keys.contains(where: { path in path.hasPrefix("policy/") }) {
-            try write(["policy/all.yaml": "\"system:admin\": [\"*\"]\n"])
-        }
-        
         try write(setting.files)
         try write(setting.executables)
         
@@ -154,7 +150,7 @@ final class Instance {
         FileManager.default.createFile(atPath: log.path(), contents: nil)
         
         // A process here hands on no descriptor but the three, so a shell opens
-        // the one the daemon writes its first token to.
+        // the one the daemon writes a token to.
         process.executableURL = URL(filePath: "/bin/sh")
         process.arguments = [
             "-c",

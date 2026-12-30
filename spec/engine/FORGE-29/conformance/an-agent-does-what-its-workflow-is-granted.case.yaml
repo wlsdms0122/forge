@@ -1,0 +1,44 @@
+name: an-agent-does-what-its-workflow-is-granted
+note: >-
+  An agent runs commands that say nothing of who they are. It is the run that opened it: it starts the
+  one workflow the policy grants the run, and neither another nor what an admin alone does.
+files:
+  policy/all.yaml: '{"cli:main.yaml": ["one.yaml"]}'
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body: { closure: { returns: String, result: { agent: '[{"do": "/bin/sh <home>/ask.sh"}, {"say": "done"}]' } } }
+  document/one.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+  ask.sh: |
+    ask() { "$FORGE_BIN" "$@" > /dev/null 2>&1; echo "$1 $?" >> <home>/exits; }
+    ask workflow dispatch one.yaml
+    ask workflow dispatch ran.yaml
+    ask schedule create --workflow ran.yaml --every 1d
+    ask token issue system:admin
+    ask reload
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
+- { read: exits, expect: "workflow 0\nworkflow 5\nschedule 5\ntoken 5\nreload 5\n" }
+- { read: ran, expect: !absent }
+- { call: schedule.list, expect: { result: { schedules: [] } } }

@@ -119,7 +119,7 @@ A field of another form is refused with `ProtocolError`. A run started by anothe
 
 ### Cancelling
 
-`workflow.cancel` cancels the run of a `run_id` and answers the `run_id` and `cancelled`, false where no such run is active. It is refused with `PolicyDenied` to whoever [may not start](../FORGE-17/SPEC.md) the workflow of the run.
+`workflow.cancel` cancels the run of a `run_id` and answers the `run_id` and `cancelled`, false where no such run is active. It is refused with `PolicyDenied` to whoever [may not start](../FORGE-29/SPEC.md) the workflow of the run.
 
 A run is cancelled as well where the connection of the `workflow.dispatch` that waits for it closes, and where [the daemon ends](../FORGE-28/SPEC.md#starting-and-ending).
 

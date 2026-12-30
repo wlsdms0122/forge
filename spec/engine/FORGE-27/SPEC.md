@@ -102,7 +102,7 @@ A reload settles this again, between the configuration as it is then and the pac
 
 ### What it may start
 
-A run of a workflow of a package may start every workflow of the same package, and may do of its runs and schedules what one who may start it may. The policy is not asked. For everything else a run of a package is granted what [the policy](../FORGE-17/SPEC.md#the-policy) grants it and no more, and nothing outside a package starts a workflow of it without a grant.
+A run of a workflow of a package may start every workflow of the same package, and may do of its runs and schedules what one who may start it may. The policy is not asked. For everything else a run of a package is granted what [the policy](../FORGE-29/SPEC.md#the-policy) grants it and no more, and nothing outside a package starts a workflow of it without a grant.
 
 `policy.check` allows it as well, by the texts alone and whether or not there is such a package. `policy.list` answers what the files grant and no more.
 
@@ -112,7 +112,7 @@ A service a package declares is `service:<name>` as any other, and starts what t
 
 ## Interactions
 
-[FORGE-2](../FORGE-2/SPEC.md#the-path) has an address as the third form of a path, [FORGE-17](../FORGE-17/SPEC.md#the-policy) says that the policy is not asked within a package, and [FORGE-28](../FORGE-28/SPEC.md#the-configuration) has the folder, the table and the `source` of a service that a package declares. `resource.list` and `resource.read` answer for [the working directory](../FORGE-16/SPEC.md#the-files-of-the-working-directory) alone. An agent that a run opens a session for speaks with the token of that run, so what it may start is what the workflow that opened the session may.
+[FORGE-2](../FORGE-2/SPEC.md#the-path) has an address as the third form of a path, [FORGE-29](../FORGE-29/SPEC.md#the-policy) says that the policy is not asked within a package, and [FORGE-28](../FORGE-28/SPEC.md#the-configuration) has the folder, the table and the `source` of a service that a package declares. `resource.list` and `resource.read` answer for [the working directory](../FORGE-16/SPEC.md#the-files-of-the-working-directory) alone. An agent that a run opens a session for speaks with the token of that run, so what it may start is what the workflow that opened the session may.
 
 ## Alternatives considered
 

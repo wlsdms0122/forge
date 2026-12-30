@@ -110,11 +110,11 @@ Each prints for a person, and with `--json` what the service answered. `<json>` 
 | `update <id> [--note <text>] [--brief <text>] [--status <status>] [--ref <text> [--ref-note <text>]] [--item <number> [--item-desc <text>] [--item-status <status>]]` | `update` |
 | `delete <id>` | `delete` |
 
-Each sends with [`forge service send`](../../engine/FORGE-20/SPEC.md#the-commands), by the `forge` that `FORGE_BIN` names, or else the first on `PATH`. The daemon and the token are those `forge` takes from the environment, and the command [writes](../../engine/FORGE-20/SPEC.md#what-it-writes) and [exits](../../engine/FORGE-20/SPEC.md#how-it-exits) as `forge` does, but for one status: a text that is not the JSON an option takes is refused with 64, as is every other argument that has not the form the table gives it. Nothing is sent then.
+Each sends with [`forge service send`](../../engine/FORGE-30/SPEC.md#the-commands), by the `forge` that `FORGE_BIN` names, or else the first on `PATH`. The daemon and the token are those `forge` takes from the environment, and the command [writes](../../engine/FORGE-30/SPEC.md#what-it-writes) and [exits](../../engine/FORGE-30/SPEC.md#how-it-exits) as `forge` does, but for one status: a text that is not the JSON an option takes is refused with 64, as is every other argument that has not the form the table gives it. Nothing is sent then.
 
 ## Interactions
 
-The token of a run ends with the run for a [`service.send`](../../engine/FORGE-17/SPEC.md#a-token), so a process that a run left behind cannot write on a job. Whoever may send to the service may do all of this to every job.
+The token of a run ends with the run for a [`service.send`](../../engine/FORGE-29/SPEC.md#a-token), so a process that a run left behind cannot write on a job. Whoever may send to the service may do all of this to every job.
 
 A job starts nothing and wakes nobody. A run that closes the last part of a job tells whoever waits for it by a [letter](../SERVICE-2/SPEC.md), or starts the run that goes on.
 

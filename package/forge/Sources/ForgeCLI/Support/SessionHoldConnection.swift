@@ -21,12 +21,15 @@ final class SessionHoldConnection: @unchecked Sendable {
     // MARK: - Initializer
     init(_ client: Client, name: String, command: [String]) {
         self.socketPath = client.socketPath
-        self.params = [
-            "token": .string(client.token),
+        
+        var params: [String: JSONValue] = [
             "name": .string(name),
             "pid": .int(Int(getpid())),
             "command": .string(command.joined(separator: " "))
         ]
+        params["token"] = client.token.map { token in .string(token) }
+        
+        self.params = params
     }
     
     // MARK: - Public

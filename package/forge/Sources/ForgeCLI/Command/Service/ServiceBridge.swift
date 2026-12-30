@@ -16,7 +16,7 @@ final class ServiceBridge: @unchecked Sendable {
     private let service: String
     private let socketPath: String
     private let schema: JSONValue?
-    private let token: String
+    private let token: String?
     private let condition = NSCondition()
     private var sock: StreamSocket?
     /// The `service.ack` requests the daemon has yet to answer.
@@ -24,7 +24,7 @@ final class ServiceBridge: @unchecked Sendable {
     private var stopped = false
     
     // MARK: - Initializer
-    init(service: String, socketPath: String, schema: JSONValue?, token: String) {
+    init(service: String, socketPath: String, schema: JSONValue?, token: String?) {
         self.service = service
         self.socketPath = socketPath
         self.schema = schema
@@ -98,9 +98,9 @@ final class ServiceBridge: @unchecked Sendable {
     private func connectRegisterOnce() -> StreamSocket? {
         guard let socket = StreamSocket(path: socketPath) else { return nil }
         
-        var params: [String: JSONValue] = ["service": .string(service), "token": .string(token)]
-        
-        if let schema { params["schema"] = schema }
+        var params: [String: JSONValue] = ["service": .string(service)]
+        params["token"] = token.map { token in .string(token) }
+        params["schema"] = schema
         
         guard let data = RPC.requestLine(
             method: "service.register",
@@ -175,9 +175,9 @@ final class ServiceBridge: @unchecked Sendable {
         
         var parameters: [String: JSONValue] = [
             "service": .string(service),
-            "message_id": .string(messageID),
-            "token": .string(token)
+            "message_id": .string(messageID)
         ]
+        parameters["token"] = token.map { token in .string(token) }
         
         if let result = object["result"] { parameters["result"] = result }
         if let error = object["error"] { parameters["error"] = error }

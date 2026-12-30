@@ -113,7 +113,9 @@ actor PolicyStore {
         return currentSnapshot
     }
     
+    /// Whoever runs the instance writes the policy, so it is not asked of them.
     func allows(principal: String, workflow: String) async -> Bool {
+        if Principal.isAdministrator(principal) { return true }
         if isInsidePackage(principal: principal, workflow: workflow) { return true }
         
         await reload()

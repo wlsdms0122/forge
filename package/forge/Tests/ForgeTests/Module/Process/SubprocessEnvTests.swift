@@ -25,7 +25,7 @@ struct SubprocessEnvTests {
         #expect(env["PATH"]?.hasPrefix(executable.deletingLastPathComponent().path + ":") == true)
     }
     
-    @Test("the baseline env carries the access token it is handed, and none without one")
+    @Test("the baseline env carries the access token it is handed, and an empty one without one")
     func baselineCarriesTheHandedToken() {
         // Given
         let sut = SubprocessEnv.self
@@ -36,7 +36,7 @@ struct SubprocessEnvTests {
 
         // Then
         #expect(withToken["FORGE_ACCESS_TOKEN"] == "token")
-        #expect(withoutToken["FORGE_ACCESS_TOKEN"] == nil)
+        #expect(withoutToken["FORGE_ACCESS_TOKEN"] == "")
     }
     
     @Test("the baseline env carries no socket/runtime values — the spawner provides those")

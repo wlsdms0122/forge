@@ -195,17 +195,11 @@ A process the daemon starts, for a run, for an agent or as a service, has the va
 | `FORGE_BIN` | the path of the `forge` that is the daemon, any link to it followed as the daemon starts, whose folder is the first of `PATH` as well |
 | `FORGE_SOCKET` | the socket of the daemon |
 | `FORGE_STATE` | the path of `state/` |
-| `FORGE_ACCESS_TOKEN` | the [token](../FORGE-17/SPEC.md) the process speaks with |
+| `FORGE_ACCESS_TOKEN` | the [token](../FORGE-29/SPEC.md) the process speaks with |
 
-### The first token
+### A token for whoever starts it
 
-A daemon that starts makes a [token](../FORGE-17/SPEC.md) of `system:admin` and hands it over once.
-
-| `FORGE_BOOTSTRAP_FD` | what becomes of the token |
-|---|---|
-| the number of an open descriptor | it is written there with a line feed, and the descriptor is closed |
-| the number of one that is not open | it is lost, and standard error says so |
-| unset, or no number | it is written on standard output where that is a terminal. Where it is none, it is lost, and standard error says so |
+A program that starts a daemon and names a descriptor in `FORGE_BOOTSTRAP_FD` is given a [token](../FORGE-29/SPEC.md) of `system:admin`: as the daemon answers, it is written there with a line feed, and the descriptor is closed. Where none is open under the number, the token is lost, and standard error says so. Where the variable is unset or no number, there is no such token.
 
 ## Interactions
 
@@ -224,4 +218,4 @@ What an instance keeps in `state/` is said where each thing is: named sessions i
 
 ## Notes
 
-**Note.** What no case holds: the default root `~/.config` and a `~` in a path, since both lead to the files of whoever runs the case; a signal that comes during the start, the state `stopping`, and `DaemonShuttingDown`, since a case cannot hold a daemon at either moment; the first token on a terminal, which a case has none of; `SIGINT`, which a shell keeps from what it starts beside itself; and the order of two reloads, whose answers may be the same.
+**Note.** What no case holds: the default root `~/.config` and a `~` in a path, since both lead to the files of whoever runs the case; a signal that comes during the start, the state `stopping`, and `DaemonShuttingDown`, since a case cannot hold a daemon at either moment; `SIGINT`, which a shell keeps from what it starts beside itself; and the order of two reloads, whose answers may be the same.

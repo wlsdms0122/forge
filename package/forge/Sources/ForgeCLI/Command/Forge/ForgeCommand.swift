@@ -31,14 +31,13 @@ struct ForgeCommand: AsyncParsableCommand {
                               its hook around a tool. internal.
 
             The client side serves both workflow subprocesses (LLM agents,
-            shell steps) and operators at a terminal. Every RPC carries a
-            daemon-signed bearer token, supplied as input: the `--token`
-            option or the FORGE_ACCESS_TOKEN environment variable. forge
-            never mints one on your behalf: a workflow subprocess receives
-            FORGE_ACCESS_TOKEN at spawn, an operator obtains one explicitly
-            with `token issue`. `token issue` itself requires a token and mints
-            under attenuation; the first token comes from the daemon's boot fd
-            handed to its launcher (FORGE_BOOTSTRAP_FD).
+            shell steps) and people at a terminal. At a terminal you need no
+            token: a request without one, from the user the daemon runs as,
+            is that of whoever runs the instance, and may do everything. What
+            a workflow or a service starts is given a token in
+            FORGE_ACCESS_TOKEN, asks as that workflow or service, and may
+            start what the policy grants it. `token issue` makes one for
+            anybody else.
 
             SOCKET DISCOVERY
                 The socket is <instanceHome>/forged.sock, where instanceHome =
@@ -54,11 +53,11 @@ struct ForgeCommand: AsyncParsableCommand {
                 FORGE_SOCKET            exact socket path for a client to connect
                                         (skips instance derivation). Injected into
                                         spawned subprocesses by the daemon.
-                FORGE_ACCESS_TOKEN      daemon-signed bearer token carried on
-                                        every RPC. Injected into workflow
-                                        subprocesses at spawn; set it
-                                        yourself (or pass --token) for
-                                        operator use. `token issue` mints it.
+                FORGE_ACCESS_TOKEN      the token to speak with (--token
+                                        overrides it). Injected into spawned
+                                        subprocesses by the daemon. Unset, you
+                                        ask as whoever runs the instance; an
+                                        empty one is refused.
 
             EXIT STATUS
                 0   Success.
@@ -66,7 +65,7 @@ struct ForgeCommand: AsyncParsableCommand {
                     included), `service register` could not register or lost
                     the daemon, `policy check` denied, `workflow check` found
                     a failing file.
-                4   The request could not be formed: a missing token, a bad
+                4   The request could not be formed: an empty token, a bad
                     JSON option, conflicting flags, an unusable instance or
                     socket path.
                 5   The call failed: the daemon returned an RPC error or could

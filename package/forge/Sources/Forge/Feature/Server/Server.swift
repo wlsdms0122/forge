@@ -245,7 +245,7 @@ package actor Server {
         
         try await acceptLoop.start()
         
-        emitBootstrapToken()
+        writeBootstrapToken()
         
         await serviceSupervisor.boot()
         
@@ -300,12 +300,6 @@ package actor Server {
         instanceLock = nil
     }
     
-    nonisolated static func bootstrapSink(descriptor: String?, isTTY: Bool) -> BootstrapSink {
-        if let descriptor, let number = Int32(descriptor), number >= 0 { return .fd(number) }
-        
-        return isTTY ? .stdout : .withheld
-    }
-    
     package static func run(configPath: String?, instance: String?) async throws {
         let absoluteConfigPath = configPath
             .map { path in URL(fileURLWithPath: path).standardizedFileURL.path }
@@ -335,31 +329,23 @@ package actor Server {
     }
     
     // MARK: - Private
-    private func emitBootstrapToken() {
-        let token = tokenAuthority.mint(TokenClaims(principal: "system:admin"))
+    /// Whoever starts the daemon and names a descriptor is written a token
+    /// there. Nobody needs one to begin with: its own user asks without.
+    private func writeBootstrapToken() {
+        let named = ProcessInfo.processInfo.environment["FORGE_BOOTSTRAP_FD"]
+        unsetenv("FORGE_BOOTSTRAP_FD")
         
-        switch Self.bootstrapSink(
-            descriptor: ProcessInfo.processInfo.environment["FORGE_BOOTSTRAP_FD"],
-            isTTY: isatty(1) != 0
-        ) {
-        case let .fd(fd):
-            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
-            do {
-                try handle.write(contentsOf: Data((token + "\n").utf8))
-                try handle.close()
-            } catch {
-                FileHandle.standardError.write(Data(
-                    "forge: bootstrap token not written to descriptor \(fd): \(error)\n".utf8))
-            }
-            unsetenv("FORGE_BOOTSTRAP_FD")
+        guard let descriptor = named.flatMap({ named in Int32(named) }), descriptor >= 0 else { return }
         
-        case .stdout:
-            FileHandle.standardOutput.write(Data("forge: bootstrap-token \(token)\n".utf8))
+        let token = tokenAuthority.mint(TokenClaims(principal: Principal.administrator))
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
         
-        case .withheld:
+        do {
+            try handle.write(contentsOf: Data((token + "\n").utf8))
+            try handle.close()
+        } catch {
             FileHandle.standardError.write(Data(
-                ("forge: FORGE_BOOTSTRAP_FD unset and stdout is not a tty: bootstrap token withheld " +
-                "(set FORGE_BOOTSTRAP_FD to receive it)\n").utf8))
+                "forge: bootstrap token not written to descriptor \(descriptor): \(error)\n".utf8))
         }
     }
     
