@@ -97,7 +97,7 @@ An option is spelled with `-` where its field has `_`. `<json>` is one text of J
 | standard input | the answers, each the `message_id` and either `result` or `error`, as [`service.ack`](../FORGE-26/SPEC.md#answering) takes them |
 | standard error | that it is registered, each answer that is passed over or refused, and what it ends for |
 
-It registers once. It exits 0 as its input ends, and 1 where it is not registered or the connection closes.
+It registers once. It exits 0 as its input has ended and the daemon has answered each `service.ack`, and 1 where it is not registered or the connection closes before that. Once its input has ended, or nothing can read its output any more, it has 10 seconds left for that, and exits 1 after them.
 
 ### Checking a file
 

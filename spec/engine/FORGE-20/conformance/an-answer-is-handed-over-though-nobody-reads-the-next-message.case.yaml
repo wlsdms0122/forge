@@ -1,0 +1,36 @@
+name: an-answer-is-handed-over-though-nobody-reads-the-next-message
+note: >-
+  The program reads one message and closes the output of the command, as one does that is about to end. It answers only after another message was sent.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/bin/service"]
+  spawn_on_send = true
+executables:
+  bin/service: |
+    #!/usr/bin/python3
+    # Reads one message, reads no more, and answers it as it is told to.
+    import json, os, subprocess, time
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", "a"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    message = json.loads(bridge.stdout.readline())
+    bridge.stdout.close()
+    home = message["payload"]["home"]
+    open(home + "/deaf", "w").write("yes")
+    while not os.path.exists(home + "/go"):
+        time.sleep(0.05)
+    bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"said": "yes"}}) + "\n")
+    bridge.stdin.close()
+    open(home + "/left", "w").write(str(bridge.wait()))
+steps:
+- { run: [ service, send, a, --json, --payload, '{"home":"<home>"}' ], open: first }
+- { read: deaf, within: 10, expect: !present }
+- { call: service.send, params: { service: a, payload: {}, async: true }, expect: { result: { status: dispatched } } }
+- { write: { go: "" } }
+- { from: first, expect: { said: "yes" } }
+- { read: left, within: 5, expect: "0" }

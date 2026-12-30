@@ -38,8 +38,9 @@ struct ServiceRegisterCommand: ParsableCommand {
                     forge wraps it into a `service.ack` RPC on the
                     same connection.
 
-            Exits 0 on stdin EOF (parent-initiated shutdown), 1 on any
-            connection or registration failure.
+            Exits 0 once stdin has ended and the daemon has every ack, 1 on
+            any connection or registration failure, or where it is not done
+            10 seconds after stdin ended or stdout was closed.
             """
     )
     
