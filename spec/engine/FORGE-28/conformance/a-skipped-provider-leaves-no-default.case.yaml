@@ -6,4 +6,4 @@ config: |
   kind = "openai-compat"
 steps:
 - run: [status, --json]
-  expect: { output: !matching '^(?!.*provider\.)' }
+  expect: { output: !matching '^(?!.*"key":"provider\.)' }

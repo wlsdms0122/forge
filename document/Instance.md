@@ -22,7 +22,7 @@ forge status
 forge workflow dispatch greet.yaml
 ```
 
-A program that starts the daemon has no terminal to read. It sets `FORGE_BOOTSTRAP_FD` to the number of a descriptor, and the token is written there. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-25](../spec/engine/FORGE-25/SPEC.md).
+A program that starts the daemon has no terminal to read. It sets `FORGE_BOOTSTRAP_FD` to the number of a descriptor, and the token is written there. `forge status --wait` returns once the daemon has started its services, and exits 1 where one is not there. Of a service with `spawn_on_send` it waits for the registration, and of any other only for the process. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-28](../spec/engine/FORGE-28/SPEC.md).
 
 ## Write a first configuration
 
@@ -39,7 +39,7 @@ maximum_concurrent_steps = 4    # commands and turns at once
 context_limit = 200000          # tokens past which a named conversation is summed up
 ```
 
-A key that is misspelled keeps the daemon from starting, and it says which. `forge status` prints every value in force and where it is from. After a change, `forge reload` puts in force what it can and names what waits for a restart. A run that has begun its session keeps what it began with. Every key, with its default and its variable, is in [FORGE-25](../spec/engine/FORGE-25/SPEC.md#the-configuration).
+A key that is misspelled keeps the daemon from starting, and it says which. `forge status` prints every value in force and where it is from. After a change, `forge reload` puts in force what it can and names what waits for a restart. A run that has begun its session keeps what it began with. Every key, with its default and its variable, is in [FORGE-28](../spec/engine/FORGE-28/SPEC.md#the-configuration).
 
 ## Choose backends and permissions
 
@@ -62,7 +62,7 @@ claude = ["--tools", "", "--disallowedTools", "Read(//**)"]
 openai-compat = []
 ```
 
-A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-25](../spec/engine/FORGE-25/SPEC.md#backends).
+A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-28](../spec/engine/FORGE-28/SPEC.md#backends).
 
 ## Say who may start what
 
@@ -97,7 +97,7 @@ A run that failed has `"status": "failed"` in its answer, and the command still 
 
 ## Run a service
 
-The daemon starts the services that `config.toml` names, and starts them again when they end.
+The daemon starts the services that `config.toml` names and looks after them.
 
 ```toml
 [service.mailbox]
@@ -105,7 +105,7 @@ command = ["forge-mailbox", "serve", "--file", "mailbox.json"]
 working_directory = "state"
 ```
 
-`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/mailbox.log`. One that ended too often is left alone until `forge service run mailbox`. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-20/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after). [Inbox.md](Inbox.md) and [Mailbox.md](Mailbox.md) are about the two that come with Forge.
+`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/mailbox.log`. One that ends within a minute has failed and is left alone until `forge service run mailbox`, and `forge status` says why. One that ran for longer is started again, or, with `spawn_on_send`, waits for the next thing sent, as does one that had registered and ends with 0. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-20/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after). [Inbox.md](Inbox.md) and [Mailbox.md](Mailbox.md) are about the two that come with Forge.
 
 ## Keep track of a piece of work
 
@@ -115,8 +115,8 @@ The `job` service keeps records of work that several runs and people write on. [
 
 | command | what it does | spec |
 |---|---|---|
-| `forge serve` | runs the daemon | [FORGE-25](../spec/engine/FORGE-25/SPEC.md) |
-| `forge status`, `forge reload` | shows the daemon and its values, reads `config.toml` again | [FORGE-25](../spec/engine/FORGE-25/SPEC.md) |
+| `forge serve` | runs the daemon | [FORGE-28](../spec/engine/FORGE-28/SPEC.md) |
+| `forge status`, `forge reload` | shows the daemon, what is missing and its values, reads `config.toml` again | [FORGE-28](../spec/engine/FORGE-28/SPEC.md) |
 | `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-20](../spec/engine/FORGE-20/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
 | `forge workflow dispatch` | starts a workflow | [FORGE-2](../spec/engine/FORGE-2/SPEC.md#starting-one) |
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |

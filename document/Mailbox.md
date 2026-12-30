@@ -18,7 +18,7 @@ working_directory = "state"
 
 - **It touches neither the socket nor a token.** `serve` runs `forge service register` as a child and speaks to it over standard input and output.
 - **The other commands go through `forge service send`.** They take the instance and the token from `FORGE_INSTANCE` and `FORGE_ACCESS_TOKEN`, as `forge` does, run the `forge` that `FORGE_BIN` names, or the one on `PATH`, and exit with its status where the call fails.
-- **It keeps everything in one file**, which one process holds, by a lock on `<file>.lock`, an empty file that stays. Where the file does not read, the service does not start and leaves it alone: mend it, or move it away to begin anew. The daemon gives up after a few tries, and `forge service run mailbox` has it try again.
+- **It keeps everything in one file**, which one process holds, by a lock on `<file>.lock`, an empty file that stays. Where the file does not read, the service does not start and leaves it alone: mend it, or move it away to begin anew. `forge status` says that it has failed and why, and `forge service run mailbox` starts it again.
 
 ## Leave a letter and take it from a workflow
 

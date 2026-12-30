@@ -97,7 +97,7 @@ Where a run the schedule started before still goes as a slot comes:
 
 A fire that waits has the workflow it had as its slot came, and is no run until its turn does. Then it is asked of the policy and the limits, and only then is the outcome of its slot known. Deleting or disabling its schedule does not reach it. To the slot after it, it is the one before: where that one replaces it, its run is cancelled as it begins and does nothing.
 
-A daemon that is [asked to end](../FORGE-25/SPEC.md#starting-and-ending) cancels the run a fire waits for, so its turn comes and it is `denied`. A fire whose turn has not come when the daemon is gone is lost.
+A daemon that is [asked to end](../FORGE-28/SPEC.md#starting-and-ending) cancels the run a fire waits for, so its turn comes and it is `denied`. A fire whose turn has not come when the daemon is gone is lost.
 
 What is kept of a schedule is kept of its last slot. Once a later one has come, that a run was started or refused for a slot is in the [log](../FORGE-14/SPEC.md#the-log) alone.
 
