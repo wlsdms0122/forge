@@ -1,0 +1,61 @@
+name: a-command-speaks-with-the-token-it-has
+note: >-
+  A run is granted nothing, and each command it gives that is not every token's to ask is refused. A
+  command that lost the token on its way would ask as whoever runs the instance, and do it.
+config: |
+  [service.one]
+  command = ["/bin/sleep", "300"]
+  auto_spawn = false
+files:
+  policy/note.txt: nothing
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sleep, "300" ] } } } } }
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { run: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/ask.sh, { ref: run } ] } } }
+  ask.sh: |
+    ask() { "$FORGE_BIN" "$@" > /dev/null 2>&1 < /dev/null; echo "$1 $2 $?"; }
+    ask workflow dispatch wait.yaml
+    ask workflow dispatch wait.yaml --stream
+    ask workflow cancel "$1"
+    ask schedule create --workflow wait.yaml --every 1d
+    ask schedule disable a
+    ask schedule enable a
+    ask schedule delete a
+    ask service run one
+    ask service restart one
+    ask service shutdown one
+    ask service register one
+    ask token issue system:admin
+    ask reload
+steps:
+- { call: workflow.dispatch, params: { path: wait.yaml, async: true }, keep: { id: result.run_id } }
+- { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1d } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { run: <id> } }
+  expect:
+    result:
+      status: ok
+      output: |
+        workflow dispatch 5
+        workflow dispatch 5
+        workflow cancel 5
+        schedule create 5
+        schedule disable 5
+        schedule enable 5
+        schedule delete 5
+        service run 5
+        service restart 5
+        service shutdown 5
+        service register 1
+        token issue 5
+        reload  5
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: true } ] } } }
+- { call: workflow.list_active, expect: { result: { runs: [ { run_id: <id>, state: running } ] } } }

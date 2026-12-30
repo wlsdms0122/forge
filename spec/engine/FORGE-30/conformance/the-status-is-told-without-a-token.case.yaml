@@ -1,10 +1,12 @@
 name: the-status-is-told-without-a-token
 note: >-
-  The command has no token and is answered.
+  The command has no token, an empty one, and one the daemon did not make, and is answered.
 steps:
 - run: [status, --json]
   as: null
   expect: { exit: 0, json: { daemon: { instance: x } } }
+- { run: [status], as: "", expect: { exit: 0 } }
+- { run: [status], as: junk, expect: { exit: 0 } }
 - run: [status]
   as: null
   expect: { exit: 0, output: !matching forged.sock }

@@ -1,7 +1,7 @@
 name: the-status-of-the-daemon-is-told-without-a-token
 note: >-
-  The one method that asks for none.
+  It is answered whatever stands under `token`, though every other method refuses these.
 steps:
-- call: daemon.status
-  as: null
-  expect: { result: !present , error: !absent }
+- { call: daemon.status, as: null, expect: { result: !present , error: !absent } }
+- { call: daemon.status, as: "", expect: { result: !present , error: !absent } }
+- { call: daemon.status, as: junk, expect: { result: !present , error: !absent } }
