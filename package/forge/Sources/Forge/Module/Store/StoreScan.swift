@@ -69,7 +69,7 @@ struct StoreScan {
                 includingPropertiesForKeys: [.isRegularFileKey],
                 options: [.skipsHiddenFiles, .skipsPackageDescendants],
                 errorHandler: { url, error in
-                    obstructions.append(.init(scope: relative(url) ?? "", reason: "\(error)"))
+                    obstructions.append(.init(scope: relative(url) ?? "", reason: LoadFailure.reason(for: error)))
                     
                     return true
                 }

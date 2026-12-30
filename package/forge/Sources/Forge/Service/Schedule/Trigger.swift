@@ -305,70 +305,12 @@ extension Trigger {
                 from: try JSONEncoder().encode(JSONValue.object(fields))
             )
         } catch {
-            throw ScheduleDeclarationError(Self.friendlyDecodingError(error, root: "trigger"))
+            throw ScheduleDeclarationError((error as? DecodingError)?.reason ?? "\(error)")
         }
         
         if case let .every(interval) = self,
             now.addingTimeInterval(Double(interval.seconds)) > Trigger.lastMoment {
             throw ScheduleDeclarationError("'every' reaches past the year 9999: '\(Interval.format(interval.seconds))'")
-        }
-    }
-    
-    private static func friendlyDecodingError(_ error: Error, root: String) -> String {
-        guard let decodingError = error as? DecodingError else { return "\(error)" }
-        
-        func location(_ context: DecodingError.Context) -> String {
-            var path = root
-            
-            for key in context.codingPath {
-                if let index = key.intValue {
-                    path += "[\(index)]"
-                } else {
-                    path += ".\(key.stringValue)"
-                }
-            }
-            
-            return path
-        }
-        
-        func jsonType(_ type: Any.Type) -> String {
-            let name = String(describing: type)
-            
-            if name.contains("Dictionary") { return "object" }
-            if name.contains("Array") { return "array" }
-            if name.contains("String") { return "string" }
-            if name.contains("Bool") { return "boolean" }
-            if name.contains("Int") || name.contains("Double") || name.contains("Float") {
-                return "number"
-            }
-            
-            return name
-        }
-        
-        switch decodingError {
-        case let .keyNotFound(key, context):
-            return "\(location(context)): missing required key '\(key.stringValue)'"
-        
-        case let .typeMismatch(type, context):
-            return "\(location(context)): expected \(jsonType(type))"
-        
-        case let .valueNotFound(type, context):
-            return "\(location(context)): value missing (expected \(jsonType(type)))"
-        
-        case let .dataCorrupted(context):
-            let at = context.codingPath.isEmpty ? root : location(context)
-            var message = context.debugDescription
-            
-            if let underlying = context.underlyingError {
-                let detail = "\(underlying)".trimmingCharacters(in: .whitespacesAndNewlines)
-                
-                if !detail.isEmpty { message += ": \(detail)" }
-            }
-            
-            return "\(at): \(message)"
-        
-        @unknown default:
-            return "\(error)"
         }
     }
 }

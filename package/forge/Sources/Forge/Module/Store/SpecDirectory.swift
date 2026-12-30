@@ -96,11 +96,13 @@ struct SpecDirectory<Value> {
                     stderrLine: refusal.line
                 )
             } catch {
+                let reason = LoadFailure.reason(for: error)
+                
                 ledger.record(
                     source: file.file.source,
-                    reason: "\(error)",
+                    reason: reason,
                     mtime: file.mtime,
-                    stderrLine: "\(kind) load failed (\(file.file.source)): \(error)"
+                    stderrLine: "\(kind) load failed (\(file.file.source)): \(reason)"
                 )
             }
         }
