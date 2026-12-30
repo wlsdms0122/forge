@@ -15,4 +15,4 @@ steps:
   params: { id: a, workflow: ran.yaml, at: "09:20", timezone: Asia/Seoul, days: [ fri, MON ], inputs: { x: [ 1 ] }, concurrency: skip }
   expect: { result: !only { id: a, workflow: ran.yaml, trigger: !only { at: "09:20", timezone: Asia/Seoul, days: [ mon, fri ] } } }
 - call: schedule.list
-  expect: { result: !only { schedules: [ !only { id: a, workflow: ran.yaml, trigger: !only { at: "09:20", timezone: Asia/Seoul, days: [ mon, fri ] }, inputs: { x: [ 1 ] }, concurrency: skip, enabled: true, source: a.yaml, next_fire_at: !present } ], failures: [], flags: [] } }
+  expect: { result: !only { schedules: [ !only { id: a, workflow: ran.yaml, trigger: !only { at: "09:20", timezone: Asia/Seoul, days: [ mon, fri ] }, inputs: { x: [ 1 ] }, concurrency: skip, enabled: true, source: a.yaml, maker: system:admin, next_fire_at: !present } ], failures: [], flags: [] } }

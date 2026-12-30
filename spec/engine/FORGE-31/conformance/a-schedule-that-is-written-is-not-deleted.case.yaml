@@ -1,0 +1,22 @@
+name: a-schedule-that-is-written-is-not-deleted
+note: >-
+  By its id in either case of its letters. The refusal names the file, and the id is not free either.
+config: |
+  [schedule.a]
+  workflow = "ran.yaml"
+  every = "1d"
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: 'String?' } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.delete, params: { id: a }, expect: { error: { type: ProtocolError, message: !matching '<home>/config\.toml' } } }
+- { call: schedule.delete, params: { id: A }, expect: { error: { type: ProtocolError, message: !matching '<home>/config\.toml' } } }
+- { call: schedule.create, params: { id: A, workflow: ran.yaml, every: 1d }, expect: { error: { type: ProtocolError, message: !matching '<home>/config\.toml' } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: true } ], failures: [] } } }

@@ -73,6 +73,8 @@ struct ScheduleListMethod: Sendable {
                 }
             }
 
+            row["maker"] = schedule.maker.map(JSONValue.string)
+            
             if let next { row["next_fire_at"] = .string(ISO8601.string(next)) }
             if schedule.trigger.isOneShot { row["spent"] = .bool(next == nil && record != nil) }
 

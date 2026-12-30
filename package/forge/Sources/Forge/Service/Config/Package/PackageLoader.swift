@@ -145,15 +145,51 @@ struct PackageLoader {
     }
     
     private func read(_ manifest: Manifest, skip: (String) -> Void) -> Package {
-        for key in manifest.table.keys where !["format", "name", "service"].contains(key) {
+        for key in manifest.table.keys where !["format", "name", "service", "schedule"].contains(key) {
             skip("'\(key)' is not known to this forge")
         }
         
-        return Package(
+        var package = Package(
             name: manifest.name,
             directory: manifest.directory,
             services: services(manifest, skip: skip)
         )
+        
+        package.schedules = schedules(manifest) { name, reason in
+            skip(reason)
+            
+            if let name { package.skippedSchedules.insert("\(manifest.name):\(name)") }
+        }
+        
+        return package
+    }
+    
+    /// `skip` hears of each table that gives no schedule, and without a name of
+    /// what is written in the place of all.
+    private func schedules(_ manifest: Manifest, skip: (_ name: String?, _ reason: String) -> Void) -> [DeclaredSchedule] {
+        do {
+            guard let written = try manifest.table.table("schedule") else { return [] }
+            
+            let tables = written.keys.compactMap { name in
+                do {
+                    return try written.table(name).map { table in try ScheduleTable(name, table) }
+                } catch {
+                    skip(name, "\(error)")
+                    
+                    return nil
+                }
+            }
+            
+            return ScheduleTable.schedules(
+                tables,
+                in: manifest.directory.appendingPathComponent("package.toml"),
+                of: manifest.name
+            ) { name, reason in skip(name, "[schedule.\(name)]: \(reason)") }
+        } catch {
+            skip(nil, "\(error)")
+            
+            return []
+        }
     }
     
     private func services(_ manifest: Manifest, skip: (String) -> Void) -> [ServiceConfig] {

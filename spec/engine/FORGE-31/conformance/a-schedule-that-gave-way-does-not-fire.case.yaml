@@ -1,0 +1,24 @@
+name: a-schedule-that-gave-way-does-not-fire
+note: >-
+  One that was made fires each second, until one is written under its id. Another goes on alone.
+files:
+  document/say.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { word: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0"', <home>/said, { ref: word } ] } } }
+  document/pause.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sleep, "1" ] } } } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: say.yaml, every: 1s, inputs: { word: made } } }
+- { read: said, within: 15, expect: !matching 'made' }
+- write: { config.toml: "[schedule.a]\nworkflow = 'say.yaml'\nevery = '1d'\ninputs = { word = 'written' }\n[schedule.kept]\nworkflow = 'say.yaml'\nevery = '1s'\ninputs = { word = 'kept' }\n" }
+- { call: daemon.reload }
+- { call: workflow.dispatch, params: { path: pause.yaml } }
+- write: { said: '' }
+- { read: said, within: 15, expect: !matching '^(kept\n){3,}$' }

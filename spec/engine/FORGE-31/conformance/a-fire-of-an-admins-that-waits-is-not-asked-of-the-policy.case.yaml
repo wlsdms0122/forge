@@ -1,0 +1,20 @@
+name: a-fire-of-an-admins-that-waits-is-not-asked-of-the-policy
+note: >-
+  The policy grants nothing. The second slot of one that is written waits behind the first run, and is
+  started as its turn comes.
+config: |
+  [schedule.a]
+  workflow = "wait.yaml"
+  every = "1s"
+files:
+  policy/note.txt: nothing
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done', <home>/said, <home>/go ] } } } } }
+steps:
+- { read: said, within: 15, expect: "begin\n" }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: !absent , last_attempt_at: !present } ] } } }
+- { call: schedule.set_enabled, params: { id: a, enabled: false } }
+- write: { go: '' }
+- { read: said, within: 15, expect: !matching '^begin\nbegin\n' }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: launched } ], flags: [] } } }

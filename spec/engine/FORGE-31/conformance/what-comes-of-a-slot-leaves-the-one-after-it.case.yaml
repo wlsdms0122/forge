@@ -5,7 +5,7 @@ files:
   policy/all.yaml: '{"*": ["*"]}'
   document/wait.yaml: |
     uses: [Forge]
-    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; go="$1$(grep -c begin "$0")"; until [ -e "$go" ]; do sleep 0.02; done; echo end >> "$0"', <home>/said, <home>/go ] } } } } }
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; go="$1$(grep -c begin "$0")"; until [ -e "$go" ] || [ ! -e "$0" ]; do sleep 0.02; done; echo end >> "$0"', <home>/said, <home>/go ] } } } } }
 steps:
 - { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1s } }
 - { read: said, within: 15, expect: "begin\n" }

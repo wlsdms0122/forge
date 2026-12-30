@@ -16,6 +16,9 @@ actor DaemonReloadMethod {
     private let configSnapshot: ConfigSnapshot
     private let pool: WorkflowPool
     private let supervisor: ServiceSupervisor
+    /// Puts the schedules that are written in force, and answers the ids of
+    /// those that changed.
+    private let declareSchedules: @Sendable (DeclaredSchedules) async -> [String]
     /// The reload that came last; the next one starts once it is over.
     private var last: Task<JSONValue, any Error>?
     
@@ -27,7 +30,8 @@ actor DaemonReloadMethod {
         hooks: BackendHookRelay,
         configSnapshot: ConfigSnapshot,
         pool: WorkflowPool,
-        supervisor: ServiceSupervisor
+        supervisor: ServiceSupervisor,
+        declareSchedules: @escaping @Sendable (DeclaredSchedules) async -> [String]
     ) {
         self.configPath = configPath
         self.instanceHome = instanceHome
@@ -36,6 +40,7 @@ actor DaemonReloadMethod {
         self.configSnapshot = configSnapshot
         self.pool = pool
         self.supervisor = supervisor
+        self.declareSchedules = declareSchedules
     }
     
     // MARK: - Public
@@ -74,8 +79,11 @@ actor DaemonReloadMethod {
         
         let services = await supervisor.reload(config.services)
         
-        // The report prints a part of a service's settings.
+        let schedules = await declareSchedules(config.schedules)
+        
+        // The report prints a part of the settings of a service and a schedule.
         let changed = (services["changed"] ?? []).map { name in "service.\(name)" }
+            + schedules.map { id in "schedule.\(id)" }
         let applied = Set(change.applied).union(changed).sorted()
         
         return [

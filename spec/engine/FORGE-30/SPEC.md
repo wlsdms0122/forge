@@ -71,9 +71,9 @@ The status is of the request and not of the work it started. A run that fails wa
 | `service run <name>`, `service shutdown <name>`, `service restart <name>`, `service status` | [the method of the same name](../FORGE-26/SPEC.md) |
 | `token issue <principal>` | [`token.issue`](../FORGE-29/SPEC.md) |
 | `policy list`, `policy check <principal> <path>` | [`policy.*`](../FORGE-29/SPEC.md) |
-| `schedule list`, `schedule delete <id>` | [`schedule.*`](../FORGE-23/SPEC.md) |
-| `schedule create (--workflow <path> \| --spec <json>) (--every <duration> \| --after <duration> \| --at <HH:mm> --timezone <zone> [--days <days>] \| --once <time> --timezone <zone>) [--id <id>] [--inputs <json>] [--concurrency <name>]` | [`schedule.create`](../FORGE-23/SPEC.md) |
-| `schedule enable <id>`, `schedule disable <id>` | [`schedule.set_enabled`](../FORGE-23/SPEC.md) |
+| `schedule list`, `schedule delete <id>` | [`schedule.*`](../FORGE-31/SPEC.md) |
+| `schedule create (--workflow <path> \| --spec <json>) (--every <duration> \| --after <duration> \| --at <HH:mm> --timezone <zone> [--days <days>] \| --once <time> --timezone <zone>) [--id <id>] [--inputs <json>] [--concurrency <name>]` | [`schedule.create`](../FORGE-31/SPEC.md) |
+| `schedule enable <id>`, `schedule disable <id>` | [`schedule.set_enabled`](../FORGE-31/SPEC.md) |
 | `status [--wait]` | [`daemon.status`](../FORGE-28/SPEC.md#what-the-daemon-tells-of-itself) |
 | `reload` | [`daemon.reload`](../FORGE-28/SPEC.md#reading-it-again) |
 | `serve [--instance <name>] [--config <file>]` | none: it is [the daemon](../FORGE-28/SPEC.md#starting-and-ending) |

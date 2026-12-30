@@ -1,0 +1,26 @@
+name: a-run-of-a-package-enables-no-schedule-of-it
+note: >-
+  Whoever runs the instance disabled what the package brings. A run of the package may start its
+  workflow, and is refused to enable the schedule.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+    [schedule.tick]
+    workflow = "part.yaml"
+    every = "1d"
+  package/tool/workflow/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" schedule enable tool:tick 2>&1; echo "$?"' ] } } }
+steps:
+- { call: schedule.set_enabled, params: { id: 'tool:tick', enabled: false } }
+- { call: workflow.dispatch, params: { path: 'tool:part.yaml' }, expect: { result: { status: ok, output: !matching 'PolicyDenied[\s\S]*\n5\n$' } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: 'tool:tick', enabled: false } ] } } }

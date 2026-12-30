@@ -47,7 +47,8 @@ struct DaemonReloadMethodTests {
                 hooks: hooks,
                 configSnapshot: snapshot,
                 pool: pool,
-                supervisor: supervisor
+                supervisor: supervisor,
+                declareSchedules: { _ in [] }
             )
         }
         

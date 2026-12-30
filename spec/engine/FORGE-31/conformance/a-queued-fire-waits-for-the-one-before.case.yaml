@@ -11,7 +11,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; until [ -e "$1" ]; do sleep 0.02; done; echo end >> "$0"', <home>/said, <home>/go ] } } }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done; echo end >> "$0"', <home>/said, <home>/go ] } } }
 steps:
 - { call: schedule.create, params: { id: a, workflow: main.yaml, every: 1s } }
 - { read: said, within: 15, expect: "begin\n" }

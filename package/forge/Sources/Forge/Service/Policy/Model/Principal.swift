@@ -17,6 +17,9 @@ enum Principal {
     /// Who a run of the workflow at `path` acts as, whoever started it.
     static func run(of path: String) -> String { "\(runClass)\(path)" }
     
+    /// Who a schedule starts its workflow as.
+    static func schedule(_ id: String) -> String { "system:schedule:\(id)" }
+    
     /// The path of the workflow this principal is a run of, or nil for any other.
     static func workflow(of principal: String) -> String? {
         principal.hasPrefix(runClass) ? String(principal.dropFirst(runClass.count)) : nil

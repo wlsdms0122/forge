@@ -42,7 +42,7 @@ A request that leaves `token` out is one of `system:admin` where whoever connect
 |---|---|---|
 | `cli:<path>` | a run of the workflow at the [path](../FORGE-2/SPEC.md#the-path), `<inline>` among them, and every process the run starts | the daemon, to the run as it starts |
 | `service:<name>` | the [service of that name](../FORGE-26/SPEC.md#services-the-daemon-looks-after) that the daemon looks after | the daemon, each time it starts the service |
-| `system:schedule:<id>` | a [schedule](../FORGE-23/SPEC.md) as it fires | nobody: the daemon alone acts as it |
+| `system:schedule:<id>` | a [schedule](../FORGE-31/SPEC.md) as it fires | nobody: the daemon alone acts as it |
 | `system:runner` | a program that runs workflows for others | an admin |
 | `system:admin` | whoever runs the instance | nobody has to: they ask [without one](#without-a-token). [The daemon](../FORGE-28/SPEC.md#a-token-for-whoever-starts-it), to a program that starts it, and an admin |
 | `admin:<user>` | one of several who run it | an admin |
@@ -78,7 +78,7 @@ Where the table says no, and where a service names another, the request is refus
 
 ### The policy
 
-The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires. It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, enable, disable and delete the schedule. It is not asked of an admin, who writes it, nor of what a run of a workflow of [a package](../FORGE-27/SPEC.md#what-it-may-start) asks for in the same package.
+The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires, but for one that an admin made or that [is written in a file of settings](../FORGE-31/SPEC.md#firing). It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, disable and delete the schedule, and [enable](../FORGE-31/SPEC.md#making-and-changing-one) it where the policy is asked as it fires. It is not asked of an admin, who writes it, nor of what a run of a workflow of [a package](../FORGE-27/SPEC.md#what-it-may-start) asks for in the same package.
 
 What it does not grant is refused with `PolicyDenied`, and nothing of the workflow runs. Where it grants nothing, nothing starts that it is asked of. A workflow that is [no workflow](../FORGE-2/SPEC.md#the-file) is refused for that before the policy is asked.
 

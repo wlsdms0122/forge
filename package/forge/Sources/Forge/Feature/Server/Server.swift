@@ -190,7 +190,8 @@ package actor Server {
                 hooks: hookRelay,
                 configSnapshot: configSnapshot,
                 pool: pool,
-                supervisor: supervisorLocal
+                supervisor: supervisorLocal,
+                declareSchedules: { declared in await scheduler.declare(declared) }
             )
         )
         let service = ServiceNamespace(
@@ -237,7 +238,7 @@ package actor Server {
         await Log.shared.setErrorSink(config.errorLog)
         await Log.shared.setMaxBytes(config.logMaximumBytes)
         await scheduleStore.ensureDirectory()
-        await scheduleStore.reload()
+        await workflowScheduler.declare(config.schedules)
         await policyStore.reload()
         await workflowLogger.start()
         await workflowScheduler.start()

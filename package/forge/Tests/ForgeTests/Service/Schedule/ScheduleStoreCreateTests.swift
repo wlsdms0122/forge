@@ -39,6 +39,25 @@ struct ScheduleStoreCreateTests {
         #expect(entry.schedule.enabled, "create must seed the enabled ledger so it is born enabled")
     }
 
+    @Test("One that cannot be enabled is not made, and its id stays free")
+    func createLeavesNothingWhereItCannotEnable() async throws {
+        // Given
+        let directory = try temporary.make("unenabled")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let blocked = try temporary.make("blocked").appendingPathComponent("file")
+        try Data().write(to: blocked)
+        let sut = ScheduleStore(directory: directory, enabledFile: blocked.appendingPathComponent("enabled.json"))
+        let schedule = Schedule(id: "a", workflow: "wf", trigger: .every(Interval(seconds: 60)))
+        
+        // When
+        let error = await failure { try await sut.create(schedule) }
+        
+        // Then
+        #expect(error != nil)
+        #expect(await sut.reload().entries.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
+    
     @Test("Create rejects a duplicate id")
     func createRejectsDuplicateId() async throws {
         // Given

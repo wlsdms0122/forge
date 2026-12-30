@@ -1,0 +1,56 @@
+name: a-table-that-gives-no-schedule-is-skipped
+note: >-
+  Each by itself, and the one that does is there. An id nobody gave twice is asked of its letters
+  alone, whatever their case. Whether there is the workflow is not asked.
+config: |
+  [schedule.good]
+  workflow = "none.yaml"
+  every = "1d"
+  [schedule.bare]
+  every = "1d"
+  [schedule.never]
+  workflow = "ran.yaml"
+  [schedule.both]
+  workflow = "ran.yaml"
+  every = "1d"
+  at = "09:00"
+  timezone = "UTC"
+  [schedule."daily report"]
+  workflow = "ran.yaml"
+  every = "1d"
+  [schedule.long]
+  workflow = "ran.yaml"
+  every = "1y"
+  [schedule.nowhere]
+  workflow = "ran.yaml"
+  at = "09:00"
+  timezone = "Nowhere/None"
+  [schedule.often]
+  workflow = "ran.yaml"
+  every = "1d"
+  concurrency = "often"
+  [schedule.".hidden"]
+  workflow = "ran.yaml"
+  every = "1d"
+  [schedule.twin]
+  workflow = "ran.yaml"
+  every = "1d"
+  [schedule.TWIN]
+  workflow = "ran.yaml"
+  every = "1d"
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: 'String?' } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.list, expect: { result: { schedules: [ { id: good } ], failures: [] } } }
+- call: daemon.status
+  expect: { result: { state: degraded, reasons: [ !only { table: schedule..hidden, reason: !present }, { table: schedule.TWIN }, { table: schedule.bare }, { table: schedule.both }, { table: schedule.daily report }, { table: schedule.long }, { table: schedule.never }, { table: schedule.nowhere }, { table: schedule.often }, { table: schedule.twin } ] } }
+- { call: schedule.create, params: { id: bare, workflow: ran.yaml, every: 1d }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.create, params: { id: Bare, workflow: ran.yaml, every: 1d }, expect: { error: { type: ProtocolError, message: !present } } }

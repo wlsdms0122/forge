@@ -94,6 +94,7 @@ struct ForgeConfig: Sendable {
     let packageDirectory: URL
     let packages: PackageSet
     let services: [ServiceConfig]
+    let schedules: DeclaredSchedules
     let interceptors: InterceptorToggles
     let pool: PoolConfig
     let session: SessionConfig
@@ -112,6 +113,7 @@ struct ForgeConfig: Sendable {
         packageDirectory: URL = ConfigLoader.shippedPackages,
         packages: PackageSet = PackageSet(),
         services: [ServiceConfig] = [],
+        schedules: DeclaredSchedules = DeclaredSchedules(),
         interceptors: InterceptorToggles = InterceptorToggles(),
         pool: PoolConfig = PoolConfig(),
         session: SessionConfig = SessionConfig(),
@@ -128,6 +130,7 @@ struct ForgeConfig: Sendable {
         self.packageDirectory = packageDirectory
         self.packages = packages
         self.services = services
+        self.schedules = schedules
         self.interceptors = interceptors
         self.pool = pool
         self.session = session

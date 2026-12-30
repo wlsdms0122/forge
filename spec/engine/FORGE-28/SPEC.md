@@ -61,11 +61,12 @@ A value is the file's, or else that of its variable, or else its default. What i
 | `[provider.<name>]` | a backend | one `claude` of the kind `claude` | | at a reload |
 | `[permission.<name>]` | what a permission means | `read`, `write` and `full` | | at a reload |
 | `[service.<name>]` | a program the daemon looks after | none, but for those a package brings | | at a reload |
+| `[schedule.<name>]` | a workflow and when to start it | none, but for those a package brings | | at a reload |
 | `[package.<name>]` | whether a package is there | each that is found | | at the start |
 
 A path that is not absolute is under the folder of the file, or under the home where no file is read, and `~` at its beginning is the home of the user. An empty path is none. A default path is under the home, but for that of the [packages](../FORGE-27/SPEC.md#where-packages-are).
 
-The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-21](../FORGE-21/SPEC.md)'s, what a `[service.<name>]` may write is [FORGE-26](../FORGE-26/SPEC.md)'s, and the packages are [FORGE-27](../FORGE-27/SPEC.md)'s.
+The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-21](../FORGE-21/SPEC.md)'s, what a `[service.<name>]` may write is [FORGE-26](../FORGE-26/SPEC.md)'s, what a `[schedule.<name>]` may is [FORGE-31](../FORGE-31/SPEC.md#one-that-is-written)'s, and the packages are [FORGE-27](../FORGE-27/SPEC.md)'s.
 
 `logging` says whether each request to an agent, its answer and its failure are written to the log.
 
@@ -83,7 +84,7 @@ The key of an `openai-compat` endpoint is in the variable `FORGE_PROVIDER_<NAME>
 
 The default backend is there where the file has no `[provider.<name>]` table.
 
-**Skipped tables.** A provider without a kind, of a kind that is not above, without a setting it needs or with one its kind does not have, and a service without a `command` or with an empty one, declare nothing. The daemon goes on without them and says of each its table and the reason, on its standard error as it starts and in the answer of a reload. A provider that is skipped still counts as a table the file has. [What is not there of a package](../FORGE-27/SPEC.md#what-is-not-there) is told the same way.
+**Skipped tables.** A provider without a kind, of a kind that is not above, without a setting it needs or with one its kind does not have, a service without a `command` or with an empty one, and a table that [gives no schedule](../FORGE-31/SPEC.md#one-that-is-written), declare nothing. The daemon goes on without them and says of each its table and the reason, on its standard error as it starts and in the answer of a reload. A provider that is skipped still counts as a table the file has. [What is not there of a package](../FORGE-27/SPEC.md#what-is-not-there) is told the same way.
 
 ### Permissions
 
@@ -129,7 +130,7 @@ The words handed to a command are its own, and Forge does not judge them, but fo
 | `skipped` | the skipped tables, each its `table` and the `reason` |
 | `services` | the names of the services `added`, `removed` and `changed` |
 
-Keys are spelled and sorted as text, as `daemon.status` spells them. `session.compaction_prompt` is applied where the text of its file has changed, and a service where any of its settings has.
+Keys are spelled and sorted as text, as `daemon.status` spells them. `session.compaction_prompt` is applied where the text of its file has changed, and a service or a schedule where any of its settings has.
 
 An `invoke` keeps, to its end, the backend, the permission, the sizes and the prompt that were in force as it opened its session. A service that is added starts where it starts by itself, one that is removed is stopped, and one that changed runs on and takes its settings as it next starts.
 
@@ -152,10 +153,10 @@ Each of `values` is a `key`, its `value` in force as text and its `source`.
 | `toml` | the file |
 | `environment (<variable>)` | the variable |
 | `default` | the default |
-| `package (<name>)` | the package of that name, which declares the service |
+| `package (<name>)` | the package of that name, which declares the service or the schedule |
 | `instance` | the instance alone, which the keys `socket` and `state_directory` are |
 
-A key is spelled as the file nests it, with dots: `directory.working`, `pool.maximum_active_runs`, `provider.<name>`, `permission.<name>.<kind>`, `service.<name>`, `package.<name>`. A key without a value has the text `(unset)`, and the prompt that ships is `(shipped)`. That a key of an endpoint is set is told, and the key is not.
+A key is spelled as the file nests it, with dots: `directory.working`, `pool.maximum_active_runs`, `provider.<name>`, `permission.<name>.<kind>`, `service.<name>`, `schedule.<id>`, `package.<name>`. A key without a value has the text `(unset)`, and the prompt that ships is `(shipped)`. That a key of an endpoint is set is told, and the key is not.
 
 `runtime.json` holds the `instance`, the `version`, the `socket`, the `pid` and `started_at` as well, and is what is left to read of a daemon that no longer answers.
 
@@ -203,7 +204,7 @@ A program that starts a daemon and names a descriptor in `FORGE_BOOTSTRAP_FD` is
 
 ## Interactions
 
-What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-21](../FORGE-21/SPEC.md), services in [FORGE-26](../FORGE-26/SPEC.md) and schedules in [FORGE-23](../FORGE-23/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
+What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-21](../FORGE-21/SPEC.md), services in [FORGE-26](../FORGE-26/SPEC.md) and schedules in [FORGE-31](../FORGE-31/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
 
 ## Alternatives considered
 

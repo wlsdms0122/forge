@@ -23,6 +23,7 @@ A package is a folder that holds a file `package.toml`, which declares it:
 | `format` | the integer `1` | the form the folder is written in, this one |
 | `name` | a text | what the package goes by |
 | `[service.<name>]` | a service | [one the package brings](#its-services) |
+| `[schedule.<name>]` | a schedule | [one the package brings](#its-schedules) |
 
 A name is written as [that of an instance](../FORGE-28/SPEC.md#the-instance-and-its-home) is, and `instance` is none. It is the one its author gave. Neither the folder it lies in nor whoever uses it gives it another.
 
@@ -38,7 +39,7 @@ Where two packages have one name, neither is there.
 
 ### Turning one off
 
-A table `[package.<name>]` of the configuration has the key `enabled`, `true` where it is left out. With `false` the package is not there: none of its files is, and none of its services. A package that does not read goes by the name of its folder here, that of the link where it is one. It may be turned off, and so may one that is not there.
+A table `[package.<name>]` of the configuration has the key `enabled`, `true` where it is left out. With `false` the package is not there: none of its files is, and none of its services and schedules. A package that does not read goes by the name of its folder here, that of the link where it is one. It may be turned off, and so may one that is not there.
 
 A table under a name that is none, one with another key and one with a value that is no bool refuse the configuration. So a package that does not read and lies in a folder whose name is none is not turned off, but mended or taken away.
 
@@ -54,6 +55,7 @@ What is wrong with a package keeps the daemon from nothing else. It is told as [
 | the configuration has a table for a package that is in no folder, and does not turn it off | the package | `package.<name>` |
 | a key or a table there is no rule for | that key or table | `package.<name>` |
 | a service that [is skipped](#its-services) | the service | `package.<name>` |
+| a schedule that [is skipped](#its-schedules) | the schedule | `package.<name>` |
 | there is no folder where one is written | every package | `directory.package` |
 
 Of a package that is turned off nothing is told.
@@ -100,9 +102,15 @@ A reload settles this again, between the configuration as it is then and the pac
 
 **Note.** Whoever finds two packages with one service chooses by turning one off or by writing the table they want. The folder a package lies in may be replaced or not be written to, so what a service keeps goes into the folder `FORGE_STATE` names.
 
+### Its schedules
+
+A table `[schedule.<name>]` of `package.toml` is a [schedule that is written](../FORGE-31/SPEC.md#one-that-is-written). It goes by `<package>:<name>`, and starts a workflow of the package and no other. A table that would refuse the configuration is skipped, as one that gives no schedule is, each by itself.
+
+**Note.** Whoever wants none of it disables the schedule, which holds when the package is replaced by its next version, and which no run of the package undoes. The table may be out of their reach.
+
 ### What it may start
 
-A run of a workflow of a package may start every workflow of the same package, and may do of its runs and schedules what one who may start it may. The policy is not asked. For everything else a run of a package is granted what [the policy](../FORGE-29/SPEC.md#the-policy) grants it and no more, and nothing outside a package but [an admin](../FORGE-29/SPEC.md#principals) starts a workflow of it without a grant.
+A run of a workflow of a package may start every workflow of the same package, and may do of its runs and schedules what one who may start it may. The policy is not asked. For everything else a run of a package is granted what [the policy](../FORGE-29/SPEC.md#the-policy) grants it and no more, and nothing outside a package but [an admin](../FORGE-29/SPEC.md#principals), and a schedule that one made or wrote, starts a workflow of it without a grant.
 
 `policy.check` allows it as well, by the texts alone and whether or not there is such a package. `policy.list` answers what the files grant and no more.
 

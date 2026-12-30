@@ -1,0 +1,29 @@
+name: an-admins-schedule-is-enabled-by-an-admin-alone
+note: >-
+  A runner that may start the workflow disables one that an admin made and one that is written, and
+  enables neither. It does both to one of its own, and may delete the admin's.
+config: |
+  [schedule.written]
+  workflow = "ran.yaml"
+  every = "1d"
+files:
+  policy/all.yaml: '{"system:runner": ["*"]}'
+  document/ran.yaml: |
+    procedures:
+      main:
+        access: public
+        returns: Int
+        result: 1
+steps:
+- { call: token.issue, params: { principal: system:runner }, keep: { runner: result.token } }
+- { call: schedule.create, params: { id: made, workflow: ran.yaml, every: 1d } }
+- { call: schedule.create, as: <runner>, params: { id: own, workflow: ran.yaml, every: 1d } }
+- { call: schedule.set_enabled, as: <runner>, params: { id: made, enabled: false }, expect: { result: { enabled: false } } }
+- { call: schedule.set_enabled, as: <runner>, params: { id: written, enabled: false }, expect: { result: { enabled: false } } }
+- { call: schedule.set_enabled, as: <runner>, params: { id: own, enabled: false }, expect: { result: { enabled: false } } }
+- { call: schedule.set_enabled, as: <runner>, params: { id: made, enabled: true }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: schedule.set_enabled, as: <runner>, params: { id: written, enabled: true }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: schedule.set_enabled, as: <runner>, params: { id: own, enabled: true }, expect: { result: { enabled: true } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: made, enabled: false }, { id: own, enabled: true }, { id: written, enabled: false } ] } } }
+- { call: schedule.set_enabled, params: { id: written, enabled: true }, expect: { result: { enabled: true } } }
+- { call: schedule.delete, as: <runner>, params: { id: made }, expect: { result: { deleted: true } } }

@@ -7,12 +7,15 @@
 
 import Foundation
 
-/// A folder of workflows and services that goes by one name.
+/// A folder of workflows, services and schedules that goes by one name.
 struct Package: Sendable {
     // MARK: - Property
     let name: String
     let directory: URL
     let services: [ServiceConfig]
+    var schedules: [DeclaredSchedule] = []
+    /// The ids of the schedules it writes and that give none.
+    var skippedSchedules: Set<String> = []
     
     /// Where an address of the package names its files.
     var workflowDirectory: URL { directory.appendingPathComponent("workflow", isDirectory: true) }

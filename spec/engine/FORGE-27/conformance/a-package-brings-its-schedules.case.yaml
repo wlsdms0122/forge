@@ -1,0 +1,40 @@
+name: a-package-brings-its-schedules
+note: >-
+  The policy grants nothing. A schedule starts the workflow of its package, named with the name in
+  front or without, under the package's name, and is disabled as any other. One of the instance's own
+  id stands beside it.
+config: |
+  [directory]
+  package = "package"
+  [schedule.tick]
+  workflow = "other.yaml"
+  every = "1d"
+files:
+  policy/note.txt: nothing
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+    [schedule.tick]
+    workflow = "part/ran.yaml"
+    every = "1s"
+    concurrency = "skip"
+    [schedule.named]
+    workflow = "tool:part/ran.yaml"
+    every = "1d"
+  package/tool/workflow/part/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { read: ran, within: 15, expect: !matching ran }
+- call: schedule.list
+  expect: { result: { schedules: [ { id: tick, source: <home>/config.toml }, { id: 'tool:named', workflow: 'tool:part/ran.yaml' }, { id: 'tool:tick', workflow: 'tool:part/ran.yaml', source: !matching 'package/tool/package\.toml$', maker: system:admin } ] } }
+- { call: schedule.delete, params: { id: 'tool:tick' }, expect: { error: { type: ProtocolError, message: !matching 'package\.toml' } } }
+- { call: schedule.set_enabled, params: { id: 'tool:tick', enabled: false }, expect: { result: { enabled: false } } }
+- { restart: true }
+- { call: schedule.list, expect: { result: { schedules: [ { id: tick }, { id: 'tool:named', enabled: true }, { id: 'tool:tick', enabled: false } ] } } }
+- { call: daemon.status, expect: { result: { state: ready, config: { values: !holding [ { key: 'schedule.tool:tick', source: package (tool) } ] } } } }
