@@ -1,0 +1,7 @@
+format = 1
+name = "inbox"
+
+[service.inbox]
+command = ["bin/forge-inbox", "serve"]
+auto_spawn = true
+spawn_on_send = true

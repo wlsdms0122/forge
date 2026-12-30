@@ -1,6 +1,7 @@
 # SERVICE-1: What comes with Forge
 
 Status: accepted
+Superseded-By: SERVICE-9
 Release: 0.14.0
 
 ## Summary

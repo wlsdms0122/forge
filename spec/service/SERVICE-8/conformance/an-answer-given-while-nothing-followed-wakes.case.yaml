@@ -1,6 +1,6 @@
-name: what-is-kept-is-heard-when-the-session-is-opened
+name: an-answer-given-while-nothing-followed-wakes
 note: >-
-  Nobody was woken for the letter. The session is opened for another reason and hears it.
+  The answer is there before the run is, as after a restart.
 shipped: true
 config: |
   [provider.claude]
@@ -10,9 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.inbox]
-  command = ["<inbox>", "serve", "--file", "inbox.json"]
-  working_directory = "state"
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
@@ -39,14 +36,18 @@ steps:
   - call: service.list
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?" } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
+    keep: { id: "result.output.id" }
   - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "left alone" } } }
+    params: { service: "inbox", payload: { answer: { id: "<id>", text: "early" } } }
     expect: { result: !present  }
   - read: turns/all
     expect: !absent 
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: {} }
-    expect: { result: { status: "ok" } }
+    params: { path: "inbox:wake.yaml", async: true, inputs: {} }
+    expect: { result: { status: "running" } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)left alone"
+    expect: !matching "(?s)The answer: early"

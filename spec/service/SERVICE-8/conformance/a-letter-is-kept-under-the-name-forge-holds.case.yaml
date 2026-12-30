@@ -1,6 +1,6 @@
-name: a-question-is-left-under-the-name-of-the-session
+name: a-letter-is-kept-under-the-name-forge-holds
 note: >-
-  It answers with the `id` of an open question whose group is the name as Forge holds it.
+  The name is written in another case, and the session hears its letter.
 shipped: true
 config: |
   [provider.claude]
@@ -10,9 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.inbox]
-  command = ["<inbox>", "serve", "--file", "inbox.json"]
-  working_directory = "state"
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
@@ -40,9 +37,11 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "inbox/leave.yaml", inputs: { to: "Ember/HOME", question: "Which?", body: "b", choices: [ "yes", "no" ] } }
-    expect: { result: { status: "ok", output: !only { id: !present  } } }
-    keep: { id: "result.output.id" }
+    params: { path: "mailbox/tell.yaml", inputs: { to: "Ember/HOME", text: "a letter" } }
+    expect: { result: { status: "ok" } }
+  - read: turns/all
+    within: 10
+    expect: !matching "(?s)a letter"
   - call: service.send
-    params: { service: "inbox", payload: { list: {} } }
-    expect: { result: { open: [ { id: "<id>", group: "ember/home", title: "Which?", body: "b", choices: [ { id: "yes" }, { id: "no" } ], left: true } ] } }
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { delivered: [ { to: "ember/home" } ] } }

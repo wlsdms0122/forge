@@ -1,6 +1,6 @@
-name: a-session-name-of-three-parts-wakes-its-agent
+name: a-session-that-is-woken-twice-reads-once
 note: >-
-  The agent is the first part of the name, and the rest is the title.
+  The second waking finds nothing that waits, so it opens no turn.
 shipped: true
 config: |
   [provider.claude]
@@ -10,9 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.inbox]
-  command = ["<inbox>", "serve", "--file", "inbox.json"]
-  working_directory = "state"
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
@@ -40,8 +37,15 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/home/deep", text: "written" } }
-    expect: { result: { status: "ok" } }
-  - read: turns/all
-    within: 10
-    expect: !matching "(?s)`ember/home/deep`.*written"
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?" } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
+    keep: { id: "result.output.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", text: "once" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "ok", output: "done" } }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "ok", output: "" } }

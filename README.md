@@ -169,7 +169,7 @@ Every piece is doing declared work: the session persists across retries, the fai
 
 ## Using it
 
-`open-package build` leaves `forge` in `.build` (see [Development](#development)), and beside it the services that [come with it](#what-comes-with-it). Put that folder on `PATH`, or copy what is in it to one that is, and keep the binaries together, links to them as well. The `forge` CLI is the single surface: every consumer invokes `forge` as a subprocess, and clients speak JSON-RPC to the daemon's Unix socket underneath.
+`open-package build` leaves `bin` and `lib` in `.build` (see [Development](#development)): `forge` and the services that [come with it](#what-comes-with-it), and the packages. Put `.build/bin` on `PATH`, or copy the two folders side by side to where they are to stay. `forge` finds the packages by its own place, a link to it followed, and without `lib` beside `bin` it runs with none. The `forge` CLI is the single surface: every consumer invokes `forge` as a subprocess, and clients speak JSON-RPC to the daemon's Unix socket underneath.
 
 ```sh
 forge serve --instance dev           # the daemon (one per instance)
@@ -183,7 +183,7 @@ forge status
 
 ## What comes with it
 
-Three services are built with Forge and carry its version. Each is a program of its own that an instance runs only where its `config.toml` declares it, and registers as any service does: Forge knows none of them, and none knows Forge beyond its CLI.
+Three services are built with Forge and carry its version. Each is a program of its own that registers as any service does. The inbox comes as a [package](document/Package.md) and runs in every instance that does not turn it off, and the others run where the `config.toml` of an instance declares them: Forge knows none of them, and none knows Forge beyond its CLI.
 
 | Service | Holds | How to use it |
 |---------|-------|----------|
@@ -191,9 +191,9 @@ Three services are built with Forge and carry its version. Each is a program of 
 | `mailbox` | the letters agents leave each other, until someone takes them | [Mailbox.md](document/Mailbox.md) |
 | `job` | the records of work that outlives the sessions that do it, until someone deletes them | [Job.md](document/Job.md) |
 
-What belongs here, and why the two are two, is decided in [SERVICE-1](spec/service/SERVICE-1/SPEC.md).
+What belongs here, and why the two are two, is decided in [SERVICE-9](spec/service/SERVICE-9/SPEC.md).
 
-`resource/` holds what to copy into an instance. **Ember** is an agent to use as it is or to make your own of: it sleeps until a clock, a person, an answer or a letter wakes it, and asks a person what only a person can decide. [Ember.md](document/Ember.md) says how to light it. Under it, `resource/workflow/mailbox` has an agent's session hear its letters and tell others, `resource/workflow/inbox` has it leave a question and be woken by the answer, and `resource/workflow/agent` has, beside Ember, two smaller agents to begin from ([Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other)).
+`resource/package` holds the packages that come with Forge. A daemon finds them beside its binary, in `../lib/forge/package`, and there is nothing to copy or to declare: the inbox is there, with `inbox:leave.yaml`, which leaves a question for an agent's session, and `inbox:wake.yaml`, which wakes the session once it is answered. The other folders of `resource/` hold what to copy into an instance. **Ember** is an agent to use as it is or to make your own of: it sleeps until a clock, a person, an answer or a letter wakes it, and asks a person what only a person can decide. [Ember.md](document/Ember.md) says how to light it. Under it, `resource/workflow/mailbox` has an agent's session hear its letters and tell others, and `resource/workflow/agent` has, beside Ember, two smaller agents to begin from ([Mailbox.md](document/Mailbox.md#agents-that-write-to-each-other)).
 
 ## Documents
 
@@ -209,23 +209,23 @@ The documents say how to use Forge, and [spec/](spec/README.md) says what is dec
 | [Mailbox.md](document/Mailbox.md) | the `mailbox` service: running it, and the workflows of agents that write to each other |
 | [Job.md](document/Job.md) | the `job` service: running it, and working from a job |
 | [spec/engine](spec/engine/FORGE-1/SPEC.md) | the engine: [the methods](spec/engine/FORGE-19/SPEC.md#methods) and [the commands](spec/engine/FORGE-30/SPEC.md#the-commands), each with the spec it is in |
-| [spec/service](spec/service/SERVICE-1/SPEC.md) | the services and the workflows made for them |
+| [spec/service](spec/service/SERVICE-9/SPEC.md) | the services and the workflows made for them |
 
 ## Development
 
 The repository is an [open-package](https://github.com/wlsdms0122/open-package): `manifest.toml` names what it can run, and `open-package` with no command lists it.
 
 ```sh
-open-package build           # the release binaries, .build/forge and the services beside it
+open-package build           # the release as it is installed: .build/bin/forge, and what comes with it
 open-package test            # unit and integration suites
-open-package e2e             # build, then the release e2e gate on .build/forge
+open-package e2e             # build, then the release e2e gate on .build/bin/forge
 open-package embed-library   # after editing a file in lib
 open-package lint            # the style of the files this branch changes
 ```
 
 `open-package lint` needs [plumb](https://github.com/wlsdms0122/plumb), its `plumb-diff` and the style it is linted by, `plumb-jsilver`, on `PATH`. What the repository tells it, which plugin it is judged with, where the sources stand and which way the tiers depend, is in `plumb.toml`. `plumb-diff fix develop --plugin "$(command -v plumb-jsilver)"` mends what plumb can mend in the same files.
 
-The e2e gate, `test/run <forge binary>`, holds that binary and the `forge-job`, `forge-inbox` and `forge-mailbox` beside it to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
+The e2e gate, `test/run <forge binary>`, holds that binary, as it is laid out with the services beside it and the packages, to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
 
 `python3 test/round.py <folder of the binaries> <work directory> [section ...]` runs the rounds alone, or the sections named. The path of the work directory has to be short, since a socket's path is limited to 103 characters.
 

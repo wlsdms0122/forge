@@ -21,12 +21,12 @@ The engine has no agent, and says that one is a composition ([FORGE-1](../../eng
 | `ember/turn.yaml` | the user's as well, and not meant to be changed | one waking: what the agent is told of how it lives, and what it hears |
 
 - `agent/ember.yaml` is the first of its kind, and a copy of it under another name is another agent, with its own principal, memory, questions and letters.
-- Both are the instance's once they are [copied](../SERVICE-1/SPEC.md#what-is-there-to-copy). A newer `ember/turn.yaml` is taken up by copying it again.
+- Both are the instance's once they are [copied](../SERVICE-9/SPEC.md#what-is-there-to-copy). A newer `ember/turn.yaml` is taken up by copying it again.
 - `ember/turn.yaml` joins the session of the `invoke` that dispatches it and opens none. So the policy knows each agent by its own file.
 
 ### A waking
 
-A waking is one run of the agent's workflow ([SERVICE-5](../SERVICE-5/SPEC.md#the-name)). It hears, in this order: the answers to what it left, what it is asked with `prompt`, and its letters. Where there is none of the three no model is called.
+A waking is one run of the agent's workflow ([SERVICE-8](../SERVICE-8/SPEC.md#the-name)). It hears, in this order: the answers to what it left, what it is asked with `prompt`, and its letters. Where there is none of the three no model is called.
 
 - The answers and the `prompt` are one turn. The letters are the turns after it, until none is left that waited.
 - What it took is not handed to it again where its turn fails. It stays among the closed questions of the inbox, and the delivered letters of the mailbox.
@@ -52,7 +52,7 @@ What it may do is its permission's to say. Ember judges no command and asks for 
 
 ## Interactions
 
-It needs both services, and `agent/<name>.yaml` is the workflow of an agent as [SERVICE-5](../SERVICE-5/SPEC.md) has it.
+It needs both services, and `agent/<name>.yaml` is the workflow of an agent as [SERVICE-8](../SERVICE-8/SPEC.md) has it.
 
 ## Alternatives considered
 

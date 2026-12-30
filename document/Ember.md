@@ -6,20 +6,20 @@ It is made of workflows, the inbox and the mailbox, and the daemon knows nothing
 
 ## Light it
 
-The [inbox](Inbox.md#run-it) and the [mailbox](Mailbox.md#run-it) have to run.
+The [inbox](Inbox.md#run-it) and the [mailbox](Mailbox.md#run-it) have to run. The first does by itself.
 
 1. Copy `resource/workflow` into the instance's `document/`, and `resource/policy/ember.yaml` into its `policy/`. In `agent/ember.yaml`, give its `invoke` a `cwd`, the folder it looks after. Without one it works in the working directory, among the workflows.
 2. Say in `config.toml` what it may do. What is not named here it cannot do, and it cannot ask to be let:
 
 ```toml
 [permission.ember]
-claude = ["--tools", "Bash,Read,Glob,Grep,Edit,Write", "--allowedTools", "Read", "Glob", "Grep", "Bash(ls *)", "Bash(forge workflow dispatch inbox/leave.yaml *)", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config"]
+claude = ["--tools", "Bash,Read,Glob,Grep,Edit,Write", "--allowedTools", "Read", "Glob", "Grep", "Bash(ls *)", "Bash(forge workflow dispatch inbox:leave.yaml *)", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config"]
 ```
 
 3. `forge reload`, and set the bell, which wakes whoever's question was answered. One is enough for every agent of the instance. The run goes on for as long as the daemon does, and the schedule brings it back after a restart:
 
 ```sh
-forge schedule create --id bell --workflow inbox/wake.yaml --every 1m --concurrency skip
+forge schedule create --id bell --workflow inbox:wake.yaml --every 1m --concurrency skip
 ```
 
 4. Speak to it, or give it a clock:

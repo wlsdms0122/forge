@@ -1,6 +1,6 @@
-name: a-group-that-names-no-agent-is-passed-over
+name: an-answer-wakes-who-left-the-question
 note: >-
-  An answer of a group that is no session comes first, and the one after it still wakes.
+  The run that follows the inbox starts the workflow of the session the group names.
 shipped: true
 config: |
   [provider.claude]
@@ -10,9 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.inbox]
-  command = ["<inbox>", "serve", "--file", "inbox.json"]
-  working_directory = "state"
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
@@ -40,26 +37,15 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "inbox/wake.yaml", async: true, inputs: {} }
+    params: { path: "inbox:wake.yaml", async: true, inputs: {} }
     expect: { result: { status: "running" } }
   - call: workflow.dispatch
-    params: { path: "inbox/leave.yaml", inputs: { to: "nobody at all", question: "Which?" } }
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?", choices: [ "yes", "no" ] } }
     expect: { result: { status: "ok", output: !only { id: !present  } } }
     keep: { id: "result.output.id" }
   - call: service.send
-    params: { service: "inbox", payload: { answer: { id: "<id>", text: "x" } } }
-    expect: { result: !present  }
-  - call: workflow.dispatch
-    params: { path: "inbox/leave.yaml", inputs: { to: "ember/home", question: "Which?" } }
-    expect: { result: { status: "ok", output: !only { id: !present  } } }
-    keep: { id: "result.output.id" }
-  - call: service.send
-    params: { service: "inbox", payload: { answer: { id: "<id>", text: "heard" } } }
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes" } } }
     expect: { result: !present  }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)The answer: heard"
-  - call: service.send
-    params: { service: "inbox", payload: { list: {} } }
-    expect: { result: { answered: [ { group: "nobody at all" } ] } }
-    within: 10
+    expect: !matching "(?s)You asked: Which\\?\nThe answer: yes"

@@ -1,0 +1,19 @@
+name: the-inbox-is-there-undeclared
+note: >-
+  The configuration names neither the service nor the package. A question is left by the workflow of the package, and
+  is in the file under `state/`. The daemon starts again, and what is sent before the service registers waits for it.
+shipped: true
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?" } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
+    keep: { id: "result.output.id" }
+  - read: state/inbox.json
+    expect: !matching "Which\\?"
+  - restart: true
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { open: [ { id: "<id>", group: "ember/home" } ] } }

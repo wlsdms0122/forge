@@ -239,6 +239,17 @@ def unused(x):
     x.boot(); x.check(sorted(before) == ["researcher/new", "researcher/old"] and until(lambda: names() == ["researcher/new"], 5), "it is dropped as the daemon starts, and one used since is not", (before, names()))
 
 
+def installed(x):
+    """The packages that lie beside the binary are there, and none of them is in the configuration."""
+    stands = until(lambda: next((status for status in [x.ask("daemon.status")["result"]] if status["state"] != "starting"), None))
+    values = {value["key"]: value["value"] for value in stands["config"]["values"]}
+    names = [folder.name for folder in (PROJECT / "resource/package").iterdir() if folder.is_dir()]
+    x.check(stands["state"] == "ready" and names and all(f"package.{name}" in values for name in names), "the daemon is ready with every package that ships", (stands["state"], stands.get("reasons"), values))
+    left = x.run("inbox:leave.yaml", to="ember/home", question="Which?")
+    x.check([entry["id"] for entry in x.send("inbox", list={})["open"]] == [left.get("output", {}).get("id")], "a question is left in the inbox that came with it", left)
+    x.check((x.home / "state/inbox.json").is_file(), "the inbox keeps what it holds in the state of the instance")
+
+
 def stalled(x, count=300):
     """Readers of a stream that stop after its first line, while each step of the run tells of a megabyte."""
     def loud(name, steps):
@@ -280,7 +291,7 @@ def stalled(x, count=300):
     x.check(status == "ok" and command.returncode == 5, "`forge workflow dispatch --stream` whose output nobody read exits with 5, and its run ends well", (status, command.returncode, said))
 
 
-SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"], stalled: []}
+SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"], installed: [], stalled: []}
 
 
 def held(section):

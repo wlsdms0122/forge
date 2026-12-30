@@ -10,9 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.inbox]
-  command = ["<inbox>", "serve", "--file", "inbox.json"]
-  working_directory = "state"
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
@@ -40,7 +37,7 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "inbox/leave.yaml", inputs: { to: "ember/home", question: "Which?", choices: [ "yes", "never" ] } }
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?", choices: [ "yes", "never" ] } }
     expect: { result: { status: "ok", output: !only { id: !present  } } }
     keep: { id: "result.output.id" }
   - call: service.send

@@ -38,7 +38,7 @@ A letter past either is refused.
 
 ### Taking
 
-Letters are taken as [SERVICE-1](../SERVICE-1/SPEC.md#taking) says, in the order they were sent. A letter that was taken is delivered. The latest 200 delivered are kept.
+Letters are taken as [SERVICE-9](../SERVICE-9/SPEC.md#taking) says, in the order they were sent. A letter that was taken is delivered. The latest 200 delivered are kept.
 
 ### A restart
 
@@ -46,7 +46,7 @@ Letters go on waiting, and ids go on counting.
 
 ## Interactions
 
-How a letter reaches an agent, and who is woken for it, is a workflow's ([SERVICE-1](../SERVICE-1/SPEC.md#beside-the-engine)).
+How a letter reaches an agent, and who is woken for it, is a workflow's ([SERVICE-9](../SERVICE-9/SPEC.md#beside-the-engine)).
 
 ## Alternatives considered
 

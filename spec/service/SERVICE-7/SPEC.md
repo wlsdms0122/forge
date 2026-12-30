@@ -14,7 +14,7 @@ Work that takes several agents, or one agent several times, has to be told of so
 
 ## Rules
 
-What [SERVICE-1](../SERVICE-1/SPEC.md) says of a request holds here. The command is `forge-job`.
+What [SERVICE-9](../SERVICE-9/SPEC.md) says of a request holds here. The command is `forge-job`.
 
 ### A job
 
@@ -94,7 +94,7 @@ Each job has a file of its own, `<id>.json`, in the directory `forge-job serve -
 - Its children are served as they are, with their `parent_job`, and `list` finds them by it.
 - What it says is not known, so it is no child of any job, and does not keep its parent from being deleted.
 
-One process keeps a directory, as [one keeps a file](../SERVICE-1/SPEC.md#what-is-kept).
+One process keeps a directory, as [one keeps a file](../SERVICE-9/SPEC.md#what-is-kept).
 
 **Note.** The jobs a daemon before 0.16 kept are not read. Something else kept them, in another place, so they are not what an earlier version of this service kept. Whoever still works from them brings them over.
 

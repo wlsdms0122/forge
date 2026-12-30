@@ -4,19 +4,20 @@
 
 It does not know what a question is about. Whether to ask is up to the asker, and how a question looks is up to the screen. In between there is a text, some choices and an answer.
 
-What it takes and what it promises is decided in [SERVICE-4](../spec/service/SERVICE-4/SPEC.md), and what the services do alike in [SERVICE-1](../spec/service/SERVICE-1/SPEC.md). This page says how to use it.
+What it takes and what it promises is decided in [SERVICE-4](../spec/service/SERVICE-4/SPEC.md), and what the services do alike in [SERVICE-9](../spec/service/SERVICE-9/SPEC.md). This page says how to use it.
 
 ## Run it
 
-`open-package build` leaves `forge-inbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `forge-inbox` by its name. Where `forge` is started through a link, that is the folder the link leads to. It runs as a managed service, declared in the instance's `config.toml`:
+There is nothing to do. The inbox is a [package](Package.md) that lies beside the program, and it runs with the daemon. `forge service status` tells how it does. It keeps everything in `state/inbox.json` of the instance.
+
+An instance that is to have none turns it off in its `config.toml`, and has none of the package's workflows then either:
 
 ```toml
-[service.inbox]
-command = ["forge-inbox", "serve", "--file", "inbox.json"]
-working_directory = "state"
+[package.inbox]
+enabled = false
 ```
 
-`forge reload` starts it, and `forge service status` tells how it does. `--file` is where it keeps everything. The directory of the file has to exist, as `state` of an instance does, and each instance needs a file of its own.
+A `[service.inbox]` of yours stands before the package's. `forge-inbox serve` takes the file it keeps with `--file`, whose directory has to exist, and each instance needs a file of its own.
 
 - **It touches neither the socket nor a token.** `serve` runs `forge service register` as a child and speaks to it over standard input and output.
 - **The other commands go through `forge service send`.** They take the instance and the token from `FORGE_INSTANCE` and `FORGE_ACCESS_TOKEN`, as `forge` does, run the `forge` that `FORGE_BIN` names, or the one on `PATH`, and exit with its status where the call fails.
@@ -145,7 +146,7 @@ $ forge service send inbox --json --payload '{"take": {"group": "librarian/desk"
 
 - Leave the question where the work can go on, and ask it where it cannot, as before a command.
 - Take under a group of your own. Whoever else takes under it gets your answers.
-- The inbox wakes no one. `resource/workflow/inbox` has a workflow that leaves a question for an agent's session, and one that wakes the session once it is answered. [Ember.md](Ember.md) says how to set them up.
+- The inbox wakes no one. `inbox:leave.yaml` leaves a question for an agent's session, and `inbox:wake.yaml` wakes the session once it is answered. [Ember.md](Ember.md) says how to set them up.
 - `forge-inbox withdraw <id>` closes a question that needs no answer any more.
 
 ## Follow it from a screen
