@@ -106,7 +106,7 @@ struct CodexBackend: Backend {
     
     func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
     
-    func validate(_ attachments: [Attachment]) throws { try BackendKind.codexCLI.validate(attachments) }
+    func validate(_ attachments: [Attachment]) throws { try BackendKind.codex.validate(attachments) }
     
     func openSession() -> any BackendSession { CodexSession() }
     

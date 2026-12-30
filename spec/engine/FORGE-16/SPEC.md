@@ -54,7 +54,7 @@ A child failed at its work where what went wrong lies outside Forge, in what was
 | started by | `kind` | `id` |
 |---|---|---|
 | a request | `rpc` | null |
-| [a schedule](../FORGE-10/SPEC.md) | `schedule` | the id of the schedule |
+| [a schedule](../FORGE-23/SPEC.md) | `schedule` | the id of the schedule |
 | a run, by `dispatch` or by a request with the token of the run | `workflow` | the `run_id` of that run |
 
 A request may [say for what it starts a run](../FORGE-14/SPEC.md#what-a-caller-says-of-a-run), and `origin` and `root_id` then answer what it said.

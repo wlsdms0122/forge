@@ -23,7 +23,7 @@ executables:
     exec <agent> "$@"
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<home>/claude"
 steps:
 - call: workflow.dispatch

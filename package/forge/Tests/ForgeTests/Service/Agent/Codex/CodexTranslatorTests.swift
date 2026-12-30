@@ -32,7 +32,7 @@ struct CodexTranslatorTests {
     func permissionIsHandedOverAsItIs() throws {
         // Given
         let words = ["-c", "sandbox_mode=\"read-only\"", "--anything", "a b"]
-        let sut = CodexTranslator(permissions: PermissionTable(["review": words], for: .codexCLI))
+        let sut = CodexTranslator(permissions: PermissionTable(["review": words], for: .codex))
         
         // When
         let native = try sut.translate(Agent(model: "codex:gpt-x", permission: "review"))

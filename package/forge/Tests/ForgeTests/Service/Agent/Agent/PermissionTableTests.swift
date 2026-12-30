@@ -17,7 +17,7 @@ struct PermissionTableTests {
     @Test("an agent's permission is what the table holds under its name")
     func namedPermissionIsItsMeaning() throws {
         // Given
-        let sut = PermissionTable(["read": 1, "write": 2], for: .claudeCLI)
+        let sut = PermissionTable(["read": 1, "write": 2], for: .claude)
         
         // When
         let meaning = try sut.meaning(for: Agent(model: nil, permission: "write"))
@@ -29,7 +29,7 @@ struct PermissionTableTests {
     @Test("an agent without a permission has no meaning, and is not refused")
     func noPermissionIsNoMeaning() throws {
         // Given
-        let sut = PermissionTable(["read": 1], for: .claudeCLI)
+        let sut = PermissionTable(["read": 1], for: .claude)
         
         // When
         let meaning = try sut.meaning(for: Agent(model: nil))
@@ -41,7 +41,7 @@ struct PermissionTableTests {
     @Test("a name the table does not hold is refused, with the kind and the names that say something for it")
     func unsaidNameIsRefused() throws {
         // Given
-        let sut = PermissionTable(["write": 2, "read": 1], for: .codexCLI)
+        let sut = PermissionTable(["write": 2, "read": 1], for: .codex)
         
         // When
         let refusal = try #require(throws: AgentValidationError.self) {
@@ -49,7 +49,7 @@ struct PermissionTableTests {
         }
         
         // Then
-        #expect(refusal.message.contains("permission 'review' says nothing for codex-cli"), "\(refusal.message)")
+        #expect(refusal.message.contains("permission 'review' says nothing for codex"), "\(refusal.message)")
         #expect(refusal.message.contains("(those that do: read, write)"), "\(refusal.message)")
     }
     

@@ -95,7 +95,7 @@ struct ClaudeBackend: CompactingBackend {
     
     func validate(_ agent: Agent) throws { _ = try translator.translate(agent) }
     
-    func validate(_ attachments: [Attachment]) throws { try BackendKind.claudeCLI.validate(attachments) }
+    func validate(_ attachments: [Attachment]) throws { try BackendKind.claude.validate(attachments) }
     
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
         let native = try translator.translate(invocation.agent)

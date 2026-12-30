@@ -107,7 +107,7 @@ struct DaemonStatusMethodTests {
             bootedAt: .fixture,
             configSnapshot: ConfigSnapshot((try? ConfigLoader.loadResolved(configPath: nil, instanceHome: home, environment: [:]).report)
                 ?? ConfigReport(tomlPath: nil, entries: [])),
-            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: FileManager.default.temporaryDirectory.appendingPathComponent("forge-sched-enabled-\(UUID().uuidString.prefix(6)).json")),
+            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: try temporary.file("enabled.json")),
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
             serviceBus: ServiceBus())
         

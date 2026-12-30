@@ -21,16 +21,18 @@ final class Instance {
     let words: [String: Value]
     
     private(set) var token = ""
+    private(set) var daemon: Process?
     
     private let root: URL
     private let home: URL
     private let environment: [String: String]
-    private var daemon: Process?
+    /// The seconds a daemon has to begin in.
+    private let patience: TimeInterval
     
     private var bootstrap: URL { root.appending(path: "token") }
     
     // MARK: - Initializer
-    init(_ setting: Setting) throws {
+    init(_ setting: Setting, patience: TimeInterval = 20) throws {
         // The path of a socket holds 103 characters, so the root is a short one.
         var template = Array("/tmp/forge-XXXXXX".utf8CString)
         
@@ -52,6 +54,7 @@ final class Instance {
         self.root = root
         self.home = home
         self.words = words
+        self.patience = patience
         // Neither the agents of the machine nor its instances are reached.
         self.environment = [
             "HOME": root.path(),
@@ -88,7 +91,15 @@ final class Instance {
             )
         }
         
-        if !setting.isStopped { try boot() }
+        guard !setting.isStopped else { return }
+        
+        do {
+            try boot()
+        } catch {
+            tearDown()
+            
+            throw error
+        }
     }
     
     // MARK: - Public
@@ -157,7 +168,7 @@ final class Instance {
         try process.run()
         daemon = process
         
-        let deadline = Date(timeIntervalSinceNow: 20)
+        let deadline = Date(timeIntervalSinceNow: patience)
         
         while Date() < deadline, process.isRunning {
             let written = (try? String(contentsOf: bootstrap, encoding: .utf8)) ?? ""
@@ -171,6 +182,8 @@ final class Instance {
             
             usleep(5_000)
         }
+        
+        stop(killed: false)
         
         let said = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
         

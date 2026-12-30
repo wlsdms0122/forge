@@ -13,6 +13,8 @@ import Testing
 @Suite("LogContextRun Tests")
 struct LogContextRunTests {
     // MARK: - Property
+    private let temporary = TemporaryDirectory("tracerun")
+    
     // MARK: - Initializer
     // MARK: - Test
     @Test("A top-level run uses its own id as the trace root")
@@ -44,9 +46,7 @@ struct LogContextRunTests {
     @Test("A top-level dispatch opens the trace at the run id")
     func topLevelDispatchRootsTraceAtRunID() async throws {
         // Given
-        let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent("forge-tracerun-\(UUID().uuidString.prefix(6))")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try temporary.make()
         try workflowFile(#"""
         failing: [nonzero_exit, timeout]
         body:

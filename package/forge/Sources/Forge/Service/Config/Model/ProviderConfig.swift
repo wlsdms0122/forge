@@ -35,7 +35,7 @@ struct ProviderConfig: Sendable, Equatable {
         }
         
         let read: [String] = switch backendKind {
-        case .claudeCLI, .codexCLI: ["executable"]
+        case .claude, .codex: ["executable"]
         case .openAICompatible: ["endpoint"]
         }
         let unknown = settings.keys.filter { key in !read.contains(key) }.sorted()
@@ -50,11 +50,11 @@ struct ProviderConfig: Sendable, Equatable {
         self.name = name
         
         switch backendKind {
-        case .claudeCLI:
-            self.backend = .claudeCLI(executable: settings["executable"] ?? "claude")
+        case .claude:
+            self.backend = .claude(executable: settings["executable"] ?? "claude")
         
-        case .codexCLI:
-            self.backend = .codexCLI(executable: settings["executable"] ?? "codex")
+        case .codex:
+            self.backend = .codex(executable: settings["executable"] ?? "codex")
         
         case .openAICompatible:
             guard let endpoint = settings["endpoint"].flatMap(URL.init(string:)) else {

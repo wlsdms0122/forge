@@ -18,11 +18,11 @@ files:
               body: { closure: { returns: String, result: { agent: work } } }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [permission.careful]
-  claude-cli = ["--first"]
+  claude = ["--first"]
 environment: { AGENT_STUB_LOG: <home>/turns }
 steps:
 - call: workflow.dispatch
@@ -31,7 +31,7 @@ steps:
 - write:
     config.toml: |
       [provider.claude]
-      kind = "claude-cli"
+      kind = "claude"
       executable = "<agent>"
 - call: daemon.reload
   params: {}

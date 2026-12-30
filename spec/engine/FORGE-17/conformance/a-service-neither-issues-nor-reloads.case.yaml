@@ -3,7 +3,7 @@ note: >-
   Both reach past the service itself.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.one]

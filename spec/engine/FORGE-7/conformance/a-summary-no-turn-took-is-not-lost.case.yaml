@@ -35,7 +35,7 @@ files:
               body: { closure: { returns: Bool, body: [ { value: { agent: one } } ], result: { call: { procedure: compact } } } }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [session]

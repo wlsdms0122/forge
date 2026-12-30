@@ -125,8 +125,7 @@ struct ScheduleControlGateTests {
     // MARK: - Private
 
     private func seedSchedule(_ directory: URL, _ authority: TokenAuthority) async throws -> (ScheduleStore, String) {
-        let store = ScheduleStore(directory: directory, enabledFile: FileManager.default.temporaryDirectory
-            .appendingPathComponent("forge-sched-enabled-\(UUID().uuidString.prefix(6)).json"))
+        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("enabled.json"))
         let create = ScheduleCreateMethod(
             store: store, workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())

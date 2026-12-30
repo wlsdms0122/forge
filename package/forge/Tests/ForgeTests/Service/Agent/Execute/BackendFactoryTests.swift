@@ -16,10 +16,10 @@ struct BackendFactoryTests {
     
     // MARK: - Initializer
     // MARK: - Test
-    @Test("the claude-cli kind builds a claude backend")
-    func claudeCLIKindMakesClaudeBackend() {
+    @Test("the claude kind builds a claude backend")
+    func claudeKindMakesClaudeBackend() {
         // Given
-        let configuration = BackendConfiguration.claudeCLI(executable: "claude")
+        let configuration = BackendConfiguration.claude(executable: "claude")
         
         // When
         let sut = BackendFactory.make(configuration, permissions: [], hooks: BackendHookRelay())
@@ -40,10 +40,10 @@ struct BackendFactoryTests {
         #expect((sut as? AgentLoopBackend)?.transport is OpenAICompatibleTransport, "got \(sut)")
     }
     
-    @Test("the codex-cli kind builds a codex backend")
-    func codexCLIKindMakesCodexBackend() {
+    @Test("the codex kind builds a codex backend")
+    func codexKindMakesCodexBackend() {
         // Given
-        let configuration = BackendConfiguration.codexCLI(executable: "codex")
+        let configuration = BackendConfiguration.codex(executable: "codex")
         
         // When
         let sut = BackendFactory.make(configuration, permissions: [], hooks: BackendHookRelay())
@@ -53,8 +53,8 @@ struct BackendFactoryTests {
     }
     
     @Test("a backend takes a permission that says something for its kind, and refuses one that says nothing", arguments: [
-        BackendConfiguration.claudeCLI(executable: "claude"),
-        .codexCLI(executable: "codex"),
+        BackendConfiguration.claude(executable: "claude"),
+        .codex(executable: "codex"),
         .openAICompatible(endpoint: endpoint, apiKey: nil)
     ])
     func backendTakesThePermissionsOfItsKind(configuration: BackendConfiguration) throws {
@@ -80,14 +80,14 @@ struct BackendFactoryTests {
         // Given
         let permission = try Permission(
             name: "review",
-            words: [.claudeCLI: ["--claude"], .codexCLI: ["--codex"], .openAICompatible: ["git *"]]
+            words: [.claude: ["--claude"], .codex: ["--codex"], .openAICompatible: ["git *"]]
         )
         let agent = try Agent(model: nil, permission: "review")
         let hooks = BackendHookRelay()
         
         // When
-        let claude = BackendFactory.make(.claudeCLI(executable: "claude"), permissions: [permission], hooks: hooks)
-        let codex = BackendFactory.make(.codexCLI(executable: "codex"), permissions: [permission], hooks: hooks)
+        let claude = BackendFactory.make(.claude(executable: "claude"), permissions: [permission], hooks: hooks)
+        let codex = BackendFactory.make(.codex(executable: "codex"), permissions: [permission], hooks: hooks)
         let local = BackendFactory.make(
             .openAICompatible(endpoint: Self.endpoint, apiKey: nil),
             permissions: [permission],

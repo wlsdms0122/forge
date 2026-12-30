@@ -33,7 +33,7 @@ A token is refused for what it is before a method looks at who holds it or at wh
 |---|---|---|
 | `cli:<path>` | a run of the workflow at the [path](../FORGE-2/SPEC.md#the-path), `<inline>` among them, and every process the run starts | the daemon, to the run as it starts |
 | `service:<name>` | the [service of that name](../FORGE-8/SPEC.md#services-the-daemon-looks-after) that the daemon looks after | the daemon, each time it starts the service |
-| `system:schedule:<id>` | a [schedule](../FORGE-10/SPEC.md) as it fires | nobody: the daemon alone acts as it |
+| `system:schedule:<id>` | a [schedule](../FORGE-23/SPEC.md) as it fires | nobody: the daemon alone acts as it |
 | `system:runner` | a program that runs workflows for others | an admin |
 | `system:admin` | whoever runs the instance | the daemon, to whoever starts it, and an admin |
 | `admin:<user>` | one of several who run it | an admin |
@@ -101,7 +101,7 @@ The files are read as they are each time the policy is asked.
 
 ## Interactions
 
-[FORGE-19](../FORGE-19/SPEC.md) gives the shape of a request and of a refusal, and [FORGE-18](../FORGE-18/SPEC.md) where the folder of the policy is and how a daemon hands over its first token. The principal of the caller is what a [service](../FORGE-8/SPEC.md#a-message) is told of who sent a message.
+[FORGE-19](../FORGE-19/SPEC.md) gives the shape of a request and of a refusal, and [FORGE-25](../FORGE-25/SPEC.md) where the folder of the policy is and how a daemon hands over its first token. The principal of the caller is what a [service](../FORGE-8/SPEC.md#a-message) is told of who sent a message.
 
 ## Alternatives considered
 

@@ -213,7 +213,7 @@ struct AgentServiceTests {
             [
                 "codex": CodexBackend(
                     executable: executable,
-                    translator: CodexTranslator(permissions: PermissionTable(permissions, for: .codexCLI))
+                    translator: CodexTranslator(permissions: PermissionTable(permissions, for: .codex))
                 )
             ]
         )

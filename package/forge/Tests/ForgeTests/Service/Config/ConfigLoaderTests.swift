@@ -169,7 +169,7 @@ struct ConfigLoaderTests {
         defer { for folder in [directory, home] { try? FileManager.default.removeItem(at: folder) } }
         let url = try writeTOML("""
         [provider.claude]
-        kind = "claude-cli"
+        kind = "claude"
         executable = "/tmp/agent-stub"
         """, in: directory)
         
@@ -179,7 +179,7 @@ struct ConfigLoaderTests {
         // Then: a parsed provider must replace the builtin default, or a stub
         // executable in config silently falls through to the real CLI
         let provider = try #require(configuration.providers.first { provider in provider.name == "claude" })
-        #expect(provider.backend == .claudeCLI(executable: "/tmp/agent-stub"))
+        #expect(provider.backend == .claude(executable: "/tmp/agent-stub"))
     }
     
     @Test("a provider forge cannot build is skipped and the rest stay")
@@ -190,7 +190,7 @@ struct ConfigLoaderTests {
         defer { for folder in [directory, home] { try? FileManager.default.removeItem(at: folder) } }
         let url = try writeTOML("""
         [provider.claude]
-        kind = "claude-cli"
+        kind = "claude"
         
         [provider.local]
         kind = "openai-compat"
@@ -200,7 +200,7 @@ struct ConfigLoaderTests {
         let configuration = try ConfigLoader.build(file: try ConfigLoader.parse(url), tomlDirectory: directory, instanceHome: home, environment: [:])
         
         // Then
-        #expect(configuration.providers == [ProviderConfig(name: "claude", backend: .claudeCLI(executable: "claude"))])
+        #expect(configuration.providers == [ProviderConfig(name: "claude", backend: .claude(executable: "claude"))])
         #expect(configuration.skipped.map(\.warning) == [
             "forge: [provider.local]: openai-compat requires 'endpoint', the base URL; skipped\n"
         ])
@@ -284,7 +284,7 @@ struct ConfigLoaderTests {
                 "config [service.bot.environment]: 'LEVEL' must be string, given integer"
             ),
             (
-                "[provider.claude]\nkind = \"claude-cli\"\ntimeout = 30",
+                "[provider.claude]\nkind = \"claude\"\ntimeout = 30",
                 "config [provider.claude]: 'timeout' must be string, given integer"
             )
         ]

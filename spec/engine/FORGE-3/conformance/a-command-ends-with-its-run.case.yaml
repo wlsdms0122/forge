@@ -10,7 +10,7 @@ files:
         access: public
         returns: String
         failing: anything
-        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '(trap "touch <home>/ended; exit" TERM; touch <home>/on; while :; do sleep 0.02; done) & wait' ] } } }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '(trap "touch <home>/ended; exit" TERM; touch <home>/on; while :; do sleep 0.02; done) 2> /dev/null & wait' ] } } }
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml, async: true }

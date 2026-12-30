@@ -76,9 +76,10 @@ actor FireLedger {
         records = next
     }
     
-    func close(id: String, _ disposition: Disposition, at: Date = Date()) {
-        // A schedule deleted as it fired has no record left to close.
-        guard var record = records[id] else { return }
+    /// Writes what came of a slot. A schedule deleted as it fired has no record
+    /// left, and one a later slot has come of has the record of that slot.
+    func close(id: String, slot: Date, _ disposition: Disposition, at: Date = Date()) {
+        guard var record = records[id], record.attemptedSlot == slot else { return }
         
         guard record.state == .pending else {
             FileHandle.standardError.write(

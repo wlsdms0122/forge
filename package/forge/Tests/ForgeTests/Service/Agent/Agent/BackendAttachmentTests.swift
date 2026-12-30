@@ -37,10 +37,10 @@ struct BackendAttachmentTests {
     }
     
     @Test("a refusal says the file, its kind and the backend, whichever of the files it is", arguments: [
-        (codex as any Backend, AttachmentSample.pdf, "PDF", "codex-cli", 1),
-        (codex, AttachmentSample.pdf, "PDF", "codex-cli", 0),
+        (codex as any Backend, AttachmentSample.pdf, "PDF", "codex", 1),
+        (codex, AttachmentSample.pdf, "PDF", "codex", 0),
         (openAI, AttachmentSample.tiff, "TIFF", "openai-compat", 1),
-        (claude, AttachmentSample.text, "unknown", "claude-cli", 1)
+        (claude, AttachmentSample.text, "unknown", "claude", 1)
     ])
     func refusalSaysWhatItRefuses(sut: any Backend, data: Data, kind: String, backend: String, position: Int) {
         // Given

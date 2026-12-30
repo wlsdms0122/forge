@@ -51,7 +51,7 @@ struct ScheduleListTests {
         let ledger = FireLedger(path: try temporary.file("ledger.json"))
         let slot = Date(timeIntervalSince1970: 1_800_000_000)
         try await ledger.recordAttempt(id: "hourly", slot: slot)
-        await ledger.close(id: "hourly", .denied(reason: "policy_denied"))
+        await ledger.close(id: "hourly", slot: slot, .denied(reason: "policy_denied"))
         let sut = ScheduleListMethod(
             store: ScheduleStore(directory: directory, enabledFile: try temporary.file("enabled.json")),
             ledger: ledger

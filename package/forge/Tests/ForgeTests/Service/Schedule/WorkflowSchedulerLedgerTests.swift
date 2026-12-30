@@ -39,10 +39,11 @@ struct WorkflowSchedulerLedgerTests {
         // When
         try await Task.sleep(for: .milliseconds(1_200))
         await scheduler.tickOnce()
+        try await fixture.wait { await ledger.snapshot()["ok"]?.state != .pending }
         var snapshot = await ledger.snapshot()
 
         // Then
-        #expect(snapshot["ok"]?.state == .closed(.launched), "a slot enrolled in the run chain must close as launched")
+        #expect(snapshot["ok"]?.state == .closed(.launched), "a slot whose run was admitted must close as launched")
         #expect(snapshot["ghost"]?.state == .closed(.denied(reason: "workflow_missing")), "a slot that fails resolution must close as denied(reason) — the reason is embedded in the outcome")
         try await Task.sleep(for: .milliseconds(1_200))
         await scheduler.tickOnce()

@@ -20,7 +20,7 @@ What [SERVICE-1](../SERVICE-1/SPEC.md) says of a request holds here. The command
 
 | field | |
 |---|---|
-| `id` | an id, written as [that of a schedule](../../engine/FORGE-10/SPEC.md#an-id) is. No other job has it |
+| `id` | an id, written as [that of a schedule](../../engine/FORGE-23/SPEC.md#an-id) is. No other job has it |
 | `title` | what it is, a text that is not blank |
 | `status` | [how far it has come](#a-status), left out where nobody said |
 | `brief` | what is to be done, a text, empty where none was given |

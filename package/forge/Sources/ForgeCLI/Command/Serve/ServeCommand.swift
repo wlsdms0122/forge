@@ -68,7 +68,7 @@ struct ServeCommand: AsyncParsableCommand {
                         openai-compat requires `endpoint`. A provider without a known
                         kind or a required setting, or with a setting its kind
                         does not read, is skipped with a warning.
-                        Silent → a single `claude` (claude-cli) default. Declaring any
+                        Silent → a single `claude` of that kind. Declaring any
                         drops that default, so list `claude` explicitly alongside others.
                         Secrets via env FORGE_PROVIDER_<NAME>_API_KEY only.
                 [permission.<name>]  what a permission of that name is on each kind of

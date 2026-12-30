@@ -33,4 +33,23 @@ struct FireLedgerTests {
         #expect(snapshot["good"] != nil, "a corrupt entry must not kill the rest")
         #expect(snapshot["bad"] == nil)
     }
+    
+    @Test("What comes of a slot is not written over the slot after it")
+    func earlierSlotLeavesLaterOne() async throws {
+        // Given
+        let sut = FireLedger(path: try temporary.file("slots.json"))
+        let earlier = Date(timeIntervalSince1970: 1_700_000_000)
+        let later = earlier.addingTimeInterval(60)
+        try await sut.recordAttempt(id: "a", slot: earlier)
+        try await sut.recordAttempt(id: "a", slot: later)
+        
+        // When
+        await sut.close(id: "a", slot: earlier, .denied(reason: "run_cap_exceeded"))
+        let waiting = await sut.snapshot()["a"]?.state
+        await sut.close(id: "a", slot: later, .launched)
+        
+        // Then
+        #expect(waiting == .pending)
+        #expect(await sut.snapshot()["a"]?.state == .closed(.launched))
+    }
 }

@@ -3,7 +3,7 @@ note: >-
   The policy names the service, and grants it one workflow of two.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.one]

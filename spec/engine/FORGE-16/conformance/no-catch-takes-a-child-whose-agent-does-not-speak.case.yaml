@@ -35,7 +35,7 @@ executables:
     exit 0
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<home>/silent"
 steps:
 - call: workflow.dispatch

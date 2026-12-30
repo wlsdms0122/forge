@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-12
+Superseded-By: FORGE-25
 Release: 0.16.0
 
 ## Summary
@@ -188,7 +189,7 @@ A daemon that starts makes a [token](../FORGE-17/SPEC.md) of `system:admin` and 
 
 ## Interactions
 
-What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-21](../FORGE-21/SPEC.md), services in [FORGE-8](../FORGE-8/SPEC.md) and schedules in [FORGE-10](../FORGE-10/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
+What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-21](../FORGE-21/SPEC.md), services in [FORGE-8](../FORGE-8/SPEC.md) and schedules in [FORGE-23](../FORGE-23/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
 
 ## Alternatives considered
 

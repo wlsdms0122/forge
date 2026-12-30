@@ -12,7 +12,7 @@ files:
         result: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<home>/nowhere"
 steps:
 - call: workflow.dispatch

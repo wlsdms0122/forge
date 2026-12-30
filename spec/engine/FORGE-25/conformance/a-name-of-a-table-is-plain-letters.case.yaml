@@ -1,0 +1,9 @@
+name: a-name-of-a-table-is-plain-letters
+note: >-
+  A blank in the name of a backend. The daemon does not start, and names the table.
+stopped: true
+config: |
+  [provider."my api"]
+  kind = "claude"
+steps:
+- { run: [ serve ], as: null, expect: { exit: 1, error: !matching 'provider\.my api' } }

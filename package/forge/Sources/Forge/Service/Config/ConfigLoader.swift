@@ -194,7 +194,7 @@ enum ConfigLoader {
             let description: String
             
             switch provider.backend {
-            case let .claudeCLI(executable), let .codexCLI(executable):
+            case let .claude(executable), let .codex(executable):
                 description = "executable=\(executable)"
             
             case let .openAICompatible(endpoint, apiKey):
@@ -635,7 +635,7 @@ enum ConfigLoader {
         skipped: inout [SkippedTable]
     ) -> [ProviderConfig] {
         guard let fromToml, !fromToml.isEmpty else {
-            return [ProviderConfig(name: "claude", backend: .claudeCLI(executable: "claude"))]
+            return [ProviderConfig(name: "claude", backend: .claude(executable: "claude"))]
         }
         
         return fromToml.compactMap { provider in

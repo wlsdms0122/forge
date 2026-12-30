@@ -50,15 +50,9 @@ final class ServiceBridge: @unchecked Sendable {
         while !isStopped() {
             guard let frame = socket.readFrame() else { break }
             
-            if frame.isEmpty { continue }
-            
-            if let object = try? JSONDecoder().decode(JSONValue.self, from: frame),
-                let kind = object["kind"]?.stringValue,
-                Self.forwarded.contains(kind) {
-                FileHandle.standardOutput.write(line: String(decoding: frame, as: UTF8.self))
-            } else if case .err(let type, let message) = RPC.parseFrame(frame) {
-                FileHandle.standardError.write(line: "forge service: ack refused: \(type): \(message)")
-            }
+            // Neither loop returns while the service runs, so what Foundation autoreleases
+            // for a line is released here or not at all.
+            autoreleasepool { forward(frame) }
         }
         
         setSocket(nil)
@@ -68,6 +62,18 @@ final class ServiceBridge: @unchecked Sendable {
         
         FileHandle.standardError.write(line: "forge service: connection lost; exiting")
         exit(1)
+    }
+    
+    private func forward(_ frame: Data) {
+        if frame.isEmpty { return }
+        
+        if let object = try? JSONDecoder().decode(JSONValue.self, from: frame),
+            let kind = object["kind"]?.stringValue,
+            Self.forwarded.contains(kind) {
+            FileHandle.standardOutput.write(line: String(decoding: frame, as: UTF8.self))
+        } else if case let .err(type, message) = RPC.parseFrame(frame) {
+            FileHandle.standardError.write(line: "forge service: ack refused: \(type): \(message)")
+        }
     }
     
     private func connectRegisterOnce() -> StreamSocket? {
@@ -107,47 +113,47 @@ final class ServiceBridge: @unchecked Sendable {
     
     private func stdinLoop() {
         while let line = readLine(strippingNewline: true) {
-            if line.isEmpty { continue }
-            
-            guard let data = line.data(using: .utf8),
-                let line = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                let object = try? JSONValue(jsonObject: line),
-                let messageID = object["message_id"]?.stringValue
-            else {
-                FileHandle.standardError.write(line: "forge service: bad ack line dropped")
-                
-                continue
-            }
-            
-            var params: [String: JSONValue] = [
-                "service": .string(service),
-                "message_id": .string(messageID),
-                "token": .string(token)
-            ]
-            
-            if let result = object["result"] { params["result"] = result }
-            if let error = object["error"] { params["error"] = error }
-            
-            guard let requestData = RPC.requestLine(
-                method: "service.ack",
-                params: params,
-                idPrefix: "ack"
-            ) else {
-                continue
-            }
-            
-            lock.lock()
-            
-            let socket = sock
-            
-            lock.unlock()
-            
-            if socket == nil || !(socket!.writeLine(requestData)) {
-                FileHandle.standardError.write(line: "forge service: ack dropped: connection closed")
-            }
+            autoreleasepool { acknowledge(line) }
         }
         
         stop()
+    }
+    
+    private func acknowledge(_ line: String) {
+        if line.isEmpty { return }
+        
+        guard let data = line.data(using: .utf8),
+            let line = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let object = try? JSONValue(jsonObject: line),
+            let messageID = object["message_id"]?.stringValue
+        else {
+            FileHandle.standardError.write(line: "forge service: bad ack line dropped")
+            
+            return
+        }
+        
+        var parameters: [String: JSONValue] = [
+            "service": .string(service),
+            "message_id": .string(messageID),
+            "token": .string(token)
+        ]
+        
+        if let result = object["result"] { parameters["result"] = result }
+        if let error = object["error"] { parameters["error"] = error }
+        
+        guard let request = RPC.requestLine(method: "service.ack", params: parameters, idPrefix: "ack") else { return }
+        
+        lock.lock()
+        
+        let socket = sock
+        
+        lock.unlock()
+        
+        guard let socket, socket.writeLine(request) else {
+            FileHandle.standardError.write(line: "forge service: ack dropped: connection closed")
+            
+            return
+        }
     }
     
     private func isStopped() -> Bool {

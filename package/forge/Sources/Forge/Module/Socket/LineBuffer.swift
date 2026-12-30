@@ -31,7 +31,10 @@ package struct LineBuffer: Sendable {
             searched = 0
         }
         
-        buffer.removeFirst(start)
+        // `removeFirst` moves the start of a `Data` and keeps what is before it, for as long as
+        // the connection lives.
+        if start > 0 { buffer = Data(buffer.dropFirst(start)) }
+        
         searched = buffer.count
         
         return lines

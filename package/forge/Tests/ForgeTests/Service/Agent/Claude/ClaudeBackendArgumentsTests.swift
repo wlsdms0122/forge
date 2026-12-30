@@ -115,7 +115,7 @@ struct ClaudeBackendArgumentsTests {
     // MARK: - Public
     // MARK: - Private
     private func configuration(permission: String? = nil) throws -> ClaudeAgentConfiguration {
-        try ClaudeTranslator(permissions: PermissionTable(["review": Self.words], for: .claudeCLI))
+        try ClaudeTranslator(permissions: PermissionTable(["review": Self.words], for: .claude))
             .translate(Agent(model: "claude:sonnet", permission: permission))
     }
     

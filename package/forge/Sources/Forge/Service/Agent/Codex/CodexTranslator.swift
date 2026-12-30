@@ -18,7 +18,7 @@ struct CodexTranslator: AgentTranslator {
     private let permissions: PermissionTable<[String]>
     
     // MARK: - Initializer
-    init(permissions: PermissionTable<[String]> = PermissionTable(for: .codexCLI)) {
+    init(permissions: PermissionTable<[String]> = PermissionTable(for: .codex)) {
         self.permissions = permissions
     }
     
