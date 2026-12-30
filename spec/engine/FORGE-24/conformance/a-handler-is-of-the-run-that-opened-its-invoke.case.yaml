@@ -1,0 +1,57 @@
+name: a-handler-is-of-the-run-that-opened-its-invoke
+note: >-
+  The turn is sent by a run the body started. What the handler starts, by a step and by a command, goes by what the run that opened the invoke is granted, and not by what the one that sent the turn is.
+files:
+  policy/all.yaml: '{"system:admin": ["*"], "cli:granted.yaml": ["bare.yaml", "part.yaml"], "cli:command.yaml": ["bare.yaml", "part.yaml"], "cli:ungranted.yaml": ["holds.yaml"], "cli:holds.yaml": ["part.yaml"]}'
+  document/granted.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { on: { call: { procedure: events, arguments: { turn_start: { closure: { parameters: [ { prompt: String } ], body: [ { value: { call: { procedure: dispatch, arguments: { path: part.yaml } } } } ] } } } } }, body: { closure: { returns: Any, result: { call: { procedure: dispatch, arguments: { path: bare.yaml } } } } } } } }
+  document/command.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { on: { call: { procedure: events, arguments: { turn_start: { closure: { parameters: [ { prompt: String } ], body: [ { value: { call: { procedure: shell, arguments: { command: [ forge, workflow, dispatch, part.yaml ] } } } } ] } } } } }, body: { closure: { returns: Any, result: { call: { procedure: dispatch, arguments: { path: bare.yaml } } } } } } } }
+  document/ungranted.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: invoke, arguments: { on: { call: { procedure: events, arguments: { turn_start: { closure: { parameters: [ { prompt: String } ], body: [ { value: { call: { procedure: dispatch, arguments: { path: part.yaml } } } } ] } } } } }, body: { closure: { returns: Any, result: { call: { procedure: dispatch, arguments: { path: holds.yaml } } } } } } } }
+  document/bare.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { agent: one }
+  document/holds.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { agent: one }
+  document/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: workflow.dispatch, params: { path: granted.yaml }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, params: { path: command.yaml }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, params: { path: ungranted.yaml }, expect: { result: { status: failed, error: { message: !matching 'cli:ungranted\.yaml' } } } }
