@@ -109,7 +109,8 @@ struct SchedulerFixture {
     func scheduler(
         workflows: [WorkflowFixture],
         scheduleYAML: [String: String],
-        ledgerPath: URL? = nil
+        ledgerPath: URL? = nil,
+        pauseSeconds: Int = 5
     ) async throws -> WorkflowScheduler {
         let workflowDirectory = try temporary.make("wf")
         
@@ -134,7 +135,7 @@ struct SchedulerFixture {
             store: store,
             ledger: FireLedger(path: path),
             runner: runner(workflows: reader),
-            tickIntervalSeconds: 1
+            pauseSeconds: pauseSeconds
         )
     }
     
@@ -179,8 +180,7 @@ struct SchedulerFixture {
             workflows: reader,
             store: store,
             ledger: ledger,
-            runner: runner(workflows: reader),
-            tickIntervalSeconds: 1
+            runner: runner(workflows: reader)
         )
         
         return (scheduler, ledger, store)

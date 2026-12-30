@@ -32,7 +32,7 @@ struct WorkflowSchedulerConcurrencyTests {
         try await Task.sleep(for: .milliseconds(1_100))
 
         // When
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { fixture.read(marker).count == 2 }
         let output = fixture.read(marker)
         await scheduler.stop()
@@ -52,10 +52,10 @@ struct WorkflowSchedulerConcurrencyTests {
 
         // When
         try await Task.sleep(for: .milliseconds(1_200))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { fixture.read(marker) == "x" }
         try await Task.sleep(for: .milliseconds(1_100))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await Task.sleep(for: .milliseconds(1_400))
 
         // Then
@@ -71,12 +71,12 @@ struct WorkflowSchedulerConcurrencyTests {
             workflows: [workflow],
             scheduleYAML: ["q": "id: q\nworkflow: wfq.yaml\nevery: 1s\n"])
         try await Task.sleep(for: .milliseconds(1_200))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { fixture.read(marker) == "S" }
         try await Task.sleep(for: .milliseconds(1_100))
 
         // When
-        await scheduler.tickOnce()
+        await scheduler.tick()
         let queued = fixture.read(marker)
         try await fixture.wait { fixture.read(marker).count == 4 }
 
@@ -96,10 +96,10 @@ struct WorkflowSchedulerConcurrencyTests {
 
         // When
         try await Task.sleep(for: .milliseconds(1_200))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { fixture.read(marker) == "S" }
         try await Task.sleep(for: .milliseconds(1_100))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { fixture.read(marker).count == 3 }
 
         // Then
@@ -121,17 +121,16 @@ struct WorkflowSchedulerConcurrencyTests {
             workflows: reader,
             store: try await fixture.scheduleStore(directory: schedDir),
             ledger: FireLedger(path: try fixture.temporary.make("den-rep-led").appendingPathComponent("l.json")),
-            runner: fixture.runner(workflows: reader),
-            tickIntervalSeconds: 1
+            runner: fixture.runner(workflows: reader)
         )
 
         // When
         try await Task.sleep(for: .milliseconds(1_200))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { fixture.read(marker) == "S" }
         try FileManager.default.removeItem(at: wfDir.appendingPathComponent("wfr.yaml"))
         try await Task.sleep(for: .milliseconds(1_100))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { fixture.read(marker).count == 2 }
 
         // Then
@@ -152,7 +151,7 @@ struct WorkflowSchedulerConcurrencyTests {
 
         for _ in 0..<fires {
             try await Task.sleep(for: .milliseconds(1_100))
-            await sut.tickOnce()
+            await sut.tick()
         }
 
         // When
@@ -163,7 +162,7 @@ struct WorkflowSchedulerConcurrencyTests {
         }
 
         for _ in 0..<(3 * fires + 1) {
-            await sut.tickOnce()
+            await sut.tick()
             try await Task.sleep(for: .milliseconds(1_100))
         }
 
@@ -183,8 +182,8 @@ struct WorkflowSchedulerConcurrencyTests {
             scheduleYAML: ["e": "workflow: wfb.yaml\nevery: 1h\n".made(at: Date().addingTimeInterval(-3.5 * 3_600))])
 
         // When
-        await scheduler.tickOnce()
-        await scheduler.tickOnce()
+        await scheduler.tick()
+        await scheduler.tick()
         try await fixture.wait { !fixture.read(marker).isEmpty }
         try await Task.sleep(for: .milliseconds(500))
 

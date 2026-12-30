@@ -7,6 +7,8 @@
 
 import Foundation
 
+/// Starts the workflow of each schedule as its time comes. Between two times it
+/// rests, and looks sooner only where a schedule or what is kept of one changes.
 actor WorkflowScheduler {
     private struct RunHandle {
         // MARK: - Property
@@ -19,11 +21,17 @@ actor WorkflowScheduler {
     }
     
     // MARK: - Property
+    /// The longest it rests, in seconds. An alarm holds nanoseconds in 64 bits,
+    /// which the slot of a schedule may lie centuries beyond.
+    private static let longestRest = 86_400
+    
     let workflows: WorkflowReader
     let store: ScheduleStore
     let ledger: FireLedger
     let runner: WorkflowRunner
-    let tickIntervalSeconds: Int
+    /// How long it waits before its first look, for the daemon to take requests
+    /// and its services to be there, and before it tries again what failed.
+    let pauseSeconds: Int
     
     /// Of those that fire alone.
     private var nextFire: [ScheduleKey: Date] = [:]
@@ -32,6 +40,7 @@ actor WorkflowScheduler {
     private var running: [ScheduleKey: RunHandle] = [:]
     private var runCounter: UInt64 = 0
     private var tickerTask: Task<Void, Never>?
+    private var waker: AsyncStream<Void>.Continuation?
     
     // MARK: - Initializer
     init(
@@ -39,32 +48,37 @@ actor WorkflowScheduler {
         store: ScheduleStore,
         ledger: FireLedger,
         runner: WorkflowRunner,
-        tickIntervalSeconds: Int = 5
+        pauseSeconds: Int = 5
     ) {
         self.workflows = workflows
         self.store = store
         self.ledger = ledger
         self.runner = runner
-        self.tickIntervalSeconds = tickIntervalSeconds
+        self.pauseSeconds = pauseSeconds
     }
     
     // MARK: - Public
     func start() async {
         await stop()
         
-        var pause = Duration.seconds(tickIntervalSeconds)
+        // One wake is kept for a tick that is under way, which may have read the
+        // schedules before the change that wakes it.
+        let (wakes, waker) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let alarm = WallClockAlarm { waker.yield() }
+        let pause = Duration.seconds(pauseSeconds)
         
+        self.waker = waker
         tickerTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: pause)
-                
+            try? await Task.sleep(for: pause)
+            
+            waker.yield()
+            
+            for await _ in wakes {
                 if Task.isCancelled { return }
                 
-                await self?.tick()
+                guard let next = await self?.tick() else { return }
                 
-                guard let next = await self?.pauseBeforeNextTick() else { return }
-                
-                pause = next
+                alarm.set(for: next)
             }
         }
     }
@@ -88,6 +102,8 @@ actor WorkflowScheduler {
     /// answers what that changed.
     @discardableResult
     func reload(with declared: DeclaredSchedules) async -> ScheduleStore.Change {
+        defer { wake() }
+        
         let change = await store.reload(with: declared)
         
         for key in change.renewed {
@@ -105,43 +121,34 @@ actor WorkflowScheduler {
     /// Makes the schedule, enabled, as of the moment its trigger was read at.
     /// What was kept of another that had the id is none of this one's.
     func create(_ schedule: Schedule, at moment: Date) async throws {
+        defer { wake() }
+        
         try await store.requireFree(schedule.id)
         try await ledger.clear(schedule.key)
         try await store.create(schedule, at: moment)
     }
     
     func setEnabled(id: String, enabled: Bool, authorizedWorkflow: String) async throws {
+        defer { wake() }
+        
         try await store.setEnabled(id: id, enabled: enabled, authorizedWorkflow: authorizedWorkflow)
     }
     
     /// Takes the schedule away, and what was kept of it.
     func delete(id: String, authorizedWorkflow: String) async throws {
+        defer { wake() }
+        
         try await store.delete(id: id, authorizedWorkflow: authorizedWorkflow)
         try await ledger.clear(ScheduleKey(id))
     }
     
-    func tickOnce() async {
-        await tick()
-    }
-    
-    // MARK: - Private
-    /// Until the next slot is due, or the tick interval where none is sooner.
-    /// A slot already due is one the last tick could not fire or that came due
-    /// as it ran, tried again a second on.
-    private func pauseBeforeNextTick() -> Duration {
-        let interval = Double(tickIntervalSeconds)
-        
-        guard let due = nextFire.values.min() else { return .seconds(interval) }
-        
-        let wait = due.timeIntervalSinceNow
-        
-        return .seconds(min(wait > 0 ? wait : 1, interval))
-    }
-    
-    private func tick() async {
+    /// Fires what is due at the moment, and answers when to look again where
+    /// nothing changes before.
+    @discardableResult
+    func tick(at now: Date = Date()) async -> Date {
+        var isUnfinished = false
         let snapshot = await store.snapshot()
         let entries = snapshot.entries
-        let now = Date()
         let ledgerMap = await ledger.snapshot()
         
         for entry in entries {
@@ -152,6 +159,7 @@ actor WorkflowScheduler {
                 do {
                     if try await store.deleteSpent(entry) { try await ledger.clear(key) }
                 } catch {
+                    isUnfinished = true
                     FileHandle.standardError.write(Data(
                         "forge: schedule '\(schedule.id)' has fired for the only time and was not deleted: \(error)\n".utf8))
                 }
@@ -192,6 +200,7 @@ actor WorkflowScheduler {
             do {
                 try await ledger.recordAttempt(of: key, slot: fireAnchor)
             } catch {
+                isUnfinished = true
                 FileHandle.standardError.write(Data(
                     "forge: schedule '\(schedule.id)' fire-ledger persist failed, deferring fire: \(error)\n".utf8))
                 
@@ -204,6 +213,7 @@ actor WorkflowScheduler {
                 do {
                     try await ledger.clear(key)
                 } catch {
+                    isUnfinished = true
                     FileHandle.standardError.write(Data(
                         "forge: schedule '\(schedule.id)' deleted as it fired, and its record was not cleared: \(error)\n".utf8))
                 }
@@ -220,15 +230,24 @@ actor WorkflowScheduler {
         nextFire = nextFire.filter { key, _ in firing.contains(key) }
         seenStandings = seenStandings.filter { key, _ in firing.contains(key) }
         
-        guard snapshot.isComplete else { return }
-        
-        do {
-            try await ledger.prune(keeping: snapshot.known)
-        } catch {
-            FileHandle.standardError.write(Data(
-                "forge: fire-ledger prune failed: \(error)\n".utf8))
+        if snapshot.isComplete {
+            do {
+                try await ledger.prune(keeping: snapshot.known)
+            } catch {
+                isUnfinished = true
+                FileHandle.standardError.write(Data(
+                    "forge: fire-ledger prune failed: \(error)\n".utf8))
+            }
         }
+        
+        // One that is still due is one that could not be fired.
+        let next = nextFire.values.filter { due in due > now }.min() ?? .distantFuture
+        
+        return min(next, now.addingTimeInterval(Double(isUnfinished ? pauseSeconds : Self.longestRest)))
     }
+    
+    // MARK: - Private
+    private func wake() { waker?.yield() }
     
     private func fire(_ schedule: Schedule, slot: Date) async {
         let prior = running[schedule.key]
@@ -277,13 +296,19 @@ actor WorkflowScheduler {
         let task = Task { [weak self, runner, ledger] in
             if let priorTask { _ = await priorTask.value }
             
-            await Self.dispatchScheduled(
-                target: target,
-                schedule: schedule,
+            let admission = await Self.admit(
+                target,
+                for: schedule,
                 slot: slot,
                 runner: runner,
                 ledger: ledger
             )
+            
+            // One that fires once is deleted when it is known to be launched.
+            await self?.wake()
+            
+            if let admission { _ = await runner.run(admission) }
+            
             await self?.finishRun(schedule.key, token: token)
         }
         
@@ -373,15 +398,14 @@ actor WorkflowScheduler {
         }
     }
     
-    /// Closes the slot by whether its run is admitted, and runs one that is to
-    /// its end.
-    private static func dispatchScheduled(
-        target: Workflow,
-        schedule: Schedule,
+    /// Has the run of the slot admitted, and closes the slot by whether it is.
+    private static func admit(
+        _ target: Workflow,
+        for schedule: Schedule,
         slot: Date,
         runner: WorkflowRunner,
         ledger: FireLedger
-    ) async {
+    ) async -> WorkflowRunner.Admission? {
         let id = schedule.id
         let principal = Principal.schedule(id)
         let runID = WorkflowRunner.newRunID()
@@ -414,7 +438,7 @@ actor WorkflowScheduler {
             
             await ledger.close(schedule.key, slot: slot, .denied(reason: reason(of: error)))
             
-            return
+            return nil
         }
         
         await Log.shared.append(
@@ -430,6 +454,6 @@ actor WorkflowScheduler {
         )
         await ledger.close(schedule.key, slot: slot, .launched)
         
-        _ = await runner.run(admission)
+        return admission
     }
 }

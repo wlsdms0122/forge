@@ -30,7 +30,7 @@ struct WorkflowSchedulerRecoveryTests {
         )
 
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(300))
 
         // Then

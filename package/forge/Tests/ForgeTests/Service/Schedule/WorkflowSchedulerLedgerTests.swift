@@ -34,11 +34,11 @@ struct WorkflowSchedulerLedgerTests {
         let scheduler = WorkflowScheduler(
             workflows: reader,
             store: try await fixture.scheduleStore(directory: schedDir),
-            ledger: ledger, runner: fixture.runner(workflows: reader), tickIntervalSeconds: 1)
+            ledger: ledger, runner: fixture.runner(workflows: reader))
 
         // When
         try await Task.sleep(for: .milliseconds(1_200))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { await ledger.snapshot()["ok"]?.state != .pending }
         var snapshot = await ledger.snapshot()
 
@@ -46,7 +46,7 @@ struct WorkflowSchedulerLedgerTests {
         #expect(snapshot["ok"]?.state == .closed(.launched), "a slot whose run was admitted must close as launched")
         #expect(snapshot["ghost"]?.state == .closed(.denied(reason: "workflow_missing")), "a slot that fails resolution must close as denied(reason) — the reason is embedded in the outcome")
         try await Task.sleep(for: .milliseconds(1_200))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         snapshot = await ledger.snapshot()
         #expect(snapshot["ok"]?.state == .closed(.skipped), "a slot abandoned by policy must close as skipped")
         try await Task.sleep(for: .milliseconds(2_000))
@@ -70,13 +70,12 @@ struct WorkflowSchedulerLedgerTests {
             workflows: reader,
             store: try await fixture.scheduleStore(directory: schedDir),
             ledger: ledger,
-            runner: fixture.runner(workflows: reader, policy: ["user:*": ["*"]]),
-            tickIntervalSeconds: 1)
+            runner: fixture.runner(workflows: reader, policy: ["user:*": ["*"]]))
 
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(1_200))
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { await ledger.snapshot()["once"]?.state != .pending }
         let snapshot = await ledger.snapshot()
 
@@ -100,10 +99,10 @@ struct WorkflowSchedulerLedgerTests {
         let scheduler = WorkflowScheduler(
             workflows: reader,
             store: try await fixture.scheduleStore(directory: schedDir),
-            ledger: ledger, runner: fixture.runner(workflows: reader), tickIntervalSeconds: 1)
+            ledger: ledger, runner: fixture.runner(workflows: reader))
 
         // When
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await Task.sleep(for: .milliseconds(300))
         let fired = await ledger.snapshot()["keep"]
 
@@ -111,18 +110,18 @@ struct WorkflowSchedulerLedgerTests {
         #expect(fired != nil, "the fire attempt must remain in the ledger")
         try "id: [broken".write(to: schedFile, atomically: true, encoding: .utf8)
         await scheduler.reload(with: DeclaredSchedules())
-        await scheduler.tickOnce()
+        await scheduler.tick()
         let duringBreak = await ledger.snapshot()["keep"]
         #expect(duringBreak != nil, "a decode failure is not declaration removal — wiping the fired ledger would re-fire the once on recovery")
         try body.write(to: schedFile, atomically: true, encoding: .utf8)
         await scheduler.reload(with: DeclaredSchedules())
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await Task.sleep(for: .milliseconds(300))
         let restored = await ledger.snapshot()["keep"]
         #expect(restored?.attemptedSlot == fired?.attemptedSlot, "after recovery the same slot record persists — no re-fire (at-most-once)")
         try FileManager.default.removeItem(at: schedFile)
         await scheduler.reload(with: DeclaredSchedules())
-        await scheduler.tickOnce()
+        await scheduler.tick()
         let afterRemove = await ledger.snapshot()["keep"]
         #expect(afterRemove == nil, "when the declaration is removed, the ledger must be pruned (GC preserved)")
     }
@@ -170,7 +169,7 @@ struct WorkflowSchedulerLedgerTests {
             ledgerPath: try fixture.unwritableLedgerPath("fire"))
 
         // When
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await Task.sleep(for: .milliseconds(400))
 
         // Then
@@ -191,7 +190,7 @@ struct WorkflowSchedulerLedgerTests {
             workflows: [workflow], scheduleYAML: ["o": onceYAML], ledgerPath: ledgerPath)
 
         // When
-        await schedA.tickOnce()
+        await schedA.tick()
         try await Task.sleep(for: .milliseconds(400))
 
         // Then
@@ -199,7 +198,7 @@ struct WorkflowSchedulerLedgerTests {
         try FileManager.default.removeItem(at: blocker)
         let schedB = try await fixture.scheduler(
             workflows: [workflow], scheduleYAML: ["o": onceYAML], ledgerPath: ledgerPath)
-        await schedB.tickOnce()
+        await schedB.tick()
         try await fixture.wait { fixture.read(marker) == "o" }
         #expect(fixture.read(marker) == "o", "restart after recovery: must fire exactly once (the buggy version yields 'oo')")
     }
@@ -265,7 +264,7 @@ struct WorkflowSchedulerLedgerTests {
         )
 
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { !fixture.read(marker).isEmpty }
 
         // Then
@@ -288,8 +287,8 @@ struct WorkflowSchedulerLedgerTests {
         // When
         try await sut.store.setEnabled(id: "e", enabled: false, authorizedWorkflow: "wfenabled.yaml")
         try await sut.store.setEnabled(id: "e", enabled: true, authorizedWorkflow: "wfenabled.yaml")
-        await sut.tickOnce()
-        await restarted(sut).tickOnce()
+        await sut.tick()
+        await restarted(sut).tick()
         try await Task.sleep(for: .milliseconds(400))
 
         // Then
@@ -306,17 +305,17 @@ struct WorkflowSchedulerLedgerTests {
             workflows: [workflow],
             scheduleYAML: ["e": "workflow: wfagain.yaml\nevery: 2s\n"]
         )
-        await sut.tickOnce()
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(2_100))
 
         // When
         try await sut.store.setEnabled(id: "e", enabled: false, authorizedWorkflow: "wfagain.yaml")
         try await sut.store.setEnabled(id: "e", enabled: true, authorizedWorkflow: "wfagain.yaml")
-        await sut.tickOnce()
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(400))
         let enabled = fixture.read(marker)
         try await Task.sleep(for: .milliseconds(1_800))
-        await restarted(sut).tickOnce()
+        await restarted(sut).tick()
         try await Task.sleep(for: .milliseconds(400))
 
         // Then
@@ -340,7 +339,7 @@ struct WorkflowSchedulerLedgerTests {
             ledgerPath: ledgerPath)
 
         // When
-        await scheduler.tickOnce()
+        await scheduler.tick()
         let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: ledgerPath)) as! [String: [String: String]]
 
         // Then
@@ -358,8 +357,7 @@ struct WorkflowSchedulerLedgerTests {
             workflows: await scheduler.workflows,
             store: await ScheduleStore.started(directory: store.directory, standingFile: store.standingFile),
             ledger: await scheduler.ledger,
-            runner: await scheduler.runner,
-            tickIntervalSeconds: 1
+            runner: await scheduler.runner
         )
     }
 }

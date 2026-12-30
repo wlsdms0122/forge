@@ -46,13 +46,12 @@ struct WorkflowSchedulerAdmissionTests {
                 workflows: reader,
                 store: try await fixture.scheduleStore(directory: schedules),
                 ledger: ledger,
-                runner: fixture.runner(workflows: reader, pool: pool),
-                tickIntervalSeconds: 1
+                runner: fixture.runner(workflows: reader, pool: pool)
             )
             
             // When
             let kinds = try await LogSinkCapture.capture(id) { capture in
-                await sut.tickOnce()
+                await sut.tick()
                 try await fixture.wait { await ledger.snapshot()[ScheduleKey(id)]?.state != .pending }
                 try await fixture.wait {
                     capture.records().contains { record in record.payload["schedule_id"] == .string(id) }
@@ -98,13 +97,12 @@ struct WorkflowSchedulerAdmissionTests {
             workflows: reader,
             store: try await fixture.scheduleStore(directory: schedules),
             ledger: ledger,
-            runner: fixture.runner(workflows: reader, pool: pool),
-            tickIntervalSeconds: 1
+            runner: fixture.runner(workflows: reader, pool: pool)
         )
         
         // When
         try await Task.sleep(for: .milliseconds(1_200))
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { await ledger.snapshot()["again"]?.state != .pending }
         
         // Then
@@ -123,12 +121,12 @@ struct WorkflowSchedulerAdmissionTests {
             scheduleYAML: ["waiting": "workflow: wf.yaml\nevery: 1s\nconcurrency: queue\n"]
         )
         try await Task.sleep(for: .milliseconds(1_200))
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { fixture.read(marker) == "S" }
         
         // When
         try await Task.sleep(for: .milliseconds(1_200))
-        await sut.tickOnce()
+        await sut.tick()
         let waiting = await sut.ledger.snapshot()["waiting"]?.state
         try await fixture.wait { fixture.read(marker) == "SES" }
         let begun = await sut.ledger.snapshot()["waiting"]?.state
@@ -146,7 +144,7 @@ struct WorkflowSchedulerAdmissionTests {
         let schedules = try fixture.temporary.make("ending-sched")
         let marker = try fixture.marker("ending")
         try fixture.write(
-            fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "S", sleep: 30),
+            fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "S", sleep: 4),
             to: workflows
         )
         try "workflow: wf.yaml\nevery: 1s\nconcurrency: queue\n".made().write(
@@ -161,14 +159,13 @@ struct WorkflowSchedulerAdmissionTests {
             workflows: reader,
             store: try await fixture.scheduleStore(directory: schedules),
             ledger: ledger,
-            runner: fixture.runner(workflows: reader, pool: pool),
-            tickIntervalSeconds: 1
+            runner: fixture.runner(workflows: reader, pool: pool)
         )
         try await Task.sleep(for: .milliseconds(1_200))
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { fixture.read(marker) == "S" }
         try await Task.sleep(for: .milliseconds(1_200))
-        await sut.tickOnce()
+        await sut.tick()
         
         // When
         await pool.beginShutdown()
@@ -198,11 +195,10 @@ struct WorkflowSchedulerAdmissionTests {
             workflows: reader,
             store: try await fixture.scheduleStore(directory: schedules),
             ledger: ledger,
-            runner: fixture.runner(workflows: reader, pool: pool),
-            tickIntervalSeconds: 1
+            runner: fixture.runner(workflows: reader, pool: pool)
         )
         await pool.beginShutdown()
-        await sut.tickOnce()
+        await sut.tick()
         
         // When
         await sut.stop()
