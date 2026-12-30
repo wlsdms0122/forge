@@ -18,10 +18,10 @@ struct ServiceRegisterCommand: ParsableCommand {
             Long-lived co-process: the stdio↔socket adapter a managed
             service runs so it never touches the socket itself. It connects
             and registers exactly once; resilience is not its job. The
-            daemon's supervisor owns every restart decision: any failure
-            here (connect refused, register rejected, connection lost) is a
-            fail-fast exit(1), which the parent service should treat as
-            fatal: it exits, and the supervisor respawns the whole service.
+            daemon's supervisor decides whether a service is started again:
+            any failure here (connect refused, register rejected, connection
+            lost) is a fail-fast exit(1), which the parent service should
+            treat as fatal, and exit.
             The bearer token comes from FORGE_ACCESS_TOKEN / --token (a
             supervisor-minted, spawn-scoped token).
 

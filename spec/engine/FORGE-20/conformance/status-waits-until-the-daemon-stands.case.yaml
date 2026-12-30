@@ -1,0 +1,19 @@
+name: status-waits-until-the-daemon-stands
+note: >-
+  It is asked while the service is on its way, and answers once that registers. Asked again it
+  answers at once, and exits 0.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sleep", "300"]
+  auto_spawn = true
+  spawn_on_send = true
+steps:
+- { call: daemon.status, within: 5, expect: { result: { state: starting } } }
+- { run: [ status, --wait, --json ], open: waiting }
+- { call: service.register, open: service, params: { service: a } }
+- { from: waiting, expect: { state: ready } }
+- { run: [ status, --wait ], expect: { exit: 0 } }

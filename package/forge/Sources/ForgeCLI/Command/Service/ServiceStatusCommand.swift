@@ -16,10 +16,11 @@ struct ServiceStatusCommand: ParsableCommand {
         abstract: "Show supervisor state of all managed services.",
         discussion: """
             One line per `[service.<name>]` entry: process state
-            (running / backoff / failed / stopped, or waiting for the first
-            `send`, which starts it), pid, crash count, and
-            `registered`: whether the service is currently
-            registered on the daemon (the actual readiness signal).
+            (running / failed / stopped, or waiting for a `send`, which
+            starts it), pid, and `registered`: whether the service is
+            currently registered on the daemon (the actual readiness
+            signal). Below one that is not there though it is to be stand
+            the reason and the end of its log.
             """
     )
     
@@ -53,12 +54,12 @@ struct ServiceStatusCommand: ParsableCommand {
             let state = service["state"]?.stringValue ?? "?"
             let registered = (service["registered"]?.boolValue ?? false) ? "registered" : "-"
             let pid = service["pid"]?.intValue.map { pid in "pid=\(pid)" } ?? ""
-            let crashes = service["crashes"]?.intValue
-                .flatMap { count in count > 0 ? "crashes=\(count)" : nil } ?? ""
-            let parts = [name, state, registered, pid, crashes]
+            let parts = [name, state, registered, pid]
                 .filter { part in !part.isEmpty }
             
             print(parts.joined(separator: "\t"))
+            
+            for line in Shortfall(service)?.lines ?? [] { print("    \(line)") }
         }
     }
     

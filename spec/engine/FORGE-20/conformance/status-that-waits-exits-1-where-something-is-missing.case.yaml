@@ -1,0 +1,15 @@
+name: status-that-waits-exits-1-where-something-is-missing
+note: >-
+  The service ends as it starts. The status is told all the same, and without the option it exits 0.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/usr/bin/false"]
+  auto_spawn = true
+  spawn_on_send = true
+steps:
+- { run: [ status, --wait, --json ], expect: { exit: 1, json: { state: degraded, reasons: [ { table: service.a } ] } } }
+- { run: [ status, --json ], expect: { exit: 0, json: { state: degraded } } }

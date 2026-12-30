@@ -79,8 +79,7 @@ struct ServeCommand: AsyncParsableCommand {
                         under one of them replaces that kind alone. An option Forge
                         writes itself fails serve.
                 [service.<name>]    managed child processes (no default; must be declared):
-                        command (argv) · working_directory · environment · auto_spawn · spawn_on_send · log_file ·
-                        restart_backoff_initial_milliseconds · restart_backoff_maximum_milliseconds · restart_crash_loop_limit.
+                        command (argv) · working_directory · environment · auto_spawn · spawn_on_send · log_file.
                         One starts with the daemon, and with `spawn_on_send = true` by the
                         first `send` to it instead.
                         A block without `command` is skipped with a warning.
