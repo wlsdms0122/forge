@@ -42,6 +42,8 @@ actor WorkflowScheduler {
     private var nextFire: [String: Date] = [:]
     private var seenBasis: [String: SlotBasis] = [:]
     private var running: [String: RunHandle] = [:]
+    /// The fires of schedules that fire once, which no later fire waits for.
+    private var onceFires: [UInt64: Task<Void, Never>] = [:]
     private var runCounter: UInt64 = 0
     private var tickerTask: Task<Void, Never>?
     
@@ -83,15 +85,18 @@ actor WorkflowScheduler {
     
     func stop() async {
         tickerTask?.cancel()
-        tickerTask = nil
         
         for (_, handle) in running { handle.task.cancel() }
     }
     
     /// Waits until every fire has closed its slot, which one that waits for a
-    /// run does once that run is over.
+    /// run does once that run is over. A tick that was under way as the
+    /// scheduler stopped may still fire, so it goes first.
     func drain() async {
+        await tickerTask?.value
+        
         for handle in Array(running.values) { await handle.task.value }
+        for task in Array(onceFires.values) { await task.value }
     }
     
     func tickOnce() async {
@@ -315,41 +320,50 @@ actor WorkflowScheduler {
     }
     
     private func fireOnce(_ schedule: Schedule, slot: Date) {
-        let runnerLocal = runner
-        let workflowsLocal = workflows
-        let ledgerLocal = ledger
+        let token = nextRunToken()
         
-        Task.detached {
-            let target: Workflow
-            
-            switch await Self.resolveFireTarget(
+        onceFires[token] = Task { [weak self, workflows, runner, ledger] in
+            await Self.resolveAndDispatch(
                 schedule,
-                workflows: workflowsLocal,
-                policyStore: runnerLocal.policyStore
-            ) {
-            case let .resolved(resolved):
-                target = resolved
-            
-            case let .denied(reason, detail):
-                await Self.denyFireSlot(
-                    ledger: ledgerLocal,
-                    scheduleID: schedule.id,
-                    slot: slot,
-                    workflow: schedule.workflow,
-                    reason: reason,
-                    detail: detail
-                )
-                
-                return
-            }
-            
-            await Self.dispatchScheduled(
+                slot: slot,
+                workflows: workflows,
+                runner: runner,
+                ledger: ledger
+            )
+            await self?.finishOnce(token)
+        }
+    }
+    
+    private func finishOnce(_ token: UInt64) {
+        onceFires.removeValue(forKey: token)
+    }
+    
+    private static func resolveAndDispatch(
+        _ schedule: Schedule,
+        slot: Date,
+        workflows: WorkflowReader,
+        runner: WorkflowRunner,
+        ledger: FireLedger
+    ) async {
+        switch await resolveFireTarget(schedule, workflows: workflows, policyStore: runner.policyStore) {
+        case let .resolved(target):
+            await dispatchScheduled(
                 target: target,
                 inputs: schedule.inputs ?? [:],
                 id: schedule.id,
                 slot: slot,
-                runner: runnerLocal,
-                ledger: ledgerLocal
+                runner: runner,
+                ledger: ledger
+            )
+        
+        case let .denied(reason, detail):
+            await denyFireSlot(
+                ledger: ledger,
+                scheduleID: schedule.id,
+                slot: slot,
+                workflow: schedule.workflow,
+                reason: reason,
+                detail: detail
             )
         }
     }

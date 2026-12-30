@@ -180,6 +180,38 @@ struct WorkflowSchedulerAdmissionTests {
         #expect(fixture.read(marker) == "S")
     }
     
+    @Test("A fire of a schedule that fires once is denied by the time a scheduler of an ending daemon is drained")
+    func fireOnceIsDeniedAsTheDaemonEnds() async throws {
+        // Given
+        let workflows = try fixture.temporary.make("ending-once-wf")
+        let schedules = try fixture.temporary.make("ending-once-sched")
+        try fixture.write(.init(path: "wf.yaml", yaml: "returns: Int\nresult: 1"), to: workflows)
+        try "workflow: wf.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n".write(
+            to: schedules.appendingPathComponent("ending-once.yaml"),
+            atomically: true,
+            encoding: .utf8
+        )
+        let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 4)
+        let reader = try fixture.reader(directory: workflows)
+        let ledger = FireLedger(path: try fixture.temporary.file("ending-once.json"))
+        let sut = WorkflowScheduler(
+            workflows: reader,
+            store: try fixture.scheduleStore(directory: schedules, ids: ["ending-once": "wf.yaml"]),
+            ledger: ledger,
+            runner: fixture.runner(workflows: reader, pool: pool),
+            tickIntervalSeconds: 1
+        )
+        await pool.beginShutdown()
+        await sut.tickOnce()
+        
+        // When
+        await sut.stop()
+        await sut.drain()
+        
+        // Then
+        #expect(await ledger.snapshot()["ending-once"]?.state == .closed(.denied(reason: "daemon_shutting_down")))
+    }
+    
     // MARK: - Public
     // MARK: - Private
 }
