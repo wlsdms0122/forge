@@ -20,7 +20,7 @@ struct InboxCommand: ParsableCommand {
             environment gives forge (FORGE_INSTANCE, FORGE_ACCESS_TOKEN).
 
             They run the `forge` that FORGE_BIN names, or the one on PATH, and
-            exit with its status where the call fails.
+            exit with its status where the inbox was not reached or refused.
             """,
         version: packageVersion,
         subcommands: [

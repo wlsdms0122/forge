@@ -45,8 +45,8 @@ A `to` that is no session's name, or of one part where no `workflow` is handed, 
 ### An answer
 
 - `inbox:leave.yaml` leaves a question under a session's name and answers with its `id`.
-- `inbox:wake.yaml` takes no input, answers nothing and follows the inbox for as long as it runs. For each group with an answer it has not told of, it starts the workflow of the session the group names, with an empty `prompt`. It passes over a group that names no session it may start.
-- One run of it serves an instance. As it starts it tells of every answer that waits, so one that a restart ended, and that a schedule starts again, has missed none.
+- `inbox:wake.yaml` takes no input. It looks once at the answers that wait, whoever gave them and whenever, and for each group that has one it starts the workflow of the session the group names, with an empty `prompt`. It waits for none of them, and ends.
+- Whoever answers a question that was left starts `inbox:wake.yaml` once the answer is kept.
 
 | input of `inbox:leave.yaml` | type | |
 |---|---|---|
@@ -55,9 +55,31 @@ A `to` that is no session's name, or of one part where no `workflow` is handed, 
 | `body` | `String?` | what the person has to know |
 | `choices` | `Array<String>` | what there is to choose from. Without any the answer is a text |
 
+`inbox:wake.yaml` answers with both of these, each in the order in which the first answer of each group came:
+
+| field | |
+|---|---|
+| `woken` | the groups whose workflow was started |
+| `left` | an object for each other group, of the `group` and the `reason` nothing was started for it, a text |
+
+A group of one part is among the `left`, and so is one whose workflow is not there or may not be started. That is no failure of the run, which fails only where the inbox does not answer.
+
+**Note.** A [group](../SERVICE-4/SPEC.md#a-question-that-is-left) need not be the name of an agent, so an answer that wakes nobody may be as it is to be. A `to` of a letter is always one, and `mailbox/tell.yaml` fails.
+
+### The command that answers
+
+`forge-inbox answer <id> [<choice>] [--text <text>] [--remember] [--json]` sends the `answer` to the inbox, and where the question was left it then runs `inbox:wake.yaml` and waits for it to end, for 10 seconds at most. A run that takes longer goes on.
+
+- Its status says whether the answer is kept: 0 where it is, whatever became of the waking, and that of [`forge service send`](../../engine/FORGE-30/SPEC.md#how-it-exits) where it is not. Nobody is woken then.
+- Where it does not know that somebody was woken for the group of the question, it says so on standard error, with the reason and with the command that tries again. Of any other group it says nothing.
+- With `--json` it prints instead what `inbox:wake.yaml` answered, and both fields empty where the question was not left. Where the workflow did not start, failed or took longer, the group of the question is what is `left`.
+
 ### What wakes and what is read
 
 Waking a session carries nothing. What there is to read is in the service, and is read by whoever opens the session first. So a session that is woken twice reads once, and one that was not woken reads when it is opened for another reason.
+
+- A session that is in a turn as it is woken is opened again after it, and reads then what came in the middle of the turn.
+- An answer for which nobody was woken waits for the next `inbox:wake.yaml`, whoever starts it. So does one that a [remembered answer](../SERVICE-4/SPEC.md#remembering) gave, since nobody was there to give it.
 
 ## Interactions
 
@@ -66,6 +88,9 @@ Who may start whom is the instance's policy. What wakes an agent has to be let s
 ## Alternatives considered
 
 - **A run for each question, which waits for its answer.** It ends with a restart, and the question with it or without anyone to tell.
-- **Whoever answers wakes the agent.** Every screen and terminal would have to, and a remembered answer has no one who gives it.
+- **A run that follows the inbox for as long as the daemon does.** Every instance would hold a run that never ends and a schedule to bring it back, whether or not anybody asks anything, and the inbox could never rest. It would find an answer that nobody woke for by itself, which a schedule that starts `inbox:wake.yaml` once in a while does as well.
+- **The answer given by a workflow, which then wakes.** No run [settles a question](../SERVICE-4/SPEC.md#answering).
+- **Whoever answers starting the agent's workflow.** Each screen would have to know how an agent is found from its name, and to be let start every agent.
+- **Failing where somebody was not woken.** The answer is kept, and whoever is told of a failure gives it again and is refused.
 
 ## Notes

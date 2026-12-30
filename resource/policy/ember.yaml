@@ -4,4 +4,4 @@
 # An answer and a letter wake it, and so does a schedule.
 "cli:inbox:wake.yaml": [agent/ember.yaml]
 "cli:mailbox/tell.yaml": [agent/ember.yaml]
-"system:schedule:*": [agent/ember.yaml, "inbox:wake.yaml"]
+"system:schedule:*": [agent/ember.yaml]

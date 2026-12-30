@@ -2,71 +2,78 @@ uses: [Forge]
 procedures:
   main:
     description: >-
-      Wakes the sessions whose questions were answered, for as long as it runs. A session <agent>/<title> is opened by
-      agent/<agent>.yaml, which takes its answers. One run is enough for an instance, and a schedule brings it back.
+      Wakes the sessions whose questions were answered, and ends. A session <agent>/<title> is opened by
+      agent/<agent>.yaml, which takes its answers. Tells which it started, and which it left and why. What it leaves is
+      kept, and the next run of it tries again.
     access: public
+    returns: Any
     failing: anything
     body:
-      # The revision up to which every answer was told of.
-      - var: told
-        type: Int
-        value: -1
-      - let: watching
+      - let: known
+        value: { call: { procedure: send, arguments: { service: inbox, timeout: 5, payload: { dictionary: { list: { dictionary: {} } } } } } }
+      - let: listed
+        value: { as: { of: { ref: known }, type: "Dictionary<String, Any>" } }
+      - let: answered
+        value: { as: { of: { ref: 'listed["answered"]' }, type: "Array<Dictionary<String, Any>>" } }
+      - var: groups
+        type: Array<String>
+        value: []
+      - var: woken
+        type: Array<Any>
+        value: []
+      - var: left
+        type: Array<Any>
+        value: []
+      - let: waking
         value:
-          loop:
-            while: true
+          each:
+            of: { ref: answered }
+            as: entry
             body:
-              - let: known
-                value: { call: { procedure: look, arguments: { revision: { ref: told } } } }
-              - let: answered
-                value: { as: { of: { ref: 'known["answered"]' }, type: "Array<Dictionary<String, Any>>" } }
-              - var: woken
-                type: Array<String>
-                value: []
-              - let: waking
-                value:
-                  each:
-                    of: { ref: answered }
-                    as: entry
-                    body:
-                      - let: group
-                        value: { as: { of: { ref: 'entry["group"]' }, type: String } }
-                      - let: revision
-                        value: { as: { of: { ref: 'entry["revision"]' }, type: Int } }
+              - let: group
+                value: { as: { of: { ref: 'entry["group"]' }, type: String } }
+              - value:
+                  conditional:
+                    when: { not: { of: { ref: group }, one_of: { ref: groups } } }
+                    then:
+                      - set: groups
+                        value: { of: { ref: groups }, appending: { ref: group } }
+                      - let: refusal
+                        value: { call: { procedure: wake, arguments: { group: { ref: group } } } }
                       - value:
-                          conditional:
-                            when: { all_of: [ { of: { ref: revision }, greater_than: { ref: told } }, { not: { of: { ref: group }, one_of: { ref: woken } } } ] }
-                            then:
-                              - set: woken
-                                value: { of: { ref: woken }, appending: { ref: group } }
-                              - let: called
-                                value: { call: { procedure: wake, arguments: { group: { ref: group } } } }
-              - set: told
-                value: { as: { of: { ref: 'known["revision"]' }, type: Int } }
-  look:
-    description: The inbox as it stands, once it is past the revision.
-    isolated: true
-    parameters: [ revision: Int ]
-    returns: "Dictionary<String, Any>"
-    failing: anything
-    body:
-      - let: answer
-        value: { call: { procedure: send, arguments: { service: inbox, payload: { dictionary: { wait: { dictionary: { revision: { ref: revision } } } } } } } }
-    result: { as: { of: { ref: answer }, type: "Dictionary<String, Any>" } }
+                          unwrap:
+                            of: { ref: refusal }
+                            then: [ { set: left, value: { of: { ref: left }, appending: { dictionary: { group: { ref: group }, reason: { ref: refusal } } } } } ]
+                            else: [ { set: woken, value: { of: { ref: woken }, appending: { ref: group } } } ]
+    result: { dictionary: { woken: { ref: woken }, left: { ref: left } } }
   wake:
-    description: Starts the workflow of the session a group names, and passes over a group that names none.
+    description: Starts the workflow of the session a group names, and answers why where it could not.
     isolated: true
     parameters: [ group: String ]
+    returns: String?
     failing: anything
     body:
       - let: parts
         value: { of: { ref: group }, split: "/" }
-      - var: passed
-        type: Bool
-        value: false
+      - value: { conditional: { when: { of: { count: { ref: parts } }, is: 1 }, then: [ { value: { return: "it is not the name of an agent's session, <agent>/<title>" } } ] } }
+      - var: refusal
+        type: String?
       - let: started
         value:
           try:
             body:
               - value: { call: { procedure: shell, arguments: { command: [ forge, workflow, dispatch, --async, --inputs, { text: { dictionary: { prompt: "", session: { ref: group } } } }, --, { format: "agent/${agent}.yaml", with: { agent: { ref: 'parts[0]' } } } ] } } }
-            catch: [ { set: passed, value: true } ]
+            catch: [ { set: refusal, value: { call: { procedure: said, arguments: { message: { ref: started.message } } } } } ]
+    result: { ref: refusal }
+  said:
+    description: What forge said of a start it refused, without the name of the command that said it.
+    const: true
+    isolated: true
+    parameters: [ message: String ]
+    returns: String
+    failing: [aborted]
+    body:
+      - let: parts
+        value: { of: { ref: message }, split: "forge: workflow dispatch: " }
+      - value: { conditional: { when: { of: { count: { ref: parts } }, is: 2 }, then: [ { value: { return: { ref: 'parts[1]' } } } ] } }
+    result: { ref: message }

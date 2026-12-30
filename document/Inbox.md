@@ -146,9 +146,32 @@ $ forge service send inbox --json --payload '{"take": {"group": "librarian/desk"
 
 - Leave the question where the work can go on, and ask it where it cannot, as before a command.
 - Take under a group of your own. Whoever else takes under it gets your answers.
-- The inbox wakes no one. `inbox:leave.yaml` leaves a question for an agent's session, and `inbox:wake.yaml` wakes the session once it is answered. [Ember.md](Ember.md) says how to set them up.
+- The inbox wakes no one. `inbox:leave.yaml` leaves a question for an agent's session, and [whoever answers](#who-wakes-the-one-who-asked) has it woken. [Ember.md](Ember.md) says how to set up an agent.
 - `forge-inbox withdraw <id>` closes a question that needs no answer any more.
+
+## Who wakes the one who asked
+
+The one who answers. `forge-inbox answer` keeps the answer and then runs `inbox:wake.yaml`, which starts `agent/<agent>.yaml` for every group `<agent>/<title>` an answer waits under. Where that does not come about, the answer is kept all the same:
+
+```console
+$ forge-inbox answer 3f9a12bc allow
+The answer is kept, but ember/home is not woken yet: PolicyDenied: dispatch: principal 'cli:inbox:wake.yaml' is not allowed to call workflow 'agent/ember.yaml' (policy/*.yaml)
+To try again: forge workflow dispatch inbox:wake.yaml
+```
+
+- `inbox:wake.yaml` needs a line in your policy to start your agents: `"cli:inbox:wake.yaml": ["agent/*"]`.
+- The command waits for `inbox:wake.yaml` for 10 seconds at most. Where every step slot of the instance is taken, by agents in their turns say, the run waits for one, goes on without the command and wakes them then.
+- The command exits 0 once the answer is kept, so a program that wants to know who was woken reads `--json`: `{"left":[{"group":"ember/home","reason":"…"}],"woken":[]}`. It tells of every group an answer waits under, and not only of the one whose question was answered.
+- Waking twice does no harm. The first turn reads the answer, and the second finds nothing and calls no model.
+- An answer that nobody woke for waits for the next run of `inbox:wake.yaml`, by whoever answers next. To have it looked for now and then as well, write a schedule in `config.toml`:
+
+```toml
+[schedule.wake]
+workflow = "inbox:wake.yaml"
+at = "09:00"
+timezone = "Asia/Seoul"
+```
 
 ## Follow it from a screen
 
-A screen calls `list` once, and then `wait` with the `revision` of the last answer, over and over. An `answer` it sends is taken as long as it is sent from outside every run.
+A screen calls `list` once, and then `wait` with the `revision` of the last answer, over and over. An `answer` it sends is taken as long as it is sent from outside every run. After one to a question that was `left` it dispatches `inbox:wake.yaml`, which answers with whom it woke and whom it `left` and why.
