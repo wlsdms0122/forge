@@ -22,7 +22,7 @@ executables:
     bridge.stdout.close()
     home = message["payload"]["home"]
     open(home + "/deaf", "w").write("yes")
-    while not os.path.exists(home + "/go"):
+    while not os.path.exists(home + "/go") and os.path.exists(home):
         time.sleep(0.05)
     bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"said": "yes"}}) + "\n")
     bridge.stdin.close()

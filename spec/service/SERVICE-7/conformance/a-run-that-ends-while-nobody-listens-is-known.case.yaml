@@ -14,7 +14,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/token, <home>/go ] } } }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$FORGE_ACCESS_TOKEN" > "$0.part"; mv "$0.part" "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done', <home>/token, <home>/go ] } } }
 steps:
 - { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
 - { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }

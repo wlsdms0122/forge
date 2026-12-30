@@ -10,7 +10,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'until [ -e "$0" ]; do sleep 0.02; done; touch "$1"', <home>/go, <home>/done ] } } }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'until [ -e "$0" ] || [ ! -d <home> ]; do sleep 0.02; done; touch "$1"', <home>/go, <home>/done ] } } }
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml, async: true }

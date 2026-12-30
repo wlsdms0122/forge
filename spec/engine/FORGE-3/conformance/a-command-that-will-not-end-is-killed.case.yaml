@@ -14,7 +14,7 @@ files:
           - let: tried
             value:
               try:
-                body: [ { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'trap "" TERM; echo $$ > <home>/number; while :; do sleep 0.05; done' ], timeout: 0.2 } } } } ]
+                body: [ { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'trap "" TERM; echo $$ > <home>/number; while [ -d <home> ]; do sleep 0.05; done' ], timeout: 0.2 } } } } ]
                 catch: [ { value: null } ]
         result: { shell: [ /bin/sh, -c, 'kill -0 "$(cat <home>/number)" 2> /dev/null && echo there || echo gone' ] }
 steps:

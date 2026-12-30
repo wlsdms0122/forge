@@ -31,7 +31,7 @@ files:
                             command:
                               - /bin/sh
                               - '-c'
-                              - 'until [ -e "$0" ]; do sleep 0.02; done'
+                              - 'until [ -e "$0" ] || [ ! -d <home> ]; do sleep 0.02; done'
                               - { format: '<home>/go-${who}', with: { who: { ref: who } } }
   document/seed.yaml: |
     uses: [Forge]

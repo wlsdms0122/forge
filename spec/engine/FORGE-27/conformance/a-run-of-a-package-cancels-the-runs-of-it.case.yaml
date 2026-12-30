@@ -16,7 +16,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'until [ -e "$0" ]; do sleep 0.02; done', <home>/go ] } } }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'until [ -e "$0" ] || [ ! -d <home> ]; do sleep 0.02; done', <home>/go ] } } }
   package/tool/workflow/main.yaml: |
     uses: [Forge]
     procedures:

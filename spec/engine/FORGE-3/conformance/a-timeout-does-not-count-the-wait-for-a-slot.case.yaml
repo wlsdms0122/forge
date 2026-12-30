@@ -13,7 +13,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { shell: [ /bin/sh, -c, 'touch <home>/ran; until [ -e <home>/go ]; do sleep 0.02; done; sleep 1.2' ] }
+        result: { shell: [ /bin/sh, -c, 'touch <home>/ran; until [ -e <home>/go ] || [ ! -d <home> ]; do sleep 0.02; done; sleep 1.2' ] }
   document/main.yaml: |
     uses: [Forge]
     procedures:

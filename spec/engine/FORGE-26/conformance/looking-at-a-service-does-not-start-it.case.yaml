@@ -17,7 +17,7 @@ executables:
     def note(name, text):
         with open("<home>/" + name, "a") as file: file.write(text + "\n")
     note("starts", "start")
-    while not os.path.exists("<home>/go"): time.sleep(0.01)
+    while not os.path.exists("<home>/go") and os.path.exists("<home>"): time.sleep(0.01)
     bridge = subprocess.Popen(
         [os.environ["FORGE_BIN"], "service", "register", sys.argv[1]],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True

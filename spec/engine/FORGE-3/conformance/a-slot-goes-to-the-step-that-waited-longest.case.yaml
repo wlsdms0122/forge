@@ -14,7 +14,7 @@ files:
         parameters: [ name: String, wait: Bool ]
         returns: String
         failing: anything
-        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0/ran"; while [ $2 = true ] && [ ! -e "$0/go" ]; do sleep 0.02; done', <home>, { ref: name } , { format: '${w}', with: { w: { ref: wait } } } ] } } }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0/ran"; while [ $2 = true ] && [ ! -e "$0/go" ] && [ -d "$0" ]; do sleep 0.02; done', <home>, { ref: name } , { format: '${w}', with: { w: { ref: wait } } } ] } } }
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml, inputs: { name: first, wait: true }, async: true }

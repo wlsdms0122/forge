@@ -15,7 +15,7 @@ files:
     home="$XDG_CONFIG_HOME/forge/y"
     unset FORGE_SOCKET
     "$FORGE_BIN" serve --instance y >/dev/null 2>&1 &
-    until [ -e "$home/runtime.json" ]; do sleep 0.02; done
+    until [ -e "$home/runtime.json" ] || [ ! -e "$0" ]; do sleep 0.02; done
     "$FORGE_BIN" status --instance y --json > <home>/told
     kill -TERM $!
     wait $!

@@ -27,7 +27,7 @@ executables:
     def note(name, text):
         with open("<home>/" + name, "a") as file: file.write(text + "\n")
     note("starts", "start")
-    while not os.path.exists("<home>/go"): time.sleep(0.01)
+    while not os.path.exists("<home>/go") and os.path.exists("<home>"): time.sleep(0.01)
     bridge = subprocess.Popen(
         [os.environ["FORGE_BIN"], "service", "register", sys.argv[1]],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
@@ -43,7 +43,7 @@ executables:
     # Leaves a process that sends, and ends once the service was started for it.
     cd "<home>"
     nohup sh -c '"$FORGE_BIN" service send a --payload "{}" --json; : > over' > /dev/null 2>&1 < /dev/null &
-    while [ ! -e starts ]; do sleep 0.01; done
+    while [ ! -e starts ] && [ -e "$0" ]; do sleep 0.01; done
 steps:
 - { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
 - { write: { go: '' } }
