@@ -29,9 +29,11 @@ struct ScheduleCreateCommand: ParsableCommand {
             inline `spec` runs gated by the `<inline>` sigil, the same shape
             as `workflow dispatch --spec`.
 
-            Creation is policy-gated: your principal must be allowed to
+            Creation is policy-gated: whoever creates it must be allowed to
             dispatch the target workflow directly (policy/*.yaml), or the
-            registration is refused.
+            registration is refused. Each fire is asked again, as
+            system:schedule:<id>, unless an admin created it. You are one
+            without a token.
 
             Remove with `forge schedule delete <id>`.
 

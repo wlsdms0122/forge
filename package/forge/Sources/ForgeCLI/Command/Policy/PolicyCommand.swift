@@ -38,6 +38,7 @@ struct PolicyCommand: ParsableCommand {
                 service:<name>           managed service (supervisor mints)
                 system:runner            a program that runs workflows for others
                 system:schedule:<id>     a schedule's fire, checked at each fire
+                                         unless an admin made or wrote it
             """,
         subcommands: [
             PolicyListCommand.self,

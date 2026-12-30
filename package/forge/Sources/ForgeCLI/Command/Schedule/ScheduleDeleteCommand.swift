@@ -15,7 +15,8 @@ struct ScheduleDeleteCommand: ParsableCommand {
         commandName: "delete",
         abstract: "Delete a schedule.",
         discussion: """
-            Deletes a schedule by id.
+            Deletes a schedule by id. One that is written in config.toml is
+            taken out there, and one of a package is disabled.
             """
     )
     

@@ -19,10 +19,23 @@ struct ScheduleCommand: ParsableCommand {
             wall-clock or `--after` relative delay, fired exactly once. A
             single surface covers both repeating and one-shot.
 
-            Schedules are daemon state, one file each under
-            state_directory/schedule/, written by `create` and removed by
-            `delete`. A repeating schedule stands until it is deleted; a
-            one-shot is removed once it has fired.
+            A schedule you make with `create` is daemon state, one file each
+            under state_directory/schedule/, and `delete` removes it. A
+            repeating one stands until it is deleted; a one-shot is removed
+            once it has fired.
+
+            One you want for good is written in config.toml instead, and is
+            there for as long as it is written:
+
+                [schedule.morning]
+                workflow = "greet.yaml"
+                at = "09:00"
+                timezone = "Asia/Seoul"
+                inputs = { who = "Monday" }
+
+            `forge reload` puts it in force. It repeats (`every`, or `at` with
+            `days`), and `disable` pauses it across restarts. A package brings
+            its own, listed as <package>:<name>.
             """,
         subcommands: [
             ScheduleListCommand.self,
