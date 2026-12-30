@@ -45,8 +45,10 @@ struct ServeCommand: AsyncParsableCommand {
                 [directory]  working (default `<instanceHome>/document`) is
                         where a relative workflow or file path resolves; an
                         absolute path is used as written. policy defaults
-                        to `<instanceHome>/policy`. A relative value resolves
-                        against the toml's directory.
+                        to `<instanceHome>/policy`. package, the folder the packages
+                        are in, defaults to `lib/forge/package` beside the folder
+                        of the binary. A relative value resolves against the
+                        toml's directory.
                         (state is instance-owned at `<instanceHome>/state`,
                         not configurable.)
                 [log]   jsonl · error · maximum_bytes (default 50 MiB). Default under
@@ -83,6 +85,11 @@ struct ServeCommand: AsyncParsableCommand {
                         One starts with the daemon, and with `spawn_on_send = true` by the
                         first `send` to it instead.
                         A block without `command` is skipped with a warning.
+                [package.<name>]  `enabled = false` turns off the package of that name: a folder
+                        of workflows and services that ships with forge or was put beside
+                        those that do. Its workflows are called `<name>:<path>`, and its
+                        services are there without a table. One that does not read is
+                        skipped with a warning.
                 [interceptors] logging (default true).
                 A key outside this schema, or a value of another type than its
                 key takes, fails serve (and `forge reload`) naming the table.

@@ -77,7 +77,7 @@ struct WorkflowDispatchCommand: ParsableCommand {
     
     @OptionGroup var global: GlobalOptions
     
-    @Argument(help: "The workflow's path, absolute or under the working directory, e.g. `bot/code-review.yaml`. Omit when using --spec.")
+    @Argument(help: "The workflow's path, absolute or under the working directory, e.g. `bot/code-review.yaml`, or `<package>:<path>`. Omit when using --spec.")
     var path: String?
     
     @Option(help: "Inline workflow JSON, one procedure; use instead of the path argument.")
