@@ -234,22 +234,25 @@ The library is edited in `lib/Forge.yaml`. The binary carries a copy of it, `Lib
 
 ```
 manifest.toml   the open-package manifest: version, requirements, commands
-package/        Swift package
-  Sources/Forge              the host: daemon, shell, agent sessions, policy,
+package/        the Swift packages
+  forge                      the engine and its command
+    Sources/Forge            the host: daemon, shell, agent sessions, policy,
                              config, and the embedded copy of the library
-  Sources/ForgeCLI           the `forge` command
-  Sources/TerminalText       a text a program wrote, as a terminal may show it
-  Sources/ForgeService       what the services do alike: registering, answering,
+    Sources/ForgeCLI         the `forge` command
+  forge-service              the services, which depend on nothing of `forge`
+    Sources/TerminalText     a text a program wrote, as a terminal may show it
+    Sources/ForgeService     what the services do alike: registering, answering,
                              keeping a file, and knowing when a run is over
-  Sources/Handover           what a call was given of what waited, so that it can
+    Sources/Handover         what a call was given of what waited, so that it can
                              wait again
-  Sources/Inbox, InboxCLI
+    Sources/Inbox, InboxCLI
                              the `inbox` service: what it decides, and its command
-  Sources/Mailbox, MailboxCLI
+    Sources/Mailbox, MailboxCLI
                              the same of `mailbox`
-  Sources/Job, JobCLI        the same of `job`
-  Sources/PackageVersionTool reads the manifest's version for the plugin
-  Plugins/PackageVersion     the build plugin that hands the binaries their version
+    Sources/Job, JobCLI      the same of `job`
+  package-version            the build plugin that hands the binaries of both
+                             their version, and the tool that reads it
+  conformance                asks the four binaries every case of the spec
 lib/            what the binary carries a copy of
   Forge.yaml                 the library the verbs are written in
   warp                       the interfaces of its types and of the native verbs
@@ -258,7 +261,8 @@ lib/            what the binary carries a copy of
 resource/       what to copy into an instance
   workflow                   Ember, and what it and the smaller agents are made of
   policy                     who may start those
-tool/           build.sh (the binaries) and embed-library.sh (the library copy)
+tool/           build.sh (the binaries), test.sh (the suites) and embed-library.sh
+                (the library copy)
 plumb.toml      what plumb is told of this repository
 spec/           what is decided about Forge, as a series of specs
 document/       how to write a workflow, run an instance, and use each service

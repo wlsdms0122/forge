@@ -21,7 +21,7 @@ struct DocumentTests {
         // Given
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
-            .appendingPathComponent("../../../../../../document/Workflow.md")
+            .appendingPathComponent("../../../../../../../document/Workflow.md")
             .standardizedFileURL
         let guide = try String(contentsOf: url, encoding: .utf8)
         let sut = guide.components(separatedBy: "```yaml runnable\n").dropFirst()

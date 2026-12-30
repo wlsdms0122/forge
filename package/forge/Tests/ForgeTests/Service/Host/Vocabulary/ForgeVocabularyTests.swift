@@ -33,6 +33,7 @@ struct ForgeVocabularyTests {
             .deletingLastPathComponent()   // Service
             .deletingLastPathComponent()   // ForgeTests
             .deletingLastPathComponent()   // Tests
+            .deletingLastPathComponent()   // forge
             .deletingLastPathComponent()   // package
             .deletingLastPathComponent()   // the repository
             .appendingPathComponent("lib")

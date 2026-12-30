@@ -6,18 +6,31 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-build=(swift build --package-path "$root/package" -c release)
 
-"${build[@]}"
+build() {
+    swift build --package-path "$root/package/$1" -c release "${@:2}"
+}
 
-# Asked for rather than spelled out: the bin path is named after the
-# toolchain's layout.
-products="$("${build[@]}" --show-bin-path)"
+# leave <package> <name>...
+leave() {
+    local products name
+
+    # Asked for rather than spelled out: the bin path is named after the
+    # toolchain's layout.
+    products="$(build "$1" --show-bin-path)"
+
+    for name in "${@:2}"; do
+        [ -f "$products/$name" ] || { echo "built, but no product at $products/$name" >&2; exit 1; }
+        install -m 0755 "$products/$name" "$root/.build/$name"
+        echo ".build/$name $("$root/.build/$name" --version)"
+    done
+}
+
+# Both are built before either is left, so a build that fails leaves the four
+# as they were.
+build forge
+build forge-service
 
 mkdir -p "$root/.build"
-
-for name in forge forge-job forge-inbox forge-mailbox; do
-    [ -f "$products/$name" ] || { echo "built, but no product at $products/$name" >&2; exit 1; }
-    install -m 0755 "$products/$name" "$root/.build/$name"
-    echo ".build/$name $("$root/.build/$name" --version)"
-done
+leave forge forge
+leave forge-service forge-job forge-inbox forge-mailbox
