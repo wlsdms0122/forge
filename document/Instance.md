@@ -105,7 +105,7 @@ command = ["forge-mailbox", "serve", "--file", "mailbox.json"]
 working_directory = "state"
 ```
 
-`forge reload` starts it, and `forge service status` tells how it does. Its output is in `state/services/mailbox.log`. One that ended too often is left alone until `forge service run mailbox`. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-20/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-8](../spec/engine/FORGE-8/SPEC.md#services-the-daemon-looks-after). [Inbox.md](Inbox.md) and [Mailbox.md](Mailbox.md) are about the two that come with Forge.
+`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/mailbox.log`. One that ended too often is left alone until `forge service run mailbox`. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-20/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after). [Inbox.md](Inbox.md) and [Mailbox.md](Mailbox.md) are about the two that come with Forge.
 
 ## Keep track of a piece of work
 
@@ -123,6 +123,6 @@ The `job` service keeps records of work that several runs and people write on. [
 | `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-23](../spec/engine/FORGE-23/SPEC.md) |
-| `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-8](../spec/engine/FORGE-8/SPEC.md) |
+| `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-26](../spec/engine/FORGE-26/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-17](../spec/engine/FORGE-17/SPEC.md) |
 | `forge resource list`, `read` | shows the files of the working directory | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#the-files-of-the-working-directory) |

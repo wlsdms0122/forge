@@ -37,7 +37,7 @@ A parameter of an optional type is null where it is left out, and one with a def
 | `agent` | a turn of the agent | | yes | [FORGE-21](../FORGE-21/SPEC.md) |
 | `events` | nothing | yes | | [FORGE-24](../FORGE-24/SPEC.md) |
 | `compact` | the conversation of a session | | yes | [FORGE-7](../FORGE-7/SPEC.md) |
-| `send` | a service | | | [FORGE-8](../FORGE-8/SPEC.md) |
+| `send` | a service | | | [FORGE-26](../FORGE-26/SPEC.md) |
 
 A const verb may be called where the language asks for what is const, and no other verb may. Every verb but `events` is isolated, so the pieces of a fan-out may call them beside one another.
 
