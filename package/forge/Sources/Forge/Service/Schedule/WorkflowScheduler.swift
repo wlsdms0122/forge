@@ -102,6 +102,24 @@ actor WorkflowScheduler {
         return change
     }
     
+    /// Makes the schedule, enabled, as of the moment its trigger was read at.
+    /// What was kept of another that had the id is none of this one's.
+    func create(_ schedule: Schedule, at moment: Date) async throws {
+        try await store.requireFree(schedule.id)
+        try await ledger.clear(schedule.key)
+        try await store.create(schedule, at: moment)
+    }
+    
+    func setEnabled(id: String, enabled: Bool, authorizedWorkflow: String) async throws {
+        try await store.setEnabled(id: id, enabled: enabled, authorizedWorkflow: authorizedWorkflow)
+    }
+    
+    /// Takes the schedule away, and what was kept of it.
+    func delete(id: String, authorizedWorkflow: String) async throws {
+        try await store.delete(id: id, authorizedWorkflow: authorizedWorkflow)
+        try await ledger.clear(ScheduleKey(id))
+    }
+    
     func tickOnce() async {
         await tick()
     }

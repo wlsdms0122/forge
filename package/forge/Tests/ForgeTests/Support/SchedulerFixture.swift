@@ -138,6 +138,18 @@ struct SchedulerFixture {
         )
     }
     
+    /// A scheduler over these schedules, for what is asked of them.
+    func scheduler(over store: ScheduleStore) throws -> WorkflowScheduler {
+        let reader = try self.reader(directory: nil)
+        
+        return WorkflowScheduler(
+            workflows: reader,
+            store: store,
+            ledger: FireLedger(path: try temporary.file("ledger.json")),
+            runner: runner(workflows: reader)
+        )
+    }
+    
     /// A once stage whose one-shot is the file `onceFileName` written into `directory`.
     func onceScheduler(
         onceYAML: String,

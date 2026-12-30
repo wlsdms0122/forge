@@ -170,9 +170,7 @@ package actor Server {
             eventBus: bus
         )
         let schedule = ScheduleNamespace(
-            store: scheduleStore,
-            ledger: fireLedger,
-            workflows: workflowsLocal,
+            scheduler: scheduler,
             policyStore: policyStoreLocal,
             workRegistry: workRegistryLocal
         )

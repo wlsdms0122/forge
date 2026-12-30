@@ -12,7 +12,7 @@ import Testing
 @Suite("CreatePolicyGate Tests")
 struct CreatePolicyGateTests {
     // MARK: - Property
-    private let temporary = TemporaryDirectory("creategate")
+    private let fixture = SchedulerFixture("creategate")
 
     private let inlineSpec: [String: JSONValue] = [
         "failing": ["nonzero_exit", "timeout"],
@@ -25,12 +25,11 @@ struct CreatePolicyGateTests {
     @Test("One-shot create passes when policy allows it")
     func oneShotCreateAllowedByPolicy() async throws {
         // Given
-        let directory = try temporary.make("once-allow")
+        let directory = try fixture.temporary.make("once-allow")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let method = ScheduleCreateMethod(
-            store: await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json")), ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")),
-            workflows: try WorkflowReader(directory: nil),
+            scheduler: try await fixture.scheduler(over: ScheduleStore.started(directory: directory, standingFile: try fixture.temporary.file("standing.json"))),
             policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
         let result = try await method.handle(RPCRequest(
@@ -44,13 +43,12 @@ struct CreatePolicyGateTests {
     @Test("One-shot create is rejected when policy blocks it")
     func oneShotCreateDeniedByPolicy() async throws {
         // Given
-        let directory = try temporary.make("once-deny")
+        let directory = try fixture.temporary.make("once-deny")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
-        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try fixture.temporary.file("standing.json"))
         let method = ScheduleCreateMethod(
-            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")),
-            workflows: try WorkflowReader(directory: nil),
+            scheduler: try fixture.scheduler(over: store),
             policyStore: PolicyStore(seed: ["cli:response": ["worker"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:<inline>"))
         do {
@@ -72,13 +70,12 @@ struct CreatePolicyGateTests {
     @Test("Schedule create is rejected when policy blocks it")
     func scheduleCreateDeniedByPolicy() async throws {
         // Given
-        let directory = try temporary.make("sched-deny")
+        let directory = try fixture.temporary.make("sched-deny")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
-        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try fixture.temporary.file("standing.json"))
         let method = ScheduleCreateMethod(
-            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")),
-            workflows: try WorkflowReader(directory: nil),
+            scheduler: try fixture.scheduler(over: store),
             policyStore: PolicyStore(seed: ["system:*": ["*"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
         do {
@@ -99,12 +96,11 @@ struct CreatePolicyGateTests {
     @Test("Schedule create passes when policy allows it")
     func scheduleCreateAllowedByPolicy() async throws {
         // Given
-        let directory = try temporary.make("sched-allow")
+        let directory = try fixture.temporary.make("sched-allow")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let method = ScheduleCreateMethod(
-            store: await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json")), ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")),
-            workflows: try WorkflowReader(directory: nil),
+            scheduler: try await fixture.scheduler(over: ScheduleStore.started(directory: directory, standingFile: try fixture.temporary.file("standing.json"))),
             policyStore: PolicyStore(seed: ["cli:*": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
         let result = try await method.handle(RPCRequest(

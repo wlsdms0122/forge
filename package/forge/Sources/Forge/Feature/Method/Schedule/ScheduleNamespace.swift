@@ -14,28 +14,23 @@ struct ScheduleNamespace: Sendable {
 
     // MARK: - Initializer
     init(
-        store: ScheduleStore,
-        ledger: FireLedger,
-        workflows: WorkflowReader,
+        scheduler: WorkflowScheduler,
         policyStore: PolicyStore,
         workRegistry: WorkRegistry
     ) {
-        let list = ScheduleListMethod(store: store, ledger: ledger)
+        let list = ScheduleListMethod(store: scheduler.store, ledger: scheduler.ledger)
         let setEnabled = ScheduleSetEnabledMethod(
-            store: store,
+            scheduler: scheduler,
             policyStore: policyStore,
             workRegistry: workRegistry
         )
         let create = ScheduleCreateMethod(
-            store: store,
-            ledger: ledger,
-            workflows: workflows,
+            scheduler: scheduler,
             policyStore: policyStore,
             workRegistry: workRegistry
         )
         let delete = ScheduleDeleteMethod(
-            store: store,
-            ledger: ledger,
+            scheduler: scheduler,
             policyStore: policyStore,
             workRegistry: workRegistry
         )

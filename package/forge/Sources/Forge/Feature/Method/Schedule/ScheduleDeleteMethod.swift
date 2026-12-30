@@ -9,20 +9,17 @@ import Foundation
 
 struct ScheduleDeleteMethod: Sendable {
     // MARK: - Property
-    let store: ScheduleStore
-    let ledger: FireLedger
+    let scheduler: WorkflowScheduler
     let policyStore: PolicyStore
     let workRegistry: WorkRegistry
 
     // MARK: - Initializer
     init(
-        store: ScheduleStore,
-        ledger: FireLedger,
+        scheduler: WorkflowScheduler,
         policyStore: PolicyStore,
         workRegistry: WorkRegistry
     ) {
-        self.store = store
-        self.ledger = ledger
+        self.scheduler = scheduler
         self.policyStore = policyStore
         self.workRegistry = workRegistry
     }
@@ -33,7 +30,7 @@ struct ScheduleDeleteMethod: Sendable {
         
         let id = try request.fields.requiredText("id")
 
-        let authorized = try await store.requireControl(
+        let authorized = try await scheduler.store.requireControl(
             of: id,
             claims: claims,
             policyStore: policyStore,
@@ -41,8 +38,7 @@ struct ScheduleDeleteMethod: Sendable {
             context: "schedule.delete"
         )
 
-        try await store.delete(id: authorized.id, authorizedWorkflow: authorized.workflow)
-        try await ledger.clear(authorized.key)
+        try await scheduler.delete(id: authorized.id, authorizedWorkflow: authorized.workflow)
 
         return ["id": .string(authorized.id), "deleted": true]
     }

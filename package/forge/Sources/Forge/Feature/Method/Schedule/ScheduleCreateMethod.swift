@@ -9,23 +9,17 @@ import Foundation
 
 struct ScheduleCreateMethod: Sendable {
     // MARK: - Property
-    let store: ScheduleStore
-    let ledger: FireLedger
-    let workflows: WorkflowReader
+    let scheduler: WorkflowScheduler
     let policyStore: PolicyStore
     let workRegistry: WorkRegistry
 
     // MARK: - Initializer
     init(
-        store: ScheduleStore,
-        ledger: FireLedger,
-        workflows: WorkflowReader,
+        scheduler: WorkflowScheduler,
         policyStore: PolicyStore,
         workRegistry: WorkRegistry
     ) {
-        self.store = store
-        self.ledger = ledger
-        self.workflows = workflows
+        self.scheduler = scheduler
         self.policyStore = policyStore
         self.workRegistry = workRegistry
     }
@@ -88,7 +82,7 @@ struct ScheduleCreateMethod: Sendable {
         let (workflowName, specJSON) = try await Self.resolveDispatchTarget(
             fields: request.fields,
             context: "schedule.create",
-            workflows: workflows
+            workflows: scheduler.workflows
         )
 
         try await DispatchAuthorization.requireDispatch(
@@ -134,10 +128,7 @@ struct ScheduleCreateMethod: Sendable {
             maker: claims.principal
         )
         
-        // What is left there of another that had the id is none of this one's.
-        try await store.requireFree(requested.id)
-        try await ledger.clear(requested.key)
-        try await store.create(requested, at: now)
+        try await scheduler.create(requested, at: now)
 
         var out: [String: JSONValue] = [
             "id":       .string(requested.id),

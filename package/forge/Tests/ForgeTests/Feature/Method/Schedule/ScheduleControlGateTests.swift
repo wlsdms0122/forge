@@ -12,7 +12,7 @@ import Testing
 @Suite("ScheduleControlGate Tests")
 struct ScheduleControlGateTests {
     // MARK: - Property
-    private let temporary = TemporaryDirectory("ctlgate")
+    private let fixture = SchedulerFixture("ctlgate")
 
     private let inlineSpec: [String: JSONValue] = [
         "failing": ["nonzero_exit", "timeout"],
@@ -24,11 +24,11 @@ struct ScheduleControlGateTests {
     @Test("Delete by an unauthorized principal is rejected")
     func deleteDeniedForUnauthorizedPrincipal() async throws {
         // Given
-        let directory = try temporary.make("del-deny"); defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try fixture.temporary.make("del-deny"); defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let (store, id) = try await seedSchedule(directory, authority)
         let del = ScheduleDeleteMethod(
-            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
+            scheduler: try fixture.scheduler(over: store), policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let attacker = authority.mint(TokenClaims(principal: "cli:attacker"))
         do {
             _ = try await del.handle(RPCRequest(id: "d", method: "schedule.delete",
@@ -47,11 +47,11 @@ struct ScheduleControlGateTests {
     @Test("An authorized principal can delete")
     func deleteAllowedForAuthorizedPrincipal() async throws {
         // Given
-        let directory = try temporary.make("del-allow"); defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try fixture.temporary.make("del-allow"); defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let (store, id) = try await seedSchedule(directory, authority)
         let del = ScheduleDeleteMethod(
-            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
+            scheduler: try fixture.scheduler(over: store), policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let owner = authority.mint(TokenClaims(principal: "cli:owner"))
         let result = try await del.handle(RPCRequest(id: "d", method: "schedule.delete",
                 params: ["token": .string(owner), "id": .string(id)]), claims: try #require(authority.verify(owner)))
@@ -65,11 +65,11 @@ struct ScheduleControlGateTests {
     @Test("An unauthorized principal cannot toggle on/off either")
     func setEnabledDeniedForUnauthorizedPrincipal() async throws {
         // Given
-        let directory = try temporary.make("toggle-deny"); defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try fixture.temporary.make("toggle-deny"); defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let (store, id) = try await seedSchedule(directory, authority)
         let toggle = ScheduleSetEnabledMethod(
-            store: store, policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
+            scheduler: try fixture.scheduler(over: store), policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let attacker = authority.mint(TokenClaims(principal: "cli:attacker"))
         do {
             _ = try await toggle.handle(RPCRequest(id: "t", method: "schedule.set_enabled",
@@ -85,16 +85,16 @@ struct ScheduleControlGateTests {
     @Test("The token of a finished run creates, toggles and deletes no schedule")
     func finishedRunTokenControlsNothing() async throws {
         // Given
-        let directory = try temporary.make("finished-run")
+        let directory = try fixture.temporary.make("finished-run")
         let authority = TokenAuthority()
         let policyStore = PolicyStore(seed: ["cli:owner": ["<inline>"]])
         let (store, id) = try await seedSchedule(directory, authority)
         let claims = TokenClaims(principal: "cli:owner", runID: "wf-gone")
         let registry = WorkRegistry()
         let create = ScheduleCreateMethod(
-            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), workflows: try WorkflowReader(directory: nil), policyStore: policyStore, workRegistry: registry)
-        let toggle = ScheduleSetEnabledMethod(store: store, policyStore: policyStore, workRegistry: registry)
-        let delete = ScheduleDeleteMethod(store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), policyStore: policyStore, workRegistry: registry)
+            scheduler: try fixture.scheduler(over: store), policyStore: policyStore, workRegistry: registry)
+        let toggle = ScheduleSetEnabledMethod(scheduler: try fixture.scheduler(over: store), policyStore: policyStore, workRegistry: registry)
+        let delete = ScheduleDeleteMethod(scheduler: try fixture.scheduler(over: store), policyStore: policyStore, workRegistry: registry)
 
         // When
         await #expect(throws: TokenRejected.self) {
@@ -125,9 +125,9 @@ struct ScheduleControlGateTests {
     // MARK: - Private
 
     private func seedSchedule(_ directory: URL, _ authority: TokenAuthority) async throws -> (ScheduleStore, String) {
-        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try fixture.temporary.file("standing.json"))
         let create = ScheduleCreateMethod(
-            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), workflows: try WorkflowReader(directory: nil),
+            scheduler: try fixture.scheduler(over: store),
             policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let ownerToken = authority.mint(TokenClaims(principal: "cli:owner"))
         _ = try await create.handle(RPCRequest(
