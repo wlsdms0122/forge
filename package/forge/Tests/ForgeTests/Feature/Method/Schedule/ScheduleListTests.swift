@@ -24,7 +24,7 @@ struct ScheduleListTests {
         let file = directory.appendingPathComponent("hourly.yaml")
         try "workflow: a.yaml\nevery: 1h\n".made(enabled: false, at: created).write(to: file, atomically: true, encoding: .utf8)
         let sut = ScheduleListMethod(
-            store: ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json")),
+            store: await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json")),
             ledger: FireLedger(path: try temporary.file("ledger.json"))
         )
 
@@ -52,7 +52,7 @@ struct ScheduleListTests {
         try await ledger.recordAttempt(of: "hourly", slot: slot)
         await ledger.close("hourly", slot: slot, .denied(reason: "policy_denied"))
         let sut = ScheduleListMethod(
-            store: ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json")),
+            store: await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json")),
             ledger: ledger
         )
 
@@ -75,7 +75,7 @@ struct ScheduleListTests {
         let file = directory.appendingPathComponent("hourly.yaml")
         try "workflow: a.yaml\nevery: 1h\n".made(enabled: false, at: Date().addingTimeInterval(-5_400))
             .write(to: file, atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let sut = ScheduleListMethod(store: store, ledger: FireLedger(path: try temporary.file("ledger.json")))
         let before = Date()
 

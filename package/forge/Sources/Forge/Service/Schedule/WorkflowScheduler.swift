@@ -19,20 +19,17 @@ actor WorkflowScheduler {
     }
     
     // MARK: - Property
-    static let pendingCloseGraceSeconds: TimeInterval = 60
-    
     let workflows: WorkflowReader
     let store: ScheduleStore
     let ledger: FireLedger
     let runner: WorkflowRunner
     let tickIntervalSeconds: Int
     
+    /// Of those that fire alone.
     private var nextFire: [ScheduleKey: Date] = [:]
     /// What the next fire of each was counted by: another one counts it anew.
     private var seenStandings: [ScheduleKey: ScheduleStanding] = [:]
     private var running: [ScheduleKey: RunHandle] = [:]
-    /// The fires of schedules that fire once, which no later fire waits for.
-    private var onceFires: [UInt64: Task<Void, Never>] = [:]
     private var runCounter: UInt64 = 0
     private var tickerTask: Task<Void, Never>?
     
@@ -85,14 +82,13 @@ actor WorkflowScheduler {
         await tickerTask?.value
         
         for handle in Array(running.values) { await handle.task.value }
-        for task in Array(onceFires.values) { await task.value }
     }
     
-    /// Puts the schedules the files of settings write in force, and answers the
-    /// ids of those that changed.
+    /// Reads the schedules again, with those the files of settings write, and
+    /// answers what that changed.
     @discardableResult
-    func declare(_ declared: DeclaredSchedules) async -> [String] {
-        let change = await store.declare(declared)
+    func reload(with declared: DeclaredSchedules) async -> ScheduleStore.Change {
+        let change = await store.reload(with: declared)
         
         for key in change.renewed {
             do {
@@ -103,7 +99,7 @@ actor WorkflowScheduler {
             }
         }
         
-        return change.changed
+        return change
     }
     
     func tickOnce() async {
@@ -125,7 +121,7 @@ actor WorkflowScheduler {
     }
     
     private func tick() async {
-        let snapshot = await store.tickSnapshot()
+        let snapshot = await store.snapshot()
         let entries = snapshot.entries
         let now = Date()
         let ledgerMap = await ledger.snapshot()
@@ -134,12 +130,18 @@ actor WorkflowScheduler {
             let schedule = entry.schedule
             let key = schedule.key
             
-            if !entry.standing.isEnabled {
-                nextFire.removeValue(forKey: key)
-                seenStandings.removeValue(forKey: key)
+            if let record = ledgerMap[key], record.state == .closed(.launched), record.isOfOnlySlot(of: schedule.trigger) {
+                do {
+                    if try await store.deleteSpent(entry) { try await ledger.clear(key) }
+                } catch {
+                    FileHandle.standardError.write(Data(
+                        "forge: schedule '\(schedule.id)' has fired for the only time and was not deleted: \(error)\n".utf8))
+                }
                 
                 continue
             }
+            
+            guard entry.standing.isEnabled else { continue }
             
             if seenStandings[key] != entry.standing {
                 seenStandings[key] = entry.standing
@@ -147,37 +149,6 @@ actor WorkflowScheduler {
                     after: ledgerMap[key]?.attemptedSlot,
                     countingFrom: entry.standing.countsFrom
                 )
-            }
-            
-            if let record = ledgerMap[key], nextFire[key] == nil {
-                if record.state == .pending {
-                    if now.timeIntervalSince(record.recordedAt) < Self.pendingCloseGraceSeconds {
-                        continue
-                    }
-                    
-                    FileHandle.standardError.write(Data(
-                        "forge: schedule '\(schedule.id)' attempt (recorded \(ISO8601.string(record.recordedAt))) never closed: a fire path leaked the observability contract; collecting\n".utf8))
-                }
-                
-                // Only a one-shot known to have fired is spent for certain. The
-                // others stay for their owner to see.
-                switch record.state {
-                case .closed(.denied), .unknown:
-                    continue
-                
-                case .pending, .closed(.launched), .closed(.skipped):
-                    break
-                }
-                
-                do {
-                    try await store.delete(id: schedule.id)
-                    try await ledger.clear(key)
-                } catch {
-                    FileHandle.standardError.write(Data(
-                        "forge: schedule '\(schedule.id)' spent-once GC failed: \(error)\n".utf8))
-                }
-                
-                continue
             }
             
             guard let due = nextFire[key], due <= now else { continue }
@@ -198,12 +169,6 @@ actor WorkflowScheduler {
             } else {
                 fireAnchor = due
                 nextSlot = nil
-            }
-            
-            // A fire that waits for the run before it closes at its turn.
-            if let previous = ledgerMap[key], previous.state == .pending, running[key] == nil {
-                FileHandle.standardError.write(Data(
-                    "forge: schedule '\(schedule.id)' previous attempt (recorded \(ISO8601.string(previous.recordedAt))) never closed: a fire path leaked the observability contract\n".utf8))
             }
             
             do {
@@ -228,20 +193,16 @@ actor WorkflowScheduler {
                 continue
             }
             
-            if let nextSlot {
-                nextFire[key] = nextSlot
-                
-                await fireRecurring(schedule, slot: fireAnchor)
-            } else {
-                nextFire.removeValue(forKey: key)
-                fireOnce(schedule, slot: fireAnchor)
-            }
+            nextFire[key] = nextSlot
+            
+            await fire(schedule, slot: fireAnchor)
         }
         
-        guard snapshot.isComplete else { return }
+        let firing = Set(entries.filter(\.standing.isEnabled).map(\.schedule.key))
+        nextFire = nextFire.filter { key, _ in firing.contains(key) }
+        seenStandings = seenStandings.filter { key, _ in firing.contains(key) }
         
-        nextFire = nextFire.filter { element in snapshot.known.contains(element.key) }
-        seenStandings = seenStandings.filter { element in snapshot.known.contains(element.key) }
+        guard snapshot.isComplete else { return }
         
         do {
             try await ledger.prune(keeping: snapshot.known)
@@ -251,7 +212,7 @@ actor WorkflowScheduler {
         }
     }
     
-    private func fireRecurring(_ schedule: Schedule, slot: Date) async {
+    private func fire(_ schedule: Schedule, slot: Date) async {
         let prior = running[schedule.key]
         
         if prior != nil, schedule.concurrency == .skip {
@@ -319,53 +280,6 @@ actor WorkflowScheduler {
         runCounter &+= 1
         
         return runCounter
-    }
-    
-    private func fireOnce(_ schedule: Schedule, slot: Date) {
-        let token = nextRunToken()
-        
-        onceFires[token] = Task { [weak self, workflows, runner, ledger] in
-            await Self.resolveAndDispatch(
-                schedule,
-                slot: slot,
-                workflows: workflows,
-                runner: runner,
-                ledger: ledger
-            )
-            await self?.finishOnce(token)
-        }
-    }
-    
-    private func finishOnce(_ token: UInt64) {
-        onceFires.removeValue(forKey: token)
-    }
-    
-    private static func resolveAndDispatch(
-        _ schedule: Schedule,
-        slot: Date,
-        workflows: WorkflowReader,
-        runner: WorkflowRunner,
-        ledger: FireLedger
-    ) async {
-        switch await resolveFireTarget(schedule, workflows: workflows, policyStore: runner.policyStore) {
-        case let .resolved(target):
-            await dispatchScheduled(
-                target: target,
-                schedule: schedule,
-                slot: slot,
-                runner: runner,
-                ledger: ledger
-            )
-        
-        case let .denied(reason, detail):
-            await denyFireSlot(
-                ledger: ledger,
-                schedule: schedule,
-                slot: slot,
-                reason: reason,
-                detail: detail
-            )
-        }
     }
     
     /// A fire is denied here when its slot can be known not to start a run: the

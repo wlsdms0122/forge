@@ -43,6 +43,9 @@ actor FireLedger {
         
         // MARK: - Initializer
         // MARK: - Public
+        /// Whether the trigger has one slot, and this is what came of it.
+        func isOfOnlySlot(of trigger: Trigger) -> Bool { attemptedSlot == trigger.onlySlot }
+        
         // MARK: - Private
     }
     

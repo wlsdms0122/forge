@@ -29,7 +29,7 @@ struct CreatePolicyGateTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let method = ScheduleCreateMethod(
-            store: ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json")),
+            store: await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json")), ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")),
             workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
@@ -47,9 +47,9 @@ struct CreatePolicyGateTests {
         let directory = try temporary.make("once-deny")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let method = ScheduleCreateMethod(
-            store: store,
+            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")),
             workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["cli:response": ["worker"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:<inline>"))
@@ -64,7 +64,7 @@ struct CreatePolicyGateTests {
             #expect(String(describing: error).contains("not allowed"), "Rejection reason should be a policy denial: \(error)")
         }
 
-        let entries = await store.reload().entries
+        let entries = await store.snapshot().entries
         #expect(entries.isEmpty, "A rejected registration should leave no file behind")
     }
 
@@ -75,9 +75,9 @@ struct CreatePolicyGateTests {
         let directory = try temporary.make("sched-deny")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let method = ScheduleCreateMethod(
-            store: store,
+            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")),
             workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["system:*": ["*"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
@@ -92,7 +92,7 @@ struct CreatePolicyGateTests {
             #expect(String(describing: error).contains("not allowed"), "Rejection reason should be a policy denial: \(error)")
         }
 
-        let entries = await store.reload().entries
+        let entries = await store.snapshot().entries
         #expect(entries.isEmpty, "A rejected registration should leave no file behind")
     }
 
@@ -103,7 +103,7 @@ struct CreatePolicyGateTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let method = ScheduleCreateMethod(
-            store: ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json")),
+            store: await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json")), ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")),
             workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["cli:*": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))

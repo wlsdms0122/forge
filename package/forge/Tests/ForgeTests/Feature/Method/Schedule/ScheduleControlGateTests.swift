@@ -40,7 +40,7 @@ struct ScheduleControlGateTests {
             #expect(String(describing: error).contains("not allowed"), "Should be a policy denial: \(error)")
         }
 
-        let still = await store.reload().entries
+        let still = await store.snapshot().entries
         #expect(still.count == 1, "A rejected delete should leave the schedule in place")
     }
     
@@ -58,7 +58,7 @@ struct ScheduleControlGateTests {
 
         // Then
         #expect(result["deleted"]?.boolValue == true)
-        let remaining = await store.reload().entries
+        let remaining = await store.snapshot().entries
         #expect(remaining.isEmpty, "A permitted delete should remove the schedule")
     }
     
@@ -92,7 +92,7 @@ struct ScheduleControlGateTests {
         let claims = TokenClaims(principal: "cli:owner", runID: "wf-gone")
         let registry = WorkRegistry()
         let create = ScheduleCreateMethod(
-            store: store, workflows: try WorkflowReader(directory: nil), policyStore: policyStore, workRegistry: registry)
+            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), workflows: try WorkflowReader(directory: nil), policyStore: policyStore, workRegistry: registry)
         let toggle = ScheduleSetEnabledMethod(store: store, policyStore: policyStore, workRegistry: registry)
         let delete = ScheduleDeleteMethod(store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), policyStore: policyStore, workRegistry: registry)
 
@@ -117,7 +117,7 @@ struct ScheduleControlGateTests {
         }
 
         // Then
-        let entries = await store.reload().entries
+        let entries = await store.snapshot().entries
         #expect(entries.map(\.schedule.id) == [id])
         #expect(entries.first?.standing.isEnabled == true)
     }
@@ -125,15 +125,15 @@ struct ScheduleControlGateTests {
     // MARK: - Private
 
     private func seedSchedule(_ directory: URL, _ authority: TokenAuthority) async throws -> (ScheduleStore, String) {
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let create = ScheduleCreateMethod(
-            store: store, workflows: try WorkflowReader(directory: nil),
+            store: store, ledger: FireLedger(path: directory.appendingPathComponent("ledger.json")), workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())
         let ownerToken = authority.mint(TokenClaims(principal: "cli:owner"))
         _ = try await create.handle(RPCRequest(
                 id: "c", method: "schedule.create",
                 params: ["token": .string(ownerToken), "spec": .object(inlineSpec), "after": "1h"]), claims: try #require(authority.verify(ownerToken)))
-        let entries = await store.reload().entries
+        let entries = await store.snapshot().entries
         let scheduleID = try #require(entries.first?.schedule.id)
         
         return (store, scheduleID)

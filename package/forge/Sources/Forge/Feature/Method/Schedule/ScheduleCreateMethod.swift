@@ -10,6 +10,7 @@ import Foundation
 struct ScheduleCreateMethod: Sendable {
     // MARK: - Property
     let store: ScheduleStore
+    let ledger: FireLedger
     let workflows: WorkflowReader
     let policyStore: PolicyStore
     let workRegistry: WorkRegistry
@@ -17,11 +18,13 @@ struct ScheduleCreateMethod: Sendable {
     // MARK: - Initializer
     init(
         store: ScheduleStore,
+        ledger: FireLedger,
         workflows: WorkflowReader,
         policyStore: PolicyStore,
         workRegistry: WorkRegistry
     ) {
         self.store = store
+        self.ledger = ledger
         self.workflows = workflows
         self.policyStore = policyStore
         self.workRegistry = workRegistry
@@ -79,12 +82,6 @@ struct ScheduleCreateMethod: Sendable {
         return trigger
     }
 
-    static func fireAt(_ trigger: Trigger) -> Date? {
-        if case .once(let date, _) = trigger { return date }
-
-        return nil
-    }
-
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {
         _ = try await workRegistry.requireLiveRecord(runID: claims.runID, context: "schedule.create")
         
@@ -137,6 +134,9 @@ struct ScheduleCreateMethod: Sendable {
             maker: claims.principal
         )
         
+        // What is left there of another that had the id is none of this one's.
+        try await store.requireFree(requested.id)
+        try await ledger.clear(requested.key)
         try await store.create(requested, at: now)
 
         var out: [String: JSONValue] = [
@@ -145,7 +145,7 @@ struct ScheduleCreateMethod: Sendable {
             "trigger":  try JSONValue(encoding: trigger)
         ]
 
-        if let at = Self.fireAt(trigger) {
+        if let at = trigger.onlySlot {
             out["fire_at"] = .string(ISO8601.string(at))
         }
 

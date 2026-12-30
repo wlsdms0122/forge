@@ -76,7 +76,7 @@ struct DaemonStatusMethodTests {
             configSnapshot: method.configSnapshot,
             pool: WorkflowPool(maximumConcurrentSteps: 1),
             supervisor: method.supervisor,
-            declareSchedules: { _ in [] }
+            reloadSchedules: { declared in await method.scheduleStore.reload(with: declared) }
         )
         let router = RPCRouter(methods: DaemonNamespace(status: method, reload: reload).methods, authority: authority)
         
@@ -85,6 +85,33 @@ struct DaemonStatusMethodTests {
         
         // Then
         #expect(result["daemon"] != nil, "daemon section returned even without a token")
+    }
+    
+    @Test("The file of a schedule that does not read is a reason, and one whose id is written is none")
+    func unreadScheduleIsAReason() async throws {
+        // Given
+        let home = try temporary.make("unread")
+        let (sut, _) = try makeMethod(home, socket: "/tmp/s.sock")
+        try FileManager.default.createDirectory(at: sut.scheduleStore.directory, withIntermediateDirectories: true)
+        try "workflow: [".write(
+            to: sut.scheduleStore.directory.appendingPathComponent("torn.yaml"), atomically: true, encoding: .utf8)
+        try "workflow: w.yaml\nevery: 1h\n".made().write(
+            to: sut.scheduleStore.directory.appendingPathComponent("a.yaml"), atomically: true, encoding: .utf8)
+        await sut.supervisor.boot()
+        await sut.scheduleStore.reload(with: DeclaredSchedules([
+            DeclaredSchedule(
+                schedule: Schedule(id: "a", workflow: "x.yaml", trigger: .every(Interval(seconds: 60))),
+                file: home, package: nil)
+        ]))
+        
+        // When
+        let result = try await sut.handle(request([:]))
+        
+        // Then
+        let reasons = result["reasons"]?.arrayValue ?? []
+        #expect(result["state"] == "degraded")
+        #expect(reasons.map { reason in reason["schedule"] } == ["torn.yaml"])
+        #expect(result["runtime"]?["schedules"] == ["total": 1, "enabled": 1])
     }
     
     @Test("answers with the boot snapshot: values do not evaporate even if the toml is broken at response time")

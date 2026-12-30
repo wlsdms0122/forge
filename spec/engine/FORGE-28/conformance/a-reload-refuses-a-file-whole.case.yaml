@@ -1,13 +1,15 @@
 name: a-reload-refuses-a-file-whole
 note: >-
-  One cap may be read and another key may not. Neither is in force.
+  One cap may be read and another key may not. Neither is in force, and no file of a schedule is read either.
 steps:
 - write:
     config.toml: |
       [pool]
       maximum_active_runs = 3
       size = 1
+    state/schedule/a.yaml: '['
 - call: daemon.reload
   expect: { error: { type: ConfigError, message: !matching '\[pool\].*size' } }
 - call: workflow.health
   expect: { result: { runs: { cap: 256 } } }
+- { call: schedule.list, expect: { result: { failures: [] } } }

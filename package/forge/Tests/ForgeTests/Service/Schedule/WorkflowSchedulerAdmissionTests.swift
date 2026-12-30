@@ -44,7 +44,7 @@ struct WorkflowSchedulerAdmissionTests {
             
             let sut = WorkflowScheduler(
                 workflows: reader,
-                store: try fixture.scheduleStore(directory: schedules),
+                store: try await fixture.scheduleStore(directory: schedules),
                 ledger: ledger,
                 runner: fixture.runner(workflows: reader, pool: pool),
                 tickIntervalSeconds: 1
@@ -96,7 +96,7 @@ struct WorkflowSchedulerAdmissionTests {
         let ledger = FireLedger(path: try fixture.temporary.file("repeating.json"))
         let sut = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedules),
+            store: try await fixture.scheduleStore(directory: schedules),
             ledger: ledger,
             runner: fixture.runner(workflows: reader, pool: pool),
             tickIntervalSeconds: 1
@@ -159,7 +159,7 @@ struct WorkflowSchedulerAdmissionTests {
         let ledger = FireLedger(path: try fixture.temporary.file("ending.json"))
         let sut = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedules),
+            store: try await fixture.scheduleStore(directory: schedules),
             ledger: ledger,
             runner: fixture.runner(workflows: reader, pool: pool),
             tickIntervalSeconds: 1
@@ -196,7 +196,7 @@ struct WorkflowSchedulerAdmissionTests {
         let ledger = FireLedger(path: try fixture.temporary.file("ending-once.json"))
         let sut = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedules),
+            store: try await fixture.scheduleStore(directory: schedules),
             ledger: ledger,
             runner: fixture.runner(workflows: reader, pool: pool),
             tickIntervalSeconds: 1

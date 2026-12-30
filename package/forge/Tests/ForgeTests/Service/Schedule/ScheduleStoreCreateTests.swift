@@ -23,7 +23,7 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("create")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let schedule = Schedule(id: "watch-1", workflow: "slack-watch",
             trigger: .every(Interval(seconds: 600)))
 
@@ -33,7 +33,7 @@ struct ScheduleStoreCreateTests {
         // Then
         #expect(FileManager.default.fileExists(
                 atPath: directory.appendingPathComponent("watch-1.yaml").path))
-        let entries = await sut.reload().entries
+        let entries = await sut.snapshot().entries
         let entry = try #require(entries.first { entry in entry.schedule.id == "watch-1" }, "created schedule not found")
         #expect(entry.standing.isEnabled)
         #expect(entry.standing.countsBy == schedule.trigger)
@@ -44,7 +44,7 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("dup")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let schedule = Schedule(id: "dup", workflow: "wf", trigger: .every(Interval(seconds: 60)))
         try await sut.create(schedule)
 
@@ -66,7 +66,7 @@ struct ScheduleStoreCreateTests {
         """#.made()
         let file = directory.appendingPathComponent("taken.yaml")
         try yaml.write(to: file, atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let error = await failure {
@@ -91,7 +91,7 @@ struct ScheduleStoreCreateTests {
         """#.made()
         let destFile = directory.appendingPathComponent("target.yaml")
         try foreignYAML.write(to: destFile, atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let error = await failure {
@@ -104,7 +104,7 @@ struct ScheduleStoreCreateTests {
         #expect(try String(contentsOf: destFile, encoding: .utf8) == foreignYAML, "existing declaration file must not be clobbered by create")
         let other = await sut.lookup("other")
         #expect(other == nil, "a declaration whose id and path disagree is not accepted as live")
-        let failures = await sut.reload().failures
+        let failures = await sut.snapshot().failures
         #expect(failures.contains { failure in failure.reason.contains("must equal the file's path") }, "the mismatch must be loud via failures, got: \(failures.map(\.reason))")
     }
 
@@ -116,7 +116,7 @@ struct ScheduleStoreCreateTests {
         try "id: [broken".write(
             to: directory.appendingPathComponent("broken.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let blocked = await failure {
@@ -137,7 +137,7 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("dot")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let error = await failure {
@@ -155,7 +155,7 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("del")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         try await sut.create(Schedule(id: "tmp", workflow: "wf",
                 trigger: .every(Interval(seconds: 60))))
         let before = await sut.lookup("tmp")
@@ -182,7 +182,7 @@ struct ScheduleStoreCreateTests {
         every: 1h
         """#.made().write(to: directory.appendingPathComponent("written.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         try await sut.delete(id: "written")
@@ -209,7 +209,7 @@ struct ScheduleStoreCreateTests {
         workflow: wf-y
         every: 1m
         """#.made().write(to: directory.appendingPathComponent("ok.yaml"), atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let control = await sut.lookup("ok")
@@ -229,7 +229,7 @@ struct ScheduleStoreCreateTests {
         every: 1m
         spec: {}
         """#.made().write(to: directory.appendingPathComponent("ha.yaml"), atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let fetched = await sut.lookup("ha")?.schedule
@@ -254,10 +254,10 @@ struct ScheduleStoreCreateTests {
             at: directory.appendingPathComponent("a"), withIntermediateDirectories: true)
         try "workflow: w\nevery: 1h\n".made().write(
             to: directory.appendingPathComponent("a/ok.yaml"), atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await sut.reload()
+        let snapshot = await sut.snapshot()
 
         // Then
         #expect(snapshot.failures.map(\.path) == ["broken.yaml"], "the decode failure must surface, and only it")
@@ -269,10 +269,10 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("kept")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let schedule = Schedule(id: "a", workflow: "w", trigger: .every(Interval(seconds: 600)))
         try await sut.create(schedule)
-        let entry = try #require(await sut.reload().entries.first)
+        let entry = try #require(await sut.snapshot().entries.first)
 
         // Then
         #expect(await sut.isKept(entry))
@@ -295,7 +295,7 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("case")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         try await sut.create(Schedule(id: "Note", workflow: "w", trigger: .every(Interval(seconds: 600))))
 
         // When

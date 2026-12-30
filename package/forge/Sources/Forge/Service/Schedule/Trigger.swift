@@ -15,10 +15,11 @@ enum Trigger: Sendable, Equatable {
     /// The last second of the year 9999, the last a wall clock is written for.
     static let lastMoment = Date(timeIntervalSince1970: 253_402_300_799)
     
-    var isOneShot: Bool {
-        if case .once = self { return true }
+    /// The slot of one that fires once, nil of any other.
+    var onlySlot: Date? {
+        if case let .once(fireAt, _) = self { return fireAt }
         
-        return false
+        return nil
     }
     
     /// The fields it is written in, on one line.

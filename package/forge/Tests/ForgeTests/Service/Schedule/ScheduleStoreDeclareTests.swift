@@ -25,16 +25,16 @@ struct ScheduleStoreDeclareTests {
     func standingOutlivesATableThatDoesNotRead(meanwhile: DeclaredSchedules, isForgotten: Bool) async throws {
         // Given
         let sut = try makeStore()
-        await sut.declare(DeclaredSchedules([declared("a")]))
+        await sut.reload(with: DeclaredSchedules([declared("a")]))
         try await sut.setEnabled(id: "tool:a", enabled: false, authorizedWorkflow: "tool:x.yaml")
         
         // When
-        let gone = await sut.declare(meanwhile)
-        let back = await sut.declare(DeclaredSchedules([declared("a")]))
+        let gone = await sut.reload(with: meanwhile)
+        let back = await sut.reload(with: DeclaredSchedules([declared("a")]))
         
         // Then
         #expect(await sut.lookup("tool:a")?.standing.isEnabled == isForgotten)
-        #expect(gone.changed == ["tool:a"])
+        #expect(gone.written == ["tool:a"])
         #expect(gone.renewed == (isForgotten ? ["tool:a"] : []))
         #expect(back.renewed == (isForgotten ? ["tool:a"] : []))
     }
@@ -43,13 +43,13 @@ struct ScheduleStoreDeclareTests {
     func sameTablesChangeNothing() async throws {
         // Given
         let sut = try makeStore()
-        await sut.declare(DeclaredSchedules([declared("a"), declared("b")]))
+        await sut.reload(with: DeclaredSchedules([declared("a"), declared("b")]))
         
         // When
-        let again = await sut.declare(DeclaredSchedules([declared("a"), declared("b", every: 120)]))
+        let again = await sut.reload(with: DeclaredSchedules([declared("a"), declared("b", every: 120)]))
         
         // Then
-        #expect(again.changed == ["tool:b"])
+        #expect(again.written == ["tool:b"])
         #expect(again.renewed.isEmpty)
     }
     
@@ -64,7 +64,7 @@ struct ScheduleStoreDeclareTests {
         )
         
         // When
-        await sut.declare(DeclaredSchedules([declared("a")]))
+        await sut.reload(with: DeclaredSchedules([declared("a")]))
         
         // Then
         #expect(await sut.lookup("tool:a")?.standing.isEnabled == true)
@@ -77,11 +77,11 @@ struct ScheduleStoreDeclareTests {
         let file = folder.appendingPathComponent("schedule-standing.json")
         let sut = ScheduleStore(directory: folder.appendingPathComponent("schedule"), standingFile: file)
         try FileManager.default.createDirectory(at: file.appendingPathComponent("in-the-way"), withIntermediateDirectories: true)
-        await sut.declare(DeclaredSchedules([declared("a")]))
+        await sut.reload(with: DeclaredSchedules([declared("a")]))
         try FileManager.default.removeItem(at: file)
         
         // When
-        await sut.declare(DeclaredSchedules([declared("a")]))
+        await sut.reload(with: DeclaredSchedules([declared("a")]))
         
         // Then
         #expect(try String(contentsOf: file, encoding: .utf8).contains("\"tool:a\""))
@@ -93,13 +93,13 @@ struct ScheduleStoreDeclareTests {
         let sut = try makeStore()
         try await sut.create(Schedule(id: "a", workflow: "made.yaml", trigger: .every(Interval(seconds: 60))))
         try await sut.setEnabled(id: "a", enabled: isEnabled, authorizedWorkflow: "made.yaml")
-        await sut.declare(DeclaredSchedules([declared("A", in: nil)]))
+        await sut.reload(with: DeclaredSchedules([declared("A", in: nil)]))
         let moment = try #require(ISO8601.parse(ISO8601.preciseString(Date())))
         
         // When
-        let skipped = await sut.declare(DeclaredSchedules([], skipped: ["A"]))
-        let back = try #require(await sut.reload().entries.first)
-        let again = await sut.declare(DeclaredSchedules([declared("A", in: nil)]))
+        let skipped = await sut.reload(with: DeclaredSchedules([], skipped: ["A"]))
+        let back = try #require(await sut.snapshot().entries.first)
+        let again = await sut.reload(with: DeclaredSchedules([declared("A", in: nil)]))
         
         // Then
         #expect(back.schedule.workflow == "made.yaml")
@@ -114,18 +114,18 @@ struct ScheduleStoreDeclareTests {
     func respelledNameIsTheSame() async throws {
         // Given
         let sut = try makeStore()
-        await sut.declare(DeclaredSchedules([declared("Morning", in: nil)]))
+        await sut.reload(with: DeclaredSchedules([declared("Morning", in: nil)]))
         try await sut.setEnabled(id: "Morning", enabled: false, authorizedWorkflow: "x.yaml")
-        let before = try #require(await sut.reload().entries.first)
+        let before = try #require(await sut.snapshot().entries.first)
         
         // When
-        let respelled = await sut.declare(DeclaredSchedules([declared("morning", in: nil)]))
-        let entry = try #require(await sut.reload().entries.first)
+        let respelled = await sut.reload(with: DeclaredSchedules([declared("morning", in: nil)]))
+        let entry = try #require(await sut.snapshot().entries.first)
         
         // Then
         #expect(entry.schedule.id == "morning")
         #expect(entry.standing == before.standing)
-        #expect(respelled.changed == ["Morning", "morning"])
+        #expect(respelled.written == ["Morning", "morning"])
         #expect(respelled.renewed.isEmpty)
     }
     
@@ -134,11 +134,11 @@ struct ScheduleStoreDeclareTests {
         // Given
         let sut = try makeStore()
         let both = DeclaredSchedules([declared("a"), declared("a", in: "Tool")])
-        await sut.declare(both)
+        await sut.reload(with: both)
         try await sut.setEnabled(id: "Tool:a", enabled: false, authorizedWorkflow: "Tool:x.yaml")
         
         // When
-        let again = await sut.declare(both)
+        let again = await sut.reload(with: both)
         
         // Then
         #expect(await sut.lookup("tool:a")?.standing.isEnabled == true)

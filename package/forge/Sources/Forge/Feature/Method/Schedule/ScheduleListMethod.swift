@@ -21,7 +21,7 @@ struct ScheduleListMethod: Sendable {
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
         let ledgerMap = await ledger.snapshot()
-        let snapshot = await store.reload()
+        let snapshot = await store.snapshot()
 
         var flags: [JSONValue] = []
 
@@ -74,7 +74,7 @@ struct ScheduleListMethod: Sendable {
             }
 
             if let next { row["next_fire_at"] = .string(ISO8601.string(next)) }
-            if schedule.trigger.isOneShot { row["spent"] = .bool(next == nil && record != nil) }
+            if schedule.trigger.onlySlot != nil { row["spent"] = .bool(record?.isOfOnlySlot(of: schedule.trigger) ?? false) }
 
             return .object(row)
         }

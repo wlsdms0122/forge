@@ -94,6 +94,7 @@ struct ScheduleStoreEnabledTests {
         
         // When
         try changed.write(to: file, atomically: true, encoding: .utf8)
+        await sut.reload(with: DeclaredSchedules())
         let read = try #require(await sut.lookup("a"))
         let again = try #require(await restarted(sut).lookup("a"))
         
@@ -118,6 +119,7 @@ struct ScheduleStoreEnabledTests {
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
         
         // When
+        await sut.reload(with: DeclaredSchedules())
         let read = try #require(await sut.lookup("a"))
         
         // Then
@@ -150,6 +152,6 @@ struct ScheduleStoreEnabledTests {
     
     /// The store of a daemon that is started again.
     private func restarted(_ store: ScheduleStore) async -> ScheduleStore {
-        ScheduleStore(directory: await store.directory, standingFile: await store.standingFile)
+        await ScheduleStore.started(directory: store.directory, standingFile: store.standingFile)
     }
 }

@@ -119,7 +119,7 @@ struct WorkflowSchedulerConcurrencyTests {
         .write(to: schedDir.appendingPathComponent("r.yaml"), atomically: true, encoding: .utf8)
         let scheduler = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedDir),
+            store: try await fixture.scheduleStore(directory: schedDir),
             ledger: FireLedger(path: try fixture.temporary.make("den-rep-led").appendingPathComponent("l.json")),
             runner: fixture.runner(workflows: reader),
             tickIntervalSeconds: 1

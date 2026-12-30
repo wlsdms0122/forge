@@ -24,11 +24,11 @@ struct StoreObservationTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         try write("workflow: w\nevery: 1h\n".made(), named: "good", in: directory)
         try write("steps: notalist\n", named: "bad", in: directory)
-        let store = ScheduleStore(directory: directory,
+        let store = await ScheduleStore.started(directory: directory,
             standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await store.reload()
+        let snapshot = await store.snapshot()
 
         // Then
         #expect(snapshot.entries.map(\.schedule.id) == ["good"])
@@ -50,11 +50,11 @@ struct StoreObservationTests {
                 ofItemAtPath: closed.path)
             try? FileManager.default.removeItem(at: directory)
         }
-        let store = ScheduleStore(directory: directory,
+        let store = await ScheduleStore.started(directory: directory,
             standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await store.reload()
+        let snapshot = await store.snapshot()
 
         // Then
         #expect(snapshot.entries.map(\.schedule.id) == ["visible"])

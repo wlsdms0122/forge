@@ -30,7 +30,7 @@ struct ScheduleStoreTests {
         """#
         try yaml.made().write(to: directory.appendingPathComponent("consolidate-hourly.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let schedule = await store.lookup("consolidate-hourly")?.schedule
@@ -54,7 +54,7 @@ struct ScheduleStoreTests {
         every: 1h
         """#.made().write(to: directory.appendingPathComponent("a/x.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let schedule = await sut.lookup("a/x")?.schedule
@@ -83,10 +83,10 @@ struct ScheduleStoreTests {
         every: 2h
         """#.made().write(to: directory.appendingPathComponent("a/x.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await sut.reload()
+        let snapshot = await sut.snapshot()
 
         // Then
         let byID = Dictionary(uniqueKeysWithValues: snapshot.entries.map { entry in (entry.schedule.id, entry.schedule.workflow) })
@@ -107,10 +107,10 @@ struct ScheduleStoreTests {
         every: 1h
         """#.made().write(to: directory.appendingPathComponent("a/x.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await sut.reload()
+        let snapshot = await sut.snapshot()
 
         // Then
         #expect(snapshot.entries.isEmpty, "a body id that differs from the file's path is refused")
@@ -131,7 +131,7 @@ struct ScheduleStoreTests {
         every: 1h
         """#.made().write(to: directory.appendingPathComponent("derived.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let schedule = await store.lookup("derived")?.schedule
@@ -154,7 +154,7 @@ struct ScheduleStoreTests {
         timezone: Asia/Seoul
         """#.made().write(to: directory.appendingPathComponent("standup.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let schedule = await store.lookup("standup")?.schedule
@@ -178,7 +178,7 @@ struct ScheduleStoreTests {
           limit: 5
         """#.made().write(to: directory.appendingPathComponent("quick.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let schedule = await store.lookup("quick")?.schedule
@@ -200,20 +200,22 @@ struct ScheduleStoreTests {
         every: 5m
         """#.made().write(to: directory.appendingPathComponent("s.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let first = await store.lookup("s")?.schedule.trigger
 
         // Then
         #expect(first == .every(Interval(seconds: 300)))
-        try await Task.sleep(for: .seconds(1))
         try #"""
         id: s
         workflow: wf
         every: 1h
         """#.made().write(to: directory.appendingPathComponent("s.yaml"),
             atomically: true, encoding: .utf8)
+        #expect(await store.lookup("s")?.schedule.trigger == first, "what is held is what fires until somebody asks for the files")
+        let change = await store.reload(with: DeclaredSchedules())
+        #expect(change.changed == ["s"])
         let after = await store.lookup("s")?.schedule.trigger
         #expect(after == .every(Interval(seconds: 3600)), "interval must be refreshed")
     }

@@ -28,6 +28,7 @@ struct ScheduleNamespace: Sendable {
         )
         let create = ScheduleCreateMethod(
             store: store,
+            ledger: ledger,
             workflows: workflows,
             policyStore: policyStore,
             workRegistry: workRegistry

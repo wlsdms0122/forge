@@ -29,7 +29,7 @@ struct WorkflowSchedulerTickerTests {
         let reader = try fixture.reader(directory: workflows)
         let sut = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedules),
+            store: try await fixture.scheduleStore(directory: schedules),
             ledger: FireLedger(path: try fixture.temporary.file("ledger.json")),
             runner: fixture.runner(workflows: reader),
             tickIntervalSeconds: 5)

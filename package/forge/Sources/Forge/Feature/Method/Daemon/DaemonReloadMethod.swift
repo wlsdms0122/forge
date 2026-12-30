@@ -16,9 +16,8 @@ actor DaemonReloadMethod {
     private let configSnapshot: ConfigSnapshot
     private let pool: WorkflowPool
     private let supervisor: ServiceSupervisor
-    /// Puts the schedules that are written in force, and answers the ids of
-    /// those that changed.
-    private let declareSchedules: @Sendable (DeclaredSchedules) async -> [String]
+    /// Reads the schedules again, with those that are written.
+    private let reloadSchedules: @Sendable (DeclaredSchedules) async -> ScheduleStore.Change
     /// The reload that came last; the next one starts once it is over.
     private var last: Task<JSONValue, any Error>?
     
@@ -31,7 +30,7 @@ actor DaemonReloadMethod {
         configSnapshot: ConfigSnapshot,
         pool: WorkflowPool,
         supervisor: ServiceSupervisor,
-        declareSchedules: @escaping @Sendable (DeclaredSchedules) async -> [String]
+        reloadSchedules: @escaping @Sendable (DeclaredSchedules) async -> ScheduleStore.Change
     ) {
         self.configPath = configPath
         self.instanceHome = instanceHome
@@ -40,7 +39,7 @@ actor DaemonReloadMethod {
         self.configSnapshot = configSnapshot
         self.pool = pool
         self.supervisor = supervisor
-        self.declareSchedules = declareSchedules
+        self.reloadSchedules = reloadSchedules
     }
     
     // MARK: - Public
@@ -79,18 +78,23 @@ actor DaemonReloadMethod {
         
         let services = await supervisor.reload(config.services)
         
-        let schedules = await declareSchedules(config.schedules)
+        let schedules = await reloadSchedules(config.schedules)
         
         // The report prints a part of the settings of a service and a schedule.
         let changed = (services["changed"] ?? []).map { name in "service.\(name)" }
-            + schedules.map { id in "schedule.\(id)" }
+            + schedules.written.map { id in "schedule.\(id)" }
         let applied = Set(change.applied).union(changed).sorted()
         
         return [
             "applied": .array(applied.map(JSONValue.string)),
             "restart": .array(change.restart.map(JSONValue.string)),
             "skipped": .array(config.skipped.map(\.fields)),
-            "services": .object(services.mapValues { names in .array(names.map(JSONValue.string)) })
+            "services": .object(services.mapValues { names in .array(names.map(JSONValue.string)) }),
+            "schedules": [
+                "added": .array(schedules.added.map(JSONValue.string)),
+                "removed": .array(schedules.removed.map(JSONValue.string)),
+                "changed": .array(schedules.changed.map(JSONValue.string))
+            ]
         ]
     }
 }

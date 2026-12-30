@@ -33,7 +33,7 @@ struct WorkflowSchedulerLedgerTests {
         let ledger = FireLedger(path: try fixture.temporary.make("outcome-led").appendingPathComponent("l.json"))
         let scheduler = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedDir),
+            store: try await fixture.scheduleStore(directory: schedDir),
             ledger: ledger, runner: fixture.runner(workflows: reader), tickIntervalSeconds: 1)
 
         // When
@@ -68,7 +68,7 @@ struct WorkflowSchedulerLedgerTests {
         let ledger = FireLedger(path: try fixture.temporary.make("policy-led").appendingPathComponent("l.json"))
         let sut = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedDir),
+            store: try await fixture.scheduleStore(directory: schedDir),
             ledger: ledger,
             runner: fixture.runner(workflows: reader, policy: ["user:*": ["*"]]),
             tickIntervalSeconds: 1)
@@ -99,7 +99,7 @@ struct WorkflowSchedulerLedgerTests {
         let ledger = FireLedger(path: try fixture.temporary.make("live-led").appendingPathComponent("l.json"))
         let scheduler = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedDir),
+            store: try await fixture.scheduleStore(directory: schedDir),
             ledger: ledger, runner: fixture.runner(workflows: reader), tickIntervalSeconds: 1)
 
         // When
@@ -110,15 +110,18 @@ struct WorkflowSchedulerLedgerTests {
         // Then
         #expect(fired != nil, "the fire attempt must remain in the ledger")
         try "id: [broken".write(to: schedFile, atomically: true, encoding: .utf8)
+        await scheduler.reload(with: DeclaredSchedules())
         await scheduler.tickOnce()
         let duringBreak = await ledger.snapshot()["keep"]
         #expect(duringBreak != nil, "a decode failure is not declaration removal — wiping the fired ledger would re-fire the once on recovery")
         try body.write(to: schedFile, atomically: true, encoding: .utf8)
+        await scheduler.reload(with: DeclaredSchedules())
         await scheduler.tickOnce()
         try await Task.sleep(for: .milliseconds(300))
         let restored = await ledger.snapshot()["keep"]
         #expect(restored?.attemptedSlot == fired?.attemptedSlot, "after recovery the same slot record persists — no re-fire (at-most-once)")
         try FileManager.default.removeItem(at: schedFile)
+        await scheduler.reload(with: DeclaredSchedules())
         await scheduler.tickOnce()
         let afterRemove = await ledger.snapshot()["keep"]
         #expect(afterRemove == nil, "when the declaration is removed, the ledger must be pruned (GC preserved)")
@@ -353,7 +356,7 @@ struct WorkflowSchedulerLedgerTests {
 
         return WorkflowScheduler(
             workflows: await scheduler.workflows,
-            store: ScheduleStore(directory: await store.directory, standingFile: await store.standingFile),
+            store: await ScheduleStore.started(directory: store.directory, standingFile: store.standingFile),
             ledger: await scheduler.ledger,
             runner: await scheduler.runner,
             tickIntervalSeconds: 1

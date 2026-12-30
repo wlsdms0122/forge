@@ -1,0 +1,21 @@
+name: a-schedule-whose-file-is-torn-goes-on-until-a-reload
+note: >-
+  It fires after its file is torn. Read again, it is told of and fires no more, and its id is not free.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1s } }
+- { read: ran, within: 15, expect: !present }
+- write: { state/schedule/a.yaml: '[', ran: '' }
+- { read: ran, within: 15, expect: !matching '^ran\n' }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a } ], failures: [] } } }
+- { call: daemon.reload, expect: { result: { schedules: { added: [], removed: [ a ], changed: [] } } } }
+- { call: schedule.list, expect: { result: { schedules: [], failures: [ { path: a.yaml } ] } } }
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1d }, expect: { error: { type: ProtocolError } } }

@@ -22,7 +22,8 @@ struct ReloadCommand: ParsableCommand {
                        steps that wait, and a lowered one stops none. A service
                        the file no longer declares is stopped, one it adds is
                        started where auto_spawn is on, and a changed one takes
-                       its settings as it next starts.
+                       its settings as it next starts. The schedules the file
+                       writes, and the files of those that were made.
             RESTART    [directory], [log], [interceptors] and [session]
                        retention_days are read as the daemon starts: those the
                        file has changed are named as waiting.
@@ -58,16 +59,19 @@ struct ReloadCommand: ParsableCommand {
         let skipped = (result["skipped"]?.arrayValue ?? []).map { table in
             "\(table["table"]?.stringValue ?? "?"): \(table["reason"]?.stringValue ?? "?")"
         }
-        let services = ["added", "removed", "changed"].compactMap { change in
-            let names = strings(result["services"]?[change])
-            
-            return names.isEmpty ? nil : "\(change): \(names.joined(separator: ", "))"
+        func changes(_ kind: String) -> [String] {
+            ["added", "removed", "changed"].compactMap { change in
+                let names = strings(result[kind]?[change])
+                
+                return names.isEmpty ? nil : "\(change): \(names.joined(separator: ", "))"
+            }
         }
         let sections = [
             ("applied", strings(result["applied"])),
             ("waiting for a restart", strings(result["restart"])),
             ("skipped", skipped),
-            ("services", services)
+            ("services", changes("services")),
+            ("schedules", changes("schedules"))
         ]
         let lines = sections.flatMap { title, items in
             items.isEmpty ? [] : ["\(title):"] + items.map { item in "  \(item)" }

@@ -84,6 +84,14 @@ A table `[schedule.<name>]` of the [configuration](../FORGE-28/SPEC.md#the-confi
 - Once it is written no more it is gone, and what was kept of it as well.
 - What was kept stays where the table is skipped, and where the package is [not there](../FORGE-27/SPEC.md#what-is-not-there) or turned off: whoever disabled the schedule finds it so when it is back. No schedule is made under the id of a table that is skipped, and one that was made before is back.
 
+### Its file
+
+One that is made is a file from then on, the `source` that [`schedule.list`](#listing) tells. The files are read as the daemon starts and at a [reload](../FORGE-28/SPEC.md#reading-it-again), and not between: until then a schedule is what it was, whatever becomes of its file, and a request that changes it writes the file as the schedule is.
+
+- What the reading finds stands from then. A file that is there gives a schedule, and one that is gone takes its schedule away. Where the trigger is another than before, it counts from when that was read.
+- One whose file does not read any more is told of among the `failures` and does not fire. What is kept of it stays, so once the file is mended and read it goes on as after a while in which the daemon was not there.
+- One whose folder cannot be read stays as it was.
+
 ### Firing
 
 A time at which a schedule is to fire is a slot. The first of `every` is the duration after the schedule was made, or first read, and each later one is the duration after the slot before it.
@@ -124,7 +132,7 @@ A daemon that is [asked to end](../FORGE-28/SPEC.md#starting-and-ending) cancels
 
 What is kept of a schedule is kept of its last slot. Once a later one has come, that a run was started or refused for a slot is in the [log](../FORGE-14/SPEC.md#the-log) alone.
 
-A schedule that fires once is gone once it was `launched`. One that was `denied`, or whose outcome is `unknown`, stays until it is deleted, so that somebody sees it.
+A schedule that fires once is gone once it was `launched`. One that was `denied` or `skipped`, or whose outcome is `unknown`, stays until it is deleted, so that somebody sees it.
 
 ### Listing
 
@@ -132,7 +140,7 @@ A schedule that fires once is gone once it was `launched`. One that was `denied`
 
 | field | |
 |---|---|
-| `id`, `workflow`, `trigger`, `concurrency`, `inputs` | what it was made with |
+| `id`, `workflow`, `trigger`, `concurrency`, `inputs` | what it was made with, or its file or its table says since |
 | `enabled` | whether it fires |
 | `source` | the file it is kept in, or the path of the one it is written in |
 | `maker` | the [principal](../FORGE-29/SPEC.md#principals) that made it, `system:admin` where it is written |
@@ -141,7 +149,7 @@ A schedule that fires once is gone once it was `launched`. One that was `denied`
 | `last_outcome`, `outcome_at`, `reason` | what came of that and when, and why where it was `denied`. Left out while it is not known yet |
 | `spent` | of one that fires once: whether it has fired |
 
-`failures` names each file of a schedule that does not read, or whose id a written one has, by its `path`, and a folder that cannot be read as `<scan>`, with the `reason` and the `mtime`, when it was last changed. Such a schedule does not fire, and its id is not free. `flags` has for each schedule whose last outcome is `denied` the `kind` `schedule_denied`, the `schedule_id`, the `reason` and `outcome_at`.
+`failures` names, as of the last reading, each file of a schedule that does not read, or whose id another file or a written one has, by its `path`, and a folder that cannot be read as `<scan>`, with the `reason` and the `mtime`, when it was last changed. Such a schedule does not fire, and its id is not free. `flags` has for each schedule whose last outcome is `denied` the `kind` `schedule_denied`, the `schedule_id`, the `reason` and `outcome_at`.
 
 ## Interactions
 

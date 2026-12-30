@@ -15,8 +15,8 @@ files:
 steps:
 - { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 3d } }
 - write: { config.toml: "[schedule.A]\nworkflow = 'ran.yaml'\nevery = '1d'\n" }
-- { call: daemon.reload }
+- { call: daemon.reload, expect: { result: { schedules: { added: [], removed: [], changed: [ A ] } } } }
 - { call: schedule.list, expect: { result: { schedules: [ { id: A, trigger: { every: 1d } } ], failures: [ !only { path: a.yaml, reason: !matching 'config\.toml', mtime: !present } ] } } }
 - write: { config.toml: "" }
-- { call: daemon.reload }
+- { call: daemon.reload, expect: { result: { applied: [ schedule.A ], schedules: { added: [], removed: [], changed: [ a ] } } } }
 - { call: schedule.list, expect: { result: { schedules: [ { id: a, trigger: { every: 3d }, enabled: true } ], failures: [] } } }

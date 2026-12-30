@@ -125,7 +125,7 @@ struct SchedulerFixture {
                 atomically: true, encoding: .utf8)
         }
         
-        let store = try scheduleStore(directory: scheduleDirectory)
+        let store = try await scheduleStore(directory: scheduleDirectory)
         let path = try ledgerPath ?? temporary.file("fire-ledger.json")
         let reader = try self.reader(directory: workflowDirectory)
         
@@ -160,7 +160,7 @@ struct SchedulerFixture {
         let workflow = markerWorkflow(path: "wfonce.yaml", marker: marker, tag: "1", sleep: 0.1)
         let workflowDirectory = try temporary.make("once-wf")
         try write(workflow, to: workflowDirectory)
-        let store = try scheduleStore(directory: directory)
+        let store = try await scheduleStore(directory: directory)
         let ledger = FireLedger(path: try temporary.make("once-led").appendingPathComponent("l.json"))
         let reader = try self.reader(directory: workflowDirectory)
         let scheduler = WorkflowScheduler(
@@ -174,8 +174,8 @@ struct SchedulerFixture {
         return (scheduler, ledger, store)
     }
     
-    func scheduleStore(directory: URL) throws -> ScheduleStore {
-        ScheduleStore(
+    func scheduleStore(directory: URL) async throws -> ScheduleStore {
+        await ScheduleStore.started(
             directory: directory,
             standingFile: try temporary.make("state").appendingPathComponent("schedule-standing.json")
         )

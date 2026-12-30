@@ -21,7 +21,8 @@ struct ReloadCommandTests {
             "applied": ["service.slack", "session.context_limit"],
             "restart": ["session.retention_days"],
             "skipped": [["table": "provider.local", "reason": "'kind' is required"]],
-            "services": ["added": ["slack"], "removed": [], "changed": ["a", "b"]]
+            "services": ["added": ["slack"], "removed": [], "changed": ["a", "b"]],
+            "schedules": ["added": [], "removed": ["morning"], "changed": []]
         ]
         
         // When
@@ -40,6 +41,8 @@ struct ReloadCommandTests {
                 services:
                   added: slack
                   changed: a, b
+                schedules:
+                  removed: morning
                 """
         )
     }
