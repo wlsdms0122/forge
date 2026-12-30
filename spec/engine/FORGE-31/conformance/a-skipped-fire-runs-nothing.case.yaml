@@ -13,6 +13,7 @@ files:
         result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done', <home>/said, <home>/go ] } } }
 steps:
 - { call: schedule.create, params: { id: a, workflow: main.yaml, every: 1s, concurrency: skip } }
+- { read: said, within: 15, expect: "begin\n" }
 - { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: skipped, reason: !absent } ], flags: [] } } }
 - { read: said, expect: "begin\n" }
 - write: { go: '' }

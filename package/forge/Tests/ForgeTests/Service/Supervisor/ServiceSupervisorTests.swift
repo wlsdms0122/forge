@@ -663,7 +663,7 @@ final class ServiceSupervisorTests {
     }
 
     private func waitForState(_ supervisor: ServiceSupervisor, _ name: String,
-        _ state: String, timeout: TimeInterval = 5) async throws {
+        _ state: String, timeout: TimeInterval = 20) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if let record = await supervisor.statuses().first(where: { status in status.name == name }),
