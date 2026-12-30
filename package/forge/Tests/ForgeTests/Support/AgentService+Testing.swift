@@ -18,21 +18,19 @@ extension AgentService {
         self.init(backends: BackendRegistry(["claude": backend]), sessions: sessions, compaction: compaction)
     }
     
-    /// Without `sessions` it is over a session directory of its own, for tests that keep no session.
+    /// Without `sessions` it is over a session directory of its own, which goes with it.
     init(
         backends: BackendRegistry,
         sessions: SessionStore? = nil,
         compaction: CompactionSettings = CompactionSettings()
     ) {
         let configuration = InvokeConfiguration(backends: backends, compaction: compaction)
+        let temporary = TemporaryDirectory("sessions")
         
         self.init(
             executor: AgentExecutor(),
-            sessions: sessions ?? SessionStore(
-                directory: FileManager.default.temporaryDirectory
-                    .appendingPathComponent("forge-sessions-\(UUID().uuidString)", isDirectory: true)
-            ),
-            configuration: { configuration }
+            sessions: sessions ?? SessionStore(directory: temporary.url),
+            configuration: { withExtendedLifetime(temporary) { configuration } }
         )
     }
 }
