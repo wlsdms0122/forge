@@ -20,8 +20,9 @@ struct TokenCommand: ParsableCommand {
 
             You need no token of your own: a request without one, from the
             user the daemon runs as, is system:admin's. Issue one for whoever
-            is to be somebody else: another user of this machine, or a
-            program that is to do no more than the policy grants it.
+            is to be somebody else: admin:<user> may do all you may under
+            another name, and system:runner starts what the policy grants
+            it, looks after services and reloads.
 
             Only an admin (system:admin / admin:<user>) may issue. What a
             workflow starts holds the cli:<path> token of its run, whoever

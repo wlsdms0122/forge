@@ -7,10 +7,11 @@ What a command takes and how it exits is [FORGE-30](../spec/engine/FORGE-30/SPEC
 ## Start one
 
 ```sh
+mkdir -p ~/.config/forge/dev/document
 forge serve --instance dev
 ```
 
-The daemon stays in the terminal. In another one, name the instance once, and every command finds the daemon:
+The daemon stays in the terminal. Put a first workflow into `document/`, such as the [`greet.yaml`](Workflow.md#one-file) of the other page. In another terminal, name the instance once, and every command finds the daemon:
 
 ```sh
 export FORGE_INSTANCE=dev
@@ -73,9 +74,9 @@ Every run acts as its own workflow, `cli:<path>`, whoever started it. The policy
 
 `forge policy check cli:sign.yaml greet.yaml` tells whether a start is allowed. Paths are compared as they are written, so name a workflow the same way everywhere.
 
-A token says who asks, where that is not you. A run and a service are given theirs by the daemon, in `FORGE_ACCESS_TOKEN`. For another user of the machine, or a program that is to do no more than the policy grants it, issue one with `forge token issue admin:kim` or `system:runner`. All tokens end with the daemon, and a command that exits with 6 needs a new one.
+A token says who asks, where that is not you. A run and a service are given theirs by the daemon, in `FORGE_ACCESS_TOKEN`. For anybody else, issue one. `forge token issue admin:kim` is for whoever runs the instance beside you: it may do all you may, under a name of its own. `forge token issue system:runner` is for a program that runs workflows for others: it starts what the policy grants it, and may look after the services and reload the configuration as well. All tokens end with the daemon. A command that exits with 6 holds one of a daemon that is gone: give it a new one, or, where it is you who asks, `unset FORGE_ACCESS_TOKEN`.
 
-A program of yours that drops its token asks as you, as it could write your policy. So say in its [permission](#choose-backends-and-permissions) what an agent may run: one that may run `forge workflow dispatch *` alone keeps to its policy, and one that may run anything keeps to nothing. Who may ask what, and the patterns, are [FORGE-29](../spec/engine/FORGE-29/SPEC.md).
+A program of yours that drops its token, or was started by one that does not hand on its variables, asks as you, as it could write your policy. So say in its [permission](#choose-backends-and-permissions) what an agent may run: one that may run `forge workflow dispatch *` alone keeps to its policy, and one that may run anything keeps to nothing. Who may ask what, and the patterns, are [FORGE-29](../spec/engine/FORGE-29/SPEC.md).
 
 ## Start something at a time
 

@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-9
+Superseded-By: FORGE-29
 Release: 0.16.0
 
 ## Summary

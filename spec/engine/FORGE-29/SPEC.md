@@ -1,6 +1,6 @@
 # FORGE-29: Who asks and what they may do
 
-Status: draft
+Status: accepted
 Supersedes: FORGE-17
 
 ## Summary
@@ -13,7 +13,7 @@ Whoever installs Forge and starts a daemon has said by that who they are. Asked 
 
 A workflow runs commands and agents, and what they are told to do comes from outside: a page an agent read, a message somebody sent. Each reaches the same socket as the same user. So what a run starts carries a token of its own, and with it does what the workflow is granted and no more.
 
-That holds of whoever keeps the token. A process of the user can drop it and ask without, as it can write the policy or start another daemon. What an agent may run is what keeps it from that, and is not the daemon's to see.
+That holds of whoever keeps the token. A process of the user can drop it and ask without, as it can write the policy or start another daemon, and one started by a program that does not hand on its variables has none to begin with. What an agent may run is what keeps it from that, and is not the daemon's to see.
 
 ## Rules
 
@@ -21,7 +21,7 @@ That holds of whoever keeps the token. A process of the user can drop it and ask
 
 A token is a text the daemon makes, and it names one principal and has an `id`: for the token of a run the `run_id`, and otherwise one no other token has. A request carries it as `token` among its [fields](../FORGE-19/SPEC.md#fields). Whoever holds it is that principal: nothing else of the caller is asked.
 
-- A text that is empty and a value that is no text are refused with `ProtocolError`, and not taken for a token left out.
+- A text that is empty and a value that is no text are refused with `ProtocolError`, and not taken for a token left out. A null one is [left out](../FORGE-19/SPEC.md#fields), as any field is.
 - A token the daemon did not make is refused with `TokenRejected`.
 - A token holds until the daemon that made it ends. The daemon that starts after it refuses it with `TokenRejected`.
 - The token of a run starts work until the run ends. From then on `workflow.dispatch`, `workflow.dispatch_stream`, `service.send`, `schedule.create`, `schedule.set_enabled`, `schedule.delete`, and `workflow.cancel` refuse it with `TokenRejected`. Every other method takes it as before.
@@ -115,7 +115,7 @@ The files are read as they are each time the policy is asked.
 ## Alternatives considered
 
 - **A token for everyone, whoever runs the instance among them.** The daemon would write it to the terminal it was started in, and it would be copied to every other one, again after each start.
-- **A token in a file that the user alone reads.** Whoever may connect may read the file, so it keeps nobody out. It would be of the daemon before as often as not, and every program that speaks to the socket would have to find it.
+- **A token in a file that the user alone reads.** Whoever may ask without a token could read the file, so it keeps out nobody more. It would be of the daemon before as often as not, and every program that speaks to the socket would have to find it.
 - **Leaving `system:admin` to the policy.** The first line written for an agent would shut out whoever wrote it, or a line for themselves would come before the first workflow.
 - **Telling a run from whoever runs the instance by the process that connects.** Both are processes of one user, and one can be started by the other.
 - **A run acting as whoever started it.** An admin who starts a workflow would lend every command and agent in it all that an admin may do.

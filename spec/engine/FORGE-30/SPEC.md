@@ -1,6 +1,6 @@
 # FORGE-30: The command line
 
-Status: draft
+Status: accepted
 Supersedes: FORGE-20
 
 ## Summary
@@ -23,7 +23,7 @@ A command is `forge`, its words, its arguments and its options, in the table [be
 | `--token <token>` | the [token](../FORGE-29/SPEC.md) to speak with, or else the one in `FORGE_ACCESS_TOKEN`. With neither, it asks [without a token](../FORGE-29/SPEC.md#without-a-token) |
 | `--json` | the answer as JSON, on every command that does not write lines of JSON as it is |
 
-A command sends what it was given and decides nothing about it. What a method refuses, its command is refused. A command never makes a token, and one that is there and empty is not one left out: it asks nothing then.
+A command sends what it was given and decides nothing about it. What a method refuses, its command is refused. A command never makes a token. Where the one it would speak with is empty, it is not taken for one left out: the command asks nothing. `status` speaks with none and looks for none.
 
 ### What it writes
 
@@ -42,7 +42,7 @@ The text for a reader is not held to a form: its words, its order and its column
 | status | |
 |---|---|
 | 0 | what was asked was done |
-| 1 | the command itself came to a no: `serve` did not start, `service register` was not registered or lost the daemon, `policy check` found the start denied, `workflow check` found a file that is no workflow, `status --wait` found the daemon not ready. The first two are 1 whatever the reason |
+| 1 | the command itself came to a no: `serve` did not start, `service register` was not registered or lost the daemon, `policy check` found the start denied, `workflow check` found a file that is no workflow, `status --wait` found the daemon not ready. The first two are 1 whatever the reason, once there is a request to make |
 | 4 | the request could not be made: an empty token, an option whose text is not the JSON it takes, two options that exclude each other, a name or a path that leads to no socket |
 | 5 | the request was refused, no daemon answered it to the end, or `service describe` found no service of the name |
 | 6 | the token was refused, with `TokenRejected` |

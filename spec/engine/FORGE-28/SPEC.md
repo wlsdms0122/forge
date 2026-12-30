@@ -35,7 +35,7 @@ The socket and `state/` are the instance's, and no configuration moves them.
 | `forge serve` | that of the instance `--instance` names, or else `FORGE_INSTANCE`, or else `default` |
 | a client | that of the instance `--instance` names, or else the path in `FORGE_SOCKET`, or else that of the instance `FORGE_INSTANCE` names, or else that of `default` |
 
-A client reads no configuration. An option or a variable that is empty is as one that is not given. A name that is none, and a path too long for a socket of the system, end the command before it reaches or starts anything.
+A client reads no configuration. An option or a variable above that is empty is as one that is not given. A name that is none, and a path too long for a socket of the system, end the command before it reaches or starts anything.
 
 ### The configuration
 

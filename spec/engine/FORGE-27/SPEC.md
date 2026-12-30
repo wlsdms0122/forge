@@ -102,7 +102,7 @@ A reload settles this again, between the configuration as it is then and the pac
 
 ### What it may start
 
-A run of a workflow of a package may start every workflow of the same package, and may do of its runs and schedules what one who may start it may. The policy is not asked. For everything else a run of a package is granted what [the policy](../FORGE-29/SPEC.md#the-policy) grants it and no more, and nothing outside a package starts a workflow of it without a grant.
+A run of a workflow of a package may start every workflow of the same package, and may do of its runs and schedules what one who may start it may. The policy is not asked. For everything else a run of a package is granted what [the policy](../FORGE-29/SPEC.md#the-policy) grants it and no more, and nothing outside a package but [an admin](../FORGE-29/SPEC.md#principals) starts a workflow of it without a grant.
 
 `policy.check` allows it as well, by the texts alone and whether or not there is such a package. `policy.list` answers what the files grant and no more.
 
