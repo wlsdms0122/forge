@@ -54,8 +54,6 @@ Forge writes no text of its own into a conversation. Where a text came from, who
 
 The prompt by which Forge compacts a conversation is the one text it cannot do without. It ships as a file, and the configuration may name another in its place.
 
-**Note.** One sentence does not keep to this yet. An OpenAI-compatible backend is sent what `tool_end` returned as a `user` message, and Forge opens it by saying that the user did not write it.
-
 ### What is above
 
 An agent that wakes by itself, judges, asks a person and remembers is made of a schedule, a named session, handlers and services. The engine has no such thing: no verb, method, field or setting of it names an agent as more than the session it speaks through. The same holds of whatever else is made of workflows.

@@ -212,7 +212,7 @@ procedures:
           body: { closure: { returns: String, result: { agent: { ref: message } } } }
 ```
 
-A `tool_start` that returns null leaves the call to the permission. `tool_end` may return a text, which the agent reads before it goes on. `turn_start` and `turn_end` stand around every turn of the body. A handler that fails fails its turn, so put a `try` around what may go wrong. [Inbox.md](Inbox.md#ask-from-a-workflow) has a handler that asks a person before each command. Every event, and what its handler is handed, is in [FORGE-22](../spec/engine/FORGE-22/SPEC.md).
+A `tool_start` that returns null leaves the call to the permission. `tool_end` may return a text, which the agent reads before it goes on. `turn_start` and `turn_end` stand around every turn of the body. A handler that fails fails its turn, so put a `try` around what may go wrong. [Inbox.md](Inbox.md#ask-from-a-workflow) has a handler that asks a person before each command. Every event, and what its handler is handed, is in [FORGE-24](../spec/engine/FORGE-24/SPEC.md).
 
 ## Send to a service
 
@@ -285,6 +285,6 @@ Commands and turns share the slots of the instance, so more pieces than there ar
 | `origin` | tells what started this run | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#which-run-this-is) |
 | `invoke` | opens a session with an agent around a body | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#opening-a-session) |
 | `agent` | sends the session a turn and returns the answer | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#a-turn) |
-| `events` | makes the handlers an `invoke` takes under `on` | [FORGE-22](../spec/engine/FORGE-22/SPEC.md#events) |
+| `events` | makes the handlers an `invoke` takes under `on` | [FORGE-24](../spec/engine/FORGE-24/SPEC.md#events) |
 | `compact` | sums up the conversation of the session | [FORGE-7](../spec/engine/FORGE-7/SPEC.md#asking-for-it) |
 | `send` | hands an object to a service and returns its answer | [FORGE-8](../spec/engine/FORGE-8/SPEC.md#sending) |
