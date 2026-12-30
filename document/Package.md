@@ -46,7 +46,7 @@ You may start all of it, and the workflows of a package may start each other. Ev
 "cli:greeting:greet/ask.yaml": ["report/*"]           # the package's may start yours
 ```
 
-A schedule that a workflow of a package makes fires as `system:schedule:<id>`, so it needs such a line as well, whatever the package may start by itself.
+A schedule that a workflow of a package makes fires as `system:schedule:<id>`, so it needs such a line as well, whatever the package may start by itself. One that the package writes in its `package.toml` needs none, since it starts the package's own. `forge schedule list` shows it as `greeting:<name>`, and `forge schedule disable greeting:<name>` pauses it, which its next version leaves so.
 
 A line you wrote before you had packages may reach them. `"cli:*"` is every run, those of a package among them, and `greet*` matches `greeting:greet/ask.yaml` where `greet/*` does not.
 
@@ -104,6 +104,15 @@ The workflows move as they are written too. A path a step gives is under the fol
 The first and the last may be written so before the move, and then mean the same before and after it.
 
 An agent opened without a `cwd` works in the working directory of whoever uses the box as well.
+
+What is to happen at a time goes into `package.toml` as well, written [as in `config.toml`](Instance.md#start-something-at-a-time). It starts a workflow of the box and no other:
+
+```toml
+[schedule.morning]
+workflow = "greet/ask.yaml"
+at = "09:00"
+timezone = "Asia/Seoul"
+```
 
 The workflows lie in `workflow/`, and so does a program that one of them runs. One that only the table of a service names may lie anywhere in the box.
 

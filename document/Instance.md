@@ -76,18 +76,32 @@ Every run acts as its own workflow, `cli:<path>`, whoever started it. The policy
 
 A token says who asks, where that is not you. A run and a service are given theirs by the daemon, in `FORGE_ACCESS_TOKEN`. For anybody else, issue one. `forge token issue admin:kim` is for whoever runs the instance beside you: it may do all you may, under a name of its own. `forge token issue system:runner` is for a program that runs workflows for others: it starts what the policy grants it, and may look after the services and reload the configuration as well. All tokens end with the daemon. A command that exits with 6 holds one of a daemon that is gone: give it a new one, or, where it is you who asks, `unset FORGE_ACCESS_TOKEN`.
 
-A program of yours that drops its token, or was started by one that does not hand on its variables, asks as you, as it could write your policy. So say in its [permission](#choose-backends-and-permissions) what an agent may run: one that may run `forge workflow dispatch *` alone keeps to its policy, and one that may run anything keeps to nothing. Who may ask what, and the patterns, are [FORGE-29](../spec/engine/FORGE-29/SPEC.md).
+A program of yours that drops its token, or was started by one that does not hand on its variables, asks as you, as it could write your policy. So say in its [permission](#choose-backends-and-permissions) what an agent may run: one that may run `forge workflow dispatch *` alone keeps to its policy, and one that may run anything keeps to nothing. `forge *` is as wide as that, since `forge session hold <name> -- <command>` runs any command. Who may ask what, and the patterns, are [FORGE-29](../spec/engine/FORGE-29/SPEC.md).
 
 ## Start something at a time
 
+What is to happen every day is written in `config.toml`, and is there for as long as it is written:
+
+```toml
+[schedule.morning]
+workflow = "greet.yaml"
+at = "09:00"
+days = ["mon", "fri"]
+timezone = "Asia/Seoul"
+inputs = { who = "Monday" }
+```
+
+`forge reload` puts it in force, and `forge schedule list` shows when it fires next. `every = "1h"` stands in the place of `at`, `days` and `timezone` together. Where nothing fires, `forge status` says what is wrong with the table. To pause it, `forge schedule disable morning`, which holds through restarts and changes of the table until `forge schedule enable morning`. To be rid of it, take it out of the file and reload. If you had made one under the same id with the command below, that one is back then.
+
+For what a program or you want for a while, there is a command:
+
 ```sh
 forge schedule create --id tidy --workflow greet.yaml --every 1h --concurrency skip
-forge schedule create --id morning --workflow greet.yaml --at 09:00 --days mon,fri --timezone Asia/Seoul --inputs '{"who": "Monday"}'
 forge schedule create --workflow greet.yaml --after 30m
 forge schedule list
 ```
 
-A schedule asks the policy as itself, so it needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. `--concurrency skip` passes over a fire while the run before it still goes. A schedule stays through restarts until you delete it. Triggers and fires are [FORGE-23](../spec/engine/FORGE-23/SPEC.md).
+`--concurrency skip` passes over a fire while the run before it still goes. Such a schedule stays through restarts until you delete it. What you write or make fires without a line in the policy. One that a workflow makes asks the policy as itself, `system:schedule:<id>`, and needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. Triggers and fires are [FORGE-31](../spec/engine/FORGE-31/SPEC.md).
 
 ## Watch what runs
 
@@ -126,7 +140,7 @@ The `job` service keeps records of work that several runs and people write on. [
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
 | `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
-| `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-23](../spec/engine/FORGE-23/SPEC.md) |
+| `forge schedule create`, `list`, `disable`, `enable`, `delete` | starts workflows at a time | [FORGE-31](../spec/engine/FORGE-31/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-26](../spec/engine/FORGE-26/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-29](../spec/engine/FORGE-29/SPEC.md) |
 | `forge resource list`, `read` | shows the files of the working directory | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#the-files-of-the-working-directory) |
