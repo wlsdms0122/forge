@@ -50,7 +50,7 @@ Where a backend has Forge run the commands of its agent, the words are the comma
 | `prompt` | `String` | has to be handed | what the agent is sent |
 | `attachments` | `Array<String>` | none | [the files it goes with](#attachments) |
 
-An agent that answers again once work it left behind is over has given its last answer then. A `claude-cli` agent may end its turn without a text, and the text is then empty. What the agent says before its last answer is no part of the value.
+An agent that answers again once work it left behind is over has given its last answer then. A `claude` agent may end its turn without a text, and the text is then empty. What the agent says before its last answer is no part of the value.
 
 Forge hands the prompt over as it is written, whatever it begins with and whatever it names. What a backend makes of a text it has a use for, as `claude` does of a command at the beginning and of a path after an `@`, is the backend's, and [the words of a permission](#what-the-agent-may-do) are what keeps an agent from it. A turn that goes with [a summary of Forge's](../FORGE-7/SPEC.md#whose-compaction) begins with the summary, so a command at the beginning of its prompt is none to the backend.
 
@@ -81,7 +81,7 @@ An agent may leave the conversation for an empty one in the middle of a turn, as
 
 Each of the `attachments` is named by a path [as a workflow is](../FORGE-2/SPEC.md#the-path), and is read once, as the step begins. The kind of a file is told from its first bytes and not from its name. A file that is not there fails the step with `ResourceError`, and one of a kind the backend does not take with `BackendAttachmentUnsupported`, before any handler of the turn is called and before the turn is sent.
 
-| kind | `claude-cli` | `codex-cli` | `openai-compat` |
+| kind | `claude` | `codex` | `openai-compat` |
 |---|---|---|---|
 | PNG, JPEG, GIF, WebP | yes | yes | yes |
 | TIFF | yes | yes | no |

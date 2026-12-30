@@ -100,7 +100,7 @@ No session is around a tool handler, so an `agent` or a `compact` in it is refus
 
 A backend that cannot be made to call the two, or cannot be told what a handler decided, fails the turn with `BackendHookUnsupported`. In the first case the agent is not started, and an invoke without a handler for either is not asked for it. In the second the tool does not run.
 
-A `codex-cli` backend cannot be made to call the two where one of these holds:
+A `codex` backend cannot be made to call the two where one of these holds:
 
 | | |
 |---|---|
@@ -118,8 +118,8 @@ A text is handed over with the answer that ends its call, a denial among them. W
 
 | backend | room |
 |---|---|
-| `claude-cli` | 10,000 units of UTF-16 |
-| `codex-cli`, `openai-compat` | no limit |
+| `claude` | 10,000 units of UTF-16 |
+| `codex`, `openai-compat` | no limit |
 
 A text that is longer alone is never handed over.
 

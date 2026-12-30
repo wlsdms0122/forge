@@ -101,7 +101,7 @@ The files are read as they are each time the policy is asked.
 
 ## Interactions
 
-[FORGE-19](../FORGE-19/SPEC.md) gives the shape of a request and of a refusal, and [FORGE-18](../FORGE-18/SPEC.md) where the folder of the policy is and how a daemon hands over its first token. The principal of the caller is what a [service](../FORGE-8/SPEC.md#a-message) is told of who sent a message.
+[FORGE-19](../FORGE-19/SPEC.md) gives the shape of a request and of a refusal, and [FORGE-25](../FORGE-25/SPEC.md) where the folder of the policy is and how a daemon hands over its first token. The principal of the caller is what a [service](../FORGE-8/SPEC.md#a-message) is told of who sent a message.
 
 ## Alternatives considered
 

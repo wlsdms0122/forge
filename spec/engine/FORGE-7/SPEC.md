@@ -26,8 +26,8 @@ Forge compacts the conversation of a named session as the first turn of an invok
 
 | backend | its cache stands for |
 |---|---|
-| `claude-cli` | an hour |
-| `codex-cli`, `openai-compat` | not known, so the floor compacts nothing |
+| `claude` | an hour |
+| `codex`, `openai-compat` | not known, so the floor compacts nothing |
 
 `compact` says what the limit is, a case of the enum `Forge.Compaction`:
 
@@ -57,7 +57,7 @@ Between two turns of one invoke Forge compacts nothing by itself. So a session w
 | `provider` | the backend's own. An invoke on a backend that has none is refused with `AgentValidationError` as it opens |
 | `builtin` | Forge's |
 
-It holds for what Forge starts, by itself or for a `compact` step. A `claude-cli` backend has a compaction of its own, and `codex-cli` and `openai-compat` have none.
+It holds for what Forge starts, by itself or for a `compact` step. A `claude` backend has a compaction of its own, and `codex` and `openai-compat` have none.
 
 Forge's compaction is a turn that asks the conversation for a summary of itself. The prompt is the text of the file that `compaction_prompt` in `[session]` names, or one that ships with Forge. The summary is what stands in the answer between the first `<summary>` and the last `</summary>`, or all of the answer where there are none, without the blank space around it. The session then opens a new conversation, and its first turn goes with the summary before its own prompt: a line `<summary>`, the summary, a line `</summary>`, an empty line and the prompt, and nothing else. A summary that no turn has gone with waits, past the invoke and past a restart where the session is kept. A turn that goes with it and fails does not use it up: the next invoke opens another conversation with it.
 

@@ -22,7 +22,7 @@ forge status
 forge workflow dispatch greet.yaml
 ```
 
-A program that starts the daemon has no terminal to read. It sets `FORGE_BOOTSTRAP_FD` to the number of a descriptor, and the token is written there. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-18](../spec/engine/FORGE-18/SPEC.md).
+A program that starts the daemon has no terminal to read. It sets `FORGE_BOOTSTRAP_FD` to the number of a descriptor, and the token is written there. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-25](../spec/engine/FORGE-25/SPEC.md).
 
 ## Write a first configuration
 
@@ -39,7 +39,7 @@ maximum_concurrent_steps = 4    # commands and turns at once
 context_limit = 200000          # tokens past which a named conversation is summed up
 ```
 
-A key that is misspelled keeps the daemon from starting, and it says which. `forge status` prints every value in force and where it is from. After a change, `forge reload` puts in force what it can and names what waits for a restart. A run that has begun its session keeps what it began with. Every key, with its default and its variable, is in [FORGE-18](../spec/engine/FORGE-18/SPEC.md#the-configuration).
+A key that is misspelled keeps the daemon from starting, and it says which. `forge status` prints every value in force and where it is from. After a change, `forge reload` puts in force what it can and names what waits for a restart. A run that has begun its session keeps what it began with. Every key, with its default and its variable, is in [FORGE-25](../spec/engine/FORGE-25/SPEC.md#the-configuration).
 
 ## Choose backends and permissions
 
@@ -62,7 +62,7 @@ claude-cli = ["--tools", "", "--disallowedTools", "Read(//**)"]
 openai-compat = []
 ```
 
-A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-18](../spec/engine/FORGE-18/SPEC.md#backends).
+A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-25](../spec/engine/FORGE-25/SPEC.md#backends).
 
 ## Say who may start what
 
@@ -115,8 +115,8 @@ The `job` service keeps records of work that several runs and people write on. [
 
 | command | what it does | spec |
 |---|---|---|
-| `forge serve` | runs the daemon | [FORGE-18](../spec/engine/FORGE-18/SPEC.md) |
-| `forge status`, `forge reload` | shows the daemon and its values, reads `config.toml` again | [FORGE-18](../spec/engine/FORGE-18/SPEC.md) |
+| `forge serve` | runs the daemon | [FORGE-25](../spec/engine/FORGE-25/SPEC.md) |
+| `forge status`, `forge reload` | shows the daemon and its values, reads `config.toml` again | [FORGE-25](../spec/engine/FORGE-25/SPEC.md) |
 | `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-20](../spec/engine/FORGE-20/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
 | `forge workflow dispatch` | starts a workflow | [FORGE-2](../spec/engine/FORGE-2/SPEC.md#starting-one) |
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |

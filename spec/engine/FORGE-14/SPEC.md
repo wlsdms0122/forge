@@ -22,7 +22,7 @@ A schedule starts a run in the night, a person starts one from a screen, and a s
 
 A step that finds no slot free waits, and those that wait are let in in the order they came. A run past the limit is refused with `RunCapExceeded` and does not start.
 
-[A reload](../FORGE-18/SPEC.md#reading-it-again) that raises the number of slots lets in as many of those that wait. One that lowers a limit stops nothing: a step waits until fewer slots are held than there are, and a run that has begun stays.
+[A reload](../FORGE-25/SPEC.md#reading-it-again) that raises the number of slots lets in as many of those that wait. One that lowers a limit stops nothing: a step waits until fewer slots are held than there are, and a run that has begun stays.
 
 **Note.** A `shell` whose command starts a run and waits for it holds its slot meanwhile, so where every slot is held that way nothing goes on. A `dispatch` holds none.
 
@@ -121,7 +121,7 @@ A field of another form is refused with `ProtocolError`. A run started by anothe
 
 `workflow.cancel` cancels the run of a `run_id` and answers the `run_id` and `cancelled`, false where no such run is active. It is refused with `PolicyDenied` to whoever [may not start](../FORGE-17/SPEC.md) the workflow of the run.
 
-A run is cancelled as well where the connection of the `workflow.dispatch` that waits for it closes, and where [the daemon ends](../FORGE-18/SPEC.md#starting-and-ending).
+A run is cancelled as well where the connection of the `workflow.dispatch` that waits for it closes, and where [the daemon ends](../FORGE-25/SPEC.md#starting-and-ending).
 
 A run that is cancelled fails with `RunCancelled`, which no `catch` takes. Its commands are ended and the runs it awaits are cancelled. A run it did not await goes on.
 
@@ -148,7 +148,7 @@ A flag has a `kind`, a `class` and the fields it was raised by. All waiters, run
 
 ### The log
 
-The daemon writes what happens to the file [`[log]` `jsonl`](../FORGE-18/SPEC.md#the-configuration) names, a JSON object per line:
+The daemon writes what happens to the file [`[log]` `jsonl`](../FORGE-25/SPEC.md#the-configuration) names, a JSON object per line:
 
 | field | |
 |---|---|

@@ -100,13 +100,13 @@ Where whoever waits for an answer is gone before it comes, because its run ended
 
 ### Services the daemon looks after
 
-A `[service.<name>]` table of the [configuration](../FORGE-18/SPEC.md#the-configuration) names a program that the daemon starts and keeps running. The `<name>` is written as [that of an instance](../FORGE-18/SPEC.md#the-instance-and-its-home), and any other refuses the file with `ConfigError`. The program is a service as any other once it registers.
+A `[service.<name>]` table of the [configuration](../FORGE-25/SPEC.md#the-configuration) names a program that the daemon starts and keeps running. The `<name>` is written as [that of an instance](../FORGE-25/SPEC.md#the-instance-and-its-home), and any other refuses the file with `ConfigError`. The program is a service as any other once it registers.
 
 | key | takes | default |
 |---|---|---|
-| `command` | the program and its arguments, an array of strings | none, and a table without it is [skipped](../FORGE-18/SPEC.md#backends) |
+| `command` | the program and its arguments, an array of strings | none, and a table without it is [skipped](../FORGE-25/SPEC.md#backends) |
 | `working_directory` | a path | the folder the daemon was started in |
-| `environment` | a table of strings, variables beside those of [a child of the daemon](../FORGE-18/SPEC.md#the-variables-a-child-is-given), which hold where both write one | none |
+| `environment` | a table of strings, variables beside those of [a child of the daemon](../FORGE-25/SPEC.md#the-variables-a-child-is-given), which hold where both write one | none |
 | `auto_spawn` | a bool | `true` |
 | `log_file` | a path | `state/services/<name>.log` in the home |
 | `restart_backoff_initial_milliseconds` | a positive integer | 1000 |
@@ -116,7 +116,7 @@ A `[service.<name>]` table of the [configuration](../FORGE-18/SPEC.md#the-config
 A program written as a relative path that holds a `/` is under the folder of the file.
 
 - It is started as the daemon starts where `auto_spawn` is on, and otherwise as it is asked for.
-- It is started with the token of `service:<name>` and the variables of [a child of the daemon](../FORGE-18/SPEC.md#the-variables-a-child-is-given), and both of its outputs are added to its log.
+- It is started with the token of `service:<name>` and the variables of [a child of the daemon](../FORGE-25/SPEC.md#the-variables-a-child-is-given), and both of its outputs are added to its log.
 - Where it ends without having been asked to, or cannot be started, it is started again after a wait. The first wait is `restart_backoff_initial_milliseconds`, each next is twice the one before, and none is longer than `restart_backoff_maximum_milliseconds`.
 - Where it has ended so as many times in a row as `restart_crash_loop_limit` says, it is not started again until it is asked for. Endings are in a row where the program ran for less than a minute before each.
 - One that does not end when it is asked to is killed.
