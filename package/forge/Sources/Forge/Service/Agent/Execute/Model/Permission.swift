@@ -13,12 +13,12 @@ struct Permission: Sendable, Equatable {
     /// The words of the names the binary ships.
     static let shipped: [String: [BackendKind: [String]]] = [
         "read": [
-            .claudeCLI: [
+            .claude: [
                 "--tools", "Read,Glob,Grep",
                 "--allowedTools", "Read,Glob,Grep",
                 "--permission-mode", "dontAsk"
             ],
-            .codexCLI: [
+            .codex: [
                 "-c", "sandbox_mode=\"read-only\"",
                 "-c", "approval_policy=\"never\"",
                 "-c", "web_search=\"disabled\"",
@@ -31,17 +31,17 @@ struct Permission: Sendable, Equatable {
         "write": [
             // `acceptEdits` lets the edits in the working directory through, so
             // the tools that edit are shown and not allowed everywhere.
-            .claudeCLI: [
+            .claude: [
                 "--tools", "Read,Glob,Grep,Edit,Write,NotebookEdit",
                 "--allowedTools", "Read,Glob,Grep",
                 "--permission-mode", "acceptEdits"
             ],
-            .codexCLI: ["-c", "sandbox_mode=\"workspace-write\"", "-c", "approval_policy=\"never\""],
+            .codex: ["-c", "sandbox_mode=\"workspace-write\"", "-c", "approval_policy=\"never\""],
             .openAICompatible: []
         ],
         "full": [
-            .claudeCLI: ["--permission-mode", "bypassPermissions"],
-            .codexCLI: ["--dangerously-bypass-approvals-and-sandbox"],
+            .claude: ["--permission-mode", "bypassPermissions"],
+            .codex: ["--dangerously-bypass-approvals-and-sandbox"],
             .openAICompatible: ["*"]
         ]
     ]
@@ -77,10 +77,10 @@ struct Permission: Sendable, Equatable {
     /// The first option among the words that the backend of the kind writes on its own.
     private static func ownOption(of kind: BackendKind, in words: [String]) -> String? {
         switch kind {
-        case .claudeCLI:
+        case .claude:
             return words.first { word in ClaudeBackend.ownOptions.contains(word) }
         
-        case .codexCLI:
+        case .codex:
             return words.lazy.compactMap(CodexBackend.ownOption).first
         
         case .openAICompatible:

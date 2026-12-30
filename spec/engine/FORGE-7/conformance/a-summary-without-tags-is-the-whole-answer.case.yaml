@@ -27,7 +27,7 @@ files:
     [{"say": "just this"}]
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [session]

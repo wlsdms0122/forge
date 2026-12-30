@@ -14,7 +14,7 @@ struct ClaudeTranslator: AgentTranslator {
     private let permissions: PermissionTable<[String]>
     
     // MARK: - Initializer
-    init(permissions: PermissionTable<[String]> = PermissionTable(for: .claudeCLI)) {
+    init(permissions: PermissionTable<[String]> = PermissionTable(for: .claude)) {
         self.permissions = permissions
     }
     

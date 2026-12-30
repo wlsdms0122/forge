@@ -33,7 +33,7 @@ struct PermissionConfigTests {
         // Given
         
         // When
-        let sut = try #require(try permission("read", in: "").words[.claudeCLI])
+        let sut = try #require(try permission("read", in: "").words[.claude])
         
         // Then
         #expect(
@@ -50,7 +50,7 @@ struct PermissionConfigTests {
         // Given
         
         // When
-        let sut = try #require(try permission("write", in: "").words[.claudeCLI])
+        let sut = try #require(try permission("write", in: "").words[.claude])
         
         // Then
         #expect(
@@ -67,8 +67,8 @@ struct PermissionConfigTests {
         // Given
         
         // When
-        let read = try #require(try permission("read", in: "").words[.codexCLI])
-        let write = try #require(try permission("write", in: "").words[.codexCLI])
+        let read = try #require(try permission("read", in: "").words[.codex])
+        let write = try #require(try permission("write", in: "").words[.codex])
         
         // Then
         #expect(
@@ -91,8 +91,8 @@ struct PermissionConfigTests {
         let sut = try permission("full", in: "")
         
         // Then
-        #expect(sut.words[.claudeCLI] == ["--permission-mode", "bypassPermissions"])
-        #expect(sut.words[.codexCLI] == ["--dangerously-bypass-approvals-and-sandbox"])
+        #expect(sut.words[.claude] == ["--permission-mode", "bypassPermissions"])
+        #expect(sut.words[.codex] == ["--dangerously-bypass-approvals-and-sandbox"])
         #expect(sut.commandAuthorization?.authorize(argv: ["rm", "x"]) == .allowed(argv: ["rm", "x"]))
     }
     
@@ -112,7 +112,7 @@ struct PermissionConfigTests {
         // Given
         let toml = """
         [permission.review]
-        claude-cli = ["--tools", "Read,Bash", "--allowedTools", "Bash(git *)"]
+        claude = ["--tools", "Read,Bash", "--allowedTools", "Bash(git *)"]
         openai-compat = ["git *", "ls"]
         """
         
@@ -121,8 +121,8 @@ struct PermissionConfigTests {
         
         // Then
         #expect(try permissions(toml).map(\.name) == ["full", "read", "review", "write"])
-        #expect(sut.words[.claudeCLI] == ["--tools", "Read,Bash", "--allowedTools", "Bash(git *)"])
-        #expect(sut.words[.codexCLI] == nil)
+        #expect(sut.words[.claude] == ["--tools", "Read,Bash", "--allowedTools", "Bash(git *)"])
+        #expect(sut.words[.codex] == nil)
         #expect(sut.commandAuthorization?.authorize(argv: ["git", "log", "-1"]) == .allowed(argv: ["git", "log", "-1"]))
         #expect(sut.commandAuthorization?.authorize(argv: ["ls", "-l"]) != .allowed(argv: ["ls", "-l"]))
     }
@@ -137,27 +137,27 @@ struct PermissionConfigTests {
         
         // Then
         #expect(sut.words[.openAICompatible] == ["cat *"])
-        #expect(sut.words[.claudeCLI] == shipped.words[.claudeCLI])
-        #expect(sut.words[.codexCLI] == shipped.words[.codexCLI])
+        #expect(sut.words[.claude] == shipped.words[.claude])
+        #expect(sut.words[.codex] == shipped.words[.codex])
     }
     
     @Test("an option Forge writes itself is refused, naming the permission, the kind and the option", arguments: [
-        ("claude-cli", "-p"),
-        ("claude-cli", "--print"),
-        ("claude-cli", "--"),
-        ("claude-cli", "--model"),
-        ("claude-cli", "--input-format"),
-        ("claude-cli", "--output-format"),
-        ("claude-cli", "--session-id"),
-        ("claude-cli", "--resume"),
-        ("claude-cli", "--settings"),
-        ("codex-cli", "--model"),
-        ("codex-cli", "--json"),
-        ("codex-cli", "--image"),
-        ("codex-cli", "-i"),
-        ("codex-cli", "hooks.state"),
-        ("codex-cli", "hooks"),
-        ("codex-cli", "shell_environment_policy.inherit")
+        ("claude", "-p"),
+        ("claude", "--print"),
+        ("claude", "--"),
+        ("claude", "--model"),
+        ("claude", "--input-format"),
+        ("claude", "--output-format"),
+        ("claude", "--session-id"),
+        ("claude", "--resume"),
+        ("claude", "--settings"),
+        ("codex", "--model"),
+        ("codex", "--json"),
+        ("codex", "--image"),
+        ("codex", "-i"),
+        ("codex", "hooks.state"),
+        ("codex", "hooks"),
+        ("codex", "shell_environment_policy.inherit")
     ])
     func ownOptionIsRefused(kind: String, option: String) throws {
         // Given
@@ -177,8 +177,8 @@ struct PermissionConfigTests {
         // Given
         let toml = """
         [permission.review]
-        claude-cli = ["--append-system-prompt", "hooks.x=1"]
-        codex-cli = ["--enable", "hooks", "-c", "tools.hooks=1"]
+        claude = ["--append-system-prompt", "hooks.x=1"]
+        codex = ["--enable", "hooks", "-c", "tools.hooks=1"]
         """
         
         // When
@@ -206,11 +206,11 @@ struct PermissionConfigTests {
     
     @Test("a kind no backend is of, and a value that is no array of strings, are refused", arguments: [
         (
-            "claude = [\"x\"]",
-            "config [permission.review]: unknown key 'claude'; known keys: claude-cli, codex-cli, openai-compat"
+            "work = [\"x\"]",
+            "config [permission.review]: unknown key 'work'; known keys: claude, codex, openai-compat"
         ),
-        ("claude-cli = \"--tools\"", "config [permission.review]: 'claude-cli' must be array, given string"),
-        ("codex-cli = [1]", "config [permission.review]: 'codex-cli' must be an array of strings")
+        ("claude = \"--tools\"", "config [permission.review]: 'claude' must be array, given string"),
+        ("codex = [1]", "config [permission.review]: 'codex' must be an array of strings")
     ])
     func mistypedPermissionIsRefused(line: String, message: String) throws {
         // Given
@@ -225,7 +225,7 @@ struct PermissionConfigTests {
     @Test("the report holds every name and kind with its words, and whether the file wrote them")
     func reportHoldsEveryNameAndKind() throws {
         // Given
-        let toml = "[permission.read]\nclaude-cli = [\"--tools\", \"Read\"]\n[permission.review]\ncodex-cli = []"
+        let toml = "[permission.read]\nclaude = [\"--tools\", \"Read\"]\n[permission.review]\ncodex = []"
         let url = try temporary.write(toml, to: "report.toml")
         
         // When
@@ -243,10 +243,10 @@ struct PermissionConfigTests {
         )
         
         #expect(sut.count == 10)
-        #expect(sut["permission.read.claude-cli"] == "[\"--tools\",\"Read\"] toml")
+        #expect(sut["permission.read.claude"] == "[\"--tools\",\"Read\"] toml")
         #expect(sut["permission.read.openai-compat"] == "[] default")
-        #expect(sut["permission.full.claude-cli"] == "[\"--permission-mode\",\"bypassPermissions\"] default")
-        #expect(sut["permission.review.codex-cli"] == "[] toml")
+        #expect(sut["permission.full.claude"] == "[\"--permission-mode\",\"bypassPermissions\"] default")
+        #expect(sut["permission.review.codex"] == "[] toml")
     }
     
     // MARK: - Public

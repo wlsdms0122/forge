@@ -35,7 +35,7 @@ executables:
     open(sys.argv[1], 'wb').write(bytes.fromhex(sys.argv[2]))
 config: |
   [provider.codex]
-  kind = "codex-cli"
+  kind = "codex"
   executable = "<home>/nowhere"
 steps:
 - call: workflow.dispatch

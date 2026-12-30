@@ -12,7 +12,7 @@ import Testing
 @Suite("CodexBackendHook Tests")
 struct CodexBackendHookTests {
     // MARK: - Property
-    private static let permissions = PermissionTable(["read": ["-c", "sandbox_mode=\"read-only\""]], for: .codexCLI)
+    private static let permissions = PermissionTable(["read": ["-c", "sandbox_mode=\"read-only\""]], for: .codex)
     
     // MARK: - Initializer
     // MARK: - Test
@@ -159,7 +159,7 @@ struct CodexBackendHookTests {
         // Given
         let codex = try FakeCodex()
         defer { codex.remove() }
-        let sut = Self.backend(codex, permissions: PermissionTable(["read": [option, "/"]], for: .codexCLI))
+        let sut = Self.backend(codex, permissions: PermissionTable(["read": [option, "/"]], for: .codex))
         
         // When
         let refusal = await #expect(throws: BackendHookUnsupported.self) {

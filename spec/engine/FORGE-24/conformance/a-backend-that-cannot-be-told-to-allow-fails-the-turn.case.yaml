@@ -68,7 +68,7 @@ executables:
     print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 1, "output_tokens": 1}}), flush=True)
 config: |
   [provider.codex]
-  kind = "codex-cli"
+  kind = "codex"
   executable = "<home>/codex"
 steps:
 - call: workflow.dispatch

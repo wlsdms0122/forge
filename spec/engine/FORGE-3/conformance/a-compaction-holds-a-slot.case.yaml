@@ -24,7 +24,7 @@ files:
     [{"do": "touch <home>/summing; until [ -e <home>/go ]; do sleep 0.02; done"}, {"say": "short"}]
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [pool]

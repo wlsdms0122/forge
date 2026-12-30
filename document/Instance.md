@@ -47,22 +47,22 @@ Without a `[provider.<name>]` table the instance has one backend, the `claude` c
 
 ```toml
 [provider.claude]
-kind = "claude-cli"
+kind = "claude"
 
 [provider.local]
 kind = "openai-compat"
 endpoint = "http://localhost:11434/v1"
 
 [permission.review]
-claude-cli = ["--tools", "Read,Grep,Glob,Bash", "--allowedTools", "Bash(git *)", "--permission-mode", "dontAsk"]
+claude = ["--tools", "Read,Grep,Glob,Bash", "--allowedTools", "Bash(git *)", "--permission-mode", "dontAsk"]
 openai-compat = ["git *"]
 
 [permission.none]
-claude-cli = ["--tools", "", "--disallowedTools", "Read(//**)"]
+claude = ["--tools", "", "--disallowedTools", "Read(//**)"]
 openai-compat = []
 ```
 
-A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-25](../spec/engine/FORGE-25/SPEC.md#backends).
+A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-25](../spec/engine/FORGE-25/SPEC.md#backends).
 
 ## Say who may start what
 

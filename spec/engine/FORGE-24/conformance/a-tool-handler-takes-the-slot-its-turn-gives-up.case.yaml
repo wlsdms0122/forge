@@ -48,7 +48,7 @@ files:
               body: { closure: { returns: String, result: { agent: '[{"tool": "Read"}, {"say": "done"}]' } } }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [pool]

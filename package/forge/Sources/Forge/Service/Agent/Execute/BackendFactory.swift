@@ -17,20 +17,20 @@ enum BackendFactory {
         hooks: BackendHookRelay
     ) -> any Backend {
         switch configuration {
-        case let .claudeCLI(executable):
+        case let .claude(executable):
             return ClaudeBackend(
                 executable: executable,
                 translator: ClaudeTranslator(
-                    permissions: table(of: permissions, for: .claudeCLI) { permission in permission.words[.claudeCLI] }
+                    permissions: table(of: permissions, for: .claude) { permission in permission.words[.claude] }
                 ),
                 hooks: hooks
             )
         
-        case let .codexCLI(executable):
+        case let .codex(executable):
             return CodexBackend(
                 executable: executable,
                 translator: CodexTranslator(
-                    permissions: table(of: permissions, for: .codexCLI) { permission in permission.words[.codexCLI] }
+                    permissions: table(of: permissions, for: .codex) { permission in permission.words[.codex] }
                 ),
                 hooks: hooks
             )

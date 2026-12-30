@@ -1,11 +1,14 @@
 name: a-permission-is-said-of-a-kind
 note: >-
-  A key of the table that is no kind of backend.
+  A key of the table that is the name of a provider and no kind of backend.
 stopped: true
 config: |
+  [provider.work]
+  kind = "claude"
+
   [permission.review]
-  claude = ["--tools", "Read"]
+  work = ["--tools", "Read"]
 steps:
 - run: [serve]
   as: null
-  expect: { exit: 1, error: !matching '\[permission\.review\].*claude' }
+  expect: { exit: 1, error: !matching '\[permission\.review\].*work' }

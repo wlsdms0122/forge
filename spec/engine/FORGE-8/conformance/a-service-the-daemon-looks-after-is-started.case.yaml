@@ -4,7 +4,7 @@ note: >-
   registered.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.b]

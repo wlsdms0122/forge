@@ -8,18 +8,18 @@
 import Foundation
 
 enum BackendConfiguration: Sendable, Equatable {
-    case claudeCLI(executable: String)
-    case codexCLI(executable: String)
+    case claude(executable: String)
+    case codex(executable: String)
     case openAICompatible(endpoint: URL, apiKey: String?)
     
     // MARK: - Property
     var kind: BackendKind {
         switch self {
-        case .claudeCLI:
-            return .claudeCLI
+        case .claude:
+            return .claude
         
-        case .codexCLI:
-            return .codexCLI
+        case .codex:
+            return .codex
         
         case .openAICompatible:
             return .openAICompatible

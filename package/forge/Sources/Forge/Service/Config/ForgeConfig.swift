@@ -158,7 +158,7 @@ struct ForgeConfig: Sendable {
             logJSONL: cwd.appendingPathComponent("forge.log.jsonl"),
             errorLog: cwd.appendingPathComponent("error.log"),
             providers: [
-                ProviderConfig(name: "claude", backend: .claudeCLI(executable: "claude"))
+                ProviderConfig(name: "claude", backend: .claude(executable: "claude"))
             ]
         )
     }

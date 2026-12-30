@@ -3,7 +3,7 @@ note: >-
   One step may go at a time. While one run waits for the service, another's command goes to its end.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [pool]

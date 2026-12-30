@@ -4,7 +4,7 @@ note: >-
   cancels the run before it stops the service, so the run does not fail for a service that is gone.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.mute]

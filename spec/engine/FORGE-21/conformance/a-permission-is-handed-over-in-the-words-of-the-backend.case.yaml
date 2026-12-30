@@ -16,11 +16,11 @@ files:
             arguments: { permission: careful, body: { closure: { returns: String, result: { agent: arguments } } } }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [permission.careful]
-  claude-cli = ["--allowed", "one", "--quiet", "two words"]
+  claude = ["--allowed", "one", "--quiet", "two words"]
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }

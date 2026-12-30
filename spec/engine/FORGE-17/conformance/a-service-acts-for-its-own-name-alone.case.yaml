@@ -4,7 +4,7 @@ note: >-
   is controlled under its name, and neither under another's.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.one]

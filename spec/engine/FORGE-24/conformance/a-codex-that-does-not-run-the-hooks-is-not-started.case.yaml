@@ -38,7 +38,7 @@ executables:
     touch <home>/ran
 config: |
   [provider.codex]
-  kind = "codex-cli"
+  kind = "codex"
   executable = "<home>/codex"
 steps:
 - call: workflow.dispatch

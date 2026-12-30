@@ -3,7 +3,7 @@ note: >-
   The run is in the log and what its agent was asked is not.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
   [interceptors]
   logging = false

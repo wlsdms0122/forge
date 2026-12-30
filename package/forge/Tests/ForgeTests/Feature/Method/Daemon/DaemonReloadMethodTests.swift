@@ -257,7 +257,7 @@ struct DaemonReloadMethodTests {
             "[session]\nunheard = 1\n",
             "[pool]\nmaximum_concurrent_steps = 1\nunheard = 1\n",
             "[session]\ncompaction_prompt = \"gone.md\"\n",
-            "[permission.review]\nclaude-cli = [\"--model\", \"opus\"]\n",
+            "[permission.review]\nclaude = [\"--model\", \"opus\"]\n",
             "not [valid toml"
         ]
     )
@@ -351,11 +351,11 @@ struct DaemonReloadMethodTests {
     private static func review(on codex: FakeCodex, as word: String) -> String {
         """
         [provider.codex]
-        kind = "codex-cli"
+        kind = "codex"
         executable = "\(codex.executable.path)"
 
         [permission.review]
-        codex-cli = ["\(word)"]
+        codex = ["\(word)"]
         """
     }
 }

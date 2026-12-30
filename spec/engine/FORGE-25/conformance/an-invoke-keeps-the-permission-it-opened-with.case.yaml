@@ -4,10 +4,10 @@ note: >-
   the first. A run after it has the new ones.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
   [permission.review]
-  claude-cli = ["--tools", "Before"]
+  claude = ["--tools", "Before"]
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -39,12 +39,12 @@ steps:
 - write:
     config.toml: |
       [provider.claude]
-      kind = "claude-cli"
+      kind = "claude"
       executable = "<agent>"
       [permission.review]
-      claude-cli = ["--tools", "After"]
+      claude = ["--tools", "After"]
 - call: daemon.reload
-  expect: { result: { applied: [ permission.review.claude-cli ] } }
+  expect: { result: { applied: [ permission.review.claude ] } }
 - write: { go: "" }
 - seek: first
   expect: { kind: workflow.result, result: { status: ok, output: !matching '--tools Before' } }

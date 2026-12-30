@@ -36,7 +36,7 @@ files:
     [{"say": "<analysis>long</analysis>\n<summary>\nshort\n</summary>\nbye"}]
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [session]

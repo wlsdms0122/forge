@@ -64,7 +64,7 @@ final class TranscriptBackend: CompactingBackend, @unchecked Sendable {
     }
     
     // MARK: - Public
-    func validate(_ attachments: [Attachment]) throws { try BackendKind.claudeCLI.validate(attachments) }
+    func validate(_ attachments: [Attachment]) throws { try BackendKind.claude.validate(attachments) }
     
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
         guard let session = invocation.session as? Session else {

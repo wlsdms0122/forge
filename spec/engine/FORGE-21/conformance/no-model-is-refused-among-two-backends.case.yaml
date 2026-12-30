@@ -22,11 +22,11 @@ files:
                           arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, body ] }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [provider.other]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 steps:
 - call: workflow.dispatch

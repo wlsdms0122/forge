@@ -2,29 +2,29 @@ name: each-option-of-forges-is-refused-in-a-permission
 note: >-
   A step for each option of the table, and a `-c` under each of its two keys. A `-c` of another key is the command's own, and is taken.
 steps:
-- write: { config.toml: "[permission.a]\nclaude-cli = ['-p']\n" }
+- write: { config.toml: "[permission.a]\nclaude = ['-p']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-p' } } }
-- write: { config.toml: "[permission.a]\nclaude-cli = ['--print']\n" }
+- write: { config.toml: "[permission.a]\nclaude = ['--print']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--print' } } }
-- write: { config.toml: "[permission.a]\nclaude-cli = ['--input-format']\n" }
+- write: { config.toml: "[permission.a]\nclaude = ['--input-format']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--input-format' } } }
-- write: { config.toml: "[permission.a]\nclaude-cli = ['--output-format']\n" }
+- write: { config.toml: "[permission.a]\nclaude = ['--output-format']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--output-format' } } }
-- write: { config.toml: "[permission.a]\nclaude-cli = ['--session-id']\n" }
+- write: { config.toml: "[permission.a]\nclaude = ['--session-id']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--session-id' } } }
-- write: { config.toml: "[permission.a]\nclaude-cli = ['--resume']\n" }
+- write: { config.toml: "[permission.a]\nclaude = ['--resume']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--resume' } } }
-- write: { config.toml: "[permission.a]\nclaude-cli = ['--settings']\n" }
+- write: { config.toml: "[permission.a]\nclaude = ['--settings']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--settings' } } }
-- write: { config.toml: "[permission.a]\ncodex-cli = ['--model']\n" }
+- write: { config.toml: "[permission.a]\ncodex = ['--model']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--model' } } }
-- write: { config.toml: "[permission.a]\ncodex-cli = ['--json']\n" }
+- write: { config.toml: "[permission.a]\ncodex = ['--json']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--json' } } }
-- write: { config.toml: "[permission.a]\ncodex-cli = ['--image']\n" }
+- write: { config.toml: "[permission.a]\ncodex = ['--image']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--image' } } }
-- write: { config.toml: "[permission.a]\ncodex-cli = ['-i']\n" }
+- write: { config.toml: "[permission.a]\ncodex = ['-i']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-i' } } }
-- write: { config.toml: "[permission.a]\ncodex-cli = ['-c', 'shell_environment_policy.inherit=all']\n" }
+- write: { config.toml: "[permission.a]\ncodex = ['-c', 'shell_environment_policy.inherit=all']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching shell_environment_policy } } }
-- write: { config.toml: "[permission.a]\ncodex-cli = ['-c', 'model_verbosity=low']\nclaude-cli = ['--tools', 'Read']\n" }
-- { call: daemon.reload, expect: { result: { applied: !holding [ permission.a.claude-cli, permission.a.codex-cli ] } } }
+- write: { config.toml: "[permission.a]\ncodex = ['-c', 'model_verbosity=low']\nclaude = ['--tools', 'Read']\n" }
+- { call: daemon.reload, expect: { result: { applied: !holding [ permission.a.claude, permission.a.codex ] } } }

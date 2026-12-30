@@ -26,7 +26,7 @@ files:
         result: { call: { procedure: shell, arguments: { command: [ /bin/sh, '-c', echo on ] } } }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [pool]

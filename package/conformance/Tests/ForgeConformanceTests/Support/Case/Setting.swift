@@ -30,7 +30,7 @@ struct Setting: Sendable {
         self.executables = try entries["executables"]?.textEntries() ?? [:]
         self.configuration = try entries["config"]?.text() ?? """
             [provider.claude]
-            kind = "claude-cli"
+            kind = "claude"
             executable = "<agent>"
             """
         self.environment = try entries["environment"]?.textEntries() ?? [:]

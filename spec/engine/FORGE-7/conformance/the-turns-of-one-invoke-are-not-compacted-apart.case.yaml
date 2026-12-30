@@ -46,7 +46,7 @@ files:
                   result: { agent: 'on' }
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [session]

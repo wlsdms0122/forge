@@ -1,11 +1,11 @@
 name: a-permission-may-not-hold-an-option-of-forges
 note: >-
-  `--model` is Forge's to write for `claude-cli`. The daemon does not start.
+  `--model` is Forge's to write for `claude`. The daemon does not start.
 stopped: true
 config: |
   [permission.review]
-  claude-cli = ["--model", "opus"]
+  claude = ["--model", "opus"]
 steps:
 - run: [serve]
   as: null
-  expect: { exit: 1, error: !matching '\[permission\.review\].*claude-cli.*--model' }
+  expect: { exit: 1, error: !matching '\[permission\.review\].*claude.*--model' }

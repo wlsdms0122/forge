@@ -4,6 +4,6 @@ note: >-
 stopped: true
 config: |
   [provider."my api"]
-  kind = "claude-cli"
+  kind = "claude"
 steps:
 - { run: [ serve ], as: null, expect: { exit: 1, error: !matching 'provider\.my api' } }

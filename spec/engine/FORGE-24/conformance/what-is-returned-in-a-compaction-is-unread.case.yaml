@@ -37,7 +37,7 @@ files:
   summary.txt: '[{"tool": "Read", "id": "sum"}, {"say": "short"}]'
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [session]

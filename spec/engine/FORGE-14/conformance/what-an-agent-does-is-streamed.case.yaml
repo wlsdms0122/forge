@@ -16,7 +16,7 @@ executables:
     print(json.dumps({"type": "result", "result": "Done."}), flush=True)
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<home>/agent"
 files:
   document/main.yaml: |

@@ -6,14 +6,14 @@ steps:
 - write:
     config.toml: |
       [provider.claude]
-      kind = "claude-cli"
+      kind = "claude"
       executable = "<agent>"
       [provider.bare]
       kind = "openai-compat"
       [provider.other]
       kind = "other"
       [provider.more]
-      kind = "codex-cli"
+      kind = "codex"
       endpoint = "http://127.0.0.1:1"
       [provider.none]
       executable = "codex"

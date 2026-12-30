@@ -9,16 +9,16 @@ import Foundation
 
 /// The backends a provider's `kind` can name in `config.toml`.
 package enum BackendKind: String, CaseIterable, Sendable {
-    case claudeCLI = "claude-cli"
-    case codexCLI = "codex-cli"
+    case claude
+    case codex
     case openAICompatible = "openai-compat"
     
     // MARK: - Property
     /// The kinds of file a turn may go with on the backend.
     var attachmentKinds: [AttachmentKind] {
         switch self {
-        case .claudeCLI: [.png, .jpeg, .gif, .webP, .tiff, .heic, .bmp, .pdf]
-        case .codexCLI: [.png, .jpeg, .gif, .webP, .tiff]
+        case .claude: [.png, .jpeg, .gif, .webP, .tiff, .heic, .bmp, .pdf]
+        case .codex: [.png, .jpeg, .gif, .webP, .tiff]
         case .openAICompatible: [.png, .jpeg, .gif, .webP]
         }
     }

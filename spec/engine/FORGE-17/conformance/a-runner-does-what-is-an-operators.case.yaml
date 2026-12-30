@@ -3,7 +3,7 @@ note: >-
   It controls services and reloads the configuration as an admin does.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 
   [service.one]

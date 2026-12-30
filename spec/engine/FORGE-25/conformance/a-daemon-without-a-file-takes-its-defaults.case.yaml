@@ -25,6 +25,6 @@ steps:
   params: { path: main.yaml }
   expect: { result: { status: ok } }
 - read: told
-  expect: !matching '"toml":null.*"key":"provider.claude","source":"default","value":"kind=claude-cli'
+  expect: !matching '"toml":null.*"key":"provider.claude","source":"default","value":"kind=claude(?![\w-])'
 - read: ended
   expect: !matching '^exit 0, (?!.*(forged\.sock|runtime\.json))'

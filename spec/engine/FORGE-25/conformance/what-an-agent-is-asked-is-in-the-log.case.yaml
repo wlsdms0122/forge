@@ -3,7 +3,7 @@ note: >-
   `logging` is on where nothing is written.
 config: |
   [provider.claude]
-  kind = "claude-cli"
+  kind = "claude"
   executable = "<agent>"
 files:
   document/main.yaml: |
