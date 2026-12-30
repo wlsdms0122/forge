@@ -16,9 +16,9 @@ struct TriggerTests {
     
     // MARK: - Initializer
     // MARK: - Test
-    // MARK: - parseTrigger fail-loud (misplaced timezone/days rejected — single RPC validation)
+    // MARK: - The trigger of a request
     @Test("Rejects timezone and days in the wrong place")
-    func parseTriggerRejectsMisplacedTimezoneDays() {
+    func rejectsMisplacedTimezoneDays() {
         #expect(throws: (any Error).self) { try parse(["every": "1h", "timezone": "Asia/Seoul"]) }
         #expect(throws: (any Error).self) { try parse(["after": "30m", "timezone": "Asia/Seoul"]) }
         #expect(throws: (any Error).self) { try parse(["every": "1h", "days": ["mon"]]) }
@@ -196,7 +196,7 @@ struct TriggerTests {
     
     // MARK: - Private
     private func parse(_ params: [String: JSONValue]) throws -> Trigger {
-        try ScheduleCreateMethod.parseTrigger(RPCObject(params, context: "schedule.create"))
+        try #require(try ScheduleFields(reading: RPCObject(params, context: "schedule.create"), now: Date()).trigger)
     }
     
     private func seoulCal() -> Calendar {

@@ -15,17 +15,17 @@ struct Schedule: Sendable, Equatable {
     let concurrency: ConcurrencyPolicy
     let inputs: [String: JSONValue]?
     let spec: [String: JSONValue]?
-    /// The principal that made it.
+    /// The principal that made it, or that changed one an admin made.
     let maker: String
     
     var key: ScheduleKey { ScheduleKey(id) }
     
-    /// Whom the policy is asked of as the schedule fires. What whoever runs the
-    /// instance made stands as they do. Any other maker lends it nothing, since
-    /// it outlives them.
+    /// Whom the policy is asked of as the schedule fires. What is of
+    /// whoever runs the instance stands as they do. Any other maker lends it
+    /// nothing, since it outlives them.
     var grantee: String { isAdministrators ? maker : Principal.schedule(id) }
     
-    /// Whether whoever runs the instance made it.
+    /// Whether it is of whoever runs the instance.
     var isAdministrators: Bool { Principal.isAdministrator(maker) }
     
     // MARK: - Initializer
@@ -57,6 +57,21 @@ struct Schedule: Sendable, Equatable {
             inputs: inputs,
             spec: spec,
             maker: maker
+        )
+    }
+    
+    /// With the fields in the place of its own. One that an admin made is of
+    /// whoever else changes it, so that what they have it do is asked of the
+    /// policy.
+    func changed(with fields: ScheduleFields, by principal: String) -> Schedule {
+        Schedule(
+            id: id,
+            workflow: workflow,
+            trigger: fields.trigger ?? trigger,
+            concurrency: fields.concurrency ?? concurrency,
+            inputs: fields.inputs ?? inputs,
+            spec: spec,
+            maker: isAdministrators && !Principal.isAdministrator(principal) ? principal : maker
         )
     }
     

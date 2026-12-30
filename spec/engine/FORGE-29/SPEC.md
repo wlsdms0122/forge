@@ -24,7 +24,7 @@ A token is a text the daemon makes, and it names one principal and has an `id`: 
 - A text that is empty and a value that is no text are refused with `ProtocolError`, and not taken for a token left out. A null one is [left out](../FORGE-19/SPEC.md#fields), as any field is.
 - A token the daemon did not make is refused with `TokenRejected`.
 - A token holds until the daemon that made it ends. The daemon that starts after it refuses it with `TokenRejected`.
-- The token of a run starts work until the run ends. From then on `workflow.dispatch`, `workflow.dispatch_stream`, `service.send`, `schedule.create`, `schedule.set_enabled`, `schedule.delete`, and `workflow.cancel` refuse it with `TokenRejected`. Every other method takes it as before.
+- The token of a run starts work until the run ends. From then on `workflow.dispatch`, `workflow.dispatch_stream`, `service.send`, `schedule.create`, `schedule.update`, `schedule.set_enabled`, `schedule.delete`, and `workflow.cancel` refuse it with `TokenRejected`. Every other method takes it as before.
 
 A token is refused for what it is before a method looks at who holds it or at what else was asked.
 
@@ -66,7 +66,7 @@ The answer has the `token`, its `id` and the `principal`. Any other principal is
 | method | a run | a service | a runner | an admin |
 |---|---|---|---|---|
 | `workflow.dispatch`, `workflow.dispatch_stream`, `schedule.create` | what the policy grants | what the policy grants | what the policy grants | yes |
-| `workflow.cancel`, `schedule.set_enabled`, `schedule.delete` | what the policy grants | what the policy grants | what the policy grants | yes |
+| `workflow.cancel`, `schedule.update`, `schedule.set_enabled`, `schedule.delete` | what the policy grants | what the policy grants | what the policy grants | yes |
 | `service.register`, `service.ack`, `service.run`, `service.restart`, `service.shutdown` | no | under its own name | yes | yes |
 | `daemon.reload` | no | no | yes | yes |
 | `token.issue` | no | no | no | yes |
@@ -78,7 +78,7 @@ Where the table says no, and where a service names another, the request is refus
 
 ### The policy
 
-The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires, but for one that an admin made or that [is written in a file of settings](../FORGE-31/SPEC.md#firing). It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, disable and delete the schedule, and [enable](../FORGE-31/SPEC.md#making-and-changing-one) it where the policy is asked as it fires. It is not asked of an admin, who writes it, nor of what a run of a workflow of [a package](../FORGE-27/SPEC.md#what-it-may-start) asks for in the same package.
+The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires, but for one that an admin made or that [is written in a file of settings](../FORGE-31/SPEC.md#firing). It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, change, disable and delete the schedule, and [enable](../FORGE-31/SPEC.md#making-and-changing-one) it where the policy is asked as it fires. It is not asked of an admin, who writes it, nor of what a run of a workflow of [a package](../FORGE-27/SPEC.md#what-it-may-start) asks for in the same package.
 
 What it does not grant is refused with `PolicyDenied`, and nothing of the workflow runs. Where it grants nothing, nothing starts that it is asked of. A workflow that is [no workflow](../FORGE-2/SPEC.md#the-file) is refused for that before the policy is asked.
 

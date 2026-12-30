@@ -281,18 +281,34 @@ actor ScheduleStore {
         numbers[schedule.key] = nextNumber()
     }
     
+    /// Puts the fields in the place of those of the schedule, and answers what it
+    /// is from then on. With another trigger it counts from the moment.
+    func update(
+        id: String,
+        with fields: ScheduleFields,
+        by principal: String,
+        at moment: Date,
+        authorizedWorkflow: String
+    ) throws -> Schedule {
+        let entry = try requireLive(id)
+        try requireMade(entry, id: id, inPackage: "the package alone changes it", inFile: "change it there, and reload")
+        try requireIdentity(entry, id: id, authorizedWorkflow: authorizedWorkflow)
+        
+        let next = entry.schedule.changed(with: fields, by: principal)
+        let data = try YAMLSpec.encode(
+            MadeSchedule(next, standing: entry.standing.counting(by: next.trigger, at: moment)))
+        let value = try Self.schedule(decoding: data, of: entry.source)
+        
+        try data.write(to: entry.file, options: .atomic)
+        made[entry.schedule.key] = Made(value: value, file: entry.file, source: entry.source)
+        
+        return value.schedule
+    }
+    
     func delete(id: String, authorizedWorkflow: String? = nil) throws {
         let entry = try requireLive(id)
-        
-        if let declaration = entry.declaration {
-            let table = "[schedule.\(declaration.schedule.id.split(separator: ":").last ?? "")]"
-            
-            throw ProtocolError(
-                declaration.package.map { package in
-                    "schedule '\(id)' is written as \(table) in the package '\(package)' (\(declaration.file.path)): disable it, or turn the package off"
-                } ?? "schedule '\(id)' is written as \(table) in \(declaration.file.path): take it out there, and reload"
-            )
-        }
+        try requireMade(
+            entry, id: id, inPackage: "disable it, or turn the package off", inFile: "take it out there, and reload")
         
         if let authorizedWorkflow {
             try requireIdentity(entry, id: id, authorizedWorkflow: authorizedWorkflow)
@@ -508,6 +524,19 @@ actor ScheduleStore {
         case .absent:
             throw ProtocolError("schedule not found: \(id)")
         }
+    }
+    
+    /// Refuses one that a file of settings writes, with what to do in its place.
+    private func requireMade(_ entry: Entry, id: String, inPackage: String, inFile: String) throws {
+        guard let declaration = entry.declaration else { return }
+        
+        let table = "[schedule.\(declaration.schedule.id.split(separator: ":").last ?? "")]"
+        
+        throw ProtocolError(
+            declaration.package.map { package in
+                "schedule '\(id)' is written as \(table) in the package '\(package)' (\(declaration.file.path)): \(inPackage)"
+            } ?? "schedule '\(id)' is written as \(table) in \(declaration.file.path): \(inFile)"
+        )
     }
     
     private func requireIdentity(

@@ -92,6 +92,23 @@ struct ScheduleTests {
         #expect("\(try #require(error))".contains(name))
     }
 
+    @Test("An admin's is of whoever else changes it, and any other stays its maker's", arguments: [
+        ("system:admin", "system:runner", "system:runner"),
+        ("system:admin", "admin:me", "system:admin"),
+        ("cli:make.yaml", "system:runner", "cli:make.yaml"),
+        ("cli:make.yaml", "system:admin", "cli:make.yaml")
+    ])
+    func makerOfAChangedOne(maker: String, principal: String, expected: String) {
+        // Given
+        let sut = Schedule(id: "s", workflow: "a.yaml", trigger: .every(Interval(seconds: 60)), maker: maker)
+        
+        // When
+        let changed = sut.changed(with: ScheduleFields(concurrency: .skip), by: principal)
+        
+        // Then
+        #expect(changed.maker == expected)
+    }
+    
     // MARK: - Public
     // MARK: - Private
 }

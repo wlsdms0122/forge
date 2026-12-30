@@ -134,6 +134,20 @@ actor WorkflowScheduler {
         try await store.setEnabled(id: id, enabled: enabled, authorizedWorkflow: authorizedWorkflow)
     }
     
+    /// Changes the schedule, and nothing of a slot that has come.
+    func update(
+        id: String,
+        with fields: ScheduleFields,
+        by principal: String,
+        at moment: Date,
+        authorizedWorkflow: String
+    ) async throws -> Schedule {
+        defer { wake() }
+        
+        return try await store.update(
+            id: id, with: fields, by: principal, at: moment, authorizedWorkflow: authorizedWorkflow)
+    }
+    
     /// Takes the schedule away, and what was kept of it.
     func delete(id: String, authorizedWorkflow: String) async throws {
         defer { wake() }

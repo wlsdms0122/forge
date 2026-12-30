@@ -1,0 +1,24 @@
+name: a-schedule-fires-by-its-new-trigger
+note: >-
+  One of a day is changed to fire each second, and fires with the inputs it has by then. Changed to the trigger it has, it keeps its next slot.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { word: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0"', <home>/ran, { ref: word } ] } } }
+  document/pause.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sleep, "1.5" ] } } } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1d, inputs: { word: a } } }
+- { call: schedule.list, keep: { next: result.schedules.0.next_fire_at } }
+- { call: workflow.dispatch, params: { path: pause.yaml } }
+- { call: schedule.update, params: { id: a, every: 24h, inputs: { word: b } }, expect: { result: { trigger: { every: 1d } } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, next_fire_at: <next> } ] } } }
+- { call: schedule.update, params: { id: a, every: 1s }, expect: { result: { trigger: { every: 1s } } } }
+- { read: ran, within: 15, expect: !matching '^(b\n)+$' }

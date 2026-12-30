@@ -29,6 +29,11 @@ struct ScheduleNamespace: Sendable {
             policyStore: policyStore,
             workRegistry: workRegistry
         )
+        let update = ScheduleUpdateMethod(
+            scheduler: scheduler,
+            policyStore: policyStore,
+            workRegistry: workRegistry
+        )
         let delete = ScheduleDeleteMethod(
             scheduler: scheduler,
             policyStore: policyStore,
@@ -44,6 +49,9 @@ struct ScheduleNamespace: Sendable {
             }),
             RPCMethod("schedule.create", .unary(.token) { request, claims in
                 try await create.handle(request, claims: claims)
+            }),
+            RPCMethod("schedule.update", .unary(.token) { request, claims in
+                try await update.handle(request, claims: claims)
             }),
             RPCMethod("schedule.delete", .unary(.token) { request, claims in
                 try await delete.handle(request, claims: claims)
