@@ -36,6 +36,9 @@ final class FileLock {
     // MARK: - Public
     // MARK: - Private
     deinit {
+        // A child being started has a copy of the descriptor until it runs its
+        // program, and closing this one alone would leave the lock to that copy.
+        flock(descriptor, LOCK_UN)
         close(descriptor)
     }
 }
