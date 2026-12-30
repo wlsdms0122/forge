@@ -1,0 +1,14 @@
+name: a-tilde-is-the-home-home-names
+note: >-
+  In a path of the file, in a variable that fills a key, and in the socket a client is given, at which nobody is.
+environment: { HOME: <home>/user, FORGE_POLICY_DIRECTORY: ~/rules, FORGE_SOCKET: ~/nobody.sock }
+config: |
+  [directory]
+  working = "~/work"
+files:
+  user/work/main.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
+- { call: daemon.status, expect: { result: { config: { values: !holding [ { key: directory.working, value: <home>/user/work }, { key: directory.policy, value: <home>/user/rules } ] } } } }
+- { run: [workflow, active], expect: { exit: 5, error: !matching '<home>/user/nobody\.sock' } }

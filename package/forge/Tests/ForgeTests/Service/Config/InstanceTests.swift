@@ -96,13 +96,38 @@ struct InstanceTests {
         #expect(refusal?.message.hasPrefix("socket path too long") == true)
     }
 
-    @Test("Without XDG, falls back to under the home directory")
-    func configRootFallsBackToHomeWhenNoXDG() throws {
+    @Test(
+        "The config root is .config of the home HOME names, unless XDG_CONFIG_HOME names another",
+        arguments: [
+            (["HOME": "/users/ember"], "/users/ember/.config/forge/s"),
+            (["HOME": "/users/ember", "XDG_CONFIG_HOME": ""], "/users/ember/.config/forge/s"),
+            (["HOME": "/users/ember", "XDG_CONFIG_HOME": "/cfg"], "/cfg/forge/s")
+        ]
+    )
+    func configRootFollowsHome(environment: [String: String], expected: String) throws {
         // Given
-        let home = try Instance.home(instance: "s", env: [:]).path
-
+        let sut = Instance.self
+        
+        // When
+        let home = try sut.home(instance: "s", env: environment)
+        
         // Then
-        #expect(home.hasSuffix("/.config/forge/s"), "got \(home)")
+        #expect(home.path == expected)
+    }
+    
+    @Test("A tilde in a variable is the home HOME names")
+    func tildeInVariables() throws {
+        // Given
+        let sut = Instance.self
+        let environment = ["HOME": "/users/ember", "XDG_CONFIG_HOME": "~/cfg", "FORGE_SOCKET": "~/forge.sock"]
+        
+        // When
+        let home = try sut.home(instance: "s", env: environment)
+        let socket = try sut.clientSocket(instance: nil, env: environment)
+        
+        // Then
+        #expect(home.path == "/users/ember/cfg/forge/s")
+        #expect(socket == "/users/ember/forge.sock")
     }
     
     // MARK: - Private

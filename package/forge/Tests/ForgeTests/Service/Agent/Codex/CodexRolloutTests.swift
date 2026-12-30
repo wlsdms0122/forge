@@ -86,13 +86,19 @@ struct CodexRolloutTests {
         // Given
         let named = ["CODEX_HOME": "/tmp/codex-home", "HOME": "/tmp/user"]
         let unnamed = ["HOME": "/tmp/user"]
+        let empty = ["HOME": ""]
 
         // When
-        let sut = (CodexRollout(environment: named), CodexRollout(environment: unnamed))
+        let sut = (
+            CodexRollout(environment: named),
+            CodexRollout(environment: unnamed),
+            CodexRollout(environment: empty)
+        )
 
         // Then
         #expect(sut.0.home.path == "/tmp/codex-home")
         #expect(sut.1.home.path == "/tmp/user/.codex")
+        #expect(sut.2.home == FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex"))
     }
 
     // MARK: - Private

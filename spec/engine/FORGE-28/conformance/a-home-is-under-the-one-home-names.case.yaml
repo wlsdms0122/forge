@@ -1,0 +1,21 @@
+name: a-home-is-under-the-one-home-names
+note: >-
+  Where `XDG_CONFIG_HOME` is unset, a client and a daemon are both under `.config` of the folder `HOME` names. The daemon is started only once the client has said that it looks there, so that none begins in the home of whoever runs the case.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/other.sh ] } } } } }
+  other.sh: |
+    unset XDG_CONFIG_HOME FORGE_SOCKET FORGE_ACCESS_TOKEN
+    export HOME=<home>/user
+    there="$HOME/.config/forge/y"
+    "$FORGE_BIN" workflow active --instance y 2> <home>/nobody
+    grep -qF "$there/forged.sock" <home>/nobody || exit 1
+    "$FORGE_BIN" serve --instance y >/dev/null 2>&1 &
+    until [ -e "$there/runtime.json" ] || [ ! -e "$0" ]; do sleep 0.02; done
+    "$FORGE_BIN" status --instance y --json > <home>/told
+    kill -TERM $!
+    wait
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
+- { read: told, expect: !matching '"socket":"<home>/user/\.config/forge/y/forged\.sock"' }
