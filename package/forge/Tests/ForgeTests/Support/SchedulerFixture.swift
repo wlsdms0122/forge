@@ -120,13 +120,12 @@ struct SchedulerFixture {
         let scheduleDirectory = try temporary.make("schedule")
         
         for (id, yaml) in scheduleYAML {
-            try yaml.write(
+            try (yaml.contains("created_at:") ? yaml : yaml.made()).write(
                 to: scheduleDirectory.appendingPathComponent("\(id).yaml"),
                 atomically: true, encoding: .utf8)
         }
         
-        let seeds = scheduleYAML.mapValues(Self.declaredWorkflow)
-        let store = try scheduleStore(directory: scheduleDirectory, ids: seeds)
+        let store = try scheduleStore(directory: scheduleDirectory)
         let path = try ledgerPath ?? temporary.file("fire-ledger.json")
         let reader = try self.reader(directory: workflowDirectory)
         
@@ -147,11 +146,8 @@ struct SchedulerFixture {
         marker: URL
     ) async throws -> (scheduler: WorkflowScheduler, ledger: FireLedger, onceFile: URL) {
         let onceFile = directory.appendingPathComponent(onceFileName)
-        try onceYAML.write(to: onceFile, atomically: true, encoding: .utf8)
-        let stage = try await onceStage(
-            directory: directory,
-            marker: marker,
-            ids: [(onceFileName as NSString).deletingPathExtension: Self.declaredWorkflow(onceYAML)])
+        try onceYAML.made().write(to: onceFile, atomically: true, encoding: .utf8)
+        let stage = try await onceStage(directory: directory, marker: marker)
         
         return (stage.scheduler, stage.ledger, onceFile)
     }
@@ -159,13 +155,12 @@ struct SchedulerFixture {
     /// A scheduler over `directory` whose workflow root holds `wfonce.yaml`, a workflow that leaves "1" in `marker`.
     func onceStage(
         directory: URL,
-        marker: URL,
-        ids: [String: String] = [:]
+        marker: URL
     ) async throws -> (scheduler: WorkflowScheduler, ledger: FireLedger, store: ScheduleStore) {
         let workflow = markerWorkflow(path: "wfonce.yaml", marker: marker, tag: "1", sleep: 0.1)
         let workflowDirectory = try temporary.make("once-wf")
         try write(workflow, to: workflowDirectory)
-        let store = try scheduleStore(directory: directory, ids: ids)
+        let store = try scheduleStore(directory: directory)
         let ledger = FireLedger(path: try temporary.make("once-led").appendingPathComponent("l.json"))
         let reader = try self.reader(directory: workflowDirectory)
         let scheduler = WorkflowScheduler(
@@ -179,12 +174,11 @@ struct SchedulerFixture {
         return (scheduler, ledger, store)
     }
     
-    /// A store that starts enabled, with (id, workflow) pre-seeded into the ledger.
-    func scheduleStore(directory: URL, ids: [String: String]) throws -> ScheduleStore {
-        let enabledFile = try temporary.make("enabled").appendingPathComponent("schedule-enabled.json")
-        try JSONSerialization.data(withJSONObject: ids).write(to: enabledFile)
-        
-        return ScheduleStore(directory: directory, enabledFile: enabledFile)
+    func scheduleStore(directory: URL) throws -> ScheduleStore {
+        ScheduleStore(
+            directory: directory,
+            standingFile: try temporary.make("state").appendingPathComponent("schedule-standing.json")
+        )
     }
     
     /// A path that cannot be created because its parent is a file (triggers a ledger persist failure).
@@ -196,10 +190,4 @@ struct SchedulerFixture {
     }
     
     // MARK: - Private
-    private static func declaredWorkflow(_ yaml: String) -> String {
-        yaml.split(separator: "\n")
-            .first { line in line.hasPrefix("workflow:") }?
-            .split(separator: ":", maxSplits: 1).last
-            .map { value in value.trimmingCharacters(in: .whitespaces) } ?? ""
-    }
 }

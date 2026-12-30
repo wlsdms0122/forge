@@ -102,7 +102,8 @@ struct ScheduleCreateMethod: Sendable {
             context: "schedule.create"
         )
 
-        let trigger = try Self.parseTrigger(request.fields, now: Date())
+        let now = Date()
+        let trigger = try Self.parseTrigger(request.fields, now: now)
         let concurrency: ConcurrencyPolicy
 
         if let raw = try request.fields.string("concurrency") {
@@ -131,15 +132,15 @@ struct ScheduleCreateMethod: Sendable {
             workflow: workflowName,
             trigger: trigger,
             concurrency: concurrency,
-            enabled: true,
             inputs: inputs,
             spec: specJSON,
             maker: claims.principal
         )
-        let created = try await store.create(requested)
+        
+        try await store.create(requested, at: now)
 
         var out: [String: JSONValue] = [
-            "id":       .string(created.id),
+            "id":       .string(requested.id),
             "workflow": .string(workflowName),
             "trigger":  try JSONValue(encoding: trigger)
         ]

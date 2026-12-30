@@ -24,7 +24,7 @@ struct ScheduleCreateTests {
         let authority = TokenAuthority()
         let reader = try WorkflowReader(directory: nil)
         let method = ScheduleCreateMethod(
-            store: ScheduleStore(directory: directory, enabledFile: directory.appendingPathComponent("enabled.json")),
+            store: ScheduleStore(directory: directory, standingFile: directory.appendingPathComponent("standing.json")),
             workflows: reader,
             policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))

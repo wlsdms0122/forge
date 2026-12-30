@@ -24,12 +24,12 @@ struct WorkflowSchedulerTickerTests {
         let schedules = try fixture.temporary.make("schedule")
         try fixture.write(
             fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "x", sleep: 0), to: workflows)
-        try "workflow: wf.yaml\nevery: 1s\n".write(
+        try "workflow: wf.yaml\nevery: 1s\n".made().write(
             to: schedules.appendingPathComponent("short.yaml"), atomically: true, encoding: .utf8)
         let reader = try fixture.reader(directory: workflows)
         let sut = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedules, ids: ["short": "wf.yaml"]),
+            store: try fixture.scheduleStore(directory: schedules),
             ledger: FireLedger(path: try fixture.temporary.file("ledger.json")),
             runner: fixture.runner(workflows: reader),
             tickIntervalSeconds: 5)

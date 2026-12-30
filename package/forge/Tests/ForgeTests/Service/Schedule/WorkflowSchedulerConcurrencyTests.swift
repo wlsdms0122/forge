@@ -115,11 +115,11 @@ struct WorkflowSchedulerConcurrencyTests {
         try fixture.write(workflow, to: wfDir)
         let reader = try fixture.reader(directory: wfDir)
         let schedDir = try fixture.temporary.make("den-rep-sched")
-        try "id: r\nworkflow: wfr.yaml\nevery: 1s\nconcurrency: replace\n"
+        try "id: r\nworkflow: wfr.yaml\nevery: 1s\nconcurrency: replace\n".made()
         .write(to: schedDir.appendingPathComponent("r.yaml"), atomically: true, encoding: .utf8)
         let scheduler = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedDir, ids: ["r": "wfr.yaml"]),
+            store: try fixture.scheduleStore(directory: schedDir),
             ledger: FireLedger(path: try fixture.temporary.make("den-rep-led").appendingPathComponent("l.json")),
             runner: fixture.runner(workflows: reader),
             tickIntervalSeconds: 1
@@ -180,11 +180,7 @@ struct WorkflowSchedulerConcurrencyTests {
         let workflow = fixture.markerWorkflow(path: "wfb.yaml", marker: marker, tag: "x", sleep: 0.1)
         let scheduler = try await fixture.scheduler(
             workflows: [workflow],
-            scheduleYAML: ["e": "id: e\nworkflow: wfb.yaml\nevery: 1h\n"])
-        try FileManager.default.setAttributes(
-            [.modificationDate: Date().addingTimeInterval(-3.5 * 3_600)],
-            ofItemAtPath: fixture.temporary.url.appendingPathComponent("schedule/e.yaml").path
-        )
+            scheduleYAML: ["e": "workflow: wfb.yaml\nevery: 1h\n".made(at: Date().addingTimeInterval(-3.5 * 3_600))])
 
         // When
         await scheduler.tickOnce()

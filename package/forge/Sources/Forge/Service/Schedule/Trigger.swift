@@ -39,23 +39,10 @@ enum Trigger: Sendable, Equatable {
         }
     }
     
-    // The slot after the last one fired, or the first where none has. A slot
-    // that passed before the schedule was enabled is none of its slots.
-    func nextFire(after lastFired: Date?, created: Date, enabledAt: Date?) -> Date? {
-        if let enabledAt { return advance(after: max(lastFired ?? enabledAt, enabledAt)) }
-        if let lastFired { return advance(after: lastFired) }
-
-        return firstFire(created: created)
-    }
-
-    func firstFire(created: Date) -> Date? {
-        switch self {
-        case .once:
-            return advance(after: .distantPast)
-
-        case .every, .at:
-            return advance(after: created)
-        }
+    /// The slot after the last one fired, or the first where none has, of those
+    /// after the moment it counts from.
+    func nextFire(after lastFired: Date?, countingFrom moment: Date) -> Date? {
+        advance(after: max(lastFired ?? moment, moment))
     }
     
     func advance(after moment: Date) -> Date? {

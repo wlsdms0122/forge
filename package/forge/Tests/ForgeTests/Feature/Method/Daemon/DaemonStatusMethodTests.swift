@@ -101,7 +101,7 @@ struct DaemonStatusMethodTests {
             stateDirectory: Instance.stateDirectory(in: home),
             bootedAt: .fixture,
             configSnapshot: ConfigSnapshot(report),
-            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: try temporary.file("enabled-\(UUID().uuidString.prefix(6)).json")),
+            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), standingFile: try temporary.file("standing-\(UUID().uuidString.prefix(6)).json")),
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: ServiceBus())
         
@@ -127,7 +127,7 @@ struct DaemonStatusMethodTests {
             bootedAt: .fixture,
             configSnapshot: ConfigSnapshot((try? ConfigLoader.loadResolved(configPath: nil, instanceHome: home, environment: [:]).report)
                 ?? ConfigReport(tomlPath: nil, entries: [])),
-            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: try temporary.file("enabled.json")),
+            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), standingFile: try temporary.file("standing.json")),
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: ServiceBus())
         

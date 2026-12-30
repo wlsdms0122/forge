@@ -32,7 +32,7 @@ One that is made is kept from then until it is deleted or [launched for the only
 
 ### An id
 
-An id is 1 to 250 characters, each an ASCII letter or digit, `.`, `_` or `-`, the first not `.`. Two ids that differ in nothing but the case of letters are one id. A schedule [written in a package](#one-that-is-written) has the name of the package and a `:` in front of such an id.
+An id is 1 to 250 characters, each an ASCII letter or digit, `.`, `_` or `-`, the first not `.`. Two ids that differ in nothing but the case of letters are one id. A schedule [written in a package](#one-that-is-written) has the name of the package and a `:` in front of such an id, the name told apart as it is written.
 
 ### A trigger
 
@@ -78,7 +78,7 @@ A table `[schedule.<name>]` of the [configuration](../FORGE-28/SPEC.md#the-confi
 
 - A table that reads and gives no schedule is [skipped](../FORGE-28/SPEC.md#backends) and told of: one whose name is no [id](#an-id), or is one id with that of another table beside it, one without a `workflow`, one with a trigger or a `concurrency` that `schedule.create` would refuse, and one of a package whose workflow is not the package's. The path is looked at as the schedule fires, and not before.
 - It is enabled. `schedule.set_enabled` holds for it as for any other, past the end of the daemon and through a change of the table.
-- It counts from when the daemon first read the table. Where its trigger is another than before, and where the table gives a schedule again after it gave none, it counts from when that was read, as one that is enabled again does. Where its name is written in letters of another case, it counts from when that was read and has not fired yet, and is disabled if it was. Any other change of the table leaves the next slot as it was.
+- It counts from when the daemon first read the table. Where its trigger is another than before, and where the table gives a schedule again after it gave none, it counts from when that was read, as one that is enabled again does. One whose name is written in letters of another case is the schedule it was. Any other change of the table leaves the next slot as it was.
 - `schedule.delete` refuses it with `ProtocolError`, which says where it is written.
 - Its id is taken. Where one that was made has the id already, the one that is written stands: the other does not fire, and is told of among the `failures`. It is back once the table is gone or is skipped, and counts from then.
 - Once it is written no more it is gone, and what was kept of it as well.
@@ -135,7 +135,7 @@ A schedule that fires once is gone once it was `launched`. One that was `denied`
 | `id`, `workflow`, `trigger`, `concurrency`, `inputs` | what it was made with |
 | `enabled` | whether it fires |
 | `source` | the file it is kept in, or the path of the one it is written in |
-| `maker` | the [principal](../FORGE-29/SPEC.md#principals) that made it, `system:admin` where it is written, and left out where it was made before that was kept |
+| `maker` | the [principal](../FORGE-29/SPEC.md#principals) that made it, `system:admin` where it is written |
 | `next_fire_at` | the next slot, left out where there is none |
 | `last_attempt_at` | when it last fired, left out where it has not |
 | `last_outcome`, `outcome_at`, `reason` | what came of that and when, and why where it was `denied`. Left out while it is not known yet |
@@ -145,7 +145,7 @@ A schedule that fires once is gone once it was `launched`. One that was `denied`
 
 ## Interactions
 
-Who may make and change a schedule is said by [FORGE-29](../FORGE-29/SPEC.md#the-policy). One that a run, a service or a runner made is granted what it starts apart from its maker, so a policy that grants the maker alone lets it be made and denies each fire. Of one whose maker was not kept the policy is asked as well.
+Who may make and change a schedule is said by [FORGE-29](../FORGE-29/SPEC.md#the-policy). One that a run, a service or a runner made is granted what it starts apart from its maker, so a policy that grants the maker alone lets it be made and denies each fire.
 
 ## Alternatives considered
 

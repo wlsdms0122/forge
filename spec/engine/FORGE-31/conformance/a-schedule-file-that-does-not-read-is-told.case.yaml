@@ -1,8 +1,9 @@
 name: a-schedule-file-that-does-not-read-is-told
 note: >-
-  It is left out of the list and named among the failures, and its id is not free.
+  It says what is started and when, and not who made it. It is left out of the list and named among
+  the failures, and its id is not free.
 files:
-  state/schedule/a.yaml: '{"workflow": "ran.yaml"}'
+  state/schedule/a.yaml: '{"workflow": "ran.yaml", "every": "1d"}'
   document/ran.yaml: |
     uses: [Forge]
     procedures:

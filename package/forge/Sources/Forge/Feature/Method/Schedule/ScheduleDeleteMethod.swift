@@ -42,7 +42,7 @@ struct ScheduleDeleteMethod: Sendable {
         )
 
         try await store.delete(id: authorized.id, authorizedWorkflow: authorized.workflow)
-        try await ledger.clear(id: authorized.id)
+        try await ledger.clear(authorized.key)
 
         return ["id": .string(authorized.id), "deleted": true]
     }

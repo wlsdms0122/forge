@@ -33,7 +33,7 @@ struct ScheduleStoreDeclareTests {
         let back = await sut.declare(DeclaredSchedules([declared("a")]))
         
         // Then
-        #expect(await sut.lookup("tool:a")?.enabled == isForgotten)
+        #expect(await sut.lookup("tool:a")?.standing.isEnabled == isForgotten)
         #expect(gone.changed == ["tool:a"])
         #expect(gone.renewed == (isForgotten ? ["tool:a"] : []))
         #expect(back.renewed == (isForgotten ? ["tool:a"] : []))
@@ -60,14 +60,31 @@ struct ScheduleStoreDeclareTests {
         try "[".write(to: folder.appendingPathComponent("schedule-standing.json"), atomically: true, encoding: .utf8)
         let sut = ScheduleStore(
             directory: folder.appendingPathComponent("schedule"),
-            enabledFile: folder.appendingPathComponent("schedule-enabled.json")
+            standingFile: folder.appendingPathComponent("schedule-standing.json")
         )
         
         // When
         await sut.declare(DeclaredSchedules([declared("a")]))
         
         // Then
-        #expect(await sut.lookup("tool:a")?.enabled == true)
+        #expect(await sut.lookup("tool:a")?.standing.isEnabled == true)
+    }
+    
+    @Test("what could not be written of them is written once it can be")
+    func unsavedStandingsAreSavedLater() async throws {
+        // Given
+        let folder = try temporary.make("unsaved")
+        let file = folder.appendingPathComponent("schedule-standing.json")
+        let sut = ScheduleStore(directory: folder.appendingPathComponent("schedule"), standingFile: file)
+        try FileManager.default.createDirectory(at: file.appendingPathComponent("in-the-way"), withIntermediateDirectories: true)
+        await sut.declare(DeclaredSchedules([declared("a")]))
+        try FileManager.default.removeItem(at: file)
+        
+        // When
+        await sut.declare(DeclaredSchedules([declared("a")]))
+        
+        // Then
+        #expect(try String(contentsOf: file, encoding: .utf8).contains("\"tool:a\""))
     }
     
     @Test("one that was made is back as the table of its id is skipped, and counts from then", arguments: [true, false])
@@ -77,7 +94,7 @@ struct ScheduleStoreDeclareTests {
         try await sut.create(Schedule(id: "a", workflow: "made.yaml", trigger: .every(Interval(seconds: 60))))
         try await sut.setEnabled(id: "a", enabled: isEnabled, authorizedWorkflow: "made.yaml")
         await sut.declare(DeclaredSchedules([declared("A", in: nil)]))
-        let moment = Date()
+        let moment = try #require(ISO8601.parse(ISO8601.preciseString(Date())))
         
         // When
         let skipped = await sut.declare(DeclaredSchedules([], skipped: ["A"]))
@@ -86,32 +103,30 @@ struct ScheduleStoreDeclareTests {
         
         // Then
         #expect(back.schedule.workflow == "made.yaml")
-        #expect(back.schedule.enabled == isEnabled)
-        #expect((back.enabledAt.map { since in since >= moment } ?? false) == isEnabled)
+        #expect(back.standing.isEnabled == isEnabled)
+        #expect(back.standing.countsFrom >= moment)
+        #expect(back.standing.createdAt < moment)
         #expect(skipped.renewed == ["A"])
         #expect(again.renewed == ["A"])
     }
     
-    @Test("one whose name is written in letters of another case is disabled as it was, and counts from then", arguments: [
-        true,
-        false
-    ])
-    func respelledNameCountsAnew(isEnabled: Bool) async throws {
+    @Test("one whose name is written in letters of another case is the schedule it was")
+    func respelledNameIsTheSame() async throws {
         // Given
         let sut = try makeStore()
         await sut.declare(DeclaredSchedules([declared("Morning", in: nil)]))
-        try await sut.setEnabled(id: "Morning", enabled: isEnabled, authorizedWorkflow: "x.yaml")
-        let moment = Date()
+        try await sut.setEnabled(id: "Morning", enabled: false, authorizedWorkflow: "x.yaml")
+        let before = try #require(await sut.reload().entries.first)
         
         // When
         let respelled = await sut.declare(DeclaredSchedules([declared("morning", in: nil)]))
         let entry = try #require(await sut.reload().entries.first)
         
         // Then
-        #expect(entry.schedule.enabled == isEnabled)
-        #expect(entry.mtime >= moment)
-        #expect(entry.enabledAt == nil)
-        #expect(respelled.renewed == ["Morning", "morning"])
+        #expect(entry.schedule.id == "morning")
+        #expect(entry.standing == before.standing)
+        #expect(respelled.changed == ["Morning", "morning"])
+        #expect(respelled.renewed.isEmpty)
     }
     
     @Test("two whose packages differ in the case of letters alone keep each its own")
@@ -126,8 +141,8 @@ struct ScheduleStoreDeclareTests {
         let again = await sut.declare(both)
         
         // Then
-        #expect(await sut.lookup("tool:a")?.enabled == true)
-        #expect(await sut.lookup("Tool:a")?.enabled == false)
+        #expect(await sut.lookup("tool:a")?.standing.isEnabled == true)
+        #expect(await sut.lookup("Tool:a")?.standing.isEnabled == false)
         #expect(again.renewed.isEmpty)
     }
     
@@ -138,7 +153,7 @@ struct ScheduleStoreDeclareTests {
         
         return ScheduleStore(
             directory: folder.appendingPathComponent("schedule"),
-            enabledFile: folder.appendingPathComponent("schedule-enabled.json")
+            standingFile: folder.appendingPathComponent("schedule-standing.json")
         )
     }
     

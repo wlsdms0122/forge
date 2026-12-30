@@ -27,20 +27,20 @@ struct ScheduleListMethod: Sendable {
 
         let summary: [JSONValue] = try snapshot.entries.map { entry in
             let schedule = entry.schedule
-            let record = ledgerMap[schedule.id]
+            let record = ledgerMap[schedule.key]
             let next = schedule.trigger.nextFire(
                 after: record?.attemptedSlot,
-                created: entry.mtime,
-                enabledAt: entry.enabledAt
+                countingFrom: entry.standing.countsFrom
             )
             var row: [String: JSONValue] = [
                 "id":          .string(schedule.id),
                 "workflow":    .string(schedule.workflow),
                 "trigger":     try JSONValue(encoding: schedule.trigger),
                 "concurrency": .string(schedule.concurrency.rawValue),
-                "enabled":     .bool(schedule.enabled),
+                "enabled":     .bool(entry.standing.isEnabled),
                 "inputs":      .object(schedule.inputs ?? [:]),
-                "source":      .string(entry.source)
+                "source":      .string(entry.source),
+                "maker":       .string(schedule.maker)
             ]
 
             if let record {
@@ -73,8 +73,6 @@ struct ScheduleListMethod: Sendable {
                 }
             }
 
-            row["maker"] = schedule.maker.map(JSONValue.string)
-            
             if let next { row["next_fire_at"] = .string(ISO8601.string(next)) }
             if schedule.trigger.isOneShot { row["spent"] = .bool(next == nil && record != nil) }
 

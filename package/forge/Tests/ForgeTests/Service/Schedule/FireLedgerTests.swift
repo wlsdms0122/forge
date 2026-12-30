@@ -40,13 +40,13 @@ struct FireLedgerTests {
         let sut = FireLedger(path: try temporary.file("slots.json"))
         let earlier = Date(timeIntervalSince1970: 1_700_000_000)
         let later = earlier.addingTimeInterval(60)
-        try await sut.recordAttempt(id: "a", slot: earlier)
-        try await sut.recordAttempt(id: "a", slot: later)
+        try await sut.recordAttempt(of: "a", slot: earlier)
+        try await sut.recordAttempt(of: "a", slot: later)
         
         // When
-        await sut.close(id: "a", slot: earlier, .denied(reason: "run_cap_exceeded"))
+        await sut.close("a", slot: earlier, .denied(reason: "run_cap_exceeded"))
         let waiting = await sut.snapshot()["a"]?.state
-        await sut.close(id: "a", slot: later, .launched)
+        await sut.close("a", slot: later, .launched)
         
         // Then
         #expect(waiting == .pending)

@@ -60,39 +60,23 @@ struct TriggerTests {
     }
     
     // MARK: - nextFire (ledger-anchored derivation)
-    @Test("Next fire is anchored on the last fire")
-    func nextFireAnchorsOnLastFired() {
+    @Test("The next slot is after the last one fired and after the moment it counts from, whichever is later")
+    func nextFireIsAfterBoth() {
         // Given
         let every = Trigger.every(Interval(seconds: 3600))
-        let created = Date(timeIntervalSince1970: 980_000)
-        let last = Date(timeIntervalSince1970: 990_000)
-
-        // Then
-        #expect(every.nextFire(after: last, created: created, enabledAt: nil) == last.addingTimeInterval(3600))
-        #expect(every.nextFire(after: nil, created: created, enabledAt: nil) == created.addingTimeInterval(3600))
-        let fireAt = Date(timeIntervalSince1970: 500_000)
-        let once = Trigger.once(fireAt: fireAt, timezone: seoul)
-        #expect(once.nextFire(after: fireAt, created: created, enabledAt: nil) == nil)
-        #expect(once.nextFire(after: nil, created: created, enabledAt: nil) == fireAt)
-    }
-
-    @Test("Next fire is after the enabling, and after the last fire since")
-    func nextFireAnchorsOnEnabling() {
-        // Given
-        let every = Trigger.every(Interval(seconds: 3600))
-        let created = Date(timeIntervalSince1970: 980_000)
-        let enabledAt = Date(timeIntervalSince1970: 995_000)
+        let since = Date(timeIntervalSince1970: 995_000)
         let before = Date(timeIntervalSince1970: 990_000)
-        let since = Date(timeIntervalSince1970: 998_600)
-
+        let next = Date(timeIntervalSince1970: 998_600)
+        
         // Then
-        #expect(every.nextFire(after: nil, created: created, enabledAt: enabledAt) == since)
-        #expect(every.nextFire(after: before, created: created, enabledAt: enabledAt) == since)
-        #expect(every.nextFire(after: since, created: created, enabledAt: enabledAt) == since.addingTimeInterval(3600))
+        #expect(every.nextFire(after: nil, countingFrom: since) == next)
+        #expect(every.nextFire(after: before, countingFrom: since) == next)
+        #expect(every.nextFire(after: next, countingFrom: since) == next.addingTimeInterval(3600))
         let passed = Trigger.once(fireAt: before, timezone: seoul)
-        #expect(passed.nextFire(after: nil, created: created, enabledAt: enabledAt) == nil)
-        let ahead = Trigger.once(fireAt: since, timezone: seoul)
-        #expect(ahead.nextFire(after: nil, created: created, enabledAt: enabledAt) == since)
+        #expect(passed.nextFire(after: nil, countingFrom: since) == nil)
+        let ahead = Trigger.once(fireAt: next, timezone: seoul)
+        #expect(ahead.nextFire(after: nil, countingFrom: since) == next)
+        #expect(ahead.nextFire(after: next, countingFrom: since) == nil)
     }
     
     // MARK: - every
@@ -104,7 +88,6 @@ struct TriggerTests {
 
         // Then
         #expect(result.advance(after: moment) == moment.addingTimeInterval(3600))
-        #expect(result.firstFire(created: moment) == moment.addingTimeInterval(3600))
     }
     
     // MARK: - once
@@ -118,17 +101,6 @@ struct TriggerTests {
         #expect(result.advance(after: seoulDate(2029, 12, 31, 23, 59)) == fireAt)
         #expect(result.advance(after: fireAt) == nil, "exhausted after its own fire time")
         #expect(result.advance(after: seoulDate(2031, 1, 1, 0, 0)) == nil)
-    }
-    
-    @Test("A past once catches up on first fire")
-    func onceFirstFireCatchesUpPast() {
-        // Given
-        let past = seoulDate(2020, 1, 1, 9, 0)
-        let result = Trigger.once(fireAt: past, timezone: seoul)
-
-        // Then
-        #expect(result.firstFire(created: Date()) == past)
-        #expect(result.isOneShot)
     }
     
     // MARK: - at (wall clock)

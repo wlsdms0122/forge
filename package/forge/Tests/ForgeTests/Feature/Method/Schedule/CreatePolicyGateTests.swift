@@ -29,7 +29,7 @@ struct CreatePolicyGateTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let method = ScheduleCreateMethod(
-            store: ScheduleStore(directory: directory, enabledFile: try temporary.file("enabled.json")),
+            store: ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json")),
             workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
@@ -47,7 +47,7 @@ struct CreatePolicyGateTests {
         let directory = try temporary.make("once-deny")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
-        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("enabled.json"))
+        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
         let method = ScheduleCreateMethod(
             store: store,
             workflows: try WorkflowReader(directory: nil),
@@ -75,7 +75,7 @@ struct CreatePolicyGateTests {
         let directory = try temporary.make("sched-deny")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
-        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("enabled.json"))
+        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
         let method = ScheduleCreateMethod(
             store: store,
             workflows: try WorkflowReader(directory: nil),
@@ -103,7 +103,7 @@ struct CreatePolicyGateTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let method = ScheduleCreateMethod(
-            store: ScheduleStore(directory: directory, enabledFile: try temporary.file("enabled.json")),
+            store: ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json")),
             workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["cli:*": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))

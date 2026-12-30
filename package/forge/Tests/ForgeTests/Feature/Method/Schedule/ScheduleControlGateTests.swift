@@ -119,13 +119,13 @@ struct ScheduleControlGateTests {
         // Then
         let entries = await store.reload().entries
         #expect(entries.map(\.schedule.id) == [id])
-        #expect(entries.first?.schedule.enabled == true)
+        #expect(entries.first?.standing.isEnabled == true)
     }
 
     // MARK: - Private
 
     private func seedSchedule(_ directory: URL, _ authority: TokenAuthority) async throws -> (ScheduleStore, String) {
-        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("enabled.json"))
+        let store = ScheduleStore(directory: directory, standingFile: try temporary.file("standing.json"))
         let create = ScheduleCreateMethod(
             store: store, workflows: try WorkflowReader(directory: nil),
             policyStore: PolicyStore(seed: ["cli:owner": ["<inline>"]]), workRegistry: WorkRegistry())

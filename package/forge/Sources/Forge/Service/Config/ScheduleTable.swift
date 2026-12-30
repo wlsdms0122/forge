@@ -46,7 +46,7 @@ struct ScheduleTable {
         tables.compactMap { table in
             do throws(ScheduleDeclarationError) {
                 let others = tables.filter { other in
-                    other.name != table.name && StoreScan.isSameID(other.name, table.name)
+                    other.name != table.name && ScheduleKey(other.name) == ScheduleKey(table.name)
                 }
                 
                 if let other = others.first {

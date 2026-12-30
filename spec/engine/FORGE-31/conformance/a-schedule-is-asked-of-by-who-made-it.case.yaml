@@ -1,10 +1,9 @@
 name: a-schedule-is-asked-of-by-who-made-it
 note: >-
-  A run made one, and the file of another was written before its maker was kept. The policy grants the
-  run the workflow and neither schedule, so both are denied. One of a named admin fires.
+  The policy grants a run the workflow and the schedule it makes nothing, so that is denied. One of a
+  named admin fires.
 files:
   policy/all.yaml: '{"cli:make.yaml": ["say.yaml"]}'
-  state/schedule/old.yaml: '{"workflow": "say.yaml", "every": "1s", "inputs": {"word": "old"}}'
   document/make.yaml: |
     uses: [Forge]
     procedures:
@@ -23,9 +22,8 @@ files:
         failing: anything
         result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0"', <home>/said, { ref: word } ] } } }
 steps:
-- { call: schedule.set_enabled, params: { id: old, enabled: true } }
 - { call: workflow.dispatch, params: { path: make.yaml }, expect: { result: { status: ok } } }
 - { call: token.issue, params: { principal: admin:me }, keep: { me: result.token } }
 - { call: schedule.create, as: <me>, params: { id: admin, workflow: say.yaml, every: 1s, inputs: { word: admin } } }
-- { call: schedule.list, within: 15, expect: { result: { schedules: [ { id: admin, maker: admin:me, last_outcome: launched }, { id: old, last_outcome: denied, reason: policy_denied }, { id: run, maker: cli:make.yaml, last_outcome: denied, reason: policy_denied } ] } } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { id: admin, maker: admin:me, last_outcome: launched }, { id: run, maker: cli:make.yaml, last_outcome: denied, reason: policy_denied } ] } } }
 - { read: said, within: 15, expect: !matching '^(admin\n)+$' }

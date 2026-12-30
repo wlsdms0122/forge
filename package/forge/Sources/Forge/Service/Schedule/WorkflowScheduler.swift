@@ -18,18 +18,6 @@ actor WorkflowScheduler {
         // MARK: - Private
     }
     
-    /// What a schedule's slots are counted by: another one counts them anew.
-    private struct SlotBasis: Equatable {
-        // MARK: - Property
-        let trigger: Trigger
-        let created: Date
-        let enabledAt: Date?
-        
-        // MARK: - Initializer
-        // MARK: - Public
-        // MARK: - Private
-    }
-    
     // MARK: - Property
     static let pendingCloseGraceSeconds: TimeInterval = 60
     
@@ -39,9 +27,10 @@ actor WorkflowScheduler {
     let runner: WorkflowRunner
     let tickIntervalSeconds: Int
     
-    private var nextFire: [String: Date] = [:]
-    private var seenBasis: [String: SlotBasis] = [:]
-    private var running: [String: RunHandle] = [:]
+    private var nextFire: [ScheduleKey: Date] = [:]
+    /// What the next fire of each was counted by: another one counts it anew.
+    private var seenStandings: [ScheduleKey: ScheduleStanding] = [:]
+    private var running: [ScheduleKey: RunHandle] = [:]
     /// The fires of schedules that fire once, which no later fire waits for.
     private var onceFires: [UInt64: Task<Void, Never>] = [:]
     private var runCounter: UInt64 = 0
@@ -105,12 +94,12 @@ actor WorkflowScheduler {
     func declare(_ declared: DeclaredSchedules) async -> [String] {
         let change = await store.declare(declared)
         
-        for id in change.renewed {
+        for key in change.renewed {
             do {
-                try await ledger.clear(id: id)
+                try await ledger.clear(key)
             } catch {
                 FileHandle.standardError.write(Data(
-                    "forge: the record of schedule '\(id)', of another under its id, was not cleared: \(error)\n".utf8))
+                    "forge: the record of schedule '\(key.text)', of another under its id, was not cleared: \(error)\n".utf8))
             }
         }
         
@@ -143,26 +132,24 @@ actor WorkflowScheduler {
         
         for entry in entries {
             let schedule = entry.schedule
+            let key = schedule.key
             
-            if !schedule.enabled {
-                nextFire.removeValue(forKey: schedule.id)
-                seenBasis.removeValue(forKey: schedule.id)
+            if !entry.standing.isEnabled {
+                nextFire.removeValue(forKey: key)
+                seenStandings.removeValue(forKey: key)
                 
                 continue
             }
             
-            let basis = SlotBasis(trigger: schedule.trigger, created: entry.mtime, enabledAt: entry.enabledAt)
-            
-            if seenBasis[schedule.id] != basis {
-                seenBasis[schedule.id] = basis
-                nextFire[schedule.id] = schedule.trigger.nextFire(
-                    after: ledgerMap[schedule.id]?.attemptedSlot,
-                    created: entry.mtime,
-                    enabledAt: entry.enabledAt
+            if seenStandings[key] != entry.standing {
+                seenStandings[key] = entry.standing
+                nextFire[key] = schedule.trigger.nextFire(
+                    after: ledgerMap[key]?.attemptedSlot,
+                    countingFrom: entry.standing.countsFrom
                 )
             }
             
-            if let record = ledgerMap[schedule.id], nextFire[schedule.id] == nil {
+            if let record = ledgerMap[key], nextFire[key] == nil {
                 if record.state == .pending {
                     if now.timeIntervalSince(record.recordedAt) < Self.pendingCloseGraceSeconds {
                         continue
@@ -184,7 +171,7 @@ actor WorkflowScheduler {
                 
                 do {
                     try await store.delete(id: schedule.id)
-                    try await ledger.clear(id: schedule.id)
+                    try await ledger.clear(key)
                 } catch {
                     FileHandle.standardError.write(Data(
                         "forge: schedule '\(schedule.id)' spent-once GC failed: \(error)\n".utf8))
@@ -193,7 +180,7 @@ actor WorkflowScheduler {
                 continue
             }
             
-            guard let due = nextFire[schedule.id], due <= now else { continue }
+            guard let due = nextFire[key], due <= now else { continue }
             
             let fireAnchor: Date
             let nextSlot: Date?
@@ -214,13 +201,13 @@ actor WorkflowScheduler {
             }
             
             // A fire that waits for the run before it closes at its turn.
-            if let previous = ledgerMap[schedule.id], previous.state == .pending, running[schedule.id] == nil {
+            if let previous = ledgerMap[key], previous.state == .pending, running[key] == nil {
                 FileHandle.standardError.write(Data(
                     "forge: schedule '\(schedule.id)' previous attempt (recorded \(ISO8601.string(previous.recordedAt))) never closed: a fire path leaked the observability contract\n".utf8))
             }
             
             do {
-                try await ledger.recordAttempt(id: schedule.id, slot: fireAnchor)
+                try await ledger.recordAttempt(of: key, slot: fireAnchor)
             } catch {
                 FileHandle.standardError.write(Data(
                     "forge: schedule '\(schedule.id)' fire-ledger persist failed, deferring fire: \(error)\n".utf8))
@@ -232,7 +219,7 @@ actor WorkflowScheduler {
             // one deleted since the snapshot leaves the record just written.
             guard await store.isKept(entry) else {
                 do {
-                    try await ledger.clear(id: schedule.id)
+                    try await ledger.clear(key)
                 } catch {
                     FileHandle.standardError.write(Data(
                         "forge: schedule '\(schedule.id)' deleted as it fired, and its record was not cleared: \(error)\n".utf8))
@@ -242,23 +229,22 @@ actor WorkflowScheduler {
             }
             
             if let nextSlot {
-                nextFire[schedule.id] = nextSlot
+                nextFire[key] = nextSlot
                 
                 await fireRecurring(schedule, slot: fireAnchor)
             } else {
-                nextFire.removeValue(forKey: schedule.id)
+                nextFire.removeValue(forKey: key)
                 fireOnce(schedule, slot: fireAnchor)
             }
         }
         
-        guard snapshot.declarationsComplete else { return }
+        guard snapshot.isComplete else { return }
         
-        let declared = snapshot.declaredIDs
-        nextFire = nextFire.filter { element in declared.contains(element.key) }
-        seenBasis = seenBasis.filter { element in declared.contains(element.key) }
+        nextFire = nextFire.filter { element in snapshot.known.contains(element.key) }
+        seenStandings = seenStandings.filter { element in snapshot.known.contains(element.key) }
         
         do {
-            try await ledger.prune(liveIDs: declared)
+            try await ledger.prune(keeping: snapshot.known)
         } catch {
             FileHandle.standardError.write(Data(
                 "forge: fire-ledger prune failed: \(error)\n".utf8))
@@ -266,7 +252,7 @@ actor WorkflowScheduler {
     }
     
     private func fireRecurring(_ schedule: Schedule, slot: Date) async {
-        let prior = running[schedule.id]
+        let prior = running[schedule.key]
         
         if prior != nil, schedule.concurrency == .skip {
             await Log.shared.append(
@@ -278,7 +264,7 @@ actor WorkflowScheduler {
                 ]),
                 category: "schedule"
             )
-            await ledger.close(id: schedule.id, slot: slot, .skipped)
+            await ledger.close(schedule.key, slot: slot, .skipped)
             
             return
         }
@@ -296,9 +282,8 @@ actor WorkflowScheduler {
         case let .denied(reason, detail):
             await Self.denyFireSlot(
                 ledger: ledger,
-                scheduleID: schedule.id,
+                schedule: schedule,
                 slot: slot,
-                workflow: schedule.workflow,
                 reason: reason,
                 detail: detail
             )
@@ -320,14 +305,14 @@ actor WorkflowScheduler {
                 runner: runner,
                 ledger: ledger
             )
-            await self?.finishRun(id: schedule.id, token: token)
+            await self?.finishRun(schedule.key, token: token)
         }
         
-        running[schedule.id] = RunHandle(task: task, token: token)
+        running[schedule.key] = RunHandle(task: task, token: token)
     }
     
-    private func finishRun(id: String, token: UInt64) {
-        if running[id]?.token == token { running.removeValue(forKey: id) }
+    private func finishRun(_ key: ScheduleKey, token: UInt64) {
+        if running[key]?.token == token { running.removeValue(forKey: key) }
     }
     
     private func nextRunToken() -> UInt64 {
@@ -375,9 +360,8 @@ actor WorkflowScheduler {
         case let .denied(reason, detail):
             await denyFireSlot(
                 ledger: ledger,
-                scheduleID: schedule.id,
+                schedule: schedule,
                 slot: slot,
-                workflow: schedule.workflow,
                 reason: reason,
                 detail: detail
             )
@@ -427,17 +411,16 @@ actor WorkflowScheduler {
     
     private static func denyFireSlot(
         ledger: FireLedger,
-        scheduleID: String,
+        schedule: Schedule,
         slot: Date,
-        workflow: String,
         reason: String,
         detail: String
     ) async {
         await Log.shared.append(
             "schedule.denied",
             LogPayload([
-                "schedule_id": scheduleID,
-                "workflow":   workflow,
+                "schedule_id": schedule.id,
+                "workflow":   schedule.workflow,
                 "stage":      "resolve",
                 "reason":     reason,
                 "error":      detail
@@ -445,7 +428,7 @@ actor WorkflowScheduler {
             level: .error,
             category: "schedule"
         )
-        await ledger.close(id: scheduleID, slot: slot, .denied(reason: reason))
+        await ledger.close(schedule.key, slot: slot, .denied(reason: reason))
     }
     
     /// The reason a refusal at the dispatch door closes a slot with.
@@ -497,7 +480,7 @@ actor WorkflowScheduler {
                 category: "schedule"
             )
             
-            await ledger.close(id: id, slot: slot, .denied(reason: reason(of: error)))
+            await ledger.close(schedule.key, slot: slot, .denied(reason: reason(of: error)))
             
             return
         }
@@ -513,7 +496,7 @@ actor WorkflowScheduler {
             level: .info,
             category: "schedule"
         )
-        await ledger.close(id: id, slot: slot, .launched)
+        await ledger.close(schedule.key, slot: slot, .launched)
         
         _ = await runner.run(admission)
     }

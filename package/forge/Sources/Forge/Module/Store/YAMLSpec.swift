@@ -16,6 +16,13 @@ enum YAMLSpec {
         try JSONDecoder().decode(type, from: jsonData(fromYAML: data))
     }
     
+    /// Each string is quoted, so that none reads as another scalar.
+    static func encode(_ value: some Encodable) throws -> Data {
+        let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
+        
+        return Data(try Yams.serialize(node: quotedNode(from: object)).utf8)
+    }
+    
     static func jsonData(fromYAML data: Data) throws -> Data {
         guard let text = String(data: data, encoding: .utf8) else {
             throw DecodingError.dataCorrupted(
@@ -81,6 +88,44 @@ enum YAMLSpec {
                 .init(
                     codingPath: [],
                     debugDescription: "YAML anchors/aliases are not supported in specs"
+                )
+            )
+        }
+    }
+    
+    private static func quotedNode(from any: Any) throws -> Node {
+        switch any {
+        case let dictionary as [String: Any]:
+            let pairs = try dictionary
+                .sorted { lhs, rhs in lhs.key < rhs.key }
+                .map { pair in
+                    (Node(pair.key, Tag(.str), .doubleQuoted), try quotedNode(from: pair.value))
+                }
+            
+            return Node(pairs, Tag(.map))
+        
+        case let array as [Any]:
+            return Node(try array.map(quotedNode(from:)), Tag(.seq))
+        
+        case let string as String:
+            return Node(string, Tag(.str), .doubleQuoted)
+        
+        case let number as NSNumber:
+            if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                return Node(number.boolValue ? "true" : "false")
+            }
+            
+            return Node("\(number)")
+        
+        case is NSNull:
+            return Node("null")
+        
+        default:
+            throw EncodingError.invalidValue(
+                any,
+                EncodingError.Context(
+                    codingPath: [],
+                    debugDescription: "unrepresentable value in YAML: \(type(of: any))"
                 )
             )
         }

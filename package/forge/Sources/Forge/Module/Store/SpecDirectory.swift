@@ -16,7 +16,7 @@ struct SpecDirectory<Value> {
     struct Loaded {
         // MARK: - Property
         let file: ObservedFile
-        let value: Value
+        var value: Value
         
         // MARK: - Initializer
         // MARK: - Public

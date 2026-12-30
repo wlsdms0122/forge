@@ -72,7 +72,7 @@ package actor Server {
         )
         let scheduleStore = ScheduleStore(
             directory: config.stateDirectory.appendingPathComponent("schedule"),
-            enabledFile: config.stateDirectory.appendingPathComponent("schedule-enabled.json")
+            standingFile: config.stateDirectory.appendingPathComponent("schedule-standing.json")
         )
         let fireLedger = FireLedger(
             path: config.stateDirectory.appendingPathComponent("fire-ledger.json")

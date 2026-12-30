@@ -30,7 +30,7 @@ struct DaemonStatusMethod: Sendable {
             config["values"] = .array(values)
         }
         
-        let schedules = await scheduleStore.all()
+        let schedules = await scheduleStore.reload().entries
         let isStopping = await supervisor.isStopping
         let isUp = await supervisor.isUp
         let services = await supervisor.statuses()
@@ -48,7 +48,7 @@ struct DaemonStatusMethod: Sendable {
         let runtime: JSONValue = [
             "schedules": [
                 "total": .int(schedules.count),
-                "enabled": .int(schedules.filter { schedule in schedule.enabled }.count)
+                "enabled": .int(schedules.filter(\.standing.isEnabled).count)
             ],
             "services": .array(services.map { record in
                 var object = record.fields
