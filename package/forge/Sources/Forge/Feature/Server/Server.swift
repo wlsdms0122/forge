@@ -158,6 +158,7 @@ package actor Server {
             bootedAt: self.bootedAt,
             configSnapshot: configSnapshot,
             scheduleStore: scheduleStore,
+            policyStore: policyStoreLocal,
             supervisor: supervisorLocal,
             serviceBus: serviceBus
         )

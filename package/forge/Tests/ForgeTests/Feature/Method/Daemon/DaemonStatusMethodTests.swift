@@ -114,6 +114,39 @@ struct DaemonStatusMethodTests {
         #expect(result["runtime"]?["schedules"] == ["total": 1, "enabled": 1])
     }
     
+    @Test("What the policy leaves out is a reason, told after the schedules, until its file is mended")
+    func policyLeftOutIsAReason() async throws {
+        // Given
+        let home = try temporary.make("policy")
+        let policy = home.appendingPathComponent("policy")
+        let (sut, _) = try makeMethod(home, socket: "/tmp/s.sock")
+        try FileManager.default.createDirectory(at: policy, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: sut.scheduleStore.directory, withIntermediateDirectories: true)
+        try "workflow: [".write(
+            to: sut.scheduleStore.directory.appendingPathComponent("torn.yaml"), atomically: true, encoding: .utf8)
+        try "'cli:agent/*': [a.yaml, 'a*b']".write(
+            to: policy.appendingPathComponent("b.yaml"), atomically: true, encoding: .utf8)
+        try "cli:a.yaml: [".write(to: policy.appendingPathComponent("a.yaml"), atomically: true, encoding: .utf8)
+        await sut.supervisor.boot()
+        await sut.scheduleStore.reload(with: DeclaredSchedules([]))
+        
+        // When
+        let before = try await sut.handle(request([:]))
+        try "'cli:b.yaml': [a.yaml, 'a*b']".write(
+            to: policy.appendingPathComponent("b.yaml"), atomically: true, encoding: .utf8)
+        try FileManager.default.removeItem(at: policy.appendingPathComponent("a.yaml"))
+        let after = try await sut.handle(request([:]))
+        
+        // Then
+        let reasons = before["reasons"]?.arrayValue ?? []
+        #expect(before["state"] == "degraded")
+        #expect(reasons.map { reason in reason["schedule"] ?? reason["policy"] } == ["torn.yaml", "a.yaml", "b.yaml"])
+        #expect(reasons.last?["reason"]?.stringValue?.contains("cli:agent/*") == true)
+        let left = after["reasons"]?.arrayValue ?? []
+        #expect(left.map { reason in reason["schedule"] ?? reason["policy"] } == ["torn.yaml", "b.yaml"])
+        #expect(left.last?["reason"]?.stringValue?.contains("a*b") == true)
+    }
+    
     @Test("answers with the boot snapshot: values do not evaporate even if the toml is broken at response time")
     func reportsBootSnapshotNotDisk() async throws {
         // Given
@@ -129,6 +162,7 @@ struct DaemonStatusMethodTests {
             bootedAt: .fixture,
             configSnapshot: ConfigSnapshot(report),
             scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), standingFile: try temporary.file("standing-\(UUID().uuidString.prefix(6)).json")),
+            policyStore: PolicyStore(directory: home.appendingPathComponent("policy")),
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: ServiceBus())
         
@@ -155,6 +189,7 @@ struct DaemonStatusMethodTests {
             configSnapshot: ConfigSnapshot((try? ConfigLoader.loadResolved(configPath: nil, instanceHome: home, environment: [:]).report)
                 ?? ConfigReport(tomlPath: nil, entries: [])),
             scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), standingFile: try temporary.file("standing.json")),
+            policyStore: PolicyStore(directory: home.appendingPathComponent("policy")),
             supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: ServiceBus())
         

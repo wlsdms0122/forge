@@ -74,7 +74,7 @@ Every run acts as its own workflow, `cli:<path>`, whoever started it. The policy
 "cli:sign.yaml": [greet.yaml]
 ```
 
-`forge policy check cli:sign.yaml greet.yaml` tells whether a start is allowed. Paths are compared as they are written, so name a workflow the same way everywhere.
+`forge policy check cli:sign.yaml greet.yaml` tells whether a start is allowed. Paths are compared as they are written, so name a workflow the same way everywhere. A file that does not read grants nothing, and a pattern that is none, such as `cli:agent/*`, is left out: `forge status` says which.
 
 A token says who asks, where that is not you. A run and a service are given theirs by the daemon, in `FORGE_ACCESS_TOKEN`. For anybody else, issue one. `forge token issue admin:kim` is for whoever runs the instance beside you: it may do all you may, under a name of its own. `forge token issue system:runner` is for a program that runs workflows for others: it starts what the policy grants it, and may look after the services and reload the configuration as well. All tokens end with the daemon. A command that exits with 6 holds one of a daemon that is gone: give it a new one, or, where it is you who asks, `unset FORGE_ACCESS_TOKEN`.
 

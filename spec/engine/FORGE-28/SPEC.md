@@ -5,7 +5,7 @@ Supersedes: FORGE-25
 
 ## Summary
 
-An instance is one daemon with a name, a folder and a socket of its own. This spec says how the folder and the socket are found, what the configuration may write and where each value comes from, what a running daemon takes of a file that has changed, how a daemon tells of itself and whether all that is written in the file is there, and how it starts and ends.
+An instance is one daemon with a name, a folder and a socket of its own. This spec says how the folder and the socket are found, what the configuration may write and where each value comes from, what a running daemon takes of a file that has changed, how a daemon tells of itself and whether all that is written for it is there, and how it starts and ends.
 
 ## Motivation
 
@@ -181,6 +181,7 @@ Each of `reasons` tells of one thing that is not in force, with the `reason`:
 | a table that was [skipped](#backends) as the file was last read, those of the packages as [FORGE-27](../FORGE-27/SPEC.md#in-an-instance) says | `table`, spelled as a key is | |
 | a service whose [status](../FORGE-26/SPEC.md#services-the-daemon-looks-after) has a `reason` | `table` | the `log_file` that the status gives |
 | a file of a [schedule](../FORGE-31/SPEC.md#listing) that does not read or whose id another file has, or a folder of them that cannot be read | `schedule`, the `path` of the failure | |
+| a [failure of the policy](../FORGE-29/SPEC.md#asking-the-policy) as its files are now: one that does not read, a pattern left out of one, or a folder of them that cannot be read | `policy`, the `path` of the failure | |
 
 Those of a kind are in the order of their names. They are told in every `state`.
 
