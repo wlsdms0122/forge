@@ -1,0 +1,28 @@
+name: a-service-given-up-is-not-started-by-what-is-sent
+note: >-
+  Its program ends each time it is started. What started it is refused as the daemon gives it up,
+  before the `timeout` of either run, and what is sent after that starts nothing.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/usr/bin/false"]
+  spawn_on_send = true
+  restart_backoff_initial_milliseconds = 10
+  restart_crash_loop_limit = 2
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: a, timeout: 5 } } }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: failed, error: { type: ServiceUnavailable } } } }
+- { call: service.status, expect: { result: { services: [ { state: failed, crashes: 2 } ] } } }
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: failed, error: { type: ServiceUnavailable } } } }
+- { call: service.status, expect: { result: { services: [ { state: failed, crashes: 2 } ] } } }

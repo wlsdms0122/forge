@@ -39,6 +39,7 @@ struct ServiceConfig: Sendable, Equatable {
     let workingDirectory: URL?
     let environment: [String: String]
     let autoSpawn: Bool
+    let spawnOnSend: Bool
     let logFile: URL?
     let restart: RestartPolicy
 
@@ -49,6 +50,7 @@ struct ServiceConfig: Sendable, Equatable {
         workingDirectory: URL? = nil,
         environment: [String: String] = [:],
         autoSpawn: Bool = true,
+        spawnOnSend: Bool = false,
         logFile: URL? = nil,
         restart: RestartPolicy = RestartPolicy()
     ) {
@@ -57,6 +59,7 @@ struct ServiceConfig: Sendable, Equatable {
         self.workingDirectory = workingDirectory
         self.environment = environment
         self.autoSpawn = autoSpawn
+        self.spawnOnSend = spawnOnSend
         self.logFile = logFile
         self.restart = restart
     }

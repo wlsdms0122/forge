@@ -1,0 +1,42 @@
+name: a-service-shut-down-is-not-started-by-what-is-sent
+note: >-
+  It was never started and is shut down all the same. It is started as it is asked for, and by
+  what is sent again once the daemon is another.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/bin/service", "a"]
+  spawn_on_send = true
+files:
+  go: ''
+executables:
+  bin/service: |
+    #!/usr/bin/python3
+    # Registers under its name once `go` is there, and answers with its process.
+    import json, os, subprocess, sys, time
+    def note(name, text):
+        with open("<home>/" + name, "a") as file: file.write(text + "\n")
+    note("starts", "start")
+    while not os.path.exists("<home>/go"): time.sleep(0.01)
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", sys.argv[1]],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    for line in bridge.stdout:
+        message = json.loads(line)
+        if message["kind"] != "service.message": continue
+        note("heard", json.dumps(message["payload"]))
+        bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"process": os.getpid()}}) + "\n")
+        bridge.stdin.flush()
+steps:
+- { call: service.shutdown, params: { name: a }, expect: { result: { state: stopped } } }
+- { call: service.send, params: { service: a }, expect: { error: { type: ServiceUnavailable } } }
+- { call: service.status, expect: { result: { services: [ { state: stopped } ] } } }
+- { call: service.run, params: { name: a }, expect: { result: { state: running } } }
+- { call: service.send, params: { service: a }, expect: { result: { process: !present } } }
+- { call: service.shutdown, params: { name: a }, expect: { result: { state: stopped } } }
+- { restart: true }
+- { call: service.status, expect: { result: { services: [ { state: waiting } ] } } }

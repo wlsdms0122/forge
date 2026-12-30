@@ -1,0 +1,51 @@
+name: a-reload-says-anew-what-starts-a-service
+note: >-
+  The file comes to say of one that is stopped, and of one it had not, that what is sent starts
+  them. Neither is started by the reload.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/bin/service", "a"]
+  auto_spawn = false
+files:
+  go: ''
+executables:
+  bin/service: |
+    #!/usr/bin/python3
+    # Registers under its name once `go` is there, and answers with its process.
+    import json, os, subprocess, sys, time
+    def note(name, text):
+        with open("<home>/" + name, "a") as file: file.write(text + "\n")
+    note("starts", "start")
+    while not os.path.exists("<home>/go"): time.sleep(0.01)
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", sys.argv[1]],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    for line in bridge.stdout:
+        message = json.loads(line)
+        if message["kind"] != "service.message": continue
+        note("heard", json.dumps(message["payload"]))
+        bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"process": os.getpid()}}) + "\n")
+        bridge.stdin.flush()
+steps:
+- { call: service.status, expect: { result: { services: [ { name: a, state: stopped } ] } } }
+- write:
+    config.toml: |
+      [provider.claude]
+      kind = "claude"
+      executable = "<agent>"
+
+      [service.a]
+      command = ["<home>/bin/service", "a"]
+      spawn_on_send = true
+
+      [service.b]
+      command = ["<home>/bin/service", "b"]
+      spawn_on_send = true
+- { call: daemon.reload, expect: { result: { services: { added: [ b ], changed: [ a ] } } } }
+- { call: service.status, expect: { result: { services: [ { name: a, state: waiting }, { name: b, state: waiting } ] } } }
+- { call: service.send, params: { service: a }, expect: { result: { process: !present } } }

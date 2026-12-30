@@ -9,11 +9,17 @@ import Foundation
 
 actor ServiceSupervisor {
     private enum State: String {
-        case stopped, running, backoff, failed
+        case waiting, stopped, running, backoff, failed
+    }
+    
+    private enum Request {
+        case run, shutdown
     }
     
     private final class Instance {
         // MARK: - Property
+        /// What was last asked of the service, by anyone.
+        var lastRequest: Request?
         var desiredRunning = false
         var state: State = .stopped
         var process: ChildProcess?
@@ -32,6 +38,8 @@ actor ServiceSupervisor {
     private var instances: [String: Instance] = [:]
     private var shuttingDown = false
     private var booted = false
+    /// The boot is over, and what the daemon before left is gone.
+    private var isUp = false
     
     private let tokenAuthority: TokenAuthority
     private let directory: URL
@@ -43,6 +51,12 @@ actor ServiceSupervisor {
         )
         self.tokenAuthority = tokenAuthority
         self.directory = directory
+        
+        for service in services where service.autoSpawn {
+            let instance = Instance()
+            instance.lastRequest = .run
+            instances[service.name] = instance
+        }
     }
     
     // MARK: - Public
@@ -58,6 +72,8 @@ actor ServiceSupervisor {
         for name in specs.keys.sorted() where specs[name]?.autoSpawn == true {
             await start(name)
         }
+        
+        isUp = true
     }
     
     /// Starts no service from here on; those that run stay up.
@@ -101,6 +117,8 @@ actor ServiceSupervisor {
             throw DaemonShuttingDown("service.run: daemon is shutting down")
         }
         
+        instance(name).lastRequest = .run
+        
         await start(name)
         await waitFirstTransition(name)
         
@@ -111,6 +129,8 @@ actor ServiceSupervisor {
         guard specs[name] != nil || instances[name] != nil else {
             throw ProtocolError("service.shutdown: unknown service '\(name)'")
         }
+        
+        instance(name).lastRequest = .shutdown
         
         await stop(name)
         
@@ -126,11 +146,52 @@ actor ServiceSupervisor {
             throw DaemonShuttingDown("service.restart: daemon is shutting down")
         }
         
+        instance(name).lastRequest = .run
+        
         await stop(name)
         await start(name)
         await waitFirstTransition(name)
         
         return statusRecord(name)
+    }
+    
+    /// Returns where a service of the name is on its way, so what is sent to it
+    /// may wait, and starts one that starts by what is sent to it. Throws
+    /// `ServiceUnavailable` where none comes.
+    func summon(_ name: String) async throws {
+        guard let spec = specs[name] else {
+            throw ServiceUnavailable("no service '\(name)' is registered")
+        }
+        
+        let instance = instances[name]
+        
+        if shuttingDown, instance?.process == nil {
+            throw ServiceUnavailable("service '\(name)' is not running, and the daemon is shutting down")
+        }
+        
+        let remedy = "`forge service run \(name)` starts it"
+        
+        switch instance?.lastRequest {
+        case .run where instance?.state == .failed:
+            throw ServiceUnavailable("service '\(name)' kept ending and is given up: \(remedy)")
+        
+        case .run:
+            return
+        
+        case .shutdown:
+            throw ServiceUnavailable("service '\(name)' was shut down: \(remedy)")
+        
+        case nil where spec.spawnOnSend && !isUp:
+            return
+        
+        case nil where spec.spawnOnSend:
+            self.instance(name).lastRequest = .run
+            
+            await start(name)
+        
+        case nil:
+            throw ServiceUnavailable("service '\(name)' is not running: \(remedy)")
+        }
     }
     
     func statuses() -> [ServiceStatusRecord] {
@@ -149,11 +210,15 @@ actor ServiceSupervisor {
         
         specs = newMap
         
-        for name in removed {
+        // One declared again under the name was asked for nothing yet.
+        for name in removed { instances[name]?.lastRequest = nil }
+        for name in added where newMap[name]?.autoSpawn == true { instance(name).lastRequest = .run }
+        
+        // A reload that comes while this one waits may declare a name again, and
+        // start it.
+        for name in removed where specs[name] == nil {
             await stop(name)
             
-            // A reload that came while this one waited may have declared the
-            // name again, and started it.
             if specs[name] == nil { instances.removeValue(forKey: name) }
         }
         
@@ -165,11 +230,13 @@ actor ServiceSupervisor {
     }
     
     // MARK: - Private
+    /// Starts the service where that is still what was last asked of it, once
+    /// its old process is over.
     private func start(_ name: String) async {
         let instance = instance(name)
         
         while true {
-            if shuttingDown { return }
+            if shuttingDown || instance.lastRequest != .run { return }
             if instance.desiredRunning, instance.loop != nil { return }
             
             guard let old = instance.loop else { break }
@@ -509,10 +576,11 @@ actor ServiceSupervisor {
     
     private func statusRecord(_ name: String) -> ServiceStatusRecord {
         let instance = instances[name]
+        let isWaiting = specs[name]?.spawnOnSend == true && instance?.lastRequest == nil
         
         return ServiceStatusRecord(
             name: name,
-            state: (instance?.state ?? .stopped).rawValue,
+            state: (isWaiting ? .waiting : instance?.state ?? .stopped).rawValue,
             pid: instance?.process?.processIdentifier,
             startedAt: instance?.startedAt,
             consecutiveCrashes: instance?.consecutiveCrashes ?? 0,

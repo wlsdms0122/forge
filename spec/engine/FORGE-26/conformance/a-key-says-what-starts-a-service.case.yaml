@@ -1,0 +1,28 @@
+name: a-key-says-what-starts-a-service
+note: >-
+  One written to start with what is sent to it does not start with the daemon, unless it is
+  written to do so too.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.both]
+  command = ["/bin/sleep", "300"]
+  auto_spawn = true
+  spawn_on_send = true
+
+  [service.neither]
+  command = ["/bin/sleep", "300"]
+  auto_spawn = false
+  spawn_on_send = false
+
+  [service.sent]
+  command = ["/bin/sleep", "300"]
+  spawn_on_send = true
+steps:
+- call: service.status
+  within: 5
+  expect: { result: { services: [ { name: both, state: running, auto_spawn: true }, { name: neither, state: stopped, auto_spawn: false }, { name: sent, state: waiting, auto_spawn: false } ] } }
+- { call: service.send, params: { service: neither }, expect: { error: { type: ServiceUnavailable } } }
+- { call: service.status, expect: { result: { services: [ { state: running }, { name: neither, state: stopped }, { state: waiting } ] } } }
