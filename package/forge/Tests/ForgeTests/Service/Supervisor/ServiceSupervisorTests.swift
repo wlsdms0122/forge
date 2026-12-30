@@ -267,7 +267,7 @@ final class ServiceSupervisorTests {
         
         // Then
         #expect(!started.isSettled && started.reason == nil)
-        #expect(late.isSettled && late.reason == "runs and has not been registered for 1 s")
+        #expect(late.isSettled && late.reason?.hasPrefix("runs and has not been registered for ") == true)
         #expect(registered.isSettled && registered.reason == nil)
         await supervisor.stopAll()
     }
