@@ -32,7 +32,7 @@ cp -L "$folder"/forge "$folder"/forge-{job,inbox,mailbox} "$work/bin/"
 env -u FORGE_CONFORMANCE_ONLY FORGE_CONFORMANCE_BINARIES="$work/bin" \
     swift test --package-path "$root/package/conformance" --skip-build > "$work/cases" 2>&1 &
 cases=$!
-python3 -B "$root/test/round.py" "$folder" "$work" > "$work/round" 2>&1 &
+"$root/tool/instance.sh" "$folder" python3 -B "$root/test/round.py" "$folder" "$work" > "$work/round" 2>&1 &
 round=$!
 
 failed=0

@@ -227,7 +227,13 @@ open-package lint            # the style of the files this branch changes
 
 The e2e gate, `test/run <forge binary>`, holds that binary, as it is laid out with the services beside it and the packages, to every case of the [specification](spec/README.md#conformance), and runs `test/round.py` beside them: what shows only over many tries or a process ended by force, what rests on how a file is written, and what a shipped workflow does that no spec rules. No model is called. It is the last gate before a binary ships.
 
-`python3 test/round.py <folder of the binaries> <work directory> [section ...]` runs the rounds alone, or the sections named. The path of the work directory has to be short, since a socket's path is limited to 103 characters.
+`tool/instance.sh .build/bin python3 test/round.py <folder of the binaries> <work directory> [section ...]` runs the rounds alone, or the sections named. The path of the work directory has to be short, since a socket's path is limited to 103 characters.
+
+`tool/instance.sh <folder of the binaries> [command ...]` runs a command, or opens a shell, in an empty home of its own, with that `forge` first of its `PATH`. Try a build there, by hand or by a script: a daemon you start is apart from the one you use, and is ended with the home. A home that is moved by `HOME` alone still leads to your own daemon, and so does a `FORGE_SOCKET` you were given, as every run is. The tool drops what it is given, and stops before the command where a daemon answers in the new home.
+
+```sh
+tool/instance.sh .build/bin /bin/sh -c 'forge serve & forge status --wait'
+```
 
 The version is `[package] version` in `manifest.toml`. The `PackageVersion` build plugin writes it into the binary at every build, so `forge --version`, `forge status` and `runtime.json` report the manifest's number, and so do `inbox --version` and `mailbox --version`.
 
@@ -264,8 +270,9 @@ resource/       what comes with Forge beside the binaries
   workflow                   to copy into an instance: two agents that write to
                              each other
   policy                     to copy as well: who may start those
-tool/           build.sh (the binaries), test.sh (the suites) and embed-library.sh
-                (the library copy)
+tool/           build.sh (the binaries), test.sh (the suites), instance.sh (a
+                home apart to try them in) and embed-library.sh (the library
+                copy)
 plumb.toml      what plumb is told of this repository
 spec/           what is decided about Forge, as a series of specs
 document/       how to write a workflow, run an instance, and use each service
