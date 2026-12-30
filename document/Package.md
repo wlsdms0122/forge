@@ -38,10 +38,9 @@ A `[service.<name>]` in your `config.toml` stands before one of the same name in
 
 ### What it may start
 
-The workflows of a package may start each other. Everything that goes in or out is granted by you:
+You may start all of it, and the workflows of a package may start each other. Everything else that goes in or out is granted by you:
 
 ```yaml
-"system:admin": ["greeting:*"]                        # you may start all of it
 "cli:agent/mine.yaml": ["greeting:greet/ask.yaml"]    # yours may start the package's
 "system:schedule:morning": ["greeting:greet/ask.yaml"]
 "cli:greeting:greet/ask.yaml": ["report/*"]           # the package's may start yours
