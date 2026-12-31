@@ -1,7 +1,7 @@
 name: what-is-sent-with-async-waits-as-well
 note: >-
   A request that waits for no answer is told that its message was handed on once a service has
-  registered, and is refused where the service is given up before that.
+  registered, and is refused where the service has failed before that.
 config: |
   [provider.claude]
   kind = "claude"
@@ -14,7 +14,6 @@ config: |
   [service.b]
   command = ["/usr/bin/false"]
   spawn_on_send = true
-  restart_crash_loop_limit = 1
 executables:
   bin/service: |
     #!/usr/bin/python3

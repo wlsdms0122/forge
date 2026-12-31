@@ -1,0 +1,8 @@
+name: a-daemon-tells-what-it-is-without-a-token
+note: >-
+  The form of the answer, asked with no token.
+steps:
+- call: daemon.status
+  as: null
+  within: 10
+  expect: { result: !only { state: ready, reasons: [], daemon: !only { instance: x, version: !matching '^[0-9]+\.[0-9]+\.[0-9]+', socket: <home>/forged.sock, pid: !present , started_at: !matching '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', uptime_s: !present }, config: !only { toml: <home>/config.toml, values: !present }, runtime: !only { schedules: !only { total: 0, enabled: 0 }, services: [] } } }

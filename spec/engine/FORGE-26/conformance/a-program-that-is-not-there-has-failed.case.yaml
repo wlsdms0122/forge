@@ -1,0 +1,13 @@
+name: a-program-that-is-not-there-has-failed
+note: >-
+  The command cannot be started, and no process ended. Asked for again, it is answered with that.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/none"]
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ { state: failed, reason: !matching ., last_exit_code: !absent , log_file: !absent } ] } } }
+- { call: service.run, params: { name: a }, expect: { result: { state: failed, reason: !matching . } } }

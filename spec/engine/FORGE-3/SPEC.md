@@ -60,7 +60,7 @@ The `error` of a run that a failure ended has the failure's type, and its detail
 
 A step is a call of a verb that is not const, from its beginning to its answer or its failure. What is told of each is [FORGE-14](../FORGE-14/SPEC.md)'s.
 
-A step holds a slot while a program or a model works for it: a `shell` while its command runs, and an `agent` and a `compact` while the backend does, except while a call of the turn waits for [its handler](../FORGE-24/SPEC.md#events-of-a-tool). The instance has as many slots as [`maximum_concurrent_steps`](../FORGE-25/SPEC.md#the-configuration) says, for all of its runs together. A step that finds none free waits, and a slot that comes free goes to the step that has waited longest. A step that waits is ended with its run as one that works is.
+A step holds a slot while a program or a model works for it: a `shell` while its command runs, and an `agent` and a `compact` while the backend does, except while a call of the turn waits for [its handler](../FORGE-24/SPEC.md#events-of-a-tool). The instance has as many slots as [`maximum_concurrent_steps`](../FORGE-28/SPEC.md#the-configuration) says, for all of its runs together. A step that finds none free waits, and a slot that comes free goes to the step that has waited longest. A step that waits is ended with its run as one that works is.
 
 A verb that waits for the work of another holds no slot, so a run can wait for a child whatever the number of slots.
 
@@ -76,7 +76,7 @@ A verb that waits for the work of another holds no slot, so a run can wait for a
 |---|---|---|---|
 | `command` | `Array<String>` | has to be handed | the program and its arguments |
 | `cwd` | `String?` | the working directory | the folder it runs in |
-| `env` | `Dictionary<String, String>` | none | variables set over [those a child is given](../FORGE-25/SPEC.md#the-variables-a-child-is-given) |
+| `env` | `Dictionary<String, String>` | none | variables set over [those a child is given](../FORGE-28/SPEC.md#the-variables-a-child-is-given) |
 | `stdin` | `String?` | nothing | the text it reads at its standard input, which ends after it |
 | `timeout` | `Double?` | no limit | [the seconds it may take](#a-timeout) |
 
@@ -165,7 +165,7 @@ A text that is not JSON fails every `path` with `extract_refused`, and a `defaul
 
 ## Interactions
 
-What a workflow is built against and how a failure is told are [FORGE-2](../FORGE-2/SPEC.md)'s. A `shell` speaks to the daemon with the token of its run, which is given to it as to [any child](../FORGE-25/SPEC.md#the-variables-a-child-is-given).
+What a workflow is built against and how a failure is told are [FORGE-2](../FORGE-2/SPEC.md)'s. A `shell` speaks to the daemon with the token of its run, which is given to it as to [any child](../FORGE-28/SPEC.md#the-variables-a-child-is-given).
 
 ## Alternatives considered
 

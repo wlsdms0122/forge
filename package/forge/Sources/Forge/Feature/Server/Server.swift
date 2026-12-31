@@ -93,7 +93,8 @@ package actor Server {
         let supervisorLocal = ServiceSupervisor(
             services: config.services,
             directory: config.stateDirectory.appendingPathComponent("services", isDirectory: true),
-            tokenAuthority: tokenAuthorityLocal
+            tokenAuthority: tokenAuthorityLocal,
+            lastRegistered: { name in await serviceBus.lastRegistered(name) }
         )
         let messenger = ServiceMessenger(
             serviceBus: serviceBus,

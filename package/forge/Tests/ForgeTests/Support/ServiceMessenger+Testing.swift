@@ -16,7 +16,8 @@ extension ServiceMessenger {
             supervisor: ServiceSupervisor(
                 services: [],
                 directory: FileManager.default.temporaryDirectory,
-                tokenAuthority: TokenAuthority()
+                tokenAuthority: TokenAuthority(),
+                lastRegistered: { _ in nil }
             ),
             workRegistry: workRegistry
         )

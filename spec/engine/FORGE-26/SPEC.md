@@ -5,7 +5,7 @@ Supersedes: FORGE-8
 
 ## Summary
 
-A service is a program that stands beside the daemon and answers what is sent to it by name. This spec says how a program registers as one, what it is handed and how it answers, how a run or a client sends to it, how the daemon keeps services running that the configuration names, and how what is sent to one of those waits for it, or starts it.
+A service is a program that stands beside the daemon and answers what is sent to it by name. This spec says how a program registers as one, what it is handed and how it answers, how a run or a client sends to it, how the daemon looks after the services that the configuration names, and how what is sent to one of those waits for it, or starts it.
 
 ## Motivation
 
@@ -100,14 +100,13 @@ What is sent to a name under which no service is registered waits for one where 
 
 | the service of the name | what is sent to it |
 |---|---|
-| is started or restarted, is to be started again after a wait, or is to start with a daemon that is still starting | waits |
-| is `waiting` | starts it, and waits |
+| is started or restarted, or is to start with a daemon that is still starting | waits |
+| is `waiting`, and the daemon is not ending | starts it, and waits |
 | is neither: it is `stopped` or `failed`, the configuration gives none, or it does not run and the daemon is ending | is refused with `ServiceUnavailable` |
 
 - It is handed on as soon as a service of the name registers, whoever registers it.
 - It waits 10 seconds at most, and is then refused with `ServiceUnavailable`. A `timeout` counts the wait in.
-- Where the last of these comes to be so meanwhile, it is refused at once.
-- The wait before a program is started again is as long as it is without a message.
+- Each of these holds of what already waits as well: a service that comes to be `waiting` meanwhile is started, and where the last comes to be so, what waits is refused at once.
 - What is sent while a service starts waits for that start and makes no other.
 - Where whoever sent it [is gone](#a-message-nobody-waits-for) before a service registers, it is handed to nobody, one sent with `async` as well. A service it started runs on.
 
@@ -119,42 +118,50 @@ Where whoever waits for an answer is gone before it comes, because its run ended
 
 ### Services the daemon looks after
 
-A `[service.<name>]` table of the [configuration](../FORGE-25/SPEC.md#the-configuration) names a program that the daemon starts and keeps running. The `<name>` is written as [that of an instance](../FORGE-25/SPEC.md#the-instance-and-its-home), and any other refuses the file with `ConfigError`. The program is a service as any other once it registers.
+A `[service.<name>]` table of the [configuration](../FORGE-28/SPEC.md#the-configuration) names a program that the daemon starts and looks after. The `<name>` is written as [that of an instance](../FORGE-28/SPEC.md#the-instance-and-its-home), and any other refuses the file with `ConfigError`. The program is a service as any other once it registers.
 
 | key | takes | default |
 |---|---|---|
-| `command` | the program and its arguments, an array of strings | none, and a table without it is [skipped](../FORGE-25/SPEC.md#backends) |
+| `command` | the program and its arguments, an array of strings | none, and a table without it is [skipped](../FORGE-28/SPEC.md#backends) |
 | `working_directory` | a path | the folder the daemon was started in |
-| `environment` | a table of strings, variables beside those of [a child of the daemon](../FORGE-25/SPEC.md#the-variables-a-child-is-given), which hold where both write one | none |
+| `environment` | a table of strings, variables beside those of [a child of the daemon](../FORGE-28/SPEC.md#the-variables-a-child-is-given), which hold where both write one | none |
 | `auto_spawn` | a bool | `true`, and `false` where `spawn_on_send` is `true` |
 | `spawn_on_send` | a bool | `false` |
 | `log_file` | a path | `state/services/<name>.log` in the home |
-| `restart_backoff_initial_milliseconds` | a positive integer | 1000 |
-| `restart_backoff_maximum_milliseconds` | a positive integer | 30000 |
-| `restart_crash_loop_limit` | a positive integer | 5 |
 
 A program written as a relative path that holds a `/` is under the folder of the file.
 
 - It is started as the daemon starts where `auto_spawn` is on, by what is [sent to it](#waiting-for-a-service) where `spawn_on_send` is, and otherwise as it is asked for. A reload takes these two keys from the file whether or not the service runs, and starts none that was there before.
-- One that was shut down, whether or not it ran, is started by nothing that is sent to it, until it is asked for or the daemon starts again.
-- It is started with the token of `service:<name>` and the variables of [a child of the daemon](../FORGE-25/SPEC.md#the-variables-a-child-is-given), and both of its outputs are added to its log.
-- Where it ends without having been asked to, or cannot be started, it is started again after a wait. The first wait is `restart_backoff_initial_milliseconds`, each next is twice the one before, and none is longer than `restart_backoff_maximum_milliseconds`.
-- Where it has ended so as many times in a row as `restart_crash_loop_limit` says, it is not started again until it is asked for. Endings are in a row where the program ran for less than a minute before each.
+- One that was shut down, whether or not it ran, is `stopped`, and is started by nothing that is sent to it, until it is asked for or the daemon starts again. Nor does what is sent start one that is `failed`, until then.
+- It is started with the token of `service:<name>` and the variables of [a child of the daemon](../FORGE-28/SPEC.md#the-variables-a-child-is-given), and both of its outputs are added to its log.
 - One that does not end when it is asked to is killed.
 - It ends with the daemon. A daemon that starts and finds one left by the daemon before ends it first.
 
-`service.run` starts the service of a `name` where it does not run, `service.shutdown` ends it, and `service.restart` ends it and starts it. Each is answered with the status the service then has. A `name` the configuration does not give is refused with `ProtocolError`, whether or not somebody registered it. A service that is run or restarted has ended no times.
+What becomes of one that could not be started, or that ends without having been asked to, is what the first of these that fits says:
+
+| how it ended | with `spawn_on_send` | without |
+|---|---|---|
+| it could not be started | `failed` | `failed` |
+| at no time since it was started was a service of its name registered | `failed` | as the rows below say |
+| it ran for a minute or more | `waiting` | it is started again at once |
+| its exit code was 0 | `waiting` | `failed` |
+| in any other way | `failed` | `failed` |
+
+**Note.** A service with `spawn_on_send` that has nothing left to do may end with 0 whenever it likes: what is sent once it is no longer registered starts it.
+
+`service.run` starts the service of a `name` where it does not run, `service.shutdown` ends it, and `service.restart` ends it and starts it. Each is answered with the status the service then has. A `name` the configuration does not give is refused with `ProtocolError`, whether or not somebody registered it.
 
 `service.status` answers the status of every one of the `services` the configuration gives, in the order of their names.
 
 | field | |
 |---|---|
 | `name` | the name |
-| `state` | `running`, `waiting` where what is sent to it starts it, `stopped`, `backoff` while it waits to be started again, or `failed` where it is not started again |
+| `state` | `running`, `waiting` where what is sent to it starts it, `failed` where it ended or could not be started and is not started again, or `stopped` where it does not run for any other reason |
 | `auto_spawn` | whether it starts with the daemon |
-| `crashes` | how many times in a row it ended without having been asked to |
 | `pid`, `started_at` | its process and when that began, while it runs |
 | `last_exit_code` | what its process last ended with, where it has ended since it was last asked for |
+| `reason` | why it is not there though it is to be, a text: it is `failed`, or it has `spawn_on_send` and has run for 10 seconds or more, and in the last 10 no service of its name was registered |
+| `log_file` | the path of its log, where there is a `reason` and the log was written in since the program was started |
 | `registered` | whether a service of the name is registered. `service.status` alone says it |
 
 ## Interactions
@@ -166,6 +173,7 @@ A program written as a relative path that holds a `/` is under the folder of the
 - **Keeping a message for the next service of the name.** A service that ended halfway would be handed what it may already have done. What waits for a service to register was handed to nobody.
 - **Waiting without an end.** A program that runs and never registers would hold whoever sends to it, and nothing would say why.
 - **Having the sender try again.** Every workflow would carry the loop, and would have to tell a service that is on its way from one that is not.
+- **Starting a program again and again until it stays.** What ended as it started ends so again until something is mended, and whoever could mend it hears of it only once the trying is over. Trying a few times first would put that off.
 - **Starting every service by what is sent to it.** A program may have work of its own that nothing sent begins, as one that listens to a chat does.
 - **Starting a service that was shut down or has failed.** Whoever ended it would have it back with the next message, and one that cannot run would be tried again with every message.
 - **Ending a service nothing is sent to any more.** The daemon cannot tell one that is done from one that still holds something.
@@ -175,4 +183,4 @@ A program written as a relative path that holds a `/` is under the folder of the
 
 ## Notes
 
-**Note.** How long the waits are, the minute after which endings count anew, that a service which does not end when asked is killed, what is sent while the daemon starts or ends, and the text of a log are held by no case, as each is a matter of time or of the program.
+**Note.** What becomes of a program that ran for a minute, that a service which does not end when asked is killed, what is sent while the daemon starts or ends, and the text of a log are held by no case, as each is a matter of time or of the program.

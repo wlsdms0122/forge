@@ -1,0 +1,12 @@
+name: a-program-that-only-runs-is-there
+note: >-
+  Nothing says that it takes what is sent to it, so nobody waits for it to register.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sleep", "300"]
+steps:
+- { call: daemon.status, within: 5, expect: { result: { state: ready, reasons: [], runtime: { services: [ { state: running, registered: false } ] } } } }

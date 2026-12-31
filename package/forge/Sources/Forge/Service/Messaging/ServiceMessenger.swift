@@ -22,7 +22,7 @@ struct ServiceMessenger: Sendable {
         serviceBus: ServiceBus,
         supervisor: ServiceSupervisor,
         workRegistry: WorkRegistry,
-        patience: Duration = .seconds(10)
+        patience: Duration = ServiceSupervisor.registrationLimit
     ) {
         self.serviceBus = serviceBus
         self.supervisor = supervisor

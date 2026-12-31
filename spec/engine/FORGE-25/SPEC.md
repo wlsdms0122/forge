@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-18
+Superseded-By: FORGE-28
 Release: 0.18.0
 
 ## Summary

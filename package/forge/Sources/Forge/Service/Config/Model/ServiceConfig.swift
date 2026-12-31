@@ -8,31 +8,6 @@
 import Foundation
 
 struct ServiceConfig: Sendable, Equatable {
-    struct RestartPolicy: Sendable, Equatable {
-        // MARK: - Property
-        let backoffInitial: Duration
-        let backoffMax: Duration
-        let crashLoopLimit: Int
-        let stableUptime: Duration
-
-        // MARK: - Initializer
-        init(
-            backoffInitial: Duration = .seconds(1),
-            backoffMax: Duration = .seconds(30),
-            crashLoopLimit: Int = 5,
-            stableUptime: Duration = .seconds(60)
-        ) {
-            // No wait is longer than the longest one, the first included.
-            self.backoffInitial = min(backoffInitial, backoffMax)
-            self.backoffMax = backoffMax
-            self.crashLoopLimit = crashLoopLimit
-            self.stableUptime = stableUptime
-        }
-
-        // MARK: - Public
-        // MARK: - Private
-    }
-
     // MARK: - Property
     let name: String
     let command: [String]
@@ -41,7 +16,6 @@ struct ServiceConfig: Sendable, Equatable {
     let autoSpawn: Bool
     let spawnOnSend: Bool
     let logFile: URL?
-    let restart: RestartPolicy
 
     // MARK: - Initializer
     init(
@@ -51,8 +25,7 @@ struct ServiceConfig: Sendable, Equatable {
         environment: [String: String] = [:],
         autoSpawn: Bool = true,
         spawnOnSend: Bool = false,
-        logFile: URL? = nil,
-        restart: RestartPolicy = RestartPolicy()
+        logFile: URL? = nil
     ) {
         self.name = name
         self.command = command
@@ -61,7 +34,6 @@ struct ServiceConfig: Sendable, Equatable {
         self.autoSpawn = autoSpawn
         self.spawnOnSend = spawnOnSend
         self.logFile = logFile
-        self.restart = restart
     }
 
     // MARK: - Public

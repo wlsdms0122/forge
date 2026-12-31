@@ -8,7 +8,7 @@
 import Foundation
 
 /// A table of the config that declares nothing for what it lacks or misspells.
-struct SkippedTable: Sendable, Equatable {
+package struct SkippedTable: Sendable, Equatable {
     // MARK: - Property
     /// The table's name without its brackets, e.g. `provider.local`.
     let table: String

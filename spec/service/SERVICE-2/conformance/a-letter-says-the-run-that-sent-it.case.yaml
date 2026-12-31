@@ -6,8 +6,6 @@ config: |
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
-  restart_backoff_initial_milliseconds = 50
-  restart_backoff_maximum_milliseconds = 50
 files:
   state/.keep: ''
   document/send.yaml: |

@@ -17,8 +17,10 @@ final class ServiceBridge: @unchecked Sendable {
     private let socketPath: String
     private let schema: JSONValue?
     private let token: String
-    private let lock = NSLock()
+    private let condition = NSCondition()
     private var sock: StreamSocket?
+    /// The `service.ack` requests the daemon has yet to answer.
+    private var unanswered = 0
     private var stopped = false
     
     // MARK: - Initializer
@@ -31,6 +33,10 @@ final class ServiceBridge: @unchecked Sendable {
     
     // MARK: - Public
     func run() {
+        // A service that has left reads no more, and what it answered before is still
+        // to be handed over: a write to it fails instead of ending this process.
+        signal(SIGPIPE, SIG_IGN)
+        
         guard let socket = connectRegisterOnce() else {
             FileHandle.standardError.write(line: "forge service: connect/register failed; exiting")
             exit(1)
@@ -67,13 +73,26 @@ final class ServiceBridge: @unchecked Sendable {
     private func forward(_ frame: Data) {
         if frame.isEmpty { return }
         
-        if let object = try? JSONDecoder().decode(JSONValue.self, from: frame),
-            let kind = object["kind"]?.stringValue,
-            Self.forwarded.contains(kind) {
-            FileHandle.standardOutput.write(line: String(decoding: frame, as: UTF8.self))
-        } else if case let .err(type, message) = RPC.parseFrame(frame) {
+        if let kind = (try? JSONDecoder().decode(JSONValue.self, from: frame))?["kind"]?.stringValue {
+            if Self.forwarded.contains(kind) {
+                do {
+                    try FileHandle.standardOutput.write(contentsOf: frame + [0x0a])
+                } catch {
+                    exitInTime()
+                }
+            }
+            
+            return
+        }
+        
+        if case let .err(type, message) = RPC.parseFrame(frame) {
             FileHandle.standardError.write(line: "forge service: ack refused: \(type): \(message)")
         }
+        
+        condition.lock()
+        unanswered -= 1
+        condition.signal()
+        condition.unlock()
     }
     
     private func connectRegisterOnce() -> StreamSocket? {
@@ -116,7 +135,29 @@ final class ServiceBridge: @unchecked Sendable {
             autoreleasepool { acknowledge(line) }
         }
         
+        exitInTime()
+        awaitAnswers()
         stop()
+    }
+    
+    /// The daemon gives up what it was asked on a connection that closes, so an
+    /// ack it has not answered may not have reached whoever waits for it.
+    private func awaitAnswers() {
+        condition.lock()
+        
+        while unanswered > 0 { condition.wait() }
+        
+        condition.unlock()
+    }
+    
+    /// Once the service writes or reads no more, what is left to do has an end:
+    /// a pipe it holds without reading can hold up the thread that reads the
+    /// answers, and the name stays registered for as long as this process runs.
+    private func exitInTime() {
+        DispatchQueue.global().asyncAfter(deadline: .now() + 10) {
+            FileHandle.standardError.write(line: "forge service: not done 10 seconds after the service was; exiting")
+            exit(1)
+        }
     }
     
     private func acknowledge(_ line: String) {
@@ -143,42 +184,45 @@ final class ServiceBridge: @unchecked Sendable {
         
         guard let request = RPC.requestLine(method: "service.ack", params: parameters, idPrefix: "ack") else { return }
         
-        lock.lock()
+        condition.lock()
         
         let socket = sock
         
-        lock.unlock()
+        condition.unlock()
         
         guard let socket, socket.writeLine(request) else {
-            FileHandle.standardError.write(line: "forge service: ack dropped: connection closed")
-            
-            return
+            FileHandle.standardError.write(line: "forge service: ack dropped: connection closed; exiting")
+            exit(1)
         }
+        
+        condition.lock()
+        unanswered += 1
+        condition.unlock()
     }
     
     private func isStopped() -> Bool {
-        lock.lock()
+        condition.lock()
         
-        defer { lock.unlock() }
+        defer { condition.unlock() }
         
         return stopped
     }
     
     private func stop() {
-        lock.lock()
+        condition.lock()
         
         stopped = true
         
         let socket = sock
         sock = nil
         
-        lock.unlock()
+        condition.unlock()
         socket?.close()
     }
     
     private func setSocket(_ socket: StreamSocket?) {
-        lock.lock()
+        condition.lock()
         sock = socket
-        lock.unlock()
+        condition.unlock()
     }
 }

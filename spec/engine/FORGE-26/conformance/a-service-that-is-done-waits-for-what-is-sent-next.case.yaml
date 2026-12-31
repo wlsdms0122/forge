@@ -1,0 +1,31 @@
+name: a-service-that-is-done-waits-for-what-is-sent-next
+note: >-
+  It answers, and ends with 0 as it has nothing left to do. What is sent next is answered by another
+  process. That one ends with 1, which is a failure so soon after its start.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/bin/service"]
+  spawn_on_send = true
+executables:
+  bin/service: |
+    #!/usr/bin/python3
+    # Answers one message with its process, and ends with the status it is given.
+    import json, os, subprocess, sys
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", "a"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    message = json.loads(bridge.stdout.readline())
+    bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"process": os.getpid()}}) + "\n")
+    bridge.stdin.close()
+    bridge.wait()
+    sys.exit(message["payload"]["status"])
+steps:
+- { call: service.send, params: { service: a, payload: { status: 0 } }, expect: { result: { process: !present } }, keep: { first: result.process } }
+- { call: service.status, within: 10, expect: { result: { services: [ { state: waiting, last_exit_code: 0, reason: !absent, registered: false } ] } } }
+- { call: service.send, params: { service: a, payload: { status: 1 } }, expect: { result: { process: !other <first> } } }
+- { call: service.status, within: 10, expect: { result: { services: [ { state: failed, last_exit_code: 1, reason: !matching . } ] } } }

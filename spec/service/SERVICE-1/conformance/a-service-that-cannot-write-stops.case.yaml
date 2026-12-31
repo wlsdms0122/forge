@@ -1,14 +1,11 @@
 name: a-service-that-cannot-write-stops
 note: >-
-  A folder stands where the file is drafted. The letter is not answered for, and the mailbox is given
-  up after some tries.
+  A folder stands where the file is drafted. The letter is not answered for, and the mailbox ends
+  and has failed.
 config: |
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
-  restart_backoff_initial_milliseconds = 50
-  restart_backoff_maximum_milliseconds = 50
-  restart_crash_loop_limit = 2
 files:
   state/.keep: ''
 steps:

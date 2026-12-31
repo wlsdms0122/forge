@@ -39,8 +39,7 @@ class Instance:
                           f'os.execv(sys.executable, [sys.executable, "{PROJECT}/test/agent-stub", *sys.argv[1:]])\n')
         claude.chmod(0o755)
         (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude"\nexecutable = "{claude}"\n[permission.correspond]\nclaude = []\n' + "".join(
-            f'[service.{service}]\ncommand = ["{BINARIES}/forge-{service}", "serve", "--file", "{service}.json"]\nworking_directory = "state"\n'
-            "restart_backoff_initial_milliseconds = 50\nrestart_backoff_maximum_milliseconds = 50\n" for service in services))
+            f'[service.{service}]\ncommand = ["{BINARIES}/forge-{service}", "serve", "--file", "{service}.json"]\nworking_directory = "state"\n' for service in services))
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "FORGE_", "ANTHROPIC_"))} | {"XDG_CONFIG_HOME": str(self.root), "FORGE_INSTANCE": "x"}
 
     def check(self, holds, what, detail=""):
@@ -75,6 +74,7 @@ class Instance:
     def run(self, path, **inputs): return self.ask("workflow.dispatch", path=path, inputs=inputs).get("result", {})
     def registered(self): return until(lambda: set(self.services) <= {s["service"] for s in self.ask("service.list")["result"]["services"]})
     def pid(self, service): return next(s.get("pid") for s in self.ask("service.status")["result"]["services"] if s["name"] == service)
+    def state(self, service): return next(s["state"] for s in self.ask("service.status")["result"]["services"] if s["name"] == service)
     def letter(self, to, text): return (self.send("mailbox", send={"to": to, "text": text}) or {}).get("id")
     def take(self, name): return self.send("mailbox", take={"name": name})
     def mail(self): return self.send("mailbox", list={})
@@ -83,12 +83,12 @@ class Instance:
         return [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
 
     def killed(self, service, times=4):
-        """Ends the service by force, fewer times than the daemon gives it up at, and tells how often its file read."""
+        """Ends the service by force and has it started again, and tells how often its file read."""
         readable = 0
         for _ in range(times):
             time.sleep(0.4); old = self.pid(service); os.kill(old, signal.SIGKILL)
             with contextlib.suppress(ValueError): json.loads((self.home / f"state/{service}.json").read_text()); readable += 1
-            until(lambda: self.pid(service) not in (None, old)); self.registered()
+            until(lambda: self.state(service) == "failed"); self.ask("service.run", name=service); self.registered()
         return readable
 
 

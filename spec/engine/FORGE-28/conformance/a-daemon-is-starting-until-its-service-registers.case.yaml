@@ -1,0 +1,23 @@
+name: a-daemon-is-starting-until-its-service-registers
+note: >-
+  The service takes what is sent to it, so it is on its way until it registers, and missing where
+  it does not in time. What has failed beside it is told meanwhile.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sleep", "300"]
+  auto_spawn = true
+  spawn_on_send = true
+
+  [service.b]
+  command = ["/usr/bin/false"]
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ { state: running, reason: !absent }, { state: failed } ] } } }
+- { call: daemon.status, expect: { result: { state: starting, reasons: [ { table: service.b } ] } } }
+- { call: daemon.status, within: 15, expect: { result: { state: degraded, reasons: [ !only { table: service.a, reason: !matching . }, { table: service.b } ] } } }
+- { call: service.register, open: service, params: { service: a } }
+- { call: service.shutdown, params: { name: b } }
+- { call: daemon.status, expect: { result: { state: ready, reasons: [] } } }

@@ -1,0 +1,18 @@
+name: a-service-that-ends-as-it-starts-has-failed
+note: >-
+  It is started once and left alone, whatever it ended with, and a run starts it anew.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sh", "-c", 'echo x >> "$0"; if [ -e "$1" ]; then exec sleep 300; fi; exit 7', "<home>/starts", "<home>/go"]
+
+  [service.b]
+  command = ["/usr/bin/true"]
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ !only { name: a, state: failed, auto_spawn: true, last_exit_code: 7, reason: !matching ., registered: false }, { name: b, state: failed, last_exit_code: 0, reason: !matching . } ] } } }
+- { read: starts, expect: "x\n" }
+- write: { go: '' }
+- { call: service.run, params: { name: a }, expect: { result: { state: running, reason: !absent , last_exit_code: !absent } } }
