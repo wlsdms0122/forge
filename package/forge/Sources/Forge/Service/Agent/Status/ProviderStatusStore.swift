@@ -295,7 +295,8 @@ actor ProviderStatusStore {
                 installationOutcome = .failure(failure(from: error, at: now()))
             }
             
-            if case let .value(value) = installationOutcome, !value.installed {
+            switch installationOutcome {
+            case let .value(value) where !value.installed:
                 return ProbeOutcome(
                     installation: installationOutcome,
                     login: nil,
@@ -303,6 +304,18 @@ actor ProviderStatusStore {
                     skippedDependents: true,
                     finishedAt: now()
                 )
+            
+            case let .failure(error) where error.code == .timeout:
+                return ProbeOutcome(
+                    installation: installationOutcome,
+                    login: nil,
+                    quota: nil,
+                    skippedDependents: false,
+                    finishedAt: now()
+                )
+            
+            default:
+                break
             }
         }
         

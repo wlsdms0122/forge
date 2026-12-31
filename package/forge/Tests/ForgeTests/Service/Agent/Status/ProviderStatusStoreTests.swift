@@ -59,6 +59,10 @@ struct ProviderStatusStoreTests {
         }
         
         // MARK: - Public
+        func setInstallation(_ handler: @escaping @Sendable (Duration) async throws -> BackendInstallation) {
+            lock.withLock { installHandler = handler }
+        }
+        
         func setQuota(_ handler: @escaping @Sendable (Duration) async throws -> QuotaSnapshot) {
             lock.withLock { quotaHandler = handler }
         }
@@ -325,6 +329,63 @@ struct ProviderStatusStoreTests {
         #expect(backend.installCalls == 1)
         #expect(backend.loginCalls == 0)
         #expect(backend.quotaCalls == 0)
+    }
+    
+    @Test("version timeout skips dependent login and quota probes while keeping previous values")
+    func versionTimeoutSkipsDependentProbes() async throws {
+        // Given
+        let clock = MutableClock(Date(timeIntervalSince1970: 1_800_000_000))
+        let freshBackend = ProbingStubBackend(
+            installation: { _ in throw ProviderProbeError(code: .timeout, message: "timed out after 10s") },
+            login: { _ in BackendLogin(loggedIn: true, observedAt: clock.now()) },
+            quota: { _ in QuotaSnapshot(observedAt: clock.now(), groups: []) }
+        )
+        let cachedBackend = ProbingStubBackend(
+            installation: { _ in BackendInstallation(installed: true, version: "1.6.7", observedAt: clock.now()) },
+            login: { _ in BackendLogin(loggedIn: true, plan: "max_20x", observedAt: clock.now()) },
+            quota: { _ in
+                QuotaSnapshot(
+                    observedAt: clock.now(),
+                    groups: [QuotaGroup(windows: [QuotaWindowEntry(window: "5h", remaining: 0.8)])]
+                )
+            }
+        )
+        let store = ProviderStatusStore(
+            providers: [
+                ProviderConfig(name: "cached", backend: .antigravity(executable: "cached")),
+                ProviderConfig(name: "fresh", backend: .antigravity(executable: "fresh"))
+            ],
+            backends: BackendRegistry(["cached": cachedBackend, "fresh": freshBackend]),
+            cacheTTL: .seconds(60),
+            now: { clock.now() }
+        )
+        
+        // When
+        let initial = try await store.status()
+        let initialCached = try #require(initial.first { $0.name == "cached" })
+        let initialFresh = try #require(initial.first { $0.name == "fresh" })
+        
+        cachedBackend.setInstallation { _ in throw ProviderProbeError(code: .timeout, message: "timed out after 10s") }
+        clock.advance(by: 65)
+        let afterTimeout = try #require(try await store.status(name: "cached").first)
+        
+        // Then
+        #expect(initialFresh.installation.state == .unknown)
+        #expect(initialFresh.installation.error?.code == .timeout)
+        #expect(initialFresh.login.state == .unknown)
+        #expect(initialFresh.quota.state == .unknown)
+        #expect(freshBackend.installCalls == 1)
+        #expect(freshBackend.loginCalls == 0)
+        #expect(freshBackend.quotaCalls == 0)
+        
+        #expect(afterTimeout.installation.state == .known)
+        #expect(afterTimeout.installation.value == initialCached.installation.value)
+        #expect(afterTimeout.installation.error?.code == .timeout)
+        #expect(afterTimeout.login == initialCached.login)
+        #expect(afterTimeout.quota == initialCached.quota)
+        #expect(cachedBackend.installCalls == 2)
+        #expect(cachedBackend.loginCalls == 1)
+        #expect(cachedBackend.quotaCalls == 1)
     }
     
     @Test("windows past resets_at drop remaining and native while keeping resets_at and observed_at")

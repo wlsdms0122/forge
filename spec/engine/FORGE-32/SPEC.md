@@ -121,6 +121,7 @@ Where a backend reports used utilization `u`, `remaining` is `1 - u` clamped to 
 - Probing multiple providers runs them concurrently.
 - Concurrent requests for a provider whose probe is already running share that single in-flight probe rather than starting another.
 - Each probe command has a 10-second timeout; a command that exceeds it has its process group terminated and records an `error` with `code: "timeout"`.
+- When an installation probe times out, dependent `login` and active `quota` probes are skipped for that check rather than waiting through a second timeout.
 - A failed, timed-out, or unreadable probe keeps any previously known value for that section and attaches `error`; failure in one section or provider does not discard other sections or providers.
 
 ### Isolation and reload
