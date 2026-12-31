@@ -80,6 +80,7 @@ A `[provider.<name>]` table is a backend that goes by its name, which is written
 |---|---|---|
 | `claude` | the command `claude` | `executable`, `claude` where left out |
 | `codex` | the command `codex` | `executable`, `codex` where left out |
+| `agy` | the command `agy` of Antigravity | `executable`, `agy` where left out |
 | `openai-compat` | an endpoint that speaks the OpenAI API | `endpoint`, its base URL, which it needs |
 
 The key of an `openai-compat` endpoint is in the variable `FORGE_PROVIDER_<NAME>_API_KEY`, the name in upper case and otherwise as it is, and nowhere else. Two names that differ in nothing but case have one key.
@@ -118,6 +119,7 @@ The words handed to a command are its own, and Forge does not judge them, but fo
 |---|---|
 | `claude` | `-p`, `--print`, `--model`, `--input-format`, `--output-format`, `--session-id`, `--resume`, `--settings` |
 | `codex` | `--model`, `--json`, `--image`, `-i`, and a `-c` whose key is under `hooks` or `shell_environment_policy` |
+| `agy` | `-p`, `--print`, `--prompt`, `-i`, `--prompt-interactive`, `--model`, `--input-format`, `--output-format`, `-r`, `--resume`, `--conversation`, `-c`, `--continue`, `--server`, `--no-server` |
 
 **Note.** The words of the shipped names follow the versions of the commands, so they are told by `daemon.status` and not here. What a command does with them is not Forge's, and no case holds it. Another spelling a command takes for one of Forge's options is not looked for. How a pattern is held to what a model asks is measured with the agents of [FORGE-21](../FORGE-21/SPEC.md).
 

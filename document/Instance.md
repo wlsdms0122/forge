@@ -50,12 +50,16 @@ Without a `[provider.<name>]` table the instance has one backend, the `claude` c
 [provider.claude]
 kind = "claude"
 
+[provider.antigravity]
+kind = "agy"
+
 [provider.local]
 kind = "openai-compat"
 endpoint = "http://localhost:11434/v1"
 
 [permission.review]
 claude = ["--tools", "Read,Grep,Glob,Bash", "--allowedTools", "Bash(git *)", "--permission-mode", "dontAsk"]
+agy = ["--settings", '{"agentMode":"","toolPermission":"request-review","permissions":{"allow":["read_file(*)","command(git)"],"deny":["command(git push)","command(regex:git -C .* push)"]}}']
 openai-compat = ["git *"]
 
 [permission.none]
@@ -63,7 +67,7 @@ claude = ["--tools", "", "--disallowedTools", "Read(//**)"]
 openai-compat = []
 ```
 
-A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. What you allow `claude` holds it back only together with a `--permission-mode` such as `dontAsk`: without one it goes by the mode your own `claude` is set to, and that may let it run anything. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-28](../spec/engine/FORGE-28/SPEC.md#backends).
+A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. What you allow `claude` holds it back only together with a `--permission-mode` such as `dontAsk`: without one it goes by the mode your own `claude` is set to, and that may let it run anything. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. `agy` compares a rule with a command word by word from the beginning, so `command(git push)` is not about `git -C <path> push`, which the rule after it is. A search of the web has no rule: what keeps an agent of `agy` from one is an agent definition that lists its tools, as those of `read` and `write` do. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-28](../spec/engine/FORGE-28/SPEC.md#backends).
 
 ## Say who may start what
 

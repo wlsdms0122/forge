@@ -50,7 +50,7 @@ Where a backend has Forge run the commands of its agent, the words are the comma
 | `prompt` | `String` | has to be handed | what the agent is sent |
 | `attachments` | `Array<String>` | none | [the files it goes with](#attachments) |
 
-An agent that answers again once work it left behind is over has given its last answer then. A `claude` agent may end its turn without a text, and the text is then empty. What the agent says before its last answer is no part of the value.
+An agent that answers again once work it left behind is over has given its last answer then. A `claude` or an `agy` agent may end its turn without a text, and the text is then empty. What the agent says before its last answer is no part of the value.
 
 Forge hands the prompt over as it is written, whatever it begins with and whatever it names. What a backend makes of a text it has a use for, as `claude` does of a command at the beginning and of a path after an `@`, is the backend's, and [the words of a permission](#what-the-agent-may-do) are what keeps an agent from it. A turn that goes with [a summary of Forge's](../FORGE-7/SPEC.md#whose-compaction) begins with the summary, so a command at the beginning of its prompt is none to the backend.
 
@@ -81,12 +81,12 @@ An agent may leave the conversation for an empty one in the middle of a turn, as
 
 Each of the `attachments` is named by a path [as a workflow is](../FORGE-2/SPEC.md#the-path), and is read once, as the step begins. The kind of a file is told from its first bytes and not from its name. A file that is not there fails the step with `ResourceError`, and one of a kind the backend does not take with `BackendAttachmentUnsupported`, before any handler of the turn is called and before the turn is sent.
 
-| kind | `claude` | `codex` | `openai-compat` |
-|---|---|---|---|
-| PNG, JPEG, GIF, WebP | yes | yes | yes |
-| TIFF | yes | yes | no |
-| HEIC, BMP, PDF | yes | no | no |
-| any other | no | no | no |
+| kind | `claude` | `codex` | `agy` | `openai-compat` |
+|---|---|---|---|---|
+| PNG, JPEG, GIF, WebP | yes | yes | no | yes |
+| TIFF | yes | yes | no | no |
+| HEIC, BMP, PDF | yes | no | no | no |
+| any other | no | no | no | no |
 
 **Note.** Whether the model behind a backend can read what the backend takes is the backend's. A file of text is read into the prompt instead.
 
@@ -112,7 +112,7 @@ An invoke whose session is around it, by `shared` or by a name an invoke around 
 A named session is kept from the first turn that ended well in it, and goes on in any later invoke that names it, in any run and after any restart of the daemon.
 
 - `model`, `permission`, `compact` and `compact_mode` are the session's. It has those of the invoke that made it, and those of a later one are not read. A session made without a `model` stays with the backend it was made on. Where that backend is no longer configured, the invoke is refused with `BackendNotRegistered`.
-- What is kept of the permission is its name. Its words are those the configuration has as an invoke takes the session up, and a name that has none by then is refused as a new one is.
+- What is kept of the permission is its name. Its words are those the configuration has as an invoke takes the session up, and a name that has none by then is refused as a new one is. A conversation of `agy` keeps the tools of the agent it was opened with, so where the words name another agent by then, a turn in it is refused with `AgentValidationError`.
 - `cwd`, `env_extra`, `on` and `timeout` are each invoke's own.
 
 The conversation itself is the backend's where the backend keeps one, and Forge's where it does not. Where the backend no longer has it, an invoke that takes the session up and finds it gone at its first turn starts a new conversation under the name, with the settings of the session, and the turn goes again. Gone after a turn of the invoke, it fails the turn with `BackendNonzeroExit`, because the body has turns in it that a new one would not hold. A backend that cannot take a conversation up again refuses a named session with `BackendSessionNotKept`.
