@@ -206,7 +206,7 @@ enum ConfigLoader {
             let description: String
             
             switch provider.backend {
-            case let .claude(executable), let .codex(executable):
+            case let .claude(executable), let .codex(executable), let .antigravity(executable):
                 description = "executable=\(executable)"
             
             case let .openAICompatible(endpoint, apiKey):

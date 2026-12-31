@@ -24,6 +24,7 @@ struct OpenAICompatibleTransport: ChatTransport {
     // MARK: - Public
     static func requestBody(
         model: String?,
+        effort: String? = nil,
         messages: [ChatMessage],
         tools: [ToolSpec],
         jsonMode: Bool
@@ -35,6 +36,7 @@ struct OpenAICompatibleTransport: ChatTransport {
         ]
         
         if let model { body["model"] = model }
+        if let effort { body["reasoning_effort"] = effort }
         
         if !tools.isEmpty {
             body["tools"] = tools.map(serializeTool)
@@ -213,10 +215,12 @@ struct OpenAICompatibleTransport: ChatTransport {
         messages: [ChatMessage],
         tools: [ToolSpec],
         model: String?,
+        effort: String? = nil,
         jsonMode: Bool
     ) async throws -> ChatCompletion {
         let body = Self.requestBody(
             model: model,
+            effort: effort,
             messages: messages,
             tools: tools,
             jsonMode: jsonMode

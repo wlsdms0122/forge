@@ -83,6 +83,27 @@ struct PermissionConfigTests {
         #expect(write == ["-c", "sandbox_mode=\"workspace-write\"", "-c", "approval_policy=\"never\""])
     }
     
+    @Test("read and write hold agy to the tools of an agent of Forge's, in a mode that asks for the rest", arguments: [
+        ("read", ["read_file", "list_dir", "find_by_name", "grep_search"]),
+        ("write", ["read_file", "list_dir", "find_by_name", "grep_search", "write_file", "edit_file"])
+    ])
+    func readAndWriteOnAgy(name: String, tools: [String]) throws {
+        // Given
+        
+        // When
+        let words = try #require(try permission(name, in: "").words[.antigravity])
+        
+        // Then
+        let value = { (option: String) in words.firstIndex(of: option).map { index in words[index + 1] } }
+        let agent = try #require(value("--agent").flatMap(AntigravityAgent.init))
+        let settings = try JSONDecoder().decode(JSONValue.self, from: Data(#require(value("--settings")).utf8))
+        #expect(agent.definition.contains("tools: [\(tools.joined(separator: ", "))]\n"))
+        #expect(settings["agentMode"]?.stringValue ?? value("--mode") == (name == "read" ? "" : "accept-edits"))
+        #expect(settings["toolPermission"] == "request-review")
+        #expect(settings["permissions"]?["allow"] == ["read_file(*)"])
+        #expect(settings["permissions"]?["deny"]?.arrayValue?.contains("command(*)") == true)
+    }
+    
     @Test("full holds nothing back on any kind")
     func fullHoldsNothingBack() throws {
         // Given
@@ -93,6 +114,7 @@ struct PermissionConfigTests {
         // Then
         #expect(sut.words[.claude] == ["--permission-mode", "bypassPermissions"])
         #expect(sut.words[.codex] == ["--dangerously-bypass-approvals-and-sandbox"])
+        #expect(sut.words[.antigravity] == ["--dangerously-skip-permissions"])
         #expect(sut.commandAuthorization?.authorize(argv: ["rm", "x"]) == .allowed(argv: ["rm", "x"]))
     }
     
@@ -146,6 +168,7 @@ struct PermissionConfigTests {
         ("claude", "--print"),
         ("claude", "--"),
         ("claude", "--model"),
+        ("claude", "--effort"),
         ("claude", "--input-format"),
         ("claude", "--output-format"),
         ("claude", "--session-id"),
@@ -155,9 +178,17 @@ struct PermissionConfigTests {
         ("codex", "--json"),
         ("codex", "--image"),
         ("codex", "-i"),
+        ("codex", "model_reasoning_effort"),
         ("codex", "hooks.state"),
         ("codex", "hooks"),
-        ("codex", "shell_environment_policy.inherit")
+        ("codex", "shell_environment_policy.inherit"),
+        ("agy", "-p"),
+        ("agy", "--model"),
+        ("agy", "--effort"),
+        ("agy", "--conversation"),
+        ("agy", "--continue"),
+        ("agy", "--output-format"),
+        ("agy", "--server")
     ])
     func ownOptionIsRefused(kind: String, option: String) throws {
         // Given
@@ -207,7 +238,7 @@ struct PermissionConfigTests {
     @Test("a kind no backend is of, and a value that is no array of strings, are refused", arguments: [
         (
             "work = [\"x\"]",
-            "config [permission.review]: unknown key 'work'; known keys: claude, codex, openai-compat"
+            "config [permission.review]: unknown key 'work'; known keys: agy, claude, codex, openai-compat"
         ),
         ("claude = \"--tools\"", "config [permission.review]: 'claude' must be array, given string"),
         ("codex = [1]", "config [permission.review]: 'codex' must be an array of strings")
@@ -242,7 +273,7 @@ struct PermissionConfigTests {
                 .map { entry in (entry.key, "\(entry.value) \(entry.source.label)") }
         )
         
-        #expect(sut.count == 10)
+        #expect(sut.count == 13)
         #expect(sut["permission.read.claude"] == "[\"--tools\",\"Read\"] toml")
         #expect(sut["permission.read.openai-compat"] == "[] default")
         #expect(sut["permission.full.claude"] == "[\"--permission-mode\",\"bypassPermissions\"] default")

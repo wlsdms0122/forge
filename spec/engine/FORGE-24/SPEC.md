@@ -113,16 +113,18 @@ A `codex` backend cannot be made to call the two where one of these holds:
 
 **Note.** The words are those `codex app-server`, which is asked, does not take or would look elsewhere for. The first `codex` seen to keep a tool from running where its hook fails was 0.173.0. A case holds that one that does not say is not started. `codex` has no answer that allows a call. A call it has no hook for, as a search of the web, has neither event and stands in `tools` alone.
 
+An `agy` backend cannot where its settings turn its hooks off, or where it does not say which hooks it runs.
+
 ### What is added to a call
 
 What `tool_end` returns is a text for the agent that made the call. Null and an empty text are none. The agent reads it with the next request the backend makes of the model, after the output of the call and apart from it, and the output stays what the tool returned. A text returned at a call of a subagent is read by that subagent and not by the agent of the turn.
 
-A text is handed over with the answer that ends its call, a denial among them. Where the backend waits for no answer, a text for the agent of the turn goes with the next answer that ends a call of that agent. The texts that wait go in the order they were returned, as many as one answer has room for. Between two stand two line ends, whatever the first ends with, and they are counted.
+A text is handed over with the answer that ends its call, a denial among them. An `agy` backend takes none there, and is handed the texts of an agent's calls ahead of the next request that agent makes. Where the backend waits for no answer, a text for the agent of the turn goes with the next answer that ends a call of that agent. The texts that wait go in the order they were returned, as many as one answer has room for. Between two stand two line ends, whatever the first ends with, and they are counted.
 
 | backend | room |
 |---|---|
 | `claude` | 10,000 units of UTF-16 |
-| `codex`, `openai-compat` | no limit |
+| `codex`, `agy`, `openai-compat` | no limit |
 
 A text that is longer alone is never handed over.
 

@@ -1,0 +1,29 @@
+name: an-empty-effort-is-refused
+note: >-
+  An empty text is no effort, and is not taken for one left out.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              effort: ''
+              body:
+                closure:
+                  body:
+                    - value:
+                        call:
+                          procedure: shell
+                          arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/seen, body ] }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: AgentValidationError } } }
+- read: seen
+  expect: !absent

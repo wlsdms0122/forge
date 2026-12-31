@@ -9,6 +9,7 @@ import Foundation
 
 struct AgentInvocation: Sendable, Equatable {
     typealias EventHandler = @Sendable (AgentTurnEvent) -> Void
+    typealias QuotaHandler = @Sendable (QuotaSnapshot) async -> Void
     
     // MARK: - Property
     let id: String
@@ -23,6 +24,8 @@ struct AgentInvocation: Sendable, Equatable {
     let toolCalls: (any ToolCallObserving)?
     /// Told of what happens in the turn, in the order it happens; nil where no one listens.
     let onEvent: EventHandler?
+    /// Told of quota snapshots observed during the turn; nil where unrecorded.
+    let onQuota: QuotaHandler?
     
     // MARK: - Initializer
     init(
@@ -33,7 +36,8 @@ struct AgentInvocation: Sendable, Equatable {
         session: (any BackendSession)? = nil,
         isSummaryRequest: Bool = false,
         toolCalls: (any ToolCallObserving)? = nil,
-        onEvent: EventHandler? = nil
+        onEvent: EventHandler? = nil,
+        onQuota: QuotaHandler? = nil
     ) {
         self.id = id
         self.agent = agent
@@ -43,6 +47,7 @@ struct AgentInvocation: Sendable, Equatable {
         self.isSummaryRequest = isSummaryRequest
         self.toolCalls = toolCalls
         self.onEvent = onEvent
+        self.onQuota = onQuota
     }
     
     // MARK: - Public

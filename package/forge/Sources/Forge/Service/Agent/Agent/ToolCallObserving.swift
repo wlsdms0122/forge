@@ -20,11 +20,12 @@ protocol ToolCallObserving: Sendable {
     /// new of a call whose end was told, and a failure ends the turn.
     func toolDidEnd(id: String, outcome: ToolOutcome) async throws
     
-    /// What the answer that ends this call adds for its agent to read, nil
-    /// where there is nothing. A backend that asks hands it over: the answer
-    /// is the call's end, or its denial. `limit` is the most its answer carries,
-    /// in UTF-16 units, nil where the backend sets none. A text that does not
-    /// fit is not taken.
+    /// What the agent of this call is to read now that it is over, nil where
+    /// there is nothing. A backend that asks hands it over: with the answer
+    /// that ends the call, its denial among them, or with one ahead of the
+    /// agent's next request. `limit` is the most its answer carries, in UTF-16
+    /// units, nil where the backend sets none. A text that does not fit is not
+    /// taken.
     func takeContext(endedBy use: ToolUse, limit: Int?) async -> String?
     
     /// The backend's process is over, so no answer reaches its agent any more.

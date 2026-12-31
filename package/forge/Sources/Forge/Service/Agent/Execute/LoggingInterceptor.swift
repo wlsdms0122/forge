@@ -33,6 +33,8 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
             "cwd": invocation.agent.workingDirectory as Any? ?? NSNull()
         ]
         
+        if let effort = invocation.agent.effort { payload["effort"] = effort }
+        
         if !invocation.attachments.isEmpty {
             payload["attachments"] = invocation.attachments.map { attachment -> [String: Any] in
                 ["path": attachment.path, "kind": attachment.kind.rawValue, "size": attachment.data.count]
@@ -64,6 +66,8 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
             "tool_calls": response.toolEvents.count,
             "usage": response.usage?.asDictionary as Any? ?? NSNull()
         ]
+        
+        if let effort = invocation.agent.effort { responsePayload["effort"] = effort }
         
         if let contextTokens = response.contextTokens { responsePayload["context_tokens"] = contextTokens }
         if response.isCompacted { responsePayload["compacted"] = true }
@@ -112,6 +116,8 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
             "stage": stage,
             "error_type": String(describing: type(of: error))
         ]
+        
+        if let effort = invocation.agent.effort { payload["effort"] = effort }
         
         if let forgeError = error as? ForgeError { payload["message"] = forgeError.message }
         

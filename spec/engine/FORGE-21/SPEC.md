@@ -21,6 +21,7 @@ A command can start an agent and hand back what it said. It cannot let two turns
 | parameter | type | left out |
 |---|---|---|
 | `model` | `String?` | the one backend there is, with the model of its own |
+| `effort` | `String?` | the backend's own |
 | `permission` | `String?` | the agent's own settings stand |
 | `env_extra` | `Dictionary<String, String>` | no variable |
 | `cwd` | `String?` | the working directory |
@@ -31,9 +32,10 @@ A command can start an agent and hand back what it said. It cannot let two turns
 | `body` | `() throws -> some Result` | |
 
 - `model` is `<provider>` or `<provider>:<model>`. The provider is the name of a backend in the configuration, without a `:`, and the model is handed to it as it is written. A provider of no backend, and a `model` left out while there is not exactly one backend, is refused with `BackendNotRegistered`.
+- `effort` is handed to the backend as it is written: `--effort` on `claude` and `agy`, `-c model_reasoning_effort=...` on `codex`, and `reasoning_effort` in the request body on `openai-compat`. Forge holds no list of levels and leaves what one means, and whether the model takes it, to the backend.
 - `env_extra` is set over the environment of the agent. `cwd` is the directory it runs in, a path as [that of a `shell`](../FORGE-3/SPEC.md#running-a-command) is. The body may make the folder, so it is looked for as each turn begins, and a turn without one fails as an agent that cannot be started.
 
-What an invoke is refused for is found before its body begins. A setting that says nothing, an empty `permission` or `cwd` and a `model` with nothing before or after its `:` among them, is refused with `AgentValidationError`.
+What an invoke is refused for is found before its body begins. A setting that says nothing, an empty `effort`, `permission` or `cwd` and a `model` with nothing before or after its `:` among them, is refused with `AgentValidationError`.
 
 ### What the agent may do
 
@@ -50,7 +52,7 @@ Where a backend has Forge run the commands of its agent, the words are the comma
 | `prompt` | `String` | has to be handed | what the agent is sent |
 | `attachments` | `Array<String>` | none | [the files it goes with](#attachments) |
 
-An agent that answers again once work it left behind is over has given its last answer then. A `claude` agent may end its turn without a text, and the text is then empty. What the agent says before its last answer is no part of the value.
+An agent that answers again once work it left behind is over has given its last answer then. A `claude` or an `agy` agent may end its turn without a text, and the text is then empty. What the agent says before its last answer is no part of the value.
 
 Forge hands the prompt over as it is written, whatever it begins with and whatever it names. What a backend makes of a text it has a use for, as `claude` does of a command at the beginning and of a path after an `@`, is the backend's, and [the words of a permission](#what-the-agent-may-do) are what keeps an agent from it. A turn that goes with [a summary of Forge's](../FORGE-7/SPEC.md#whose-compaction) begins with the summary, so a command at the beginning of its prompt is none to the backend.
 
@@ -81,12 +83,12 @@ An agent may leave the conversation for an empty one in the middle of a turn, as
 
 Each of the `attachments` is named by a path [as a workflow is](../FORGE-2/SPEC.md#the-path), and is read once, as the step begins. The kind of a file is told from its first bytes and not from its name. A file that is not there fails the step with `ResourceError`, and one of a kind the backend does not take with `BackendAttachmentUnsupported`, before any handler of the turn is called and before the turn is sent.
 
-| kind | `claude` | `codex` | `openai-compat` |
-|---|---|---|---|
-| PNG, JPEG, GIF, WebP | yes | yes | yes |
-| TIFF | yes | yes | no |
-| HEIC, BMP, PDF | yes | no | no |
-| any other | no | no | no |
+| kind | `claude` | `codex` | `agy` | `openai-compat` |
+|---|---|---|---|---|
+| PNG, JPEG, GIF, WebP | yes | yes | no | yes |
+| TIFF | yes | yes | no | no |
+| HEIC, BMP, PDF | yes | no | no | no |
+| any other | no | no | no | no |
 
 **Note.** Whether the model behind a backend can read what the backend takes is the backend's. A file of text is read into the prompt instead.
 
@@ -111,8 +113,8 @@ An invoke whose session is around it, by `shared` or by a name an invoke around 
 
 A named session is kept from the first turn that ended well in it, and goes on in any later invoke that names it, in any run and after any restart of the daemon.
 
-- `model`, `permission`, `compact` and `compact_mode` are the session's. It has those of the invoke that made it, and those of a later one are not read. A session made without a `model` stays with the backend it was made on. Where that backend is no longer configured, the invoke is refused with `BackendNotRegistered`.
-- What is kept of the permission is its name. Its words are those the configuration has as an invoke takes the session up, and a name that has none by then is refused as a new one is.
+- `model`, `effort`, `permission`, `compact` and `compact_mode` are the session's. It has those of the invoke that made it, and those of a later one are not read. A session made without a `model` stays with the backend it was made on. Where that backend is no longer configured, the invoke is refused with `BackendNotRegistered`.
+- What is kept of the permission is its name. Its words are those the configuration has as an invoke takes the session up, and a name that has none by then is refused as a new one is. A conversation of `agy` keeps the tools of the agent it was opened with, so where the words name another agent by then, a turn in it is refused with `AgentValidationError`.
 - `cwd`, `env_extra`, `on` and `timeout` are each invoke's own.
 
 The conversation itself is the backend's where the backend keeps one, and Forge's where it does not. Where the backend no longer has it, an invoke that takes the session up and finds it gone at its first turn starts a new conversation under the name, with the settings of the session, and the turn goes again. Gone after a turn of the invoke, it fails the turn with `BackendNonzeroExit`, because the body has turns in it that a new one would not hold. A backend that cannot take a conversation up again refuses a named session with `BackendSessionNotKept`.
@@ -142,7 +144,7 @@ A row has these:
 |---|---|
 | `name`, `provider` | |
 | `handle` | an object, what the backend finds the conversation by, without anything said in it |
-| `model`, `permission` | as the invoke that made the session gave them. Where it gave none there is no `model`, and `permission` is null |
+| `model`, `effort`, `permission` | as the invoke that made the session gave them. Where it gave none there is no `model` or `effort`, and `permission` is null |
 | `created_at`, `used_at` | [when](../FORGE-19/SPEC.md#texts-and-moments) the name was given its conversation, and when that was last used. One that is gone or left is given anew, and a compaction gives none |
 | `turns` | the turns that ended well since |
 | `context_tokens` | the size of the conversation, where one is known ([FORGE-7](../FORGE-7/SPEC.md#size)) |

@@ -50,7 +50,9 @@ struct CodexTranslatorTests {
         
         // When
         let arguments = CodexBackend.arguments(
-            agentArguments: sut.agentArguments(configuration: try sut.translate(Agent(model: "codex:gpt-x"))),
+            agentArguments: sut.agentArguments(
+                configuration: try sut.translate(Agent(model: "codex:gpt-x", effort: "high"))
+            ),
             resume: nil
         )
         
@@ -58,6 +60,22 @@ struct CodexTranslatorTests {
         let written = arguments.filter { argument in argument.hasPrefix("--") || argument.contains("=") }
         
         #expect(written.filter { argument in CodexBackend.ownOption(argument) == nil } == ["--skip-git-repo-check"])
+    }
+    
+    @Test("effort is handed as model_reasoning_effort, and left out emits none")
+    func effortIsHandedAsConfigOverride() throws {
+        // Given
+        let sut = CodexTranslator()
+        
+        // When
+        let specified = sut.agentArguments(
+            configuration: try sut.translate(Agent(model: "codex:gpt-x", effort: "high"))
+        )
+        let omitted = sut.agentArguments(configuration: try sut.translate(Agent(model: "codex:gpt-x")))
+        
+        // Then
+        #expect(adjacent(specified, "-c", "model_reasoning_effort=\"high\""))
+        #expect(!omitted.contains { argument in argument.hasPrefix("model_reasoning_effort=") })
     }
     
     @Test("both initial and resume arguments use codex native forms")

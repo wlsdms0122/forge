@@ -1,0 +1,28 @@
+name: a-provider-may-be-asked-by-name
+note: >-
+  provider.status filters to one named provider and refuses non-string, empty,
+  or unknown names.
+config: |
+  [provider.alpha]
+  kind = "openai-compat"
+  endpoint = "http://127.0.0.1:11434/v1"
+
+  [provider.beta]
+  kind = "openai-compat"
+  endpoint = "http://127.0.0.1:11435/v1"
+steps:
+- call: provider.status
+  params: { name: beta }
+  expect:
+    result:
+      providers:
+        - { name: beta, kind: openai-compat }
+- call: provider.status
+  params: { name: "" }
+  expect: { error: { type: ProtocolError } }
+- call: provider.status
+  params: { name: 42 }
+  expect: { error: { type: ProtocolError } }
+- call: provider.status
+  params: { name: missing }
+  expect: { error: { type: BackendNotRegistered } }

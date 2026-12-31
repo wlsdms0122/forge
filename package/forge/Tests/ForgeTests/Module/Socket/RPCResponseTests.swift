@@ -32,6 +32,18 @@ struct RPCResponseTests {
         #expect(wire["stderr"] as? String == "err")
         #expect(wire["stdout"] as? String == "out")
     }
+    
+    @Test("floating-point numbers encode in shortest decimal form without binary drift")
+    func floatingPointEncodesCleanly() throws {
+        // Given
+        let response = RPCResponse(id: "1", result: ["remaining": .double(0.1)])
+        
+        // When
+        let line = String(decoding: try response.encode(), as: UTF8.self)
+        
+        // Then
+        #expect(line == "{\"id\":\"1\",\"result\":{\"remaining\":0.1}}\n")
+    }
 
     // MARK: - Public
     // MARK: - Private

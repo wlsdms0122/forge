@@ -1,0 +1,19 @@
+name: a-missing-executable-skips-login-and-quota
+note: >-
+  When a backend executable cannot be started, installation is known with
+  installed false and dependent sections stay unknown without error.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/does-not-exist"
+steps:
+- call: provider.status
+  expect:
+    result:
+      providers:
+        - !only
+          name: claude
+          kind: claude
+          installation: !only { state: known, observed_at: !present, installed: false }
+          login: !only { state: unknown }
+          quota: !only { state: unknown }

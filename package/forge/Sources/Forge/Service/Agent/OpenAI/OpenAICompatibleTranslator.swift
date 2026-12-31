@@ -29,6 +29,7 @@ struct OpenAICompatibleTranslator: AgentTranslator {
         
         return OpenAICompatibleAgentConfiguration(
             model: agent.model?.specifiedModel,
+            effort: agent.effort,
             workingDirectory: agent.workingDirectory,
             environment: agent.environment.isEmpty ? nil : agent.environment,
             commandAuthorization: commandAuthorization,

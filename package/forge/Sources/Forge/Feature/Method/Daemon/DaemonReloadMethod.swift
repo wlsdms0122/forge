@@ -18,6 +18,8 @@ actor DaemonReloadMethod {
     private let supervisor: ServiceSupervisor
     /// Reads the schedules again, with those that are written.
     private let reloadSchedules: @Sendable (DeclaredSchedules) async -> ScheduleStore.Change
+    /// Reconciles provider status state with the reloaded providers.
+    private let reloadProviders: @Sendable ([ProviderConfig], BackendRegistry) async -> Void
     /// The reload that came last; the next one starts once it is over.
     private var last: Task<JSONValue, any Error>?
     
@@ -30,7 +32,8 @@ actor DaemonReloadMethod {
         configSnapshot: ConfigSnapshot,
         pool: WorkflowPool,
         supervisor: ServiceSupervisor,
-        reloadSchedules: @escaping @Sendable (DeclaredSchedules) async -> ScheduleStore.Change
+        reloadSchedules: @escaping @Sendable (DeclaredSchedules) async -> ScheduleStore.Change,
+        reloadProviders: @escaping @Sendable ([ProviderConfig], BackendRegistry) async -> Void = { _, _ in }
     ) {
         self.configPath = configPath
         self.instanceHome = instanceHome
@@ -40,6 +43,7 @@ actor DaemonReloadMethod {
         self.pool = pool
         self.supervisor = supervisor
         self.reloadSchedules = reloadSchedules
+        self.reloadProviders = reloadProviders
     }
     
     // MARK: - Public
@@ -70,6 +74,8 @@ actor DaemonReloadMethod {
         let invoke = try config.invokeConfiguration(hooks: hooks)
         
         let change = await configSnapshot.replace(with: report, invoke: invoke)
+        
+        await reloadProviders(config.providers, invoke.backends)
         
         await pool.resize(
             maximumConcurrentSteps: config.pool.maximumConcurrentSteps,

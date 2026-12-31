@@ -1,0 +1,61 @@
+name: an-agy-agent-reads-what-was-added-ahead-of-its-next-request
+note: >-
+  The agent runs the hooks it was handed around one tool and ahead of the request after it, and answers
+  with what each said. The end of the call is answered with nothing, and the request after it with the text.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_end:
+                      closure:
+                        parameters: [ { use: Forge.ToolUse }, { outcome: Forge.ToolOutcome } ]
+                        returns: String?
+                        result: { format: "${command} gave ${output}", with: { command: { ref: use.command }, output: { ref: outcome.output } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+executables:
+  agy: |
+    #!/usr/bin/python3
+    import json, subprocess, sys
+    arguments = sys.argv[1:]
+    folder = arguments[arguments.index('--add-dir') + 1]
+    hooks = json.load(open(folder + '/.agents/hooks.json'))['forge']
+    lines = {event: (rows[0].get('hooks') or rows)[0]['command'] for event, rows in hooks.items()}
+    if '/hooks' in arguments:
+        rows = ['\t'.join(['forge', 'enabled', event, '*', 'command', line]) for event, line in lines.items()]
+        print(json.dumps({'status': 'SUCCESS', 'response': '\n'.join(rows)}))
+        sys.exit()
+    sys.stdin.read()
+    def hook(event, **more):
+        payload = {'hookEventName': event, 'conversationId': 'c', 'rootConversationId': 'c', **more}
+        done = subprocess.run(['/bin/sh', '-c', lines[event]], input=json.dumps(payload), capture_output=True, text=True)
+        return json.loads(done.stdout)
+    call = {'stepIdx': 1, 'toolCall': {'id': 'x', 'name': 'run_command', 'args': {'CommandLine': 'ls'}}}
+    said = [hook('PreInvocation'), hook('PreToolUse', **call), hook('PostToolUse', result='a', error='', **call), hook('PreInvocation')]
+    text = said.pop()['injectSteps'][0]['systemMessage']['systemMessage']
+    answer = text if said == [{}, {}, {}] else json.dumps(said)
+    for line in (
+        {'event': 'init', 'conversation_id': 'c', 'init': {}},
+        {'event': 'step_update', 'step_update': {'step_index': 2, 'state': 'DONE', 'step_type': 'agent_response', 'text_delta': answer}},
+        {'event': 'result', 'result': {'conversation_id': 'c', 'status': 'SUCCESS'}},
+    ):
+        print(json.dumps(line))
+config: |
+  [provider.agy]
+  kind = "agy"
+  executable = "<home>/agy"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: ls gave a } }

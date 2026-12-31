@@ -12,6 +12,7 @@ protocol ChatTransport: Sendable {
         messages: [ChatMessage],
         tools: [ToolSpec],
         model: String?,
+        effort: String?,
         jsonMode: Bool
     ) async throws -> ChatCompletion
 }

@@ -10,12 +10,7 @@ import Forge
 
 extension JSONValue {
     func printJSON() {
-        if
-            let data = try? JSONSerialization.data(
-                withJSONObject: jsonObject,
-                options: [.sortedKeys, .withoutEscapingSlashes]
-            )
-        {
+        if let data = try? jsonData() {
             FileHandle.standardOutput.write(data)
             FileHandle.standardOutput.write(Data([0x0a]))
         }

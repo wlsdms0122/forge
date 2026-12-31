@@ -18,7 +18,7 @@ The engine has no agent, and says that one is a composition ([FORGE-1](../../eng
 
 | file | whose | what it holds |
 |---|---|---|
-| `agent/<name>.yaml` | the user's | the `invoke` that opens the session, with its `model`, `permission` and `cwd`; the name of the conversation it goes on with; the `role` |
+| `agent/<name>.yaml` | the user's | the `invoke` that opens the session, with its `model`, `effort`, `permission` and `cwd`; the name of the conversation it goes on with; the `role` |
 | `ember:turn.yaml` | the [package](../SERVICE-9/SPEC.md#in-a-package)'s | one waking: what the agent is told of how it lives, and what it hears |
 | `ember:listen.yaml` | the package's | the part of a waking that has the letters heard |
 

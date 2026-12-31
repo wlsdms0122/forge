@@ -35,7 +35,7 @@ struct ProviderConfig: Sendable, Equatable {
         }
         
         let read: [String] = switch backendKind {
-        case .claude, .codex: ["executable"]
+        case .claude, .codex, .antigravity: ["executable"]
         case .openAICompatible: ["endpoint"]
         }
         let unknown = settings.keys.filter { key in !read.contains(key) }.sorted()
@@ -55,6 +55,9 @@ struct ProviderConfig: Sendable, Equatable {
         
         case .codex:
             self.backend = .codex(executable: settings["executable"] ?? "codex")
+        
+        case .antigravity:
+            self.backend = .antigravity(executable: settings["executable"] ?? "agy")
         
         case .openAICompatible:
             guard let endpoint = settings["endpoint"].flatMap(URL.init(string:)) else {
