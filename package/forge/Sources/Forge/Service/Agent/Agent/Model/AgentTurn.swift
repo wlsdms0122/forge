@@ -14,8 +14,7 @@ struct AgentTurn: Sendable {
     let isFailed: Bool
     /// What the turn returned, or the message of its failure.
     let text: String
-    /// The tool calls the turn's record holds, in the order they started;
-    /// none for a turn that failed, which leaves no record.
+    /// The tool calls observed during the turn, in the order they started.
     let tools: [ToolCall]
     /// What `tool_end` handlers returned since the session's last turn of a
     /// body ended and no agent is known to have read, in the order returned.

@@ -98,7 +98,7 @@ enum Library {
               - prompt: { type: String, hint: "what the turn asks" }
               - attachments: { type: Array<String>, default: [], hint: "the files the prompt goes with, images and PDFs as the backend takes them: each an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package" }
             returns: String
-            failing: [nonzero_exit]
+            failing: [nonzero_exit, unavailable]
             result:
               call:
                 procedure: Forge.Native.agent
@@ -109,7 +109,7 @@ enum Library {
             access: public
             isolated: true
             returns: Bool
-            failing: [nonzero_exit]
+            failing: [nonzero_exit, unavailable]
             result:
               call:
                 procedure: Forge.Native.compact
@@ -258,12 +258,12 @@ enum Library {
           (parameter prompt (type String))
           (parameter attachments (type (array String)))
           (returns String)
-          (failing nonzero_exit))
+          (failing nonzero_exit unavailable))
         
         (procedure Forge.Native.compact
           (isolated)
           (returns Bool)
-          (failing nonzero_exit))
+          (failing nonzero_exit unavailable))
         
         (procedure Forge.Native.dispatch
           (isolated)

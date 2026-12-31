@@ -5,12 +5,12 @@
   (parameter prompt (type String))
   (parameter attachments (type (array String)))
   (returns String)
-  (failing nonzero_exit))
+  (failing nonzero_exit unavailable))
 
 (procedure Forge.Native.compact
   (isolated)
   (returns Bool)
-  (failing nonzero_exit))
+  (failing nonzero_exit unavailable))
 
 (procedure Forge.Native.dispatch
   (isolated)

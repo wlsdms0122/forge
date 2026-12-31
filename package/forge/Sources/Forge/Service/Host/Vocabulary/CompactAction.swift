@@ -16,7 +16,7 @@ struct CompactAction: ForgeAction {
     static let signature = Signature(
         of: Self.self,
         returns: .bool,
-        failing: .these([BackendNonzeroExit.type]),
+        failing: .these([BackendNonzeroExit.type, BackendUnavailable.type]),
         isolation: .isolated
     )
 

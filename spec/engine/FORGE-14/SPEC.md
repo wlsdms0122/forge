@@ -94,7 +94,7 @@ An event is a line of the kind `workflow.event`:
 | `step.completed` | it returned | `step`, `output`, left out where it has no JSON form |
 | `step.failed` | it failed, whether or not a `catch` takes it | `step`, `error_type`, `error_message` |
 | `agent.message` | the agent of a turn has written a text | `step`, `text` |
-| `agent.tool_started` | the agent of a turn calls a tool | `step`, `tool`: the `id`, `name`, `input` and `subagent` of the [tool use](../FORGE-24/SPEC.md), and its `command` where it runs one |
+| `agent.tool_started` | the agent of a turn calls a tool | `step`, `tool`: the `id`, `name`, `input` and `subagent` of the [tool use](../FORGE-33/SPEC.md), and its `command` where it runs one |
 | `agent.tool_ended` | the call is over | `step`, `tool`: its `id` and `name`, `status`: `succeeded`, `failed` or `denied`, `output` |
 | `agent.context_added` | a text a handler returned is handed to the agent | `step`, `tool`: its `id` and `name`, `text` |
 

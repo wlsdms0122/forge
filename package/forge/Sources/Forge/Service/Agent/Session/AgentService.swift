@@ -416,6 +416,7 @@ struct AgentService: AgentServing {
             try await prepare(session, with: binding.lifecycle, slots: slots)
         }
         
+        let observed = ObservedToolCalls()
         let result: AgentInvocationResult
         
         // A turn its start handler was called for ends at its end handler,
@@ -432,6 +433,7 @@ struct AgentService: AgentServing {
                 attachments: attachments,
                 through: binding,
                 slots: slots,
+                observed: observed,
                 onEvent: onEvent
             )
         } catch {
@@ -440,6 +442,7 @@ struct AgentService: AgentServing {
                     prompt: prompt,
                     isFailed: true,
                     text: Self.message(of: error),
+                    tools: observed.settled(),
                     unread: session.takeUnread()
                 )
                 
@@ -510,9 +513,14 @@ struct AgentService: AgentServing {
         attachments: [Attachment],
         through binding: AgentSessionBinding,
         slots: any StepSlotProviding,
+        observed: ObservedToolCalls,
         onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
     ) async throws -> AgentInvocationResult {
         let session = binding.session
+        let forward: @Sendable (AgentTurnEvent) async -> Void = { event in
+            observed.record(event)
+            await onEvent(event)
+        }
         
         do {
             return try await turn(
@@ -521,9 +529,10 @@ struct AgentService: AgentServing {
                 in: session,
                 with: binding.lifecycle,
                 slots: slots,
-                onEvent: onEvent
+                onEvent: forward
             )
         } catch let lost as BackendSessionLost {
+            observed.reset()
             try await restart(session, after: lost)
             try await prepare(session, with: binding.lifecycle, slots: slots)
             
@@ -533,7 +542,7 @@ struct AgentService: AgentServing {
                 in: session,
                 with: binding.lifecycle,
                 slots: slots,
-                onEvent: onEvent
+                onEvent: forward
             )
         }
     }

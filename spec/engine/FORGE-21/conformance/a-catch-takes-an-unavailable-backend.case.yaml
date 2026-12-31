@@ -1,0 +1,28 @@
+name: a-catch-takes-an-unavailable-backend
+note: >-
+  A workflow catches `unavailable` when an endpoint cannot be reached.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result:
+          try:
+            body:
+              - let: reply
+                value: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } }
+            result: { ref: reply }
+            catch:
+              - when: unavailable
+                result: caught-unavailable
+config: |
+  [provider.local]
+  kind = "openai-compat"
+  endpoint = "http://127.0.0.1:1/v1"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: caught-unavailable } }
