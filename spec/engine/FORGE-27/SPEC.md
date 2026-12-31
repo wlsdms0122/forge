@@ -1,6 +1,7 @@
 # FORGE-27: Packages
 
 Status: accepted
+Release: 0.19.0
 
 ## Summary
 
