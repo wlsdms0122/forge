@@ -1,0 +1,44 @@
+name: provider-status-command-prints-blocks-and-json
+note: >-
+  forge provider status calls provider.status, prints grouped blocks in plain
+  mode and one line of JSON with --json, and filters when given a name.
+executables:
+  bin/claude: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then echo "2.1.358 (Claude Code)"; exit 0; fi
+    if [ "$1 $2" = "auth status" ]; then echo '{"loggedIn":true,"planTier":"max_20x","loginExpiresAt":"2027-01-20T12:02:10Z"}'; exit 0; fi
+    exit 1
+  bin/agy: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then echo "1.6.7"; exit 0; fi
+    if [ "$1" = "usage" ]; then echo '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"window":"5h","remaining_fraction":0.62,"reset_time":"2099-01-01T08:00:44Z"}]}]}}}'; exit 0; fi
+    exit 1
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+
+  [provider.agy]
+  kind = "agy"
+  executable = "<home>/bin/agy"
+steps:
+- run: [provider, status, --json]
+  expect:
+    exit: 0
+    error: ""
+    json:
+      providers:
+        - { name: agy, kind: agy, installation: { version: "1.6.7" }, login: { state: unsupported }, quota: { state: known } }
+        - { name: claude, kind: claude, installation: { version: "2.1.358" }, login: { logged_in: true, plan: max_20x }, quota: { state: unknown } }
+- run: [provider, status, claude, --json]
+  expect:
+    exit: 0
+    error: ""
+    json:
+      providers:
+        - { name: claude, kind: claude }
+- run: [provider, status]
+  expect:
+    exit: 0
+    error: ""
+    output: !matching 'agy  \(agy\)'

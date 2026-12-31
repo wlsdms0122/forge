@@ -17,6 +17,7 @@ struct AgentService: AgentServing {
     
     let executor: AgentExecutor
     let sessions: SessionStore
+    let providerStatus: ProviderStatusStore?
     /// What an invoke that opens its session now opens it with.
     let configuration: @Sendable () async -> InvokeConfiguration
     
@@ -24,10 +25,12 @@ struct AgentService: AgentServing {
     init(
         executor: AgentExecutor,
         sessions: SessionStore,
+        providerStatus: ProviderStatusStore? = nil,
         configuration: @escaping @Sendable () async -> InvokeConfiguration
     ) {
         self.executor = executor
         self.sessions = sessions
+        self.providerStatus = providerStatus
         self.configuration = configuration
     }
     
@@ -189,11 +192,12 @@ struct AgentService: AgentServing {
             permission: settings.permission,
             settings: settings
         )
-        let backend = try configuration.backends.resolve(provider: agent.provider)
+        let provider = try configuration.backends.name(provider: agent.provider)
+        let backend = try configuration.backends.resolve(provider: provider)
         
         guard settings.compactMode != .provider || backend is any CompactingBackend else {
             throw AgentValidationError(
-                "invoke: compact_mode is provider, and \(try configuration.backends.name(provider: agent.provider))"
+                "invoke: compact_mode is provider, and \(provider)"
                     + " has no compaction of its own"
             )
         }
@@ -206,7 +210,10 @@ struct AgentService: AgentServing {
         
         return AgentSession(
             agent: agent,
+            provider: provider,
             backend: backend,
+            backendConfiguration: configuration.configurations[provider],
+            recordsQuota: settings.environment.isEmpty,
             compaction: settings.compact,
             compactionMode: settings.compactMode,
             compactionSettings: configuration.compaction,
@@ -265,7 +272,10 @@ struct AgentService: AgentServing {
         
         return AgentSession(
             agent: agent,
+            provider: record.provider,
             backend: backend,
+            backendConfiguration: configuration.configurations[record.provider],
+            recordsQuota: settings.environment.isEmpty,
             compaction: record.compact,
             compactionMode: record.compactMode,
             compactionSettings: configuration.compaction,
@@ -311,7 +321,8 @@ struct AgentService: AgentServing {
             attachments: attachments,
             session: session.handle,
             toolCalls: toolCalls,
-            onEvent: onEvent
+            onEvent: onEvent,
+            onQuota: quotaHandler(for: session)
         )
         let result = try await logged(in: session) { try await executor.run(invocation, on: session.backend) }
         
@@ -659,7 +670,8 @@ struct AgentService: AgentServing {
                     session.handle,
                     agent: session.agent,
                     on: backend,
-                    toolCalls: toolCalls
+                    toolCalls: toolCalls,
+                    onQuota: quotaHandler(for: session)
                 )
             }
         }
@@ -690,7 +702,8 @@ struct AgentService: AgentServing {
                 prompt: compaction.request,
                 session: session.handle,
                 isSummaryRequest: true,
-                toolCalls: toolCalls
+                toolCalls: toolCalls,
+                onQuota: quotaHandler(for: session)
             ),
             on: session.backend
         )
@@ -759,6 +772,17 @@ struct AgentService: AgentServing {
         }
         
         return .cold
+    }
+    
+    private func quotaHandler(for session: AgentSession) -> AgentInvocation.QuotaHandler? {
+        guard let providerStatus, session.recordsQuota else { return nil }
+        
+        let provider = session.provider
+        let configuration = session.backendConfiguration
+        
+        return { snapshot in
+            await providerStatus.recordQuota(snapshot, for: provider, configuration: configuration)
+        }
     }
     
     /// The record follows the session, so a daemon that stops mid-invoke leaves

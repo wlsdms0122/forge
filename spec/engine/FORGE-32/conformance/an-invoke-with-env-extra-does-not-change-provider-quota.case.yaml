@@ -1,0 +1,47 @@
+name: an-invoke-with-env-extra-does-not-change-provider-quota
+note: >-
+  Turns started with non-empty env_extra do not record passive quota into the
+  provider's shared status.
+executables:
+  bin/claude: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then
+      echo "2.1.358 (Claude Code)"
+      exit 0
+    fi
+    if [ "$1 $2" = "auth status" ]; then
+      echo '{"loggedIn":true}'
+      exit 0
+    fi
+    echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":4070995200,"rateLimitType":"seven_day","utilization":0.95},"written_at":"2026-12-31T04:45:50Z"}'
+    echo '{"type":"result","result":"ok","session_id":"s-1"}'
+    exit 0
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+files:
+  document/other.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              model: claude
+              env_extra: { dictionary: { CLAUDE_CONFIG_DIR: /tmp/other } }
+              body: { closure: { returns: String, result: { agent: hi } } }
+steps:
+- call: workflow.dispatch
+  params: { path: other.yaml }
+  expect: { result: { status: ok } }
+- call: provider.status
+  expect:
+    result:
+      providers:
+        - name: claude
+          quota: !only { state: unknown }

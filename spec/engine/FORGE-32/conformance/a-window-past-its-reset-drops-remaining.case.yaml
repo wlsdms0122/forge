@@ -1,0 +1,69 @@
+name: a-window-past-its-reset-drops-remaining
+note: >-
+  A quota window whose resets_at is in the past omits remaining and native
+  while keeping resets_at and observed_at.
+executables:
+  bin/agy: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then
+      echo "1.6.7"
+      exit 0
+    fi
+    if [ "$1" = "usage" ]; then
+      echo '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Pool","buckets":[{"window":"5h","remaining_fraction":0.0,"reset_time":"2020-01-01T00:00:00Z"},{"window":"weekly","remaining_fraction":0.75,"reset_time":"2099-01-01T00:00:00Z"}]}]}}}'
+      exit 0
+    fi
+    exit 1
+  bin/claude: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then echo "2.1.358 (Claude Code)"; exit 0; fi
+    if [ "$1 $2" = "auth status" ]; then echo '{"loggedIn":true}'; exit 0; fi
+    echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1577836800,"rateLimitType":"five_hour","utilization":1.0},"written_at":"2020-01-01T00:00:00Z"}'
+    exit 1
+config: |
+  [provider.agy]
+  kind = "agy"
+  executable = "<home>/bin/agy"
+
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+files:
+  document/ask.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              model: claude
+              body: { closure: { returns: String, result: { agent: hi } } }
+steps:
+- call: workflow.dispatch
+  params: { path: ask.yaml }
+  expect: { result: { status: failed } }
+- call: provider.status
+  expect:
+    result:
+      providers:
+        - name: agy
+          quota:
+            state: known
+            observed_at: !present
+            groups:
+              - name: Pool
+                windows:
+                  - !only { window: 5h, resets_at: "2020-01-01T00:00:00Z" }
+                  - !only { window: 7d, remaining: 0.75, resets_at: "2099-01-01T00:00:00Z" }
+        - name: claude
+          quota: !only
+            state: known
+            observed_at: "2020-01-01T00:00:00Z"
+            groups:
+              - !only
+                windows:
+                  - !only { window: 5h, resets_at: "2020-01-01T00:00:00Z" }

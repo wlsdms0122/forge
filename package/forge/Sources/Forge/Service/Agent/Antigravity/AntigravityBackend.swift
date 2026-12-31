@@ -10,7 +10,38 @@ import Foundation
 /// Runs a turn as one process of `agy`. In a conversation opened with an agent
 /// its `/compact` may reach the model as a prompt and compact nothing, so the
 /// compacting is left to Forge.
-struct AntigravityBackend: Backend {
+struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
+    private struct UsagePayload: Decodable {
+        struct Command: Decodable {
+            struct PayloadData: Decodable {
+                let groups: [Group]
+            }
+            
+            let data: PayloadData?
+        }
+        
+        struct Group: Decodable {
+            let name: String?
+            let buckets: [Bucket]
+        }
+        
+        struct Bucket: Decodable {
+            enum CodingKeys: String, CodingKey {
+                case window
+                case remainingFraction = "remaining_fraction"
+                case resetTime = "reset_time"
+            }
+            
+            let window: String
+            let remainingFraction: Double?
+            let resetTime: String?
+        }
+        
+        let status: String?
+        let error: String?
+        let command: Command?
+    }
+    
     // MARK: - Property
     /// The options this backend writes itself, or that would take the prompt,
     /// the conversation or the output from where it reads and writes them.
@@ -78,6 +109,77 @@ struct AntigravityBackend: Backend {
     func validate(_ attachments: [Attachment]) throws { try BackendKind.antigravity.validate(attachments) }
     
     func openSession() -> any BackendSession { AntigravitySession() }
+    
+    func probeInstallation(timeout: Duration) async throws -> BackendInstallation {
+        try await ProviderProbe.probeVersion(executable: executable, timeout: timeout)
+    }
+    
+    func probeQuota(timeout: Duration) async throws -> QuotaSnapshot {
+        let result = try await ProviderProbe.run(
+            executable: executable,
+            arguments: ["usage", "--json"],
+            timeout: timeout
+        )
+        
+        if result.exitCode != 0 {
+            let payloadError = (try? JSONDecoder().decode(UsagePayload.self, from: result.stdoutData))?.error
+            
+            throw ProviderProbeError(
+                code: .failed,
+                message: ProviderProbe.message(result.stderr, payloadError, fallback: "exit \(result.exitCode)")
+            )
+        }
+        
+        guard let payload = try? JSONDecoder().decode(UsagePayload.self, from: result.stdoutData) else {
+            throw ProviderProbeError(code: .unreadable, message: "agy usage output is not readable")
+        }
+        
+        if let status = payload.status, status.uppercased() != "SUCCESS" {
+            throw ProviderProbeError(
+                code: .failed,
+                message: ProviderProbe.message(payload.error, fallback: "agy usage status \(status)")
+            )
+        }
+        
+        guard let rawGroups = payload.command?.data?.groups else {
+            throw ProviderProbeError(code: .unreadable, message: "agy usage output is missing quota groups")
+        }
+        
+        let observedAt = Date()
+        var groups: [QuotaGroup] = []
+        
+        for rawGroup in rawGroups {
+            let groupName = rawGroup.name
+                .map { text in text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .flatMap { text in text.isEmpty ? nil : text }
+            var windows: [QuotaWindowEntry] = []
+            
+            for bucket in rawGroup.buckets {
+                let normalizedWindow = QuotaWindow.normalize(bucket.window)
+                
+                guard !normalizedWindow.isEmpty else {
+                    throw ProviderProbeError(code: .unreadable, message: "agy usage bucket has an empty window")
+                }
+                
+                let remaining = bucket.remainingFraction.map { value in min(max(value, 0.0), 1.0) }
+                let resetsAt = bucket.resetTime.flatMap { text in text.isEmpty ? nil : ISO8601.parse(text) }
+                
+                windows.append(
+                    QuotaWindowEntry(
+                        window: normalizedWindow,
+                        remaining: remaining,
+                        resetsAt: resetsAt,
+                        observedAt: observedAt
+                    )
+                )
+            }
+            
+            windows.sort { left, right in QuotaWindow.isShorter(left.window, right.window) }
+            groups.append(QuotaGroup(name: groupName, windows: windows))
+        }
+        
+        return QuotaSnapshot(observedAt: observedAt, groups: groups)
+    }
     
     func record(of session: any BackendSession) throws -> JSONValue {
         guard let session = session as? AntigravitySession else {

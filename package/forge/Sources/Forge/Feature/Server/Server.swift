@@ -21,6 +21,7 @@ package actor Server {
     let workflowRunner: WorkflowRunner
     let workflowScheduler: WorkflowScheduler
     let sessionSweeper: SessionSweeper
+    let providerStatusStore: ProviderStatusStore
     let serviceBus: ServiceBus
     let workRegistry: WorkRegistry
     let serviceSupervisor: ServiceSupervisor
@@ -46,10 +47,16 @@ package actor Server {
         vocabulary: ForgeVocabulary
     ) throws {
         let hookRelay = BackendHookRelay()
-        let configSnapshot = ConfigSnapshot(configReport, invoke: try config.invokeConfiguration(hooks: hookRelay))
+        let invokeConfiguration = try config.invokeConfiguration(hooks: hookRelay)
+        let configSnapshot = ConfigSnapshot(configReport, invoke: invokeConfiguration)
+        let providerStatusStore = ProviderStatusStore(
+            providers: config.providers,
+            backends: invokeConfiguration.backends
+        )
         
         self.config = config
         self.configSnapshot = configSnapshot
+        self.providerStatusStore = providerStatusStore
         self.instanceHome = instanceHome
         self.socketPath = Instance.socket(in: instanceHome)
         self.instance = instance
@@ -121,6 +128,7 @@ package actor Server {
                 agent: AgentService(
                     executor: executor,
                     sessions: sessionStore,
+                    providerStatus: providerStatusStore,
                     configuration: { await configSnapshot.invoke }
                 ),
                 resources: ResourceReader(workingDirectory: workingDirectory),
@@ -176,6 +184,7 @@ package actor Server {
             workRegistry: workRegistryLocal
         )
         let session = SessionNamespace(store: sessionStore)
+        let provider = ProviderNamespace(store: providerStatusStore)
         let hook = HookNamespace(relay: hookRelay)
         let resource = ResourceNamespace(workingDirectory: workingDirectory)
         let policy = PolicyNamespace(store: policyStoreLocal)
@@ -190,7 +199,10 @@ package actor Server {
                 configSnapshot: configSnapshot,
                 pool: pool,
                 supervisor: supervisorLocal,
-                reloadSchedules: { declared in await scheduler.reload(with: declared) }
+                reloadSchedules: { declared in await scheduler.reload(with: declared) },
+                reloadProviders: { providers, backends in
+                    await providerStatusStore.reconcile(with: providers, backends: backends)
+                }
             )
         )
         let service = ServiceNamespace(
@@ -202,6 +214,7 @@ package actor Server {
             methods: workflow.methods
                 + schedule.methods
                 + session.methods
+                + provider.methods
                 + hook.methods
                 + resource.methods
                 + policy.methods

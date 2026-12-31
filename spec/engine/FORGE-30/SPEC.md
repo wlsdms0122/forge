@@ -65,6 +65,7 @@ The status is of the request and not of the work it started. A run that fails wa
 | `workflow check <file>...` | none |
 | `resource list`, `resource read <path> [--max-bytes <count>]` | [`resource.*`](../FORGE-16/SPEC.md) |
 | `session list`, `session show <name>`, `session delete <name>`, `session hold <name> [-- <command>...]` | [`session.*`](../FORGE-21/SPEC.md) |
+| `provider status [<name>]` | [`provider.status`](../FORGE-32/SPEC.md) |
 | `hook <name>` | [`hook.call`](../FORGE-24/SPEC.md) |
 | `service list`, `service describe <name>` | [`service.list`](../FORGE-26/SPEC.md) |
 | `service send <name> --payload <json> [--async]` | [`service.send`](../FORGE-26/SPEC.md) |

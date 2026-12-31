@@ -1,0 +1,77 @@
+name: a-reload-drops-removed-and-changed-providers
+note: >-
+  daemon.reload drops removed providers and clears cached state of providers
+  whose backend configuration changed while keeping unchanged providers.
+executables:
+  bin/claude-v1: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then echo "1.0.0"; exit 0; fi
+    if [ "$1 $2" = "auth status" ]; then echo '{"loggedIn":true}'; exit 0; fi
+    echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":4070995200,"rateLimitType":"seven_day","utilization":0.5},"written_at":"2026-12-31T04:45:50Z"}'
+    echo '{"type":"result","result":"ok","session_id":"s-1"}'
+  bin/claude-v2: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then echo "2.0.0"; exit 0; fi
+    if [ "$1 $2" = "auth status" ]; then echo '{"loggedIn":true}'; exit 0; fi
+    exit 1
+  bin/codex: |
+    #!/bin/sh
+    count=$(($(cat "<home>/codex-count" 2>/dev/null || echo 0) + 1))
+    printf '%s' "$count" > "<home>/codex-count"
+    echo "codex-cli 0.179.0"
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude-v1"
+
+  [provider.codex]
+  kind = "codex"
+  executable = "<home>/bin/codex"
+
+  [provider.gone]
+  kind = "openai-compat"
+  endpoint = "http://127.0.0.1:11434/v1"
+files:
+  document/ask.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              model: claude
+              body: { closure: { returns: String, result: { agent: hi } } }
+steps:
+- call: workflow.dispatch
+  params: { path: ask.yaml }
+  expect: { result: { status: ok } }
+- call: provider.status
+  expect:
+    result:
+      providers:
+        - { name: claude, installation: { version: "1.0.0" }, quota: { state: known } }
+        - { name: codex, installation: { version: "0.179.0" } }
+        - { name: gone }
+- write:
+    config.toml: |
+      [provider.claude]
+      kind = "claude"
+      executable = "<home>/bin/claude-v2"
+
+      [provider.codex]
+      kind = "codex"
+      executable = "<home>/bin/codex"
+- call: daemon.reload
+  expect: { result: { applied: !present } }
+- call: provider.status
+  expect:
+    result:
+      providers:
+        - { name: claude, installation: { version: "2.0.0" }, quota: !only { state: unknown } }
+        - { name: codex, installation: { version: "0.179.0" } }
+- read: codex-count
+  expect: "1"

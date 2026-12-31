@@ -53,6 +53,10 @@ struct FakeCodex {
         let script = #"""
             #!/bin/sh
             home=$(dirname "$0")
+            if [ "$1" = "--version" ]; then
+              printf 'codex-cli %s\n' "$(cat "$home/version")"
+              exit 0
+            fi
             for argument in "$@"; do last=$argument; done
             if [ "$last" = app-server ]; then
               asked=$(($(cat "$home/questions" 2>/dev/null || echo 0) + 1))

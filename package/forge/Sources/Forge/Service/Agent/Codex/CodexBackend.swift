@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct CodexBackend: Backend {
+struct CodexBackend: InstallationReportingBackend {
     // MARK: - Property
     // The options, and the keys and tables of codex's config, this backend writes itself.
     private static let ownOptions: Set<String> = ["--model", "--json", "--image", "-i"]
@@ -110,6 +110,10 @@ struct CodexBackend: Backend {
     func validate(_ attachments: [Attachment]) throws { try BackendKind.codex.validate(attachments) }
     
     func openSession() -> any BackendSession { CodexSession() }
+    
+    func probeInstallation(timeout: Duration) async throws -> BackendInstallation {
+        try await ProviderProbe.probeVersion(executable: executable, timeout: timeout)
+    }
     
     func record(of session: any BackendSession) throws -> JSONValue {
         guard let session = session as? CodexSession else {
