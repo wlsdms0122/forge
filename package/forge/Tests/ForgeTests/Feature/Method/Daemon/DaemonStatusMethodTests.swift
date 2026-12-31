@@ -71,6 +71,7 @@ struct DaemonStatusMethodTests {
         let reload = DaemonReloadMethod(
             configPath: nil,
             instanceHome: home,
+            packages: PackageSet(),
             hooks: BackendHookRelay(),
             configSnapshot: method.configSnapshot,
             pool: WorkflowPool(maximumConcurrentSteps: 1),

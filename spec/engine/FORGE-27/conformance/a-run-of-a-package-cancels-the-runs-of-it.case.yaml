@@ -1,0 +1,31 @@
+name: a-run-of-a-package-cancels-the-runs-of-it
+note: >-
+  It may start their workflow without a grant, so it may cancel them.
+config: |
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["*"]}'
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/hold.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'until [ -e "$0" ]; do sleep 0.02; done', <home>/go ] } } }
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { run: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" workflow cancel "$0" --json', { ref: run } ] } } }
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:hold.yaml', async: true }, keep: { id: result.run_id } }
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml', inputs: { run: <id> } }, expect: { result: { status: ok, output: !matching '"cancelled":\s*true' } } }

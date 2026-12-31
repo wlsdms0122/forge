@@ -1,0 +1,29 @@
+name: a-path-of-a-package-is-not-looked-for-elsewhere
+note: >-
+  The package has no file at the path and the working directory has one. The path is one the workflow was handed, which changes nothing.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { path: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: { ref: path } } } }
+  document/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: own
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml', inputs: { path: part.yaml } }, expect: { result: { status: failed, error: { type: WorkflowNotFound, message: !matching 'tool:part\.yaml' } } } }

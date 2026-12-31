@@ -1,0 +1,24 @@
+name: a-check-answers-as-a-run-of-a-package-finds-it
+note: >-
+  What is within a package is allowed. A service one declares is within none, and so is a file at an absolute path or with a `:` after its first part. The list has what the files grant.
+config: |
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["*"]}'
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+    [service.a]
+    command = ["/usr/bin/true"]
+    auto_spawn = false
+steps:
+- { call: policy.check, params: { principal: 'cli:tool:a.yaml', workflow: 'tool:b.yaml' }, expect: { result: { allowed: true } } }
+- { call: policy.check, params: { principal: 'cli:tool:a.yaml', workflow: b.yaml }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: 'cli:tool:a.yaml', workflow: 'other:b.yaml' }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: 'service:a', workflow: 'tool:b.yaml' }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: 'cli:part/tool:a.yaml', workflow: 'part/tool:b.yaml' }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: 'cli:part/tool:a.yaml', workflow: 'tool:b.yaml' }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: 'cli:tool:a.yaml', workflow: '<home>/package/tool/workflow/b.yaml' }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: 'cli:<home>/package/tool/workflow/a.yaml', workflow: 'tool:b.yaml' }, expect: { result: { allowed: false } } }
+- { call: policy.list, expect: { result: { policy: !only { 'system:admin': [ '*' ] } } } }

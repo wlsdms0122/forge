@@ -8,7 +8,7 @@ What it takes and what it promises is decided in [SERVICE-4](../spec/service/SER
 
 ## Run it
 
-`open-package build` leaves `forge-inbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `forge-inbox` by its name. Where `forge` is started through a link, that is the folder of the link, and `inbox` needs a link there too. It runs as a managed service, declared in the instance's `config.toml`:
+`open-package build` leaves `forge-inbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `forge-inbox` by its name. Where `forge` is started through a link, that is the folder the link leads to. It runs as a managed service, declared in the instance's `config.toml`:
 
 ```toml
 [service.inbox]

@@ -11,7 +11,7 @@ procedures:
     isolated: true
     parameters:
       - command: { type: Array<String>, hint: "the executable and its arguments" }
-      - cwd: { type: String?, hint: "the directory it runs in, the daemon's own where left out" }
+      - cwd: { type: String?, hint: "the directory it runs in: an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package; the daemon's own where left out" }
       - env: { type: "Dictionary<String, String>", default: {}, hint: "variables set over the daemon's environment" }
       - stdin: { type: String?, hint: "what the command reads on its standard input" }
       - timeout: { type: Double?, hint: "seconds before the command fails with timeout" }
@@ -45,7 +45,7 @@ procedures:
       - model: { type: String?, hint: "<provider>[:<model>], the backend's own where left out" }
       - permission: { type: String?, hint: "what the agent is let do, a name the daemon's config says the meaning of on each backend: read, write, full or one of its own; the backend's own settings where left out" }
       - env_extra: { type: "Dictionary<String, String>", default: {}, hint: "variables set over the agent's environment" }
-      - cwd: { type: String?, hint: "the directory the session works in, the backend's own where left out" }
+      - cwd: { type: String?, hint: "the directory the session works in: an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package; the backend's own where left out" }
       - session: { type: Forge.Session?, hint: "the session the body speaks through: shared the session of an enclosing invoke where there is one, named the session of that name kept past this invoke, made where there is none; left out, one of the invoke's own, which ends with it" }
       - on: { type: Forge.Events?, hint: "the handlers of the events of the session, its turns and their tool calls, made by events; none where left out" }
       - compact: { type: Forge.Compaction, default: { case: auto }, hint: "when the daemon compacts a kept session as an invoke takes it up: auto past the daemon's sizes, none never, limit past its tokens; the session's own where it already exists" }
@@ -82,7 +82,7 @@ procedures:
     isolated: true
     parameters:
       - prompt: { type: String, hint: "what the turn asks" }
-      - attachments: { type: Array<String>, default: [], hint: "the files the prompt goes with, images and PDFs as the backend takes them: each an absolute path, or one under the working directory" }
+      - attachments: { type: Array<String>, default: [], hint: "the files the prompt goes with, images and PDFs as the backend takes them: each an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package" }
     returns: String
     failing: [nonzero_exit]
     result:
@@ -105,7 +105,7 @@ procedures:
     access: public
     isolated: true
     parameters:
-      - path: { type: String, hint: "the workflow to run: an absolute path, or one under the working directory" }
+      - path: { type: String, hint: "the workflow to run: an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package" }
       - inputs: { type: "Dictionary<String, Any>", default: {}, hint: "its inputs by name" }
       - timeout: { type: Double?, hint: "seconds before the child fails with timeout" }
     returns: Any
@@ -135,7 +135,7 @@ procedures:
     access: public
     isolated: true
     parameters:
-      - path: { type: String, hint: "the file: an absolute path, or one under the working directory" }
+      - path: { type: String, hint: "the file: an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package" }
       - inputs: { type: "Dictionary<String, Any>", default: {}, hint: "what ${name} in the file stands for" }
     returns: String
     result:
@@ -148,7 +148,7 @@ procedures:
     access: public
     isolated: true
     parameters:
-      - path: { type: String, hint: "the file: an absolute path, or one under the working directory" }
+      - path: { type: String, hint: "the file: an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package" }
     returns: String
     result:
       call:

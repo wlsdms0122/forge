@@ -1,0 +1,23 @@
+name: an-address-is-spelled-as-a-path-is
+note: >-
+  The path after the name has no part that is empty, `.` or `..`.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:./main.yaml' }, expect: { error: { type: ResourceError } } }
+- { call: workflow.dispatch, params: { path: 'tool:/main.yaml' }, expect: { error: { type: ResourceError } } }
+- { call: workflow.dispatch, params: { path: 'tool:../workflow/main.yaml' }, expect: { error: { type: ResourceError } } }
+- { call: workflow.dispatch, params: { path: 'tool:' }, expect: { error: { type: ResourceError } } }

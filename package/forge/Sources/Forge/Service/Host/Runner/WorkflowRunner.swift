@@ -294,6 +294,7 @@ actor WorkflowRunner: RunDispatching {
                 dispatcher: self,
                 pool: pool,
                 runID: runID,
+                workflow: path,
                 rootID: LogContext.rootID ?? runID,
                 origin: origin,
                 types: types,
@@ -332,13 +333,15 @@ actor WorkflowRunner: RunDispatching {
                 durationMs: duration
             )
         } catch {
-            // A run's task cancelled (a later fire replacing it, the daemon
-            // stopping, a client gone) is a cancelled run, whichever child of
-            // the cancel signal's group throws first. An argument refused with no
-            // trace was refused at the entry, before any statement ran: the
-            // inputs the caller handed do not fit `main`.
+            // A run is cancelled by its id, or with the task it goes on (the run
+            // that awaits it cancelled, a later fire replacing it, the daemon
+            // stopping, a client gone). What it ran may fail of that, as a command
+            // ended by a signal does, before the cancel signal is heard. An
+            // argument refused with no trace was refused at the entry, before any
+            // statement ran: the inputs the caller handed do not fit `main`.
+            let isCancelled = if Task.isCancelled { true } else { await pool.isCancelled(runID: runID) }
             let error: any Error = switch error {
-            case is CancellationError:
+            case _ where isCancelled || error is CancellationError:
                 RunCancelled("run '\(runID)' was cancelled")
             
             case let refused as DoorRefused where refused.trace == nil:

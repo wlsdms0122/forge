@@ -86,7 +86,7 @@ struct InvokeAction: ForgeAction {
         let settings = AgentSessionSettings(
             model: invocation.string(.model),
             permission: invocation.string(.permission),
-            cwd: await environment.capabilities.resources.folder(invocation.string(.cwd)),
+            cwd: try await environment.capabilities.resources.folder(invocation.string(.cwd).map(environment.naming)),
             environment: try ValueBridge.strings(invocation[.environment]),
             session: try Self.session(invocation[.session]),
             compact: try Self.compaction(invocation[.compact]),

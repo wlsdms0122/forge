@@ -203,6 +203,7 @@ The documents say how to use Forge, and [spec/](spec/README.md) says what is dec
 |----------|--------|
 | [Workflow.md](document/Workflow.md) | writing a workflow, from one file to an agent whose tools are watched, and the verbs |
 | [Instance.md](document/Instance.md) | starting a daemon and looking after it: configuration, permissions, policy, schedules, services, and the commands |
+| [Package.md](document/Package.md) | carrying workflows and services to another instance under one name |
 | [Inbox.md](document/Inbox.md) | the `inbox` service: running it, answering, and asking from a workflow |
 | [Ember.md](document/Ember.md) | the agent that comes with Forge: lighting it, and making others of it |
 | [Mailbox.md](document/Mailbox.md) | the `mailbox` service: running it, and the workflows of agents that write to each other |

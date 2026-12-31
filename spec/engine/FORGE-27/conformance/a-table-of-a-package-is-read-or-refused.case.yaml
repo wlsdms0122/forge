@@ -1,0 +1,12 @@
+name: a-table-of-a-package-is-read-or-refused
+note: >-
+  A name that is none, a key it does not have and a value of another type each refuse the file.
+steps:
+- write: { config.toml: "[package.'a:b']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'package' } } }
+- write: { config.toml: "[package.instance]\nenabled = false\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'package\.instance' } } }
+- write: { config.toml: "[package.tool]\npath = 'tool'\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'package\.tool.*path' } } }
+- write: { config.toml: "[package.tool]\nenabled = 'no'\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'package\.tool.*enabled' } } }

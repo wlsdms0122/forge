@@ -55,7 +55,7 @@ struct RPCRouter: Sendable {
             )
         }
         
-        if case .operator = access, claims.principal.hasPrefix("cli:") {
+        if case .operator = access, Principal.workflow(of: claims.principal) != nil {
             throw ProtocolError(
                 "\(request.method): a workflow subprocess token cannot perform this operator action"
                     + " — use an operator/service token"

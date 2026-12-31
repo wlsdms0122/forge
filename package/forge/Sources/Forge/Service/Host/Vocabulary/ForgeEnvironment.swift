@@ -15,6 +15,8 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
     let dispatcher: any RunDispatching
     let pool: WorkflowPool
     let runID: String
+    /// The path of the workflow the run is of.
+    let workflow: String
     let rootID: String
     let origin: DispatchOrigin
     
@@ -31,6 +33,7 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
         dispatcher: any RunDispatching,
         pool: WorkflowPool,
         runID: String,
+        workflow: String,
         rootID: String,
         origin: DispatchOrigin,
         types: [Name: TypeDeclaration],
@@ -40,6 +43,7 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
         self.dispatcher = dispatcher
         self.pool = pool
         self.runID = runID
+        self.workflow = workflow
         self.rootID = rootID
         self.origin = origin
         self.types = types
@@ -63,6 +67,11 @@ struct ForgeEnvironment: ConcurrentEnvironment, StepSlotProviding {
         }
         
         return environment
+    }
+    
+    /// The whole name of what a step of the run means by a path.
+    func naming(_ path: String) -> String {
+        PackageAddress(workflow)?.naming(path) ?? path
     }
     
     /// The daemon's step-concurrency ceiling: resource-heavy actions (shell,

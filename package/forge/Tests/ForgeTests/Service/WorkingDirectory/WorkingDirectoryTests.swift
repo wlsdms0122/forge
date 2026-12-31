@@ -203,6 +203,40 @@ struct WorkingDirectoryTests {
     }
     
     // MARK: - Public
+    @Test("an address names a file of its package, and never one of the directory")
+    func addressOfAnPackage() async throws {
+        // Given
+        let base = try temporary.make("base")
+        let tool = try temporary.make("tool/workflow")
+        try "own".write(to: tool.appendingPathComponent("a.yaml"), atomically: true, encoding: .utf8)
+        try "shadow".write(to: base.appendingPathComponent("tool:a.yaml"), atomically: true, encoding: .utf8)
+        try "shadow".write(to: base.appendingPathComponent("none:a.yaml"), atomically: true, encoding: .utf8)
+        let sut = WorkingDirectory(
+            directory: base,
+            packages: PackageSet(
+                packages: [Package(name: "tool", directory: tool.deletingLastPathComponent(), services: [])],
+                disabled: ["off"]
+            )
+        )
+        
+        // When
+        // Then
+        #expect(try await sut.read("tool:a.yaml") == "own")
+        #expect(try await sut.file(at: "tool:b.yaml") == nil)
+        #expect(try await sut.file(at: "none:a.yaml") == nil)
+        #expect(sut.absence(of: "none:a.yaml").contains("no package 'none'"))
+        #expect(sut.absence(of: "off:a.yaml").contains("'off' is turned off"))
+        #expect(await sut.all().isEmpty)
+        
+        for path in ["tool:../workflow/a.yaml", "tool:/a.yaml", "tool:", "tool:./a.yaml"] {
+            await #expect(throws: ResourceError.self, "\(path)") { try await sut.file(at: path) }
+        }
+        
+        await #expect(throws: ResourceError.self) { try await sut.readInside("tool:a.yaml") }
+        #expect(try await sut.folder("tool:sub/..") == tool.path + "/sub/..")
+        await #expect(throws: ResourceError.self) { try await sut.folder("none:sub") }
+    }
+    
     // MARK: - Private
     private func makeBase() throws -> URL {
         let directory = FileManager.default.temporaryDirectory

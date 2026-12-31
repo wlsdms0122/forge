@@ -27,7 +27,11 @@ struct LocateAction: ForgeAction {
     // MARK: - Initializer
     // MARK: - Public
     func act(_ invocation: Invocation<Self>, in environment: ForgeEnvironment) async throws -> Warp.Value {
-        return .string(try await environment.capabilities.resources.locate(ValueBridge.text(invocation[.path])))
+        .string(
+            try await environment.capabilities.resources.locate(
+                environment.naming(ValueBridge.text(invocation[.path]))
+            )
+        )
     }
 
     // MARK: - Private

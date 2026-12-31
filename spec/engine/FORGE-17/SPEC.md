@@ -69,9 +69,9 @@ Where the table says no, and where a service names another, the request is refus
 
 ### The policy
 
-The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires. It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, enable, disable and delete the schedule.
+The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires. It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, enable, disable and delete the schedule. Of what a run of a workflow of [a package](../FORGE-27/SPEC.md#what-it-may-start) asks for in the same package the policy is not asked.
 
-What it does not grant is refused with `PolicyDenied`, and nothing of the workflow runs. Where it grants nothing, nothing starts, whoever asks. A workflow that is [no workflow](../FORGE-2/SPEC.md#the-file) is refused for that before the policy is asked.
+What it does not grant is refused with `PolicyDenied`, and nothing of the workflow runs. Where it grants nothing, nothing starts that it is asked of, whoever asks. A workflow that is [no workflow](../FORGE-2/SPEC.md#the-file) is refused for that before the policy is asked.
 
 It is written in the files under the folder of the policy whose names end in `.yaml`, those in folders inside it among them, and hidden ones not. Each is an object that gives for a pattern of principals a list of patterns of workflows, all of them texts, and any other file, an empty one among them, does not read. The files are one policy: a principal may start what any of them grants it, and nothing takes a grant back.
 

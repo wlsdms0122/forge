@@ -1,0 +1,30 @@
+name: a-file-of-a-package-is-read-and-found
+note: >-
+  `resource` reads the file at an address and `locate` answers where it lies. A run of the instance's own does both.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/text/word.md: a ${word}
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: [ { call: { procedure: resource, arguments: { path: 'tool:text/word.md', inputs: { dictionary: { word: b } } } } }, { call: { procedure: locate, arguments: { path: 'tool:text/word.md' } } } ]
+  document/none.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: locate, arguments: { path: 'none:text/word.md' } } }
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok, output: [ a b, !matching 'package/tool/workflow/text/word\.md$' ] } } }
+- { call: workflow.dispatch, params: { path: none.yaml }, expect: { result: { status: failed, error: { type: ResourceError } } } }

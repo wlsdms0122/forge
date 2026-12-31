@@ -47,7 +47,7 @@ struct DispatchAction: ForgeAction {
     // MARK: - Initializer
     // MARK: - Public
     func act(_ invocation: Invocation<Self>, in environment: ForgeEnvironment) async throws -> Warp.Value {
-        let path = ValueBridge.text(invocation[.path])
+        let path = environment.naming(ValueBridge.text(invocation[.path]))
         let inputs = try ValueBridge.fields(invocation[.inputs])
 
         return try await Deadline(seconds: ValueBridge.number(invocation[.timeout])).run {

@@ -43,6 +43,7 @@ struct DaemonReloadMethodTests {
             sut = DaemonReloadMethod(
                 configPath: nil,
                 instanceHome: home,
+                packages: PackageSet(),
                 hooks: hooks,
                 configSnapshot: snapshot,
                 pool: pool,

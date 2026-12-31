@@ -107,6 +107,10 @@ working_directory = "state"
 
 `forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/mailbox.log`. One that ends within a minute has failed and is left alone until `forge service run mailbox`, and `forge status` says why. One that ran for longer is started again, or, with `spawn_on_send`, waits for the next thing sent, as does one that had registered and ends with 0. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-20/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after). [Inbox.md](Inbox.md) and [Mailbox.md](Mailbox.md) are about the two that come with Forge.
 
+## The packages
+
+A folder that carries workflows and services under one name is a package. A daemon finds those in `lib/forge/package/` beside the folder of the program without a configuration. Their workflows are called `<name>:<path>`, and `[package.<name>]` with `enabled = false` in `config.toml` turns one off. [Package.md](Package.md) says how to use one and how to make one of what you have.
+
 ## Keep track of a piece of work
 
 The `job` service keeps records of work that several runs and people write on. [Job.md](Job.md) says how to run it and how to work from a job.

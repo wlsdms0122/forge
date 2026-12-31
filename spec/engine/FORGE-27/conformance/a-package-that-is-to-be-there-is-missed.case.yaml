@@ -1,0 +1,15 @@
+name: a-package-that-is-to-be-there-is-missed
+note: >-
+  A table that turns nothing off names a package that is there and one that is not.
+config: |
+  [directory]
+  package = "package"
+  [package.none]
+  [package.tool]
+  enabled = true
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+steps:
+- { call: daemon.status, expect: { result: { state: degraded, reasons: [ { table: package.none, reason: !matching . } ], config: { values: !holding [ { key: package.tool, value: !matching '/package/tool$' } ] } } } }

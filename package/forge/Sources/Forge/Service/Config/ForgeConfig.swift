@@ -91,6 +91,8 @@ struct ForgeConfig: Sendable {
     let permissions: [Permission]
     let workingDirectory: URL?
     let policyDirectory: URL?
+    let packageDirectory: URL
+    let packages: PackageSet
     let services: [ServiceConfig]
     let interceptors: InterceptorToggles
     let pool: PoolConfig
@@ -107,6 +109,8 @@ struct ForgeConfig: Sendable {
         permissions: [Permission] = [],
         workingDirectory: URL? = nil,
         policyDirectory: URL? = nil,
+        packageDirectory: URL = ConfigLoader.shippedPackages,
+        packages: PackageSet = PackageSet(),
         services: [ServiceConfig] = [],
         interceptors: InterceptorToggles = InterceptorToggles(),
         pool: PoolConfig = PoolConfig(),
@@ -121,6 +125,8 @@ struct ForgeConfig: Sendable {
         self.permissions = permissions
         self.workingDirectory = workingDirectory
         self.policyDirectory = policyDirectory
+        self.packageDirectory = packageDirectory
+        self.packages = packages
         self.services = services
         self.interceptors = interceptors
         self.pool = pool

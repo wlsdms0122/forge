@@ -47,6 +47,7 @@ A value is the file's, or else that of its variable, or else its default. What i
 |---|---|---|---|---|
 | `[directory]` `working` | a path | `document` | `FORGE_WORKING_DIRECTORY` | at the start |
 | `[directory]` `policy` | a path | `policy` | `FORGE_POLICY_DIRECTORY` | at the start |
+| `[directory]` `package` | a path | the packages that ship | `FORGE_PACKAGE_DIRECTORY` | at the start |
 | `[log]` `jsonl` | a path | `log/forge.log.jsonl` | `FORGE_LOG_JSONL` | at the start |
 | `[log]` `error` | a path | `log/error.log` | `FORGE_ERROR_LOG` | at the start |
 | `[log]` `maximum_bytes` | an integer | 52428800 | `FORGE_LOG_MAXIMUM_BYTES` | at the start |
@@ -59,11 +60,12 @@ A value is the file's, or else that of its variable, or else its default. What i
 | `[session]` `compaction_prompt` | the path of a text that is not blank | the one that ships | `FORGE_SESSION_COMPACTION_PROMPT` | at a reload |
 | `[provider.<name>]` | a backend | one `claude` of the kind `claude` | | at a reload |
 | `[permission.<name>]` | what a permission means | `read`, `write` and `full` | | at a reload |
-| `[service.<name>]` | a program the daemon looks after | none | | at a reload |
+| `[service.<name>]` | a program the daemon looks after | none, but for those a package brings | | at a reload |
+| `[package.<name>]` | whether a package is there | each that is found | | at the start |
 
-A path that is not absolute is under the folder of the file, or under the home where no file is read, and `~` at its beginning is the home of the user. An empty path is none. A default path is under the home.
+A path that is not absolute is under the folder of the file, or under the home where no file is read, and `~` at its beginning is the home of the user. An empty path is none. A default path is under the home, but for that of the [packages](../FORGE-27/SPEC.md#where-packages-are).
 
-The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-21](../FORGE-21/SPEC.md)'s, and what a `[service.<name>]` may write is [FORGE-26](../FORGE-26/SPEC.md)'s.
+The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-21](../FORGE-21/SPEC.md)'s, what a `[service.<name>]` may write is [FORGE-26](../FORGE-26/SPEC.md)'s, and the packages are [FORGE-27](../FORGE-27/SPEC.md)'s.
 
 `logging` says whether each request to an agent, its answer and its failure are written to the log.
 
@@ -81,7 +83,7 @@ The key of an `openai-compat` endpoint is in the variable `FORGE_PROVIDER_<NAME>
 
 The default backend is there where the file has no `[provider.<name>]` table.
 
-**Skipped tables.** A provider without a kind, of a kind that is not above, without a setting it needs or with one its kind does not have, and a service without a `command` or with an empty one, declare nothing. The daemon goes on without them and says of each its table and the reason, on its standard error as it starts and in the answer of a reload. A provider that is skipped still counts as a table the file has.
+**Skipped tables.** A provider without a kind, of a kind that is not above, without a setting it needs or with one its kind does not have, and a service without a `command` or with an empty one, declare nothing. The daemon goes on without them and says of each its table and the reason, on its standard error as it starts and in the answer of a reload. A provider that is skipped still counts as a table the file has. [What is not there of a package](../FORGE-27/SPEC.md#what-is-not-there) is told the same way.
 
 ### Permissions
 
@@ -123,7 +125,7 @@ The words handed to a command are its own, and Forge does not judge them, but fo
 | field of the answer | |
 |---|---|
 | `applied` | the keys whose value this reload changed, one that is gone among them |
-| `restart` | the keys read at the start whose value in the file is not the one in force |
+| `restart` | the keys read at the start whose value a start would find to be another than the one in force |
 | `skipped` | the skipped tables, each its `table` and the `reason` |
 | `services` | the names of the services `added`, `removed` and `changed` |
 
@@ -138,7 +140,7 @@ An `invoke` keeps, to its end, the backend, the permission, the sizes and the pr
 | field of the answer | |
 |---|---|
 | `state` | [how the daemon stands](#how-the-daemon-stands) |
-| `reasons` | what is not there though the file writes it |
+| `reasons` | what is not there though it was to be |
 | `daemon` | `instance`, `version`, `socket`, `pid`, `started_at`, a [moment](../FORGE-19/SPEC.md#texts-and-moments), and `uptime_s`, in whole seconds |
 | `config` | `toml`, the path of the file, null where none was read, and `values` |
 | `runtime` | `schedules`, how many there are in `total` and how many `enabled`, and `services`, the rows of [`service.status`](../FORGE-26/SPEC.md) |
@@ -150,9 +152,10 @@ Each of `values` is a `key`, its `value` in force as text and its `source`.
 | `toml` | the file |
 | `environment (<variable>)` | the variable |
 | `default` | the default |
+| `package (<name>)` | the package of that name, which declares the service |
 | `instance` | the instance alone, which the keys `socket` and `state_directory` are |
 
-A key is spelled as the file nests it, with dots: `directory.working`, `pool.maximum_active_runs`, `provider.<name>`, `permission.<name>.<kind>`, `service.<name>`. A key without a value has the text `(unset)`, and the prompt that ships is `(shipped)`. That a key of an endpoint is set is told, and the key is not.
+A key is spelled as the file nests it, with dots: `directory.working`, `pool.maximum_active_runs`, `provider.<name>`, `permission.<name>.<kind>`, `service.<name>`, `package.<name>`. A key without a value has the text `(unset)`, and the prompt that ships is `(shipped)`. That a key of an endpoint is set is told, and the key is not.
 
 `runtime.json` holds the `instance`, the `version`, the `socket`, the `pid` and `started_at` as well, and is what is left to read of a daemon that no longer answers.
 
@@ -169,7 +172,7 @@ The `state` is the first of these that fits:
 
 A service is on its way until its process has begun or could not be started, and one with `spawn_on_send` until it registers, for 10 seconds after its process began at most.
 
-Each of `reasons` is a `table` of the file, spelled as a key is, and the `reason` it is not in force: first the tables that were [skipped](#backends) as the file was last read, then the services whose [status](../FORGE-26/SPEC.md#services-the-daemon-looks-after) has a `reason`, each with the `log_file` that the status gives. Both are in the order of their names, and are told in every `state`.
+Each of `reasons` is a `table` of the file, spelled as a key is, and the `reason` it is not in force: first the tables that were [skipped](#backends) as the file was last read, those of the packages as [FORGE-27](../FORGE-27/SPEC.md#in-an-instance) says, then the services whose [status](../FORGE-26/SPEC.md#services-the-daemon-looks-after) has a `reason`, each with the `log_file` that the status gives. Both are in the order of their names, and are told in every `state`.
 
 **Note.** A service that was shut down, one that is `waiting` and one that is started only as it is asked for are as they are to be, and no reason tells of them.
 
@@ -189,7 +192,7 @@ A process the daemon starts, for a run, for an agent or as a service, has the va
 
 | variable | |
 |---|---|
-| `FORGE_BIN` | the path of the `forge` that is the daemon, whose folder is the first of `PATH` as well |
+| `FORGE_BIN` | the path of the `forge` that is the daemon, any link to it followed as the daemon starts, whose folder is the first of `PATH` as well |
 | `FORGE_SOCKET` | the socket of the daemon |
 | `FORGE_STATE` | the path of `state/` |
 | `FORGE_ACCESS_TOKEN` | the [token](../FORGE-17/SPEC.md) the process speaks with |

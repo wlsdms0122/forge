@@ -80,7 +80,7 @@ package actor Server {
         let sessionStore = SessionStore(
             directory: config.stateDirectory.appendingPathComponent("sessions", isDirectory: true)
         )
-        let workingDirectory = WorkingDirectory(directory: config.workingDirectory)
+        let workingDirectory = WorkingDirectory(directory: config.workingDirectory, packages: config.packages)
         let workflowsLocal = WorkflowReader(
             workingDirectory: workingDirectory,
             builder: WorkflowBuilder(vocabulary: vocabulary)
@@ -186,6 +186,7 @@ package actor Server {
             reload: DaemonReloadMethod(
                 configPath: configPath,
                 instanceHome: instanceHome,
+                packages: config.packages,
                 hooks: hookRelay,
                 configSnapshot: configSnapshot,
                 pool: pool,

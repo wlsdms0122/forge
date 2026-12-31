@@ -1,0 +1,39 @@
+name: a-path-without-a-name-is-the-packages-own
+note: >-
+  A workflow of a package names paths that both the package and the working directory have a file at, to start, to read, to find and to run in. The policy is not asked for what it starts. Where it writes no `cwd`, a command runs in the working directory.
+config: |
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["*"]}'
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: [ { call: { procedure: dispatch, arguments: { path: part.yaml } } }, { call: { procedure: resource, arguments: { path: part/word } } }, { call: { procedure: locate, arguments: { path: part/word } } }, { call: { procedure: shell, arguments: { command: [ cat, word ], cwd: part } } }, { call: { procedure: shell, arguments: { command: [ cat, part/word ], cwd: . } } }, { call: { procedure: shell, arguments: { command: [ cat, part/word ] } } } ]
+  package/tool/workflow/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: tool
+  package/tool/workflow/part/word: tool
+  document/part/word: own
+  document/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: own
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok, output: [ tool, tool, !matching 'package/tool/workflow/part/word$', tool, tool, own ] } } }

@@ -4,6 +4,7 @@ note: >-
 environment:
   FORGE_WORKING_DIRECTORY: "<home>/w"
   FORGE_POLICY_DIRECTORY: "<home>/p"
+  FORGE_PACKAGE_DIRECTORY: "<home>/k"
   FORGE_LOG_JSONL: "<home>/l.jsonl"
   FORGE_ERROR_LOG: "<home>/e.log"
   FORGE_LOG_MAXIMUM_BYTES: "1000000"
@@ -15,14 +16,17 @@ environment:
   FORGE_SESSION_COMPACTION_PROMPT: "<home>/prompt.md"
 files:
   prompt.md: Sum it up.
+  k/.keep: ''
 steps:
 - call: daemon.status
   expect:
     result:
+      reasons: []
       config:
         values: !holding
         - { key: directory.working, value: "<home>/w", source: environment (FORGE_WORKING_DIRECTORY) }
         - { key: directory.policy, value: "<home>/p", source: environment (FORGE_POLICY_DIRECTORY) }
+        - { key: directory.package, value: "<home>/k", source: environment (FORGE_PACKAGE_DIRECTORY) }
         - { key: log.jsonl, value: "<home>/l.jsonl", source: environment (FORGE_LOG_JSONL) }
         - { key: log.error, value: "<home>/e.log", source: environment (FORGE_ERROR_LOG) }
         - { key: log.maximum_bytes, value: "1000000", source: environment (FORGE_LOG_MAXIMUM_BYTES) }

@@ -136,5 +136,89 @@ struct ServiceConfigParseTests {
     }
     
     // MARK: - Public
+    @Test("the file's service stands before a package's, and of two packages neither has the name")
+    func seatOfAService() throws {
+        // Given
+        let temporary = TemporaryDirectory("seat")
+        let home = try temporary.make("home")
+        
+        for name in ["a", "b"] {
+            try temporary.make("package/\(name)")
+            try temporary.write(
+                """
+                format = 1
+                name = "\(name)"
+                [service.own]
+                command = ["\(name)"]
+                [service.shared]
+                command = ["\(name)"]
+                [service.of-\(name)]
+                command = ["\(name)"]
+                """,
+                to: "package/\(name)/package.toml"
+            )
+        }
+        
+        try temporary.write("[service.own]\ncommand = ['mine']\n[service.of-a]", to: "home/config.toml")
+        
+        // When
+        let (config, report) = try ConfigLoader.loadResolved(
+            instanceHome: home,
+            environment: [:],
+            shippedPackages: temporary.url.appendingPathComponent("package")
+        )
+        let later = try ConfigLoader.loadResolved(
+            instanceHome: home,
+            environment: [:],
+            shippedPackages: temporary.url.appendingPathComponent("none"),
+            inForce: config.packages
+        ).config
+        
+        // Then
+        let sources = Dictionary(uniqueKeysWithValues: report.entries.map { entry in (entry.key, entry.source.label) })
+        
+        #expect(Dictionary(uniqueKeysWithValues: config.services.map { service in (service.name, service.command) })
+            == ["own": ["mine"], "of-a": ["a"], "of-b": ["b"]])
+        #expect(sources["service.own"] == "toml")
+        #expect(sources["service.of-b"] == "package (b)")
+        #expect(sources["package.a"] == "default")
+        #expect(config.skipped.map(\.table) == ["package.a", "package.b", "service.of-a"])
+        #expect(later.services == config.services)
+        #expect(later.skipped == config.skipped)
+        #expect(later.packages.packages.isEmpty)
+    }
+    
+    @Test("a folder of packages that is written has to be there, and the one that ships does not")
+    func folderOfPackages() throws {
+        // Given
+        let temporary = TemporaryDirectory("package-folder")
+        let home = try temporary.make("home")
+        let none = temporary.url.appendingPathComponent("none")
+        
+        // When
+        let shipped = try ConfigLoader.loadResolved(instanceHome: home, environment: [:], shippedPackages: none)
+        let named = try ConfigLoader.loadResolved(
+            instanceHome: home,
+            environment: ["FORGE_PACKAGE_DIRECTORY": none.path],
+            shippedPackages: none
+        )
+        
+        // Then
+        #expect(shipped.config.skipped.isEmpty)
+        #expect(named.config.skipped.map(\.table) == ["directory.package"])
+        #expect(named.report.entries.first { entry in entry.key == "directory.package" }?.source.label
+            == "environment (FORGE_PACKAGE_DIRECTORY)")
+    }
+    
+    @Test("the packages that ship are in lib/forge/package beside the folder of the binary")
+    func folderThatShips() {
+        // Given
+        let binary = SubprocessEnv.executable.deletingLastPathComponent()
+        
+        // When
+        // Then
+        #expect(ConfigLoader.shippedPackages.path == binary.deletingLastPathComponent().path + "/lib/forge/package")
+    }
+    
     // MARK: - Private
 }

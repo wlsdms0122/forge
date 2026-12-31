@@ -118,7 +118,7 @@ Where whoever waits for an answer is gone before it comes, because its run ended
 
 ### Services the daemon looks after
 
-A `[service.<name>]` table of the [configuration](../FORGE-28/SPEC.md#the-configuration) names a program that the daemon starts and looks after. The `<name>` is written as [that of an instance](../FORGE-28/SPEC.md#the-instance-and-its-home), and any other refuses the file with `ConfigError`. The program is a service as any other once it registers.
+A `[service.<name>]` table of the [configuration](../FORGE-28/SPEC.md#the-configuration) names a program that the daemon starts and looks after. The `<name>` is written as [that of an instance](../FORGE-28/SPEC.md#the-instance-and-its-home), and any other refuses the file with `ConfigError`. The program is a service as any other once it registers. [A package](../FORGE-27/SPEC.md#its-services) declares one as the configuration does, and what is said here of a service the configuration gives is said of that one too.
 
 | key | takes | default |
 |---|---|---|
