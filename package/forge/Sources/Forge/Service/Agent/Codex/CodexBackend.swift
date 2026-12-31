@@ -132,10 +132,6 @@ struct CodexBackend: InstallationReportingBackend {
     
     func session(from record: JSONValue) throws -> any BackendSession {
         guard
-            case let .object(fields) = record,
-            fields["session_id"] == nil,
-            fields["conversation_id"] == nil,
-            fields["messages"] == nil,
             let decoded: CodexSessionRecord = try? record.decoded(),
             decoded.turnIndex == 0 || decoded.threadIdentifier != nil
         else {

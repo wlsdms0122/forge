@@ -57,8 +57,8 @@ struct SummaryCompaction: Sendable {
         """
     }
 
-    // The prompt that asks a fresh backend to summarize a session journal when
-    // the prior conversation cannot be asked.
+    /// The prompt that asks a fresh backend to summarize a session journal when
+    /// the prior conversation cannot be asked.
     func journalRequest(for journal: String) -> String {
         """
         <conversation>

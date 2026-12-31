@@ -179,14 +179,15 @@ struct SessionJournal: Sendable {
         var used = prefix.reduce(0) { sum, block in sum + block.count + 2 }
         var omitted = 0
         
-        for block in tailBlocks.reversed() {
+        for (offset, block) in tailBlocks.reversed().enumerated() {
             let needed = block.count + 2
             
             if used + needed <= maximumCharacters || kept.isEmpty {
                 kept.append(block)
                 used += needed
             } else {
-                omitted += 1
+                omitted = tailBlocks.count - offset
+                break
             }
         }
         
@@ -271,12 +272,13 @@ struct SessionJournal: Sendable {
         
         guard !entries.isEmpty else { return }
         
+        let targetBytes = max(1, (maximumBytes * 3) / 4)
         var encoded = try entries.map(Self.encodeLine)
         var total = encoded.reduce(0) { sum, line in sum + line.count }
         
         // Shrink tool outputs and inputs from oldest entries first so prompts,
         // added context, and answers survive trimming longest.
-        for index in entries.indices where total > maximumBytes {
+        for index in entries.indices where total > targetBytes {
             guard let shrunk = Self.shrinkToolPayload(entries[index]) else { continue }
             
             let replacement = try Self.encodeLine(shrunk)
@@ -291,7 +293,7 @@ struct SessionJournal: Sendable {
         var prefix = Data()
         var tail = encoded
         
-        if hasLeadingSummary, let first = encoded.first, first.count < maximumBytes {
+        if hasLeadingSummary, let first = encoded.first, first.count < targetBytes {
             prefix = first
             tail = Array(encoded.dropFirst())
         }
@@ -300,7 +302,7 @@ struct SessionJournal: Sendable {
         var keptBytes = prefix.count
         
         for line in tail.reversed() {
-            if keptBytes + line.count <= maximumBytes || kept.isEmpty {
+            if keptBytes + line.count <= targetBytes || kept.isEmpty {
                 kept.append(line)
                 keptBytes += line.count
             } else {

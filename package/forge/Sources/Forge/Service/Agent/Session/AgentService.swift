@@ -149,21 +149,21 @@ struct AgentService: AgentServing {
         
         guard session.hasTurns else { return false }
         
-        if let pending = session.pendingRenewal {
-            try await renewConversation(
-                session,
-                to: pending.target,
-                using: .selfThenJournal(pending.origin),
-                reason: .compaction(.requested),
-                with: binding.lifecycle,
-                slots: slots
-            )
-            session.pendingRenewal = nil
-            
-            return true
-        }
-        
         do {
+            if let pending = session.pendingRenewal {
+                try await renewConversation(
+                    session,
+                    to: pending.target,
+                    using: .selfThenJournal(pending.origin),
+                    reason: .compaction(.requested),
+                    with: binding.lifecycle,
+                    slots: slots
+                )
+                session.pendingRenewal = nil
+                
+                return true
+            }
+            
             try await compact(session, for: .requested, with: binding.lifecycle, slots: slots)
         } catch let lost as BackendSessionLost {
             // As a turn does: only a kept session's first step can find
@@ -172,14 +172,17 @@ struct AgentService: AgentServing {
                 throw lost.exit
             }
             
+            let target = session.pendingRenewal?.target ?? session.effectiveTarget
+            
             try await renewConversation(
                 session,
-                to: session.effectiveTarget,
+                to: target,
                 using: .journalOnly,
                 reason: .conversationLost,
                 with: binding.lifecycle,
                 slots: slots
             )
+            session.pendingRenewal = nil
             
             return session.summary != nil
         }
@@ -232,6 +235,28 @@ struct AgentService: AgentServing {
         }
     }
     
+    /// Validates the resolved agent and compaction settings against `backend`.
+    private static func validate(
+        agent: Agent,
+        provider: String,
+        on backend: any Backend,
+        compact: CompactionPolicy,
+        compactMode: CompactionMode
+    ) throws {
+        guard compactMode != .provider || backend is any CompactingBackend else {
+            throw AgentValidationError(
+                "invoke: compact_mode is provider, and \(provider)"
+                    + " has no compaction of its own"
+            )
+        }
+        
+        if case let .limit(tokens) = compact, tokens < 1 {
+            throw AgentValidationError("invoke: compact's limit must be above 0 tokens, and is \(tokens)")
+        }
+        
+        try backend.validate(agent)
+    }
+    
     /// A session that ends with its invoke, on the backend the settings name.
     private func open(
         _ settings: AgentSessionSettings,
@@ -248,18 +273,7 @@ struct AgentService: AgentServing {
         let provider = try configuration.backends.name(provider: agent.provider)
         let backend = try configuration.backends.resolve(provider: provider)
         
-        guard compactMode != .provider || backend is any CompactingBackend else {
-            throw AgentValidationError(
-                "invoke: compact_mode is provider, and \(provider)"
-                    + " has no compaction of its own"
-            )
-        }
-        
-        if case let .limit(tokens) = compact, tokens < 1 {
-            throw AgentValidationError("invoke: compact's limit must be above 0 tokens, and is \(tokens)")
-        }
-        
-        try backend.validate(agent)
+        try Self.validate(agent: agent, provider: provider, on: backend, compact: compact, compactMode: compactMode)
         
         return AgentSession(
             agent: agent,
@@ -307,14 +321,7 @@ struct AgentService: AgentServing {
             return session
         }
         
-        let desiredProvider: String
-        
-        if let writtenModel = settings.model {
-            desiredProvider = try ModelReference(writtenModel).provider
-        } else {
-            desiredProvider = record.provider
-        }
-        
+        let desiredProvider = try settings.model.map { written in try ModelReference(written).provider } ?? record.provider
         let providerChanged = desiredProvider != record.provider
         let desiredModel = settings.model ?? record.model
         let desiredEffort = settings.effort ?? (providerChanged ? nil : record.effort)
@@ -330,18 +337,13 @@ struct AgentService: AgentServing {
             settings: settings
         )
         
-        guard desiredCompactMode != .provider || targetBackend is any CompactingBackend else {
-            throw AgentValidationError(
-                "invoke: compact_mode is provider, and \(desiredProvider)"
-                    + " has no compaction of its own"
-            )
-        }
-        
-        if case let .limit(tokens) = desiredCompact, tokens < 1 {
-            throw AgentValidationError("invoke: compact's limit must be above 0 tokens, and is \(tokens)")
-        }
-        
-        try targetBackend.validate(targetAgent)
+        try Self.validate(
+            agent: targetAgent,
+            provider: desiredProvider,
+            on: targetBackend,
+            compact: desiredCompact,
+            compactMode: desiredCompactMode
+        )
         
         let target = SessionRenewalTarget(
             agent: targetAgent,
@@ -355,100 +357,68 @@ struct AgentService: AgentServing {
             compactionMode: desiredCompactMode
         )
         
-        // A summary on record waits for a turn to finish in the conversation it
-        // opens. No prior conversation stands behind it to summarize.
-        if record.summary != nil {
-            return AgentSession(
-                agent: targetAgent,
-                provider: desiredProvider,
-                backend: targetBackend,
-                backendConfiguration: configuration.configurations[desiredProvider],
-                recordsQuota: settings.environment.isEmpty,
-                compaction: desiredCompact,
-                compactionMode: desiredCompactMode,
-                compactionSettings: configuration.compaction,
-                handle: targetBackend.openSession(),
-                keeping: .record(record, name: name, isConfirmed: true),
-                contextTokens: record.contextTokens,
-                usedAt: ISO8601.parse(record.usedAt),
-                due: record.due,
-                summary: record.summary,
-                hasTurns: record.hasTurns,
-                pendingSettings: target
-            )
-        }
+        let handle: any BackendSession
+        let isConfirmed: Bool
+        let contextTokens: Int?
+        let summary: String?
+        let pendingRenewal: SessionPendingRenewal?
         
-        if
+        if let waitingSummary = record.summary {
+            // A summary on record waits for a turn to finish in the conversation
+            // it opens. No prior conversation stands behind it to summarize.
+            handle = targetBackend.openSession()
+            isConfirmed = true
+            contextTokens = record.contextTokens
+            summary = waitingSummary
+            pendingRenewal = nil
+        } else if
             !providerChanged,
             let existingHandle = try? targetBackend.session(from: record.handle),
             try targetBackend.canContinue(existingHandle, with: targetAgent)
         {
-            return AgentSession(
-                agent: targetAgent,
-                provider: desiredProvider,
-                backend: targetBackend,
-                backendConfiguration: configuration.configurations[desiredProvider],
-                recordsQuota: settings.environment.isEmpty,
-                compaction: desiredCompact,
-                compactionMode: desiredCompactMode,
-                compactionSettings: configuration.compaction,
-                handle: existingHandle,
-                keeping: .record(record, name: name, isConfirmed: false),
-                contextTokens: record.contextTokens,
-                usedAt: ISO8601.parse(record.usedAt),
-                due: record.due,
-                summary: nil,
-                hasTurns: record.hasTurns,
-                pendingSettings: target
-            )
-        }
-        
-        // The existing conversation cannot continue under the target settings.
-        if !record.hasTurns {
-            return AgentSession(
-                agent: targetAgent,
-                provider: desiredProvider,
-                backend: targetBackend,
-                backendConfiguration: configuration.configurations[desiredProvider],
-                recordsQuota: settings.environment.isEmpty,
-                compaction: desiredCompact,
-                compactionMode: desiredCompactMode,
-                compactionSettings: configuration.compaction,
-                handle: targetBackend.openSession(),
-                keeping: .record(record, name: name, isConfirmed: true),
-                contextTokens: nil,
-                usedAt: ISO8601.parse(record.usedAt),
-                due: record.due,
-                summary: nil,
-                hasTurns: false,
-                pendingSettings: target
-            )
-        }
-        
-        let origin: SessionRenewalOrigin? = {
-            guard
-                let oldBackend = try? configuration.backends.resolve(provider: record.provider),
-                let oldHandle = try? oldBackend.session(from: record.handle),
-                let oldAgent = try? Self.agent(
-                    model: record.model ?? record.provider,
-                    effort: record.effort,
-                    permission: record.permission,
-                    settings: settings
-                ),
-                (try? oldBackend.validate(oldAgent)) != nil,
-                (try? oldBackend.canContinue(oldHandle, with: oldAgent)) == true
-            else {
-                return nil
-            }
+            handle = existingHandle
+            isConfirmed = false
+            contextTokens = record.contextTokens
+            summary = nil
+            pendingRenewal = nil
+        } else if !record.hasTurns {
+            handle = targetBackend.openSession()
+            isConfirmed = true
+            contextTokens = nil
+            summary = nil
+            pendingRenewal = nil
+        } else {
+            let origin: SessionRenewalOrigin? = {
+                guard
+                    let oldBackend = try? configuration.backends.resolve(provider: record.provider),
+                    let oldHandle = try? oldBackend.session(from: record.handle),
+                    let oldAgent = try? Self.agent(
+                        model: record.model ?? record.provider,
+                        effort: record.effort,
+                        permission: record.permission,
+                        settings: settings
+                    ),
+                    (try? oldBackend.validate(oldAgent)) != nil,
+                    (try? oldBackend.canContinue(oldHandle, with: oldAgent)) == true
+                else {
+                    return nil
+                }
+                
+                return SessionRenewalOrigin(
+                    agent: oldAgent,
+                    provider: record.provider,
+                    backend: oldBackend,
+                    backendConfiguration: configuration.configurations[record.provider],
+                    handle: oldHandle
+                )
+            }()
             
-            return SessionRenewalOrigin(
-                agent: oldAgent,
-                provider: record.provider,
-                backend: oldBackend,
-                backendConfiguration: configuration.configurations[record.provider],
-                handle: oldHandle
-            )
-        }()
+            handle = targetBackend.openSession()
+            isConfirmed = false
+            contextTokens = record.contextTokens
+            summary = nil
+            pendingRenewal = SessionPendingRenewal(target: target, origin: origin)
+        }
         
         return AgentSession(
             agent: targetAgent,
@@ -459,15 +429,15 @@ struct AgentService: AgentServing {
             compaction: desiredCompact,
             compactionMode: desiredCompactMode,
             compactionSettings: configuration.compaction,
-            handle: targetBackend.openSession(),
-            keeping: .record(record, name: name, isConfirmed: false),
-            contextTokens: record.contextTokens,
+            handle: handle,
+            keeping: .record(record, name: name, isConfirmed: isConfirmed),
+            contextTokens: contextTokens,
             usedAt: ISO8601.parse(record.usedAt),
             due: record.due,
-            summary: nil,
+            summary: summary,
             hasTurns: record.hasTurns,
             pendingSettings: target,
-            pendingRenewal: SessionPendingRenewal(target: target, origin: origin)
+            pendingRenewal: pendingRenewal
         )
     }
     
@@ -1076,6 +1046,8 @@ struct AgentService: AgentServing {
             return (result.summary, result.durationMs, false)
         
         case let .selfThenJournal(origin):
+            var selfSummaryError: (any Error)?
+            
             if let origin {
                 do {
                     let result = try await runSelfSummary(
@@ -1088,15 +1060,22 @@ struct AgentService: AgentServing {
                     return (result.summary, result.durationMs, false)
                 } catch {
                     try Task.checkCancellation()
+                    selfSummaryError = error
                 }
             }
             
-            return try await runJournalSummary(
+            let journal = try await runJournalSummary(
                 for: session,
                 on: target,
                 with: lifecycle,
                 slots: slots
             )
+            
+            if journal.summary == nil, let selfSummaryError {
+                throw selfSummaryError
+            }
+            
+            return journal
         
         case .journalOnly:
             return try await runJournalSummary(

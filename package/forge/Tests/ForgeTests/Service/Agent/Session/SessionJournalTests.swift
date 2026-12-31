@@ -100,6 +100,53 @@ struct SessionJournalTests {
         #expect(mode == 0o600)
     }
     
+    @Test("trim shrinks the file to three quarters of maximumBytes so subsequent appends have headroom")
+    func trimShrinksToThreeQuartersForHeadroom() throws {
+        // Given
+        let directory = try temporary.make("headroom")
+        let sut = SessionJournal(sessionsDirectory: directory, maximumBytes: 800)
+        let name = try SessionName("kept")
+        let url = sut.file(of: name)
+        
+        // When
+        var trimmedSize: Int?
+        
+        for index in 1...20 {
+            let before = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
+            try sut.append(.turnEnd(text: "entry-\(index)-" + String(repeating: "a", count: 60)), for: name)
+            let after = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
+            
+            if after < before {
+                trimmedSize = after
+                break
+            }
+        }
+        
+        // Then
+        let size = try #require(trimmedSize)
+        
+        #expect(size <= 600)
+    }
+    
+    @Test("render stops at the first non-fitting entry from the tail instead of skipping over it")
+    func renderBreaksAtFirstOverflowingTailEntry() throws {
+        // Given
+        let entries: [SessionJournalEntry] = [
+            .turnStart(prompt: "oldest-short", attachments: []),
+            .turnStart(prompt: "middle-" + String(repeating: "m", count: 120), attachments: []),
+            .turnEnd(text: "newest-short")
+        ]
+        
+        // When
+        let rendered = try #require(SessionJournal.render(entries, maximumCharacters: 80))
+        
+        // Then
+        #expect(rendered.contains("[earlier entries omitted: 2]"))
+        #expect(rendered.contains("newest-short"))
+        #expect(!rendered.contains("oldest-short"))
+        #expect(!rendered.contains("middle-"))
+    }
+    
     @Test("records attachment path and kind without binary bytes and renders unended tools")
     func recordsAttachmentsAndRendersUnendedTools() throws {
         // Given

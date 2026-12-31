@@ -354,6 +354,44 @@ struct AgentServiceRenewalTests {
         #expect(record.turns == 1)
     }
     
+    @Test("failed self-summary with an empty journal rethrows and leaves a live session record intact")
+    func selfSummaryFailureWithEmptyJournalPreservesLiveSession() async throws {
+        // Given
+        let directory = try temporary.make("empty-journal-live-origin")
+        let store = SessionStore(directory: directory)
+        let first = TranscriptBackend()
+        let second = TranscriptBackend()
+        let name = try SessionName("kept")
+        
+        let initial = Self.service(["first": first], sessions: store)
+        _ = try await initial.withSession(AgentSessionSettings(model: "first:large", session: .named(name))) {
+            .string(try await initial.send(prompt: "remember-this"))
+        }
+        
+        // Simulate an upgraded session without a journal whose old provider now fails.
+        let beforeRecord = try #require(try await store.record(name))
+        await store.deleteJournal(name)
+        let sut = Self.service(["first": UnavailableBackend(), "second": second], sessions: store)
+        
+        // When
+        var thrown: (any Error)?
+        
+        do {
+            _ = try await sut.withSession(AgentSessionSettings(model: "second:small", session: .named(name))) {
+                .string(try await sut.send(prompt: "next"))
+            }
+        } catch {
+            thrown = error
+        }
+        
+        // Then
+        let afterRecord = try #require(try await store.record(name))
+        
+        #expect(thrown is BackendUnavailable)
+        #expect(afterRecord == beforeRecord)
+        #expect(second.invocations.elements.isEmpty)
+    }
+    
     @Test("logging interceptor never writes journal prompts, summary responses, or prepended summaries", .exclusive(.logSink))
     func loggingInterceptorRedactsSummaryAndJournalText() async throws {
         // Given
