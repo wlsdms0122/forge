@@ -29,6 +29,8 @@ What an agent must have read before its first task, it must read again once its 
 
 Handlers of the first four run in the session: an `agent` in one is a turn of it. Handlers of the last two are isolated closures and run apart from it.
 
+A handler is of the run that opened its invoke, whichever run below it sent the turn: what it starts is [granted](../FORGE-17/SPEC.md#the-policy) to that run and started by it.
+
 ### Events of a session
 
 `session_start` happens as a session is made, as one that lost its conversation starts anew, and as [the agent leaves it for an empty one](../FORGE-21/SPEC.md#the-conversation). `context_start` happens with it, and at every compaction, whoever did it. An event that happened is due until a handler has run for it to its end.
