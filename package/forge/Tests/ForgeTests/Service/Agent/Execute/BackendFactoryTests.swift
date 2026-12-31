@@ -55,6 +55,7 @@ struct BackendFactoryTests {
     @Test("a backend takes a permission that says something for its kind, and refuses one that says nothing", arguments: [
         BackendConfiguration.claude(executable: "claude"),
         .codex(executable: "codex"),
+        .antigravity(executable: "agy"),
         .openAICompatible(endpoint: endpoint, apiKey: nil)
     ])
     func backendTakesThePermissionsOfItsKind(configuration: BackendConfiguration) throws {
@@ -80,7 +81,7 @@ struct BackendFactoryTests {
         // Given
         let permission = try Permission(
             name: "review",
-            words: [.claude: ["--claude"], .codex: ["--codex"], .openAICompatible: ["git *"]]
+            words: [.claude: ["--claude"], .codex: ["--codex"], .antigravity: ["--agy"], .openAICompatible: ["git *"]]
         )
         let agent = try Agent(model: nil, permission: "review")
         let hooks = BackendHookRelay()
@@ -88,6 +89,7 @@ struct BackendFactoryTests {
         // When
         let claude = BackendFactory.make(.claude(executable: "claude"), permissions: [permission], hooks: hooks)
         let codex = BackendFactory.make(.codex(executable: "codex"), permissions: [permission], hooks: hooks)
+        let agy = BackendFactory.make(.antigravity(executable: "agy"), permissions: [permission], hooks: hooks)
         let local = BackendFactory.make(
             .openAICompatible(endpoint: Self.endpoint, apiKey: nil),
             permissions: [permission],
@@ -98,6 +100,7 @@ struct BackendFactoryTests {
         #expect(try (claude as? ClaudeBackend)?.translator.translate(agent).permissionArguments == ["--claude"])
         #expect(try (codex as? CodexBackend)?.translator.translate(agent).permissionArguments == ["--codex"])
         #expect((codex as? CodexBackend)?.hooks === hooks)
+        #expect(try (agy as? AntigravityBackend)?.translator.translate(agent).permissionArguments == ["--agy"])
         #expect(
             try (local as? AgentLoopBackend)?.translator.translate(agent).commandAuthorization
                 == CommandAuthorizationPolicy(patterns: ["git *"])

@@ -26,6 +26,13 @@ struct Permission: Sendable, Equatable {
                 "-c", "agents.enabled=false",
                 "-c", "features.multi_agent_v2=false"
             ],
+            // A tool nobody can be asked for ends the turn without an answer,
+            // and one that a rule denies lets it go on.
+            .antigravity: [
+                "--agent", AntigravityAgent.read.rawValue,
+                "--settings", #"{"agentMode":"","toolPermission":"request-review","permissions":{"allow":["read_file(*)"],"#
+                    + #""deny":["write_file(*)","command(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}"#
+            ],
             .openAICompatible: []
         ],
         "write": [
@@ -37,11 +44,18 @@ struct Permission: Sendable, Equatable {
                 "--permission-mode", "acceptEdits"
             ],
             .codex: ["-c", "sandbox_mode=\"workspace-write\"", "-c", "approval_policy=\"never\""],
+            .antigravity: [
+                "--agent", AntigravityAgent.write.rawValue,
+                "--mode", "accept-edits",
+                "--settings", #"{"toolPermission":"request-review","permissions":{"allow":["read_file(*)"],"#
+                    + #""deny":["command(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}"#
+            ],
             .openAICompatible: []
         ],
         "full": [
             .claude: ["--permission-mode", "bypassPermissions"],
             .codex: ["--dangerously-bypass-approvals-and-sandbox"],
+            .antigravity: ["--dangerously-skip-permissions"],
             .openAICompatible: ["*"]
         ]
     ]
@@ -82,6 +96,9 @@ struct Permission: Sendable, Equatable {
         
         case .codex:
             return words.lazy.compactMap(CodexBackend.ownOption).first
+        
+        case .antigravity:
+            return words.first { word in AntigravityBackend.ownOptions.contains(word) }
         
         case .openAICompatible:
             return nil

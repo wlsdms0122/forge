@@ -1,0 +1,34 @@
+name: an-agy-backend-takes-no-file
+note: >-
+  A PNG, which every other backend takes, is refused before anything of the backend runs.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - value: { call: { procedure: shell, arguments: { command: [ <home>/make, <home>/document/png, '89504e470d0a1a0a0000000d49484452' ] } } }
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body:
+                closure:
+                  returns: String
+                  result: { call: { procedure: agent, arguments: { prompt: look, attachments: [ png ] } } }
+executables:
+  make: |
+    #!/usr/bin/python3
+    import sys
+    open(sys.argv[1], 'wb').write(bytes.fromhex(sys.argv[2]))
+config: |
+  [provider.agy]
+  kind = "agy"
+  executable = "<home>/nowhere"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: failed, error: { type: BackendAttachmentUnsupported, message: !matching PNG } } }

@@ -26,5 +26,35 @@ steps:
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-i' } } }
 - write: { config.toml: "[permission.a]\ncodex = ['-c', 'shell_environment_policy.inherit=all']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching shell_environment_policy } } }
+- write: { config.toml: "[permission.a]\nagy = ['-p']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-p' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--print']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--print' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--prompt']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--prompt' } } }
+- write: { config.toml: "[permission.a]\nagy = ['-i']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-i' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--prompt-interactive']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--prompt-interactive' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--model']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--model' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--input-format']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--input-format' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--output-format']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--output-format' } } }
+- write: { config.toml: "[permission.a]\nagy = ['-r']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-r' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--resume']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--resume' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--conversation']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--conversation' } } }
+- write: { config.toml: "[permission.a]\nagy = ['-c']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-c' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--continue']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--continue' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--server']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--server' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--no-server']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--no-server' } } }
 - write: { config.toml: "[permission.a]\ncodex = ['-c', 'model_verbosity=low']\nclaude = ['--tools', 'Read']\n" }
 - { call: daemon.reload, expect: { result: { applied: !holding [ permission.a.claude, permission.a.codex ] } } }

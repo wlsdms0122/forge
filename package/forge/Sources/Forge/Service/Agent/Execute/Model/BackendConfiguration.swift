@@ -10,6 +10,7 @@ import Foundation
 enum BackendConfiguration: Sendable, Equatable {
     case claude(executable: String)
     case codex(executable: String)
+    case antigravity(executable: String)
     case openAICompatible(endpoint: URL, apiKey: String?)
     
     // MARK: - Property
@@ -20,6 +21,9 @@ enum BackendConfiguration: Sendable, Equatable {
         
         case .codex:
             return .codex
+        
+        case .antigravity:
+            return .antigravity
         
         case .openAICompatible:
             return .openAICompatible

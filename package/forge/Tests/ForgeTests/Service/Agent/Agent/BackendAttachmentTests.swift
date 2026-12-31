@@ -14,6 +14,7 @@ struct BackendAttachmentTests {
     // MARK: - Property
     private static let claude = ClaudeBackend()
     private static let codex = CodexBackend()
+    private static let agy = AntigravityBackend()
     private static let openAI = AgentLoopBackend(transport: StubChatTransport([]))
     
     // MARK: - Initializer
@@ -21,6 +22,7 @@ struct BackendAttachmentTests {
     @Test("a backend takes the kinds the reference says it does and refuses every other", arguments: [
         (claude as any Backend, [AttachmentKind.png, .jpeg, .gif, .webP, .tiff, .heic, .bmp, .pdf]),
         (codex, [.png, .jpeg, .gif, .webP, .tiff]),
+        (agy, []),
         (openAI, [.png, .jpeg, .gif, .webP])
     ])
     func backendTakesItsKinds(sut: any Backend, taken: [AttachmentKind]) {
