@@ -2,7 +2,7 @@
 
 This is where what is decided about Forge is kept. Whatever is built or done for Forge follows it, and nothing that work does adds to it. Where a decision lands a cost on the work, or where it cannot be measured, the spec that makes the decision says so in a **Note.**, so whoever does the work next is told rather than left to find it.
 
-**This describes Forge 0.19.0.** The specification was begun after 0.14.0, so a spec of what already held then names that release as its own.
+**This describes Forge 0.20.0.** The specification was begun after 0.14.0, so a spec of what already held then names that release as its own.
 
 ## What Forge is
 

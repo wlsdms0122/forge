@@ -1,6 +1,7 @@
 # FORGE-32: Provider status
 
 Status: accepted
+Release: 0.20.0
 
 ## Summary
 
