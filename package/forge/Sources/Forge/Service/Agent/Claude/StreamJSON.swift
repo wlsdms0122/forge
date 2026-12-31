@@ -26,7 +26,6 @@ enum StreamJSON {
         private var sawCompaction = false
         private var sawReset = false
         private var sessionID: String?
-        private var quota: QuotaSnapshot?
         
         private let onEvent: AgentInvocation.EventHandler?
         private let onQuota: (@Sendable (QuotaSnapshot) -> Void)?
@@ -134,7 +133,6 @@ enum StreamJSON {
             
             case "rate_limit_event":
                 if let snapshot = Self.rateLimit(from: object, fallback: now) {
-                    quota = quota?.merging(snapshot) ?? snapshot
                     onQuota?(snapshot)
                 }
             
@@ -256,8 +254,7 @@ enum StreamJSON {
                 contextTokens: contextTokens,
                 sawCompaction: sawCompaction,
                 sawReset: sawReset,
-                sessionID: sessionID,
-                quota: quota
+                sessionID: sessionID
             )
         }
         

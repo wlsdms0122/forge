@@ -15,26 +15,6 @@ struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginRepo
         let loginExpiresAt: String?
     }
     
-    private final class TaskCollector: @unchecked Sendable {
-        private let lock = NSLock()
-        private var tasks: [Task<Void, Never>] = []
-        
-        func add(_ task: Task<Void, Never>) {
-            lock.withLock { tasks.append(task) }
-        }
-        
-        func waitAll() async {
-            let pending = lock.withLock { () -> [Task<Void, Never>] in
-                let copy = tasks
-                tasks.removeAll()
-                
-                return copy
-            }
-            
-            for task in pending { await task.value }
-        }
-    }
-    
     // MARK: - Property
     /// The options this backend writes itself, for the prompt, the model, the
     /// output it reads, the conversation and the hooks.
@@ -318,12 +298,17 @@ struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginRepo
             session: established ? ["--resume", sessionID] : ["--session-id", sessionID],
             extra: ["--verbose"] + (settings.map { settings in ["--settings", settings] } ?? [])
         )
-        let quotaTasks = TaskCollector()
-        let quotaHandler: (@Sendable (QuotaSnapshot) -> Void)? = onQuota.map { handler in
-            { @Sendable snapshot in
-                quotaTasks.add(Task { await handler(snapshot) })
+        let quotaDelivery: (continuation: AsyncStream<QuotaSnapshot>.Continuation, consumer: Task<Void, Never>)? =
+            onQuota.map { handler in
+                let (stream, continuation) = AsyncStream.makeStream(of: QuotaSnapshot.self)
+                let consumer = Task {
+                    for await snapshot in stream {
+                        await handler(snapshot)
+                    }
+                }
+                
+                return (continuation, consumer)
             }
-        }
         let reader = StreamJSON.Reader(
             onEvent: { event in
                 onEvent?(event)
@@ -336,7 +321,9 @@ struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginRepo
                 
                 Task { try? await toolCalls.toolDidEnd(id: use.id, outcome: outcome) }
             },
-            onQuota: quotaHandler
+            onQuota: quotaDelivery.map { delivery in
+                { @Sendable snapshot in delivery.continuation.yield(snapshot) }
+            }
         )
         let lineHandler: Subprocess.StdoutLineHandler = { (frame: Data, at: Date) in
             reader.feed(frame: frame, at: at)
@@ -353,12 +340,14 @@ struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginRepo
                 onStdoutLine: lineHandler
             )
         } catch {
-            await quotaTasks.waitAll()
+            quotaDelivery?.continuation.finish()
+            await quotaDelivery?.consumer.value
             
             throw error
         }
         
-        await quotaTasks.waitAll()
+        quotaDelivery?.continuation.finish()
+        await quotaDelivery?.consumer.value
         
         await toolCalls?.processDidEnd()
         

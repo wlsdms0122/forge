@@ -113,12 +113,24 @@ struct ClaudeStatusTests {
     @Test("StreamJSON parses rate_limit_event with normalized windows and per-window native status")
     func streamJSONParsesRateLimitEvent() throws {
         // Given
+        final class Box: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value: QuotaSnapshot?
+            
+            var snapshot: QuotaSnapshot? { lock.withLock { value } }
+            
+            func set(_ snapshot: QuotaSnapshot) {
+                lock.withLock { value = snapshot }
+            }
+        }
+        
         let frame = #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1798851600,"rateLimitType":"seven_day","utilization":0.89,"overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"surpassedThreshold":0.75,"unifiedWindows":{"five_hour":{"utilization":0.2,"resetsAt":1798780000,"status":"allowed"},"seven_day":{"utilization":0.89,"resetsAt":1798851600,"status":"allowed_warning","surpassedThreshold":0.75}},"usageScopes":{"others":{"secret-org":{"utilization":0.03,"resets_at":1798851600,"at_limit":false}}},"overageEnabled":false},"uuid":"u-1","session_id":"s-1","written_at":"2026-12-31T04:45:50.153Z"}"#
-        let reader = StreamJSON.Reader()
+        let box = Box()
+        let reader = StreamJSON.Reader(onQuota: { snapshot in box.set(snapshot) })
         
         // When
         reader.feed(line: frame, at: .fixture)
-        let quota = try #require(reader.snapshot().quota)
+        let quota = try #require(box.snapshot)
         
         // Then
         #expect(ISO8601.string(quota.observedAt) == "2026-12-31T04:45:50Z")
@@ -271,6 +283,57 @@ struct ClaudeStatusTests {
         #expect(afterWindow["remaining"] == nil)
         #expect(afterWindow["native"] == nil)
         #expect(afterWindow["resets_at"] == .string(ISO8601.string(resetAt)))
+    }
+    
+    @Test("rate_limit_event updates deliver in arrival order even when an earlier handler stalls")
+    func rateLimitEventsDeliverInOrderWithoutStaleOverwrite() async throws {
+        // Given
+        actor OrderRecorder {
+            var remainingOrder: [Double?] = []
+            
+            func append(_ value: Double?) {
+                remainingOrder.append(value)
+            }
+        }
+        
+        let firstLine = #"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1898851600,"rateLimitType":"five_hour","utilization":1.0},"written_at":"2026-12-31T05:00:00Z"}"#
+        let secondLine = #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1898851600,"rateLimitType":"five_hour","utilization":0.2},"written_at":"2026-12-31T05:00:01Z"}"#
+        let resultLine = #"{"type":"result","result":"ok","session_id":"s-1"}"#
+        let script = try makeFakeClaude(
+            version: "2.1.358 (Claude Code)",
+            turnOutput: "\(firstLine)\n\(secondLine)\n\(resultLine)\n"
+        )
+        let backend = ClaudeBackend(executable: script.path)
+        let store = ProviderStatusStore(
+            providers: [ProviderConfig(name: "claude", backend: .claude(executable: script.path))],
+            backends: BackendRegistry(["claude": backend]),
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        let recorder = OrderRecorder()
+        let invocation = AgentInvocation(
+            id: "inv-order",
+            agent: try Agent(model: "claude"),
+            prompt: "hi",
+            onQuota: { snapshot in
+                let remaining = snapshot.groups.first?.windows.first?.remaining
+                
+                if remaining == 0.0 {
+                    try? await Task.sleep(for: .milliseconds(150))
+                }
+                
+                await recorder.append(remaining)
+                await store.recordQuota(snapshot, for: "claude")
+            }
+        )
+        
+        // When
+        _ = try await backend.invoke(invocation)
+        let order = await recorder.remainingOrder
+        let status = try #require(try await store.status(name: "claude").first)
+        
+        // Then
+        #expect(order == [0.0, 0.8])
+        #expect(status.quota.value?.groups.first?.windows.first?.remaining == 0.8)
     }
     
     @Test("probes never write email or organization to responses or daemon logs", .exclusive(.logSink))
