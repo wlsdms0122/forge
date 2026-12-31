@@ -44,12 +44,12 @@ struct ProviderStatusCommandTests {
                                     [
                                         "window": "7d",
                                         "remaining": 0.11,
-                                        "resets_at": "2027-01-02T01:00:00Z"
+                                        "resets_at": "2027-01-02T01:00:00Z",
+                                        "native": ["status": "allowed_warning"]
                                     ]
                                 ]
                             ]
-                        ],
-                        "native": ["status": "allowed_warning"]
+                        ]
                     ]
                 ],
                 [
@@ -108,8 +108,7 @@ struct ProviderStatusCommandTests {
                   version  2.1.358
                   login    yes  max_20x             expires 2027-01-20T12:02:10Z
                   quota                             seen 2026-12-31T04:45:50Z
-                    7d       11%                    resets 2027-01-02T01:00:00Z
-                    status  allowed_warning
+                    7d   11%  allowed_warning       resets 2027-01-02T01:00:00Z
 
                 agy  (agy)
                   version  1.6.7

@@ -15,18 +15,21 @@ struct QuotaWindowEntry: Sendable, Equatable {
     let remaining: Double?
     let resetsAt: Date?
     let observedAt: Date?
+    let native: [String: JSONValue]
     
     // MARK: - Initializer
     init(
         window: String,
         remaining: Double?,
         resetsAt: Date? = nil,
-        observedAt: Date? = nil
+        observedAt: Date? = nil,
+        native: [String: JSONValue] = [:]
     ) {
         self.window = window
         self.remaining = remaining
         self.resetsAt = resetsAt
         self.observedAt = observedAt
+        self.native = native
     }
     
     // MARK: - Public

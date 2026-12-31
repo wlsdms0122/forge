@@ -267,6 +267,9 @@ enum StreamJSON {
             
             let observedAt = (object["written_at"] as? String).flatMap(ISO8601.parse) ?? fallback
             let status = (info["status"] as? String).flatMap { text in text.isEmpty ? nil : text }
+            let rateLimitWindow = (info["rateLimitType"] as? String)
+                .map(QuotaWindow.normalize)
+                .flatMap { text in text.isEmpty ? nil : text }
             var windowsByName: [String: QuotaWindowEntry] = [:]
             
             if let unified = info["unifiedWindows"] as? [String: [String: Any]] {
@@ -274,44 +277,43 @@ enum StreamJSON {
                     let window = QuotaWindow.normalize(rawName)
                     guard !window.isEmpty else { continue }
                     
-                    let entryStatus = (entry["status"] as? String) ?? status
+                    let rawEntryStatus = (entry["status"] as? String).flatMap { text in text.isEmpty ? nil : text }
+                    let entryStatus = rawEntryStatus ?? (window == rateLimitWindow ? status : nil)
                     let remaining = remainingFraction(utilization: entry["utilization"], status: entryStatus)
                     let resetsAt = resetDate(from: entry["resetsAt"] ?? entry["resets_at"])
+                    let native: [String: JSONValue] = entryStatus.map { value in ["status": .string(value)] } ?? [:]
                     
                     windowsByName[window] = QuotaWindowEntry(
                         window: window,
                         remaining: remaining,
                         resetsAt: resetsAt,
-                        observedAt: observedAt
+                        observedAt: observedAt,
+                        native: native
                     )
                 }
             }
             
-            if let rawType = info["rateLimitType"] as? String {
-                let window = QuotaWindow.normalize(rawType)
+            if let window = rateLimitWindow, windowsByName[window] == nil {
+                let remaining = remainingFraction(utilization: info["utilization"], status: status)
+                let resetsAt = resetDate(from: info["resetsAt"] ?? info["resets_at"])
+                let native: [String: JSONValue] = status.map { value in ["status": .string(value)] } ?? [:]
                 
-                if !window.isEmpty, windowsByName[window] == nil {
-                    let remaining = remainingFraction(utilization: info["utilization"], status: status)
-                    let resetsAt = resetDate(from: info["resetsAt"] ?? info["resets_at"])
-                    
-                    windowsByName[window] = QuotaWindowEntry(
-                        window: window,
-                        remaining: remaining,
-                        resetsAt: resetsAt,
-                        observedAt: observedAt
-                    )
-                }
+                windowsByName[window] = QuotaWindowEntry(
+                    window: window,
+                    remaining: remaining,
+                    resetsAt: resetsAt,
+                    observedAt: observedAt,
+                    native: native
+                )
             }
             
             let windows = windowsByName.values.sorted { left, right in QuotaWindow.isShorter(left.window, right.window) }
-            let native: [String: JSONValue] = status.map { value in ["status": .string(value)] } ?? [:]
             
-            guard !windows.isEmpty || !native.isEmpty else { return nil }
+            guard !windows.isEmpty else { return nil }
             
             return QuotaSnapshot(
                 observedAt: observedAt,
-                groups: windows.isEmpty ? [] : [QuotaGroup(name: nil, windows: windows)],
-                native: native
+                groups: [QuotaGroup(name: nil, windows: windows)]
             )
         }
         

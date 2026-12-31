@@ -50,14 +50,13 @@ steps:
     result:
       providers:
         - name: claude
-          quota:
+          quota: !only
             state: known
             observed_at: "2026-12-31T04:45:50Z"
             groups:
               - !only
                 windows:
-                  - !only { window: 7d, remaining: 0.11, resets_at: "2099-01-02T00:00:00Z" }
-            native: !only { status: allowed_warning }
+                  - !only { window: 7d, remaining: 0.11, resets_at: "2099-01-02T00:00:00Z", native: !only { status: allowed_warning } }
 - call: workflow.dispatch
   params: { path: ask.yaml, inputs: { text: fail } }
   expect: { result: { status: failed } }
@@ -66,12 +65,11 @@ steps:
     result:
       providers:
         - name: claude
-          quota:
+          quota: !only
             state: known
             observed_at: "2026-12-31T05:00:00Z"
             groups:
               - !only
                 windows:
-                  - !only { window: 5h, remaining: 0, resets_at: "2099-01-01T00:00:00Z" }
-                  - !only { window: 7d, remaining: 0.11, resets_at: "2099-01-02T00:00:00Z", observed_at: "2026-12-31T04:45:50Z" }
-            native: !only { status: rejected }
+                  - !only { window: 5h, remaining: 0, resets_at: "2099-01-01T00:00:00Z", native: !only { status: rejected } }
+                  - !only { window: 7d, remaining: 0.11, resets_at: "2099-01-02T00:00:00Z", observed_at: "2026-12-31T04:45:50Z", native: !only { status: allowed_warning } }

@@ -110,10 +110,10 @@ struct ClaudeStatusTests {
         #expect(unreadable?.message.contains("SecretOrg") == false)
     }
     
-    @Test("StreamJSON parses rate_limit_event with normalized window, remaining fraction, and native status")
+    @Test("StreamJSON parses rate_limit_event with normalized windows and per-window native status")
     func streamJSONParsesRateLimitEvent() throws {
         // Given
-        let frame = #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1798851600,"rateLimitType":"seven_day","utilization":0.89,"overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"surpassedThreshold":0.75,"unifiedWindows":{"seven_day":{"utilization":0.89,"resetsAt":1798851600,"status":"allowed_warning","surpassedThreshold":0.75}},"usageScopes":{"others":{"secret-org":{"utilization":0.03,"resets_at":1798851600,"at_limit":false}}},"overageEnabled":false},"uuid":"u-1","session_id":"s-1","written_at":"2026-12-31T04:45:50.153Z"}"#
+        let frame = #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1798851600,"rateLimitType":"seven_day","utilization":0.89,"overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"surpassedThreshold":0.75,"unifiedWindows":{"five_hour":{"utilization":0.2,"resetsAt":1798780000,"status":"allowed"},"seven_day":{"utilization":0.89,"resetsAt":1798851600,"status":"allowed_warning","surpassedThreshold":0.75}},"usageScopes":{"others":{"secret-org":{"utilization":0.03,"resets_at":1798851600,"at_limit":false}}},"overageEnabled":false},"uuid":"u-1","session_id":"s-1","written_at":"2026-12-31T04:45:50.153Z"}"#
         let reader = StreamJSON.Reader()
         
         // When
@@ -122,13 +122,18 @@ struct ClaudeStatusTests {
         
         // Then
         #expect(ISO8601.string(quota.observedAt) == "2026-12-31T04:45:50Z")
-        #expect(quota.native == ["status": "allowed_warning"])
         #expect(quota.groups.count == 1)
         #expect(quota.groups[0].name == nil)
-        let entry = try #require(quota.groups[0].windows.first)
-        #expect(entry.window == "7d")
-        #expect(entry.remaining == 0.11)
-        #expect(entry.resetsAt.map(ISO8601.string) == "2027-01-02T01:00:00Z")
+        #expect(quota.groups[0].windows.count == 2)
+        let fiveHour = quota.groups[0].windows[0]
+        #expect(fiveHour.window == "5h")
+        #expect(fiveHour.remaining == 0.8)
+        #expect(fiveHour.native == ["status": "allowed"])
+        let sevenDay = quota.groups[0].windows[1]
+        #expect(sevenDay.window == "7d")
+        #expect(sevenDay.remaining == 0.11)
+        #expect(sevenDay.resetsAt.map(ISO8601.string) == "2027-01-02T01:00:00Z")
+        #expect(sevenDay.native == ["status": "allowed_warning"])
     }
     
     @Test("failed claude turn still records rate_limit_event into provider status store")
@@ -166,10 +171,10 @@ struct ClaudeStatusTests {
         
         // Then
         #expect(status.quota.state == .known)
-        #expect(status.quota.value?.native == ["status": "rejected"])
         let window = try #require(status.quota.value?.groups.first?.windows.first)
         #expect(window.window == "5h")
         #expect(window.remaining == 0.0)
+        #expect(window.native == ["status": "rejected"])
     }
     
     @Test("turns with env_extra do not record quota into the shared provider status store")
@@ -214,6 +219,58 @@ struct ClaudeStatusTests {
         #expect(afterEnvExtra.quota.state == .unknown)
         #expect(afterDefault.quota.state == .known)
         #expect(afterDefault.quota.value?.groups.first?.windows.first?.remaining == 0.05)
+    }
+    
+    @Test("expired rate limit window drops both remaining and window native status")
+    func expiredRateLimitWindowDropsRemainingAndNativeStatus() async throws {
+        // Given
+        let observed = Date(timeIntervalSince1970: 1_800_000_000)
+        let resetAt = observed.addingTimeInterval(3_600)
+        let clock = LockDate(observed)
+        let rateLimitLine = #"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800003600,"rateLimitType":"five_hour","utilization":1.0},"written_at":"2026-12-31T05:00:00Z"}"#
+        let script = try makeFakeClaude(
+            version: "2.1.358 (Claude Code)",
+            authJSON: #"{"loggedIn":true}"#,
+            turnOutput: "\(rateLimitLine)\n",
+            turnStderr: "rate limit exceeded",
+            turnExitCode: 1
+        )
+        let backend = ClaudeBackend(executable: script.path)
+        let registry = BackendRegistry(["claude": backend])
+        let store = ProviderStatusStore(
+            providers: [ProviderConfig(name: "claude", backend: .claude(executable: script.path))],
+            backends: registry,
+            now: { clock.value }
+        )
+        let service = AgentService(
+            executor: AgentExecutor(),
+            sessions: SessionStore(directory: try temporary.make("sessions-expire")),
+            providerStatus: store,
+            configuration: { InvokeConfiguration(backends: registry, compaction: CompactionSettings()) }
+        )
+        
+        await #expect(throws: BackendNonzeroExit.self) {
+            _ = try await service.withSession(AgentSessionSettings(model: "claude")) {
+                .string(try await service.send(prompt: "hi"))
+            }
+        }
+        
+        // When
+        let beforeJSON = try #require(try await store.status(name: "claude").first?.json())
+        clock.advance(by: 3_600)
+        let afterJSON = try #require(try await store.status(name: "claude").first?.json())
+        
+        // Then
+        let beforeWindow = try #require(beforeJSON["quota"]?["groups"]?.arrayValue?.first?["windows"]?.arrayValue?.first)
+        #expect(beforeJSON["quota"]?["native"] == nil)
+        #expect(beforeWindow["remaining"] == .double(0.0))
+        #expect(beforeWindow["native"] == ["status": "rejected"])
+        
+        let afterWindow = try #require(afterJSON["quota"]?["groups"]?.arrayValue?.first?["windows"]?.arrayValue?.first)
+        #expect(afterJSON["quota"]?["native"] == nil)
+        #expect(afterWindow["remaining"] == nil)
+        #expect(afterWindow["native"] == nil)
+        #expect(afterWindow["resets_at"] == .string(ISO8601.string(resetAt)))
     }
     
     @Test("probes never write email or organization to responses or daemon logs", .exclusive(.logSink))
@@ -305,5 +362,20 @@ struct ClaudeStatusTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         
         return script
+    }
+    
+    private final class LockDate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var current: Date
+        
+        var value: Date { lock.withLock { current } }
+        
+        init(_ initial: Date) {
+            self.current = initial
+        }
+        
+        func advance(by seconds: TimeInterval) {
+            lock.withLock { current = current.addingTimeInterval(seconds) }
+        }
     }
 }

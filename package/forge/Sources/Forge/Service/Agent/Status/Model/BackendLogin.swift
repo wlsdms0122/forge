@@ -14,21 +14,18 @@ struct BackendLogin: Sendable, Equatable {
     let plan: String?
     let expiresAt: Date?
     let observedAt: Date
-    let native: [String: JSONValue]
     
     // MARK: - Initializer
     init(
         loggedIn: Bool,
         plan: String? = nil,
         expiresAt: Date? = nil,
-        observedAt: Date,
-        native: [String: JSONValue] = [:]
+        observedAt: Date
     ) {
         self.loggedIn = loggedIn
         self.plan = plan
         self.expiresAt = expiresAt
         self.observedAt = observedAt
-        self.native = native
     }
     
     // MARK: - Public

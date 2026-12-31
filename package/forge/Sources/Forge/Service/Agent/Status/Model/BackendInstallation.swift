@@ -13,19 +13,16 @@ struct BackendInstallation: Sendable, Equatable {
     let installed: Bool
     let version: String?
     let observedAt: Date
-    let native: [String: JSONValue]
     
     // MARK: - Initializer
     init(
         installed: Bool,
         version: String?,
-        observedAt: Date,
-        native: [String: JSONValue] = [:]
+        observedAt: Date
     ) {
         self.installed = installed
         self.version = version
         self.observedAt = observedAt
-        self.native = native
     }
     
     // MARK: - Public

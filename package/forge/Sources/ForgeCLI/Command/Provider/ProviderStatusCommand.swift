@@ -117,7 +117,7 @@ struct ProviderStatusCommand: ParsableCommand {
             let installed = section["installed"]?.boolValue ?? false
             let text = installed ? (section["version"]?.stringValue ?? "unknown") : "missing"
             
-            return [Row(left: sectionLine("version", value: text), note: nil)] + nativeRows(of: section)
+            return [Row(left: sectionLine("version", value: text), note: nil)]
         
         case "unknown":
             return [Row(left: sectionLine("version", value: "unknown"), note: nil)]
@@ -135,7 +135,7 @@ struct ProviderStatusCommand: ParsableCommand {
             let value = plan.map { plan in "\(loggedIn)  \(plan)" } ?? loggedIn
             let note = section["expires_at"]?.stringValue.map { expires in "expires \(expires)" }
             
-            return [Row(left: sectionLine("login", value: value), note: note)] + nativeRows(of: section)
+            return [Row(left: sectionLine("login", value: value), note: note)]
         
         case "unknown":
             return [Row(left: sectionLine("login", value: "unknown"), note: nil)]
@@ -153,12 +153,10 @@ struct ProviderStatusCommand: ParsableCommand {
                 Row(left: "  quota", note: observed.map { at in "seen \(at)" })
             ]
             let groups = section["groups"]?.arrayValue ?? []
-            let native = section["native"]?.objectValue ?? [:]
             let unnamedLabels = groups
                 .filter { group in group["name"]?.stringValue?.isEmpty != false }
                 .flatMap { group in group["windows"]?.arrayValue ?? [] }
                 .compactMap { entry in entry["window"]?.stringValue }
-                + Array(native.keys)
             let unnamedWidth = max(2, unnamedLabels.map(\.count).max() ?? 0)
             
             for group in groups {
@@ -183,7 +181,15 @@ struct ProviderStatusCommand: ParsableCommand {
                     let leftValue = remaining.map { fraction in "\(Int((fraction * 100).rounded()))%" } ?? "-"
                     let windowPadding = String(repeating: " ", count: max(0, labelWidth - window.count))
                     let valuePadding = String(repeating: " ", count: max(0, 4 - leftValue.count))
-                    let left = "\(indent)\(window)\(windowPadding)  \(valuePadding)\(leftValue)"
+                    let nativeValues = (entry["native"]?.objectValue ?? [:])
+                        .sorted { left, right in left.key < right.key }
+                        .compactMap { _, value -> String? in
+                            let text = value.plainText
+                            
+                            return text.isEmpty ? nil : text
+                        }
+                    let suffix = nativeValues.isEmpty ? "" : "  \(nativeValues.joined(separator: "  "))"
+                    let left = "\(indent)\(window)\(windowPadding)  \(valuePadding)\(leftValue)\(suffix)"
                     
                     var notes: [String] = []
                     
@@ -194,8 +200,6 @@ struct ProviderStatusCommand: ParsableCommand {
                 }
             }
             
-            lines += nativeRows(of: section, labelWidth: unnamedWidth)
-            
             return lines
         
         case "unknown":
@@ -203,20 +207,6 @@ struct ProviderStatusCommand: ParsableCommand {
         
         default:
             return []
-        }
-    }
-    
-    private static func nativeRows(of section: JSONValue, labelWidth: Int? = nil) -> [Row] {
-        guard let native = section["native"]?.objectValue, !native.isEmpty else { return [] }
-        
-        let keys = native.keys.sorted()
-        let width = max(labelWidth ?? 0, keys.map(\.count).max() ?? 0)
-        
-        return keys.map { key in
-            let padding = String(repeating: " ", count: max(0, width - key.count))
-            let value = native[key]?.plainText ?? ""
-            
-            return Row(left: "    \(key)\(padding)  \(value)", note: nil)
         }
     }
     

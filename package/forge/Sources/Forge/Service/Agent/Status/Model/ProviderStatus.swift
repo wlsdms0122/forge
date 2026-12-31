@@ -53,7 +53,6 @@ struct ProviderStatus: Sendable, Equatable {
             object["installed"] = .bool(value.installed)
             
             if let version = value.version { object["version"] = .string(version) }
-            if !value.native.isEmpty { object["native"] = .object(value.native) }
         }
         
         if let error = section.error { object["error"] = error.json() }
@@ -72,7 +71,6 @@ struct ProviderStatus: Sendable, Equatable {
             
             if let plan = value.plan { object["plan"] = .string(plan) }
             if let expiresAt = value.expiresAt { object["expires_at"] = .string(ISO8601.string(expiresAt)) }
-            if !value.native.isEmpty { object["native"] = .object(value.native) }
         }
         
         if let error = section.error { object["error"] = error.json() }
@@ -102,6 +100,8 @@ struct ProviderStatus: Sendable, Equatable {
                             windowFields["observed_at"] = .string(entryObserved)
                         }
                         
+                        if !entry.native.isEmpty { windowFields["native"] = .object(entry.native) }
+                        
                         return .object(windowFields)
                     })
                 ]
@@ -110,8 +110,6 @@ struct ProviderStatus: Sendable, Equatable {
                 
                 return .object(fields)
             })
-            
-            if !value.native.isEmpty { object["native"] = .object(value.native) }
         }
         
         if let error = section.error { object["error"] = error.json() }

@@ -327,7 +327,7 @@ struct ProviderStatusStoreTests {
         #expect(backend.quotaCalls == 0)
     }
     
-    @Test("windows past resets_at drop remaining while keeping resets_at and observed_at")
+    @Test("windows past resets_at drop remaining and native while keeping resets_at and observed_at")
     func expiredResetClearsRemaining() async throws {
         // Given
         let observed = Date(timeIntervalSince1970: 1_800_000_000)
@@ -344,8 +344,16 @@ struct ProviderStatusStoreTests {
         await store.recordQuota(
             QuotaSnapshot(
                 observedAt: observed,
-                groups: [QuotaGroup(windows: [QuotaWindowEntry(window: "7d", remaining: 0.11, resetsAt: resetAt)])],
-                native: ["status": "allowed_warning"]
+                groups: [
+                    QuotaGroup(windows: [
+                        QuotaWindowEntry(
+                            window: "7d",
+                            remaining: 0.11,
+                            resetsAt: resetAt,
+                            native: ["status": "allowed_warning"]
+                        )
+                    ])
+                ]
             ),
             for: "claude"
         )
@@ -357,8 +365,10 @@ struct ProviderStatusStoreTests {
         
         // Then
         #expect(beforeReset.remaining == 0.11)
+        #expect(beforeReset.native == ["status": "allowed_warning"])
         #expect(beforeReset.resetsAt == resetAt)
         #expect(atReset.remaining == nil)
+        #expect(atReset.native.isEmpty)
         #expect(atReset.resetsAt == resetAt)
     }
     

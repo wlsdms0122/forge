@@ -66,7 +66,6 @@ Section fields when `state` is `known`:
 | | `expires_at` | optional moment; omitted when absent or not logged in |
 | `quota` | `observed_at` | latest moment a quota update was observed |
 | | `groups` | list of quota groups |
-| | `native` | optional object of allowlisted backend-specific fields; omitted when empty |
 
 Each entry of `quota.groups` has:
 
@@ -83,6 +82,7 @@ Each entry of `windows` has:
 | `remaining` | optional number in `0.0...1.0`; omitted when unknown or once `resets_at` has passed |
 | `resets_at` | optional moment |
 | `observed_at` | optional moment; included only when it differs from `quota.observed_at` to the second |
+| `native` | optional object of allowlisted backend-specific fields for this window; omitted when empty or once `resets_at` has passed |
 
 ### What each kind reports
 
@@ -90,7 +90,7 @@ A backend reports only the sections it adopts by capability:
 
 | `kind` | `installation` | `login` | `quota` |
 |---|---|---|---|
-| `claude` | `claude --version` | `claude auth status --json` (`plan` is `planTier`, else `subscriptionType`) | passive from turn `rate_limit_event` frames; `native` holds `status` alone |
+| `claude` | `claude --version` | `claude auth status --json` (`plan` is `planTier`, else `subscriptionType`) | passive from turn `rate_limit_event` frames; each window's `native` holds `status` alone |
 | `agy` | `agy --version` | `unsupported` | `agy usage --json` |
 | `codex` | `codex --version` | `unsupported` | `unsupported` |
 | `openai-compat` | `unsupported` | `unsupported` | `unsupported` |
@@ -114,7 +114,7 @@ Known backend window names normalize to duration labels:
 
 Any other label is kept verbatim.
 
-Where a backend reports used utilization `u`, `remaining` is `1 - u` clamped to `0.0...1.0`. When `resets_at` is at or before the current time and no newer observation has arrived, `remaining` is omitted while `resets_at` and `observed_at` remain.
+Where a backend reports used utilization `u`, `remaining` is `1 - u` clamped to `0.0...1.0`. When `resets_at` is at or before the current time and no newer observation has arrived, `remaining` and `native` are omitted while `resets_at` and `observed_at` remain.
 
 ### Freshness, concurrency, and errors
 
