@@ -77,8 +77,67 @@ struct AntigravityBackendTests {
         _ = try await sut.invoke(invocation("two", session: sut.session(from: record)))
         
         // Then
-        #expect(record == ["conversation_id": "conversation-1", "turn_index": 1])
+        let folder = try #require((session as? AntigravitySession)?.folderName)
+        #expect(record == ["conversation_id": "conversation-1", "turn_index": 1, "folder": .string(folder)])
         #expect(try agy.calls()[1].arguments.suffix(2) == ["--conversation", "conversation-1"])
+    }
+    
+    @Test("a record written before it named a folder still finds the conversation")
+    func recordWithoutAFolderFindsTheConversation() async throws {
+        // Given
+        let agy = try FakeAgy()
+        defer { agy.remove() }
+        let sut = AntigravityBackend(executable: agy.executable.path)
+        
+        // When
+        let session = try sut.session(from: ["conversation_id": "conversation-1", "turn_index": 1])
+        _ = try await sut.invoke(invocation("two", session: session))
+        
+        // Then
+        #expect(try agy.calls()[0].arguments.suffix(2) == ["--conversation", "conversation-1"])
+    }
+    
+    @Test("the turns of a session are given one folder, its kept record's too, and another session is given another")
+    func sessionKeepsItsFolder() async throws {
+        // Given
+        let agy = try FakeAgy()
+        defer { agy.remove() }
+        let sut = backend(agy, permission: ["--agent", "forge-read"])
+        let session = sut.openSession()
+        
+        // When
+        _ = try await sut.invoke(invocation("one", permission: "p", session: session))
+        _ = try await sut.invoke(invocation("two", permission: "p", session: session))
+        let kept = try sut.session(from: sut.record(of: session))
+        _ = try await sut.invoke(invocation("three", permission: "p", session: kept))
+        _ = try await sut.invoke(invocation("one", permission: "p", session: sut.openSession()))
+        
+        // Then
+        let folders = try agy.calls().map { call in try folder(of: call) }
+        #expect(Set(folders.prefix(3)).count == 1)
+        #expect(folders[3] != folders[0])
+    }
+    
+    @Test("a folder an ended forge left behind is made anew")
+    func leftFolderIsMadeAnew() async throws {
+        // Given
+        let agy = try FakeAgy()
+        defer { agy.remove() }
+        let sut = backend(agy, permission: ["--agent", "forge-read"])
+        let session = AntigravitySession()
+        _ = try AntigravityDirectory(
+            name: session.folderName,
+            agent: AntigravityAgent(rawValue: "forge-write"),
+            hooks: ["left": true]
+        )
+        
+        // When
+        _ = try await sut.invoke(invocation("one", permission: "p", session: session))
+        
+        // Then
+        let call = try #require(try agy.calls().first)
+        #expect(call.files == ["./.agents/agents/forge-read.md"])
+        #expect(try !FileManager.default.fileExists(atPath: folder(of: call)))
     }
     
     @Test("a conversation agy does not have is lost, and another failure is not")
@@ -195,8 +254,7 @@ struct AntigravityBackendTests {
         let call = try #require(try agy.calls().first)
         #expect(call.files == ["./.agents/agents/\(agent).md"])
         #expect(call.arguments.suffix(words.count) == words[...])
-        let folder = try #require(call.arguments.firstIndex(of: "--add-dir").map { index in call.arguments[index + 1] })
-        #expect(!FileManager.default.fileExists(atPath: folder))
+        #expect(try !FileManager.default.fileExists(atPath: folder(of: call)))
     }
     
     @Test("a conversation is not gone on with under another agent, whose tools it would not have", arguments: [
@@ -252,6 +310,10 @@ struct AntigravityBackendTests {
     
     // MARK: - Public
     // MARK: - Private
+    private func folder(of call: FakeAgy.Call) throws -> String {
+        try #require(call.arguments.firstIndex(of: "--add-dir").map { index in call.arguments[index + 1] })
+    }
+    
     private func backend(_ agy: FakeAgy, permission words: [String]) -> AntigravityBackend {
         AntigravityBackend(
             executable: agy.executable.path,
