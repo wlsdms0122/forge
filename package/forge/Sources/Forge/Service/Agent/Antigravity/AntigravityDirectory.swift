@@ -8,7 +8,7 @@
 import Foundation
 
 /// The folder one agy process is given beside its own, since agy takes the
-/// definition of an agent from a workspace alone. It is one the agent works
+/// definition of an agent, and hooks, from a workspace alone. It is one the agent works
 /// in, so nothing in it can be written.
 struct AntigravityDirectory: Sendable {
     // MARK: - Property
@@ -17,20 +17,26 @@ struct AntigravityDirectory: Sendable {
     var path: String { url.path }
     
     // MARK: - Initializer
-    init(agent: AntigravityAgent) throws {
+    init(agent: AntigravityAgent?, hooks: JSONValue? = nil) throws {
         self.url = FileManager.default.temporaryDirectory
             .appendingPathComponent("forge-agy-\(UUID().uuidString)", isDirectory: true)
         
         do {
-            let folder = url.appendingPathComponent(".agents/agents", isDirectory: true)
+            let settings = url.appendingPathComponent(".agents", isDirectory: true)
+            let agents = settings.appendingPathComponent("agents", isDirectory: true)
             
             try FileManager.default.createDirectory(
-                at: folder,
+                at: agents,
                 withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
             
-            try Data(agent.definition.utf8).write(to: folder.appendingPathComponent("\(agent.rawValue).md"))
+            if let agent {
+                try Data(agent.definition.utf8).write(to: agents.appendingPathComponent("\(agent.rawValue).md"))
+            }
+            
+            if let hooks { try Data(hooks.text().utf8).write(to: settings.appendingPathComponent("hooks.json")) }
+            
             try setPermissions(folder: 0o500, file: 0o400)
         } catch {
             remove()

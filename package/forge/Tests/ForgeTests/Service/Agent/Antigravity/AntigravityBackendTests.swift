@@ -222,22 +222,6 @@ struct AntigravityBackendTests {
         #expect(try agy.calls().count == 2)
     }
     
-    @Test("a turn with a tool handler is refused before agy is started")
-    func toolHandlerIsRefused() async throws {
-        // Given
-        let agy = try FakeAgy()
-        defer { agy.remove() }
-        let sut = AntigravityBackend(executable: agy.executable.path)
-        
-        // When, Then
-        await #expect(throws: BackendHookUnsupported.self) {
-            _ = try await sut.invoke(
-                AgentInvocation(id: "t", agent: Agent(model: "agy:m"), prompt: "one", toolCalls: StubToolCallObserver())
-            )
-        }
-        #expect(try agy.calls().isEmpty)
-    }
-    
     // MARK: - Public
     // MARK: - Private
     private func backend(_ agy: FakeAgy, permission words: [String]) -> AntigravityBackend {

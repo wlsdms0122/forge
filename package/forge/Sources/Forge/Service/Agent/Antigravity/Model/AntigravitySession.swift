@@ -14,6 +14,8 @@ final class AntigravitySession: BackendSession, @unchecked Sendable {
     /// The agent the conversation was opened with, nil for agy's own.
     var agentName: String?
     var turnIndex: Int
+    /// agy said that it runs Forge's hooks under the session's permission.
+    var hasConfirmedHooks = false
     
     // MARK: - Initializer
     init(conversationIdentifier: String? = nil, agentName: String? = nil, turnIndex: Int = 0) {

@@ -42,7 +42,8 @@ enum BackendFactory {
                     permissions: table(of: permissions, for: .antigravity) { permission in
                         permission.words[.antigravity]
                     }
-                )
+                ),
+                hooks: hooks
             )
         
         case let .openAICompatible(endpoint, apiKey):

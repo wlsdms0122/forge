@@ -12,7 +12,17 @@ import Testing
 /// each was called with. A turn that resumes nothing opens `conversation-<n>`,
 /// and what it reads grows by ten tokens a call. `/compact` compacts, and a
 /// conversation it lost is refused. A turn may be given the steps it writes.
+/// Asked for its hooks it tells of those in the folder it is given.
 struct FakeAgy {
+    enum HookAnswer: String {
+        case enabled
+        case disabled
+        /// It holds none, as where the folder is not trusted.
+        case none
+        /// It does not know the question.
+        case refusing
+    }
+    
     struct Call: Equatable {
         // MARK: - Property
         let arguments: [String]
@@ -31,7 +41,7 @@ struct FakeAgy {
     var executable: URL { directory.appendingPathComponent("fakeagy") }
     
     // MARK: - Initializer
-    init(steps: [String]? = nil, holdsTurns: Bool = false) throws {
+    init(steps: [String]? = nil, hooks: HookAnswer = .enabled, holdsTurns: Bool = false) throws {
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("fake-agy-\(UUID().uuidString)")
         
@@ -40,6 +50,22 @@ struct FakeAgy {
         let script = #"""
             #!/bin/sh
             home=$(dirname "$0")
+            if [ "$1 $2" = "--print /hooks" ]; then
+              printf '%s\n' "$*" >> "$home/questions"
+              answer=$(cat "$home/hooks")
+              for argument in "$@"; do
+                [ "$before" = --add-dir ] && folder=$argument
+                before=$argument
+              done
+              name=$(grep -o 'hook [0-9A-F-]*' "$folder/.agents/hooks.json" | head -1)
+              hook() { printf 'forge\\t%s\\t%s\\t%s\\tcommand\\tforge %s\\n' "$answer" "$1" "$2" "$name"; }
+              case "$answer" in
+                refusing) echo 'error: unknown command' >&2; exit 2 ;;
+                none) printf '%s\n' '{"conversation_id":"","status":"SUCCESS","response":"No hooks"}' ;;
+                *) printf '%s\n' "{\"conversation_id\":\"\",\"status\":\"SUCCESS\",\"response\":\"$(hook PreInvocation -)$(hook PreToolUse '*')$(hook PostToolUse '*')\"}" ;;
+              esac
+              exit 0
+            fi
             call=$(($(cat "$home/calls" 2>/dev/null || echo 0) + 1))
             echo "$call" > "$home/calls"
             printf '%s\n' "$@" > "$home/arguments.$call"
@@ -85,6 +111,8 @@ struct FakeAgy {
         try script.write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
         
+        try write(hooks.rawValue, to: "hooks")
+        
         if let steps { try write(steps.map { step in step + "\n" }.joined(), to: "steps") }
         if holdsTurns { try write("", to: "holds") }
     }
@@ -100,6 +128,11 @@ struct FakeAgy {
                 files: try read("files.\(call)").split(separator: "\n").map(String.init).sorted()
             )
         }
+    }
+    
+    /// The arguments of each time it was asked for its hooks.
+    func questions() -> [String] {
+        ((try? read("questions")) ?? "").split(separator: "\n").map(String.init)
     }
     
     /// Waits until a turn it holds was called.

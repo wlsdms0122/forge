@@ -21,11 +21,18 @@ struct AntigravityBackend: Backend {
     
     let executable: String
     let translator: AntigravityTranslator
+    /// Where the tool hooks of a turn come back to.
+    let hooks: BackendHookRelay
     
     // MARK: - Initializer
-    init(executable: String = "agy", translator: AntigravityTranslator = AntigravityTranslator()) {
+    init(
+        executable: String = "agy",
+        translator: AntigravityTranslator = AntigravityTranslator(),
+        hooks: BackendHookRelay = BackendHookRelay()
+    ) {
         self.executable = executable
         self.translator = translator
+        self.hooks = hooks
     }
     
     // MARK: - Public
@@ -99,37 +106,92 @@ struct AntigravityBackend: Backend {
     
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
         let configuration = try translator.translate(invocation.agent)
-        
-        guard invocation.toolCalls == nil else {
-            throw BackendHookUnsupported("agy is not made to call a tool handler")
-        }
-        
         let session = invocation.session as? AntigravitySession
+        let agent = configuration.agentName.flatMap(AntigravityAgent.init)
         
         try Self.validate(configuration, in: session)
         try Task.checkCancellation()
         
+        guard let toolCalls = invocation.toolCalls else {
+            let directory = try agent.map { agent in try AntigravityDirectory(agent: agent) }
+            
+            defer { directory?.remove() }
+            
+            return try await run(invocation, configuration: configuration, folder: directory?.path)
+        }
+        
+        let terminator = SubprocessTerminator()
+        let hook = AntigravityToolHook(toolCalls: toolCalls, terminator: terminator, onEvent: invocation.onEvent)
+        let name = hooks.register { payload in await hook.answer(payload) }
+        
+        defer { hooks.remove(name) }
+        
+        let directory = try AntigravityDirectory(
+            agent: agent,
+            hooks: AntigravityToolHook.declaration(running: hooks.command(of: name))
+        )
+        
+        defer { directory.remove() }
+        
+        if session?.hasConfirmedHooks != true {
+            try await AntigravityHookInquiry(
+                executable: executable,
+                configuration: configuration,
+                folder: directory.path
+            )
+            .confirm(name)
+            
+            session?.hasConfirmedHooks = true
+        }
+        
+        return try await run(
+            invocation,
+            configuration: configuration,
+            folder: directory.path,
+            hook: hook,
+            terminator: terminator
+        )
+    }
+    
+    // MARK: - Private
+    /// One agy process over the session's conversation, its tools between the
+    /// hook where there is one.
+    private func run(
+        _ invocation: AgentInvocation,
+        configuration: AntigravityAgentConfiguration,
+        folder: String?,
+        hook: AntigravityToolHook? = nil,
+        terminator: SubprocessTerminator? = nil
+    ) async throws -> BackendResponse {
+        let session = invocation.session as? AntigravitySession
         let turn = session?.turnIndex ?? 0
         let resumed = session?.conversationIdentifier
-        let directory = try configuration.agentName
-            .flatMap(AntigravityAgent.init)
-            .map { agent in try AntigravityDirectory(agent: agent) }
-        
-        defer { directory?.remove() }
-        
-        let reader = AntigravityStreamReader(onEvent: invocation.onEvent)
+        let reader = AntigravityStreamReader(tellsCalls: hook == nil, onEvent: invocation.onEvent)
         let started = ContinuousClock.now
-        let output = try await Subprocess.run(
-            executable: executable,
-            arguments: Self.arguments(configuration: configuration, folder: directory?.path, resume: resumed),
-            cwd: configuration.workingDirectory,
-            environment: configuration.environment,
-            stdin: Self.line(of: invocation.prompt),
-            onStdoutLine: { frame, at in reader.feed(frame: frame, at: at) }
-        )
-        let result = reader.snapshot()
+        let output: SubprocessResult
         
-        await log(result.toolEvents, of: invocation, turn: turn)
+        do {
+            output = try await Subprocess.run(
+                executable: executable,
+                arguments: Self.arguments(configuration: configuration, folder: folder, resume: resumed),
+                cwd: configuration.workingDirectory,
+                environment: configuration.environment,
+                stdin: Self.line(of: invocation.prompt),
+                terminator: terminator,
+                onStdoutLine: { frame, at in reader.feed(frame: frame, at: at) }
+            )
+        } catch {
+            let toolEvents = reader.snapshot().toolEvents
+            
+            await log(hook?.finish(toolEvents) ?? toolEvents, of: invocation, turn: turn)
+            
+            throw error
+        }
+        
+        let result = reader.snapshot()
+        let toolEvents = await hook?.finish(result.toolEvents) ?? result.toolEvents
+        
+        await log(toolEvents, of: invocation, turn: turn)
         
         if let conversationIdentifier = result.conversationIdentifier, !conversationIdentifier.isEmpty {
             session?.conversationIdentifier = conversationIdentifier
@@ -137,6 +199,9 @@ struct AntigravityBackend: Backend {
         }
         
         try Task.checkCancellation()
+        
+        // The process ended for it, whatever it made of that.
+        if let failure = await hook?.failure { throw failure }
         
         guard output.exitCode == 0, result.failure == nil else {
             throw Self.failure(of: result, output: output, turn: turn, resumed: resumed)
@@ -149,7 +214,7 @@ struct AntigravityBackend: Backend {
         return BackendResponse(
             text: result.finalText,
             usage: result.usage,
-            toolEvents: result.toolEvents,
+            toolEvents: toolEvents,
             stdoutLength: output.stdout.count,
             durationMs: (ContinuousClock.now - started).milliseconds,
             contextTokens: result.contextTokens,
@@ -157,7 +222,6 @@ struct AntigravityBackend: Backend {
         )
     }
     
-    // MARK: - Private
     /// A conversation keeps the tools of the agent it was opened with. Gone on
     /// with under another, it would hold the tools the permission leaves out,
     /// while `agy` names the other as its agent.

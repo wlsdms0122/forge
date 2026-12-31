@@ -12,6 +12,7 @@ import Foundation
 final class AntigravityStreamReader: @unchecked Sendable {
     // MARK: - Property
     private let lock = NSLock()
+    private let tellsCalls: Bool
     private let onEvent: AgentInvocation.EventHandler?
     
     private var result = AntigravityStreamResult()
@@ -21,7 +22,9 @@ final class AntigravityStreamReader: @unchecked Sendable {
     private var indexByStep: [Int: Int] = [:]
     
     // MARK: - Initializer
-    init(onEvent: AgentInvocation.EventHandler? = nil) {
+    /// Where the hooks tell of the calls, the reader keeps them and tells of none.
+    init(tellsCalls: Bool = true, onEvent: AgentInvocation.EventHandler? = nil) {
+        self.tellsCalls = tellsCalls
         self.onEvent = onEvent
     }
     
@@ -119,7 +122,9 @@ final class AntigravityStreamReader: @unchecked Sendable {
         default:
             guard let name = step["tool_name"]?.stringValue else { return [] }
             
-            return consume(call: step, named: name, of: index, isOver: isOver, at: date)
+            let events = consume(call: step, named: name, of: index, isOver: isOver, at: date)
+            
+            return tellsCalls ? events : []
         }
     }
     
