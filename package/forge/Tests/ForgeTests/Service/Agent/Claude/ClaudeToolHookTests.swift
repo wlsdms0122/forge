@@ -20,16 +20,58 @@ struct ClaudeToolHookTests {
         // Given
         
         // When
-        let settings = try Self.json(ClaudeToolHook.settings(command: "'/bin/forge' hook abc"))
+        let settings = try Self.json(ClaudeToolHook.settings(command: "'/bin/forge' hook"))
         
         // Then
         for event in ["PreToolUse", "PostToolUse", "PostToolUseFailure"] {
             let entry = settings["hooks"]?[event]?.arrayValue?.first
             
             #expect(entry?["matcher"]?.stringValue == "*", "\(event)")
-            #expect(entry?["hooks"]?.arrayValue?.first?["command"]?.stringValue == "'/bin/forge' hook abc", "\(event)")
+            #expect(entry?["hooks"]?.arrayValue?.first?["command"]?.stringValue == "'/bin/forge' hook", "\(event)")
             #expect(entry?["hooks"]?.arrayValue?.first?["type"]?.stringValue == "command", "\(event)")
         }
+    }
+    
+    @Test("ClaudeBackend passes FORGE_HOOK only when observed and keeps hook settings free of the name")
+    func claudeBackendPassesHookNameInEnvironment() async throws {
+        // Given
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fake-claude-hook-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        
+        let executable = directory.appendingPathComponent("fakeclaude")
+        let script = #"""
+            #!/bin/sh
+            home=$(dirname "$0")
+            call=$(($(cat "$home/calls" 2>/dev/null || echo 0) + 1))
+            echo "$call" > "$home/calls"
+            printf '%s\n' "$@" > "$home/args.$call"
+            if [ "${FORGE_HOOK+x}" = x ]; then printf '%s' "$FORGE_HOOK" > "$home/hook.$call"; fi
+            echo '{"type":"result","result":"ok","session_id":"s1","usage":{"input_tokens":1,"output_tokens":1}}'
+            """#
+        try script.write(to: executable, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+        
+        let relay = BackendHookRelay(executable: "/bin/forge")
+        let sut = ClaudeBackend(executable: executable.path, hooks: relay)
+        let observed = try Agent(model: "claude", environment: [BackendHookRelay.environmentVariable: "leaked"])
+        let unobserved = try Agent(model: "claude", environment: [BackendHookRelay.environmentVariable: "leaked"])
+        
+        // When
+        _ = try await sut.invoke(AgentInvocation(id: "1", agent: observed, prompt: "hi", toolCalls: StubToolCallObserver()))
+        _ = try await sut.invoke(AgentInvocation(id: "2", agent: unobserved, prompt: "hi", toolCalls: nil))
+        
+        // Then
+        let firstArguments = try String(contentsOf: directory.appendingPathComponent("args.1"), encoding: .utf8)
+        let firstHook = try String(contentsOf: directory.appendingPathComponent("hook.1"), encoding: .utf8)
+        let secondHookExists = FileManager.default.fileExists(atPath: directory.appendingPathComponent("hook.2").path)
+        
+        #expect(firstArguments.contains(#""command":"/bin/forge hook""#))
+        #expect(!firstHook.isEmpty)
+        #expect(firstHook != "leaked")
+        #expect(!firstArguments.contains(firstHook))
+        #expect(!secondHookExists)
     }
     
     @Test("a command's start tells the observer of the call with its command line")

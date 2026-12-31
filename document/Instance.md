@@ -2,7 +2,7 @@
 
 An instance is one daemon with a name, and a folder of its own, its home: `~/.config/forge/<name>`. Workflows are in `document/` of the home, the policy in `policy/`, the logs in `log/`, and what outlives a restart in `state/`. Two instances share nothing, so try things out in one and work in another. This page starts one and looks after it. [Workflow.md](Workflow.md) says how to write what it runs.
 
-What a command takes and how it exits is [FORGE-30](../spec/engine/FORGE-30/SPEC.md), and `--help` of each prints its options. What a program sends to the socket in their place is [FORGE-19](../spec/engine/FORGE-19/SPEC.md).
+What a command takes and how it exits is [FORGE-36](../spec/engine/FORGE-36/SPEC.md), and `--help` of each prints its options. What a program sends to the socket in their place is [FORGE-19](../spec/engine/FORGE-19/SPEC.md).
 
 ## Start one
 
@@ -129,7 +129,7 @@ A service is a program that stays up and answers what is sent to it. Three come 
 command = ["bin/greeter"]
 ```
 
-`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/greeter.log`. One that ends within a minute has failed and is left alone until `forge service run greeter`, and `forge status` says why. One that ran for longer is started again, or, with `spawn_on_send`, waits for the next thing sent, as does one that had registered and ends with 0. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-30/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after).
+`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/greeter.log`. One that ends within a minute has failed and is left alone until `forge service run greeter`, and `forge status` says why. One that ran for longer is started again, or, with `spawn_on_send`, waits for the next thing sent, as does one that had registered and ends with 0. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-36/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after).
 
 ## The packages
 
@@ -141,11 +141,11 @@ A folder that carries workflows and services under one name is a package. A daem
 |---|---|---|
 | `forge serve` | runs the daemon | [FORGE-28](../spec/engine/FORGE-28/SPEC.md) |
 | `forge status`, `forge reload` | shows the daemon, what is missing and its values, reads `config.toml` again | [FORGE-28](../spec/engine/FORGE-28/SPEC.md) |
-| `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-30](../spec/engine/FORGE-30/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
+| `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-36](../spec/engine/FORGE-36/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
 | `forge workflow dispatch` | starts a workflow | [FORGE-2](../spec/engine/FORGE-2/SPEC.md#starting-one) |
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
-| `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
-| `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
+| `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-35](../spec/engine/FORGE-35/SPEC.md#reading-and-dropping-what-is-kept) |
+| `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-35](../spec/engine/FORGE-35/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge provider status [<name>]` | shows each provider's version, login, and remaining quota | [FORGE-32](../spec/engine/FORGE-32/SPEC.md) |
 | `forge schedule create`, `list`, `update`, `disable`, `enable`, `delete` | starts workflows at a time | [FORGE-31](../spec/engine/FORGE-31/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-26](../spec/engine/FORGE-26/SPEC.md) |

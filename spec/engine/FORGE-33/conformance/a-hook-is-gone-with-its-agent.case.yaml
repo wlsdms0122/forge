@@ -1,6 +1,7 @@
 name: a-hook-is-gone-with-its-agent
 note: >-
-  The name a turn was handed is asked for after the turn.
+  The FORGE_HOOK name a turn was handed is refused after the turn ends, both
+  through hook.call and through `forge hook`.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -10,7 +11,7 @@ files:
         returns: Any
         failing: anything
         body:
-          - let: told
+          - let: hook
             value:
               call:
                 procedure: invoke
@@ -21,16 +22,30 @@ files:
                       arguments:
                         tool_start:
                           closure: { parameters: [ { use: Forge.ToolUse } ], returns: 'Forge.ToolDecision?', result: null }
-                  body: { closure: { returns: String, result: { agent: arguments } } }
-        result:
-          call:
-            procedure: shell
-            arguments: { command: [ /bin/sh, '-c', 'printf %s "$0" | sed -E ''s/.* hook ([A-Za-z0-9-]+).*/\1/''', { ref: told } ] }
+                  body: { closure: { returns: String, result: { agent: '[{"tell":"$FORGE_HOOK"}]' } } }
+          - var: exit_code
+            type: Int
+            value: 0
+          - let: after
+            value:
+              try:
+                body:
+                  - value:
+                      call:
+                        procedure: shell
+                        arguments:
+                          command: [ forge, hook ]
+                          env: { dictionary: { FORGE_HOOK: { ref: hook } } }
+                          stdin: '{}'
+                catch:
+                  - set: exit_code
+                    value: { as: { of: { ref: 'after.details["exit_code"]' }, type: Int } }
+        result: { dictionary: { hook: { ref: hook }, exit_code: { ref: exit_code } } }
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }
-  expect: { result: { status: ok, output: !matching '^[A-Za-z0-9-]+$' } }
-  keep: { hook: result.output }
-- run: [ hook, <hook> ]
-  input: '{}'
-  expect: { exit: 2, output: '' }
+  expect: { result: { status: ok, output: { hook: !matching '^[A-Za-z0-9-]+$', exit_code: 2 } } }
+  keep: { hook: result.output.hook }
+- call: hook.call
+  params: { hook: <hook>, payload: {} }
+  expect: { error: { type: BackendHookUnknown } }

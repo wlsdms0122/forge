@@ -2,7 +2,9 @@ name: a-hook-with-no-daemon-blocks-its-tool
 note: >-
   No daemon runs, so there is no one to say that the tool may.
 stopped: true
+environment:
+  FORGE_HOOK: any
 steps:
-- run: [ hook, any ]
+- run: [ hook ]
   input: '{}'
   expect: { exit: 2, output: '', error: !present }

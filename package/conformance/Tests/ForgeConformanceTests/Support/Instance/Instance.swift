@@ -144,6 +144,14 @@ final class Instance {
     
     func tearDown() {
         stop(killed: false)
+        
+        // The folder a daemon gives an agy process lets nothing in it be removed.
+        let unlock = Process()
+        unlock.executableURL = URL(filePath: "/bin/chmod")
+        unlock.arguments = ["-R", "u+w", root.path()]
+        
+        if (try? unlock.run()) != nil { unlock.waitUntilExit() }
+        
         try? FileManager.default.removeItem(at: root)
     }
     

@@ -147,7 +147,7 @@ An invoke that [joins](../FORGE-35/SPEC.md#which-session) a session adds its han
 
 ### The hook of a backend
 
-`forge hook <name>` is what a backend runs around a tool. It hands its standard input, a JSON value, to `hook.call`, writes what that answers and exits as it says. Where it could not ask, whatever the reason, no daemon to answer among them, it exits with 2 and writes nothing to its standard output.
+`forge hook` is what a backend runs around a tool. It reads the hook's name from `FORGE_HOOK` in its environment, hands its standard input, a JSON value, to `hook.call` under that name, writes what that answers and exits as it says. Where it could not ask, whatever the reason, a missing or empty `FORGE_HOOK` or no daemon to answer among them, it exits with 2 and writes nothing to its standard output.
 
 | `hook.call` | |
 |---|---|
@@ -155,9 +155,9 @@ An invoke that [joins](../FORGE-35/SPEC.md#which-session) a session adds its han
 | takes `payload` | what the backend wrote |
 | answers `output`, `exit_code` | what the hook writes and exits with |
 
-A name is gone with the process it was given for. One no process waits under is refused with `BackendHookUnknown`, and a request without a `hook` with `ProtocolError`.
+Forge passes `FORGE_HOOK` in the environment of each agent process whose turn has a tool handler, and removes `FORGE_HOOK` from the environment of a turn without one, including any inherited value. A name is gone with the process it was given for. One no process waits under is refused with `BackendHookUnknown`, and a request without a `hook` with `ProtocolError`.
 
-**Note.** 2 is what a backend blocks a tool on, so no tool runs past a daemon that is gone. What a payload and an output hold is between Forge and the backend, and no one else calls this.
+**Note.** 2 is what a backend blocks a tool on, so no tool runs past a daemon that is gone. Keeping the name in `FORGE_HOOK` keeps the hook command constant across turns and lets `agy` share its read-only hook directory across turns and sessions. What a payload and an output hold is between Forge and the backend, and no one else calls this.
 
 ## Interactions
 

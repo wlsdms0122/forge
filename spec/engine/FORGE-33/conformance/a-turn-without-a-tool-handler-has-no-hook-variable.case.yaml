@@ -1,0 +1,23 @@
+name: a-turn-without-a-tool-handler-has-no-hook-variable
+note: >-
+  A turn with no tool handler removes FORGE_HOOK from the backend's
+  environment, even where the daemon inherited one.
+environment:
+  FORGE_HOOK: inherited-hook
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              body: { closure: { returns: String, result: { agent: '[{"tell":"$FORGE_HOOK"}]' } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: '' } }

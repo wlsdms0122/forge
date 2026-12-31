@@ -13,15 +13,12 @@ struct AntigravitySessionRecord: Sendable, Equatable, Codable {
         case conversationIdentifier = "conversation_id"
         case agentName = "agent"
         case turnIndex = "turn_index"
-        case folderName = "folder"
     }
     
     // MARK: - Property
     let conversationIdentifier: String?
     let agentName: String?
     let turnIndex: Int
-    /// Nil in a record written before the name was kept.
-    let folderName: String?
     
     // MARK: - Initializer
     // MARK: - Public

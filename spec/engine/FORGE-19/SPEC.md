@@ -89,7 +89,7 @@ The type of a refusal is said by the spec whose rule refuses. These belong to no
 
 ## Interactions
 
-A run that fails is no error of the request that started it ([FORGE-2](../FORGE-2/SPEC.md#starting-one)). The [command line](../FORGE-30/SPEC.md) is one client of this protocol.
+A run that fails is no error of the request that started it ([FORGE-2](../FORGE-2/SPEC.md#starting-one)). The [command line](../FORGE-36/SPEC.md) is one client of this protocol.
 
 ## Alternatives considered
 

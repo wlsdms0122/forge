@@ -182,7 +182,7 @@ struct CodexBackend: InstallationReportingBackend {
             configuration: native,
             agentArguments: agentArguments
         )
-        .arguments(running: hooks.command(of: name))
+        .arguments(running: hooks.command)
         
         return try await run(
             invocation,
@@ -190,6 +190,7 @@ struct CodexBackend: InstallationReportingBackend {
             agentArguments: agentArguments + hookArguments,
             images: images?.paths ?? [],
             hook: hook,
+            hookName: name,
             terminator: terminator
         )
     }
@@ -203,6 +204,7 @@ struct CodexBackend: InstallationReportingBackend {
         agentArguments: [String],
         images: [String],
         hook: CodexToolHook? = nil,
+        hookName: String? = nil,
         terminator: SubprocessTerminator? = nil
     ) async throws -> BackendResponse {
         let session = invocation.session as? CodexSession
@@ -213,6 +215,9 @@ struct CodexBackend: InstallationReportingBackend {
         let eventLogContext = AgentEventLogContext.current
         let reader = CodexEventStream.Reader(tellsHookedCalls: hook == nil, onEvent: invocation.onEvent)
         let started = ContinuousClock.now
+        var environment = native.environment
+        environment[BackendHookRelay.environmentVariable] = hookName
+        
         let result: SubprocessResult
         
         do {
@@ -220,7 +225,7 @@ struct CodexBackend: InstallationReportingBackend {
                 executable: executable,
                 arguments: arguments,
                 cwd: native.workingDirectory,
-                environment: native.environment,
+                environment: environment,
                 stdin: invocation.prompt,
                 terminator: terminator,
                 onStdoutLine: { frame, at in reader.feed(frame: frame, at: at) }

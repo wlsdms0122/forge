@@ -20,8 +20,8 @@ struct AntigravityHookInquiry {
     
     // MARK: - Initializer
     // MARK: - Public
-    /// Returns where agy holds the hook of this name at every event of Forge's.
-    func confirm(_ name: String) async throws {
+    /// Returns where agy holds the hook running `command` at every event of Forge's.
+    func confirm(running command: String) async throws {
         let result = try await Subprocess.run(
             executable: executable,
             arguments: ["--print", "/hooks", "--output-format", "json", "--no-server", "--add-dir", folder]
@@ -49,7 +49,7 @@ struct AntigravityHookInquiry {
         // matcher, its type and its command, a tab between two.
         let hooks = Lines.nonEmpty(answer?["response"]?.stringValue ?? "")
             .map { line in line.split(separator: "\t", omittingEmptySubsequences: false) }
-            .filter { fields in fields.count >= 6 && fields[5...].joined(separator: "\t").contains(name) }
+            .filter { fields in fields.count >= 6 && fields[5...].joined(separator: "\t").contains(command) }
         
         for event in AntigravityToolHook.events {
             guard let hook = hooks.first(where: { fields in fields[2] == event }) else {

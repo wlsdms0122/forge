@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-20
+Superseded-By: FORGE-36
 Release: 0.19.0
 
 ## Summary
