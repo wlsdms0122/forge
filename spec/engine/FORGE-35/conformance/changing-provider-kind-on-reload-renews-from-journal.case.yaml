@@ -1,0 +1,51 @@
+name: changing-provider-kind-on-reload-renews-from-journal
+note: >-
+  Reloading a provider from claude to agy makes the old handle incompatible. The next invoke renews
+  the session from its journal onto the reloaded backend.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: work } } }
+executables:
+  agy: |
+    #!/bin/sh
+    cat > /dev/null
+    echo agy >> <home>/turns
+    echo '{"event":"init","conversation_id":"c-agy","init":{}}'
+    echo '{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"from-agy"}}'
+    echo '{"event":"result","result":{"conversation_id":"c-agy","status":"SUCCESS"}}'
+config: |
+  [provider.a]
+  kind = "claude"
+  executable = "<agent>"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !present } }
+- write:
+    config.toml: |
+      [provider.a]
+      kind = "agy"
+      executable = "<home>/agy"
+- call: daemon.reload
+  expect: { result: { applied: !holding [ provider.a ] } }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: from-agy } }
+- read: turns
+  expect: |
+    agy
+    agy
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { provider: a, handle: { conversation_id: c-agy }, turns: 2 } } }

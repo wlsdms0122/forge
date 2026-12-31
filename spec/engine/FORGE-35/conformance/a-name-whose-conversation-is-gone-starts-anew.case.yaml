@@ -1,7 +1,7 @@
 name: a-name-whose-conversation-is-gone-starts-anew
 note: >-
-  The agent no longer knows the conversation, and the turn goes again as the first of a new one. The
-  settings stay.
+  The agent no longer knows the conversation. Forge renews the session from its journal and sends the
+  turn in the new conversation with the summary while keeping the session's settings and turn count.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -16,7 +16,13 @@ files:
             arguments:
               session: { case: { named: { name: kept } } }
               permission: full
-              body: { closure: { returns: String, result: { agent: arguments } } }
+              body:
+                closure:
+                  returns: String
+                  result:
+                    agent: |-
+                      check
+                      [{"tell": "arguments"}]
 environment: { AGENT_STUB_LOG: <home>/turns, AGENT_STUB_LOST: <home>/lost }
 steps:
 - call: workflow.dispatch
@@ -28,9 +34,10 @@ steps:
   expect: { result: { status: ok, output: !matching '--session-id.*bypass' } }
 - read: turns
   expect: |
-    new arguments
-    resume arguments
-    new arguments
+    new check
+    resume check
+    new <conversation>
+    new <summary>
 - call: session.show
   params: { name: kept }
-  expect: { result: { session: { turns: 1, permission: full } } }
+  expect: { result: { session: { turns: 2, permission: full } } }

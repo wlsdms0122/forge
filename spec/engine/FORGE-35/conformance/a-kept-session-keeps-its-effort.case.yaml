@@ -1,7 +1,7 @@
 name: a-kept-session-keeps-its-effort
 note: >-
-  A named session keeps the effort it was made with, or none where made without one, and a later or joining invoke's
-  effort is not read.
+  Omitting effort on a kept session of the same provider preserves its effort (or none), writing a new
+  effort updates it in place, and a joining invoke's effort is not read.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -32,16 +32,19 @@ steps:
   params: { path: main.yaml, inputs: { name: with-effort, effort: high } }
   expect: { result: { status: ok, output: !matching '--effort high' } }
 - call: workflow.dispatch
-  params: { path: main.yaml, inputs: { name: with-effort, effort: '' } }
+  params: { path: main.yaml, inputs: { name: with-effort } }
   expect: { result: { status: ok, output: !matching '--resume.*--effort high|--effort high.*--resume' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: with-effort, effort: low } }
+  expect: { result: { status: ok, output: !matching '--resume.*--effort low|--effort low.*--resume' } }
 - call: session.show
   params: { name: with-effort }
-  expect: { result: { session: { effort: high, turns: 2 } } }
+  expect: { result: { session: { effort: low, turns: 3 } } }
 - call: workflow.dispatch
   params: { path: main.yaml, inputs: { name: without-effort } }
   expect: { result: { status: ok, output: !matching '^((?!--effort).)*$' } }
 - call: workflow.dispatch
-  params: { path: main.yaml, inputs: { name: without-effort, effort: high } }
+  params: { path: main.yaml, inputs: { name: without-effort } }
   expect: { result: { status: ok, output: !matching '^((?!--effort).)*$' } }
 - call: session.show
   params: { name: without-effort }

@@ -13,18 +13,22 @@ struct InvokeConfiguration: Sendable {
     // MARK: - Property
     let backends: BackendRegistry
     let configurations: [String: BackendConfiguration]
+    let defaultModel: ModelReference?
     let compaction: CompactionSettings
     
     // MARK: - Initializer
     init(
         backends: BackendRegistry,
         configurations: [String: BackendConfiguration] = [:],
+        defaultModel: ModelReference? = nil,
         compaction: CompactionSettings
     ) {
         self.backends = backends
         self.configurations = configurations
+        self.defaultModel = defaultModel
         self.compaction = compaction
     }
+    
     // MARK: - Public
     // MARK: - Private
 }

@@ -1,0 +1,36 @@
+//
+//  SessionRenewalTarget.swift
+//  Forge
+//
+//  Created by JSilver on 12/31/26.
+//
+
+import Foundation
+
+/// The settings a session is moving to (or staying on) when it renews or
+/// commits an in-place update.
+struct SessionRenewalTarget: Sendable {
+    // MARK: - Property
+    let agent: Agent
+    let provider: String
+    let backend: any Backend
+    let backendConfiguration: BackendConfiguration?
+    let model: String?
+    let effort: String?
+    let permission: String?
+    let compaction: CompactionPolicy
+    let compactionMode: CompactionMode
+    
+    // MARK: - Initializer
+    // MARK: - Public
+    func apply(to record: inout SessionRecord) {
+        record.provider = provider
+        record.model = model
+        record.effort = effort
+        record.permission = permission
+        record.compact = compaction
+        record.compactMode = compactionMode
+    }
+    
+    // MARK: - Private
+}

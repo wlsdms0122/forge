@@ -55,7 +55,9 @@ struct ServeCommand: AsyncParsableCommand {
                         `<instanceHome>/log`.
                 [pool]  maximum_concurrent_steps (default 10): leaf-step concurrency cap.
                         maximum_active_runs (default 256): concurrent registered-run cap.
-                [session]  context_limit: the conversation size, in tokens, past
+                [session]  default_model: `<provider>` or `<provider>:<model>` used
+                        when an invoke opens a new session without a model.
+                        context_limit: the conversation size, in tokens, past
                         which a session is compacted before its next turn.
                         cold_compact_floor: the same once the backend's cache of
                         the conversation has expired. Neither has a default: a
@@ -102,8 +104,8 @@ struct ServeCommand: AsyncParsableCommand {
             CONFIG RELOAD
                 The file is read as the daemon starts and at each `forge reload`,
                 which puts in force [provider.*], [permission.*], [service.*], [schedule.*],
-                and of [session] context_limit, cold_compact_floor and
-                compaction_prompt. The rest waits for a restart. FORGE_* env is
+                and of [session] default_model, context_limit, cold_compact_floor
+                and compaction_prompt. The rest waits for a restart. FORGE_* env is
                 what the daemon was started with.
 
             FILES

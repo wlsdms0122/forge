@@ -1,6 +1,7 @@
 name: a-turn-that-fails-has-its-end
 note: >-
-  It is told as failed, with the failure as its text and no calls, and the step fails as the turn did.
+  It is told as failed, with the failure as its text and the calls observed before it failed, and the step
+  fails as the turn did.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -31,4 +32,4 @@ files:
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }
-  expect: { result: { status: ok, output: { failed: true, text: !matching no such model, tools: [] } } }
+  expect: { result: { status: ok, output: { failed: true, text: !matching no such model, tools: [ { use: { name: Read }, outcome: { status: succeeded, output: done } } ] } } }

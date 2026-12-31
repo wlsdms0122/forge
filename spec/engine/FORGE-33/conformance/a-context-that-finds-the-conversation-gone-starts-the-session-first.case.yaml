@@ -1,7 +1,7 @@
-name: a-session-that-lost-its-conversation-starts-again
+name: a-context-that-finds-the-conversation-gone-starts-the-session-first
 note: >-
-  The turn of the body finds it gone, and both handlers run in the new one before the turn goes again.
-  What was before the turn is not called twice.
+  The turn of the context's handler finds the conversation gone. Forge renews from the session journal,
+  and the context handler retries once in the new conversation with the summary before the body turn runs.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -21,19 +21,26 @@ files:
                   arguments:
                     session_start: { closure: { body: [ { value: { agent: greet } } ] } }
                     context_start: { closure: { body: [ { value: { agent: read up } } ] } }
-                    turn_start:
-                      closure:
-                        parameters: [ { prompt: String } ]
-                        body:
-                          - value:
-                              call:
-                                procedure: shell
-                                arguments: { command: [ /bin/sh, '-c', 'echo "$@" >> "$0"', <home>/turns, turn, { ref: prompt } ] }
               body: { closure: { returns: String, result: { agent: work } } }
+  document/greeted.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              on:
+                call: { procedure: events, arguments: { session_start: { closure: { body: [ { value: { agent: greet } } ] } } } }
+              body: { closure: { returns: String, result: { agent: first } } }
 environment: { AGENT_STUB_LOG: <home>/turns, AGENT_STUB_LOST: <home>/lost }
 steps:
 - call: workflow.dispatch
-  params: { path: main.yaml }
+  params: { path: greeted.yaml }
   expect: { result: { status: ok, output: !present } }
 - write: { lost: '' }
 - call: workflow.dispatch
@@ -42,11 +49,8 @@ steps:
 - read: turns
   expect: |
     new greet
+    resume first
     resume read up
-    turn work
-    resume work
-    turn work
-    resume work
-    new greet
-    resume read up
+    new <conversation>
+    new <summary>
     resume work

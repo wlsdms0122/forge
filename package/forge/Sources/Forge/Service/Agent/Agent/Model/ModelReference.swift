@@ -16,6 +16,8 @@ struct ModelReference: Sendable, Equatable {
 
     var specifiedModel: String? { isBackendDefault ? nil : model }
 
+    var spelling: String { isBackendDefault ? provider : "\(provider):\(model)" }
+
     var displayName: String { isBackendDefault ? "\(provider):default" : "\(provider):\(model)" }
 
     // MARK: - Initializer

@@ -15,6 +15,8 @@ struct AgentInvocation: Sendable, Equatable {
     let id: String
     let agent: Agent
     let prompt: String
+    /// What logging records in place of `prompt` when a renewal summary is prepended.
+    let loggedPrompt: String?
     let attachments: [Attachment]
     let session: (any BackendSession)?
     /// Whether the prompt asks the conversation for its summary, which is a
@@ -32,6 +34,7 @@ struct AgentInvocation: Sendable, Equatable {
         id: String,
         agent: Agent,
         prompt: String,
+        loggedPrompt: String? = nil,
         attachments: [Attachment] = [],
         session: (any BackendSession)? = nil,
         isSummaryRequest: Bool = false,
@@ -42,6 +45,7 @@ struct AgentInvocation: Sendable, Equatable {
         self.id = id
         self.agent = agent
         self.prompt = prompt
+        self.loggedPrompt = loggedPrompt
         self.attachments = attachments
         self.session = session
         self.isSummaryRequest = isSummaryRequest

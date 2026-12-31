@@ -190,7 +190,7 @@ struct AgentServiceTests {
         )
         
         // When
-        let settings = AgentSessionSettings(model: "codex", permission: "read", session: .named(name))
+        let settings = AgentSessionSettings(model: "codex", session: .named(name))
         
         // Then
         await #expect(throws: AgentValidationError.self) {

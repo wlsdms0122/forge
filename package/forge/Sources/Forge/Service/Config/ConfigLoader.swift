@@ -75,6 +75,7 @@ enum ConfigLoader {
     
     struct PartialSession {
         // MARK: - Property
+        var defaultModel: String?
         var contextLimit: Int?
         var coldCompactFloor: Int?
         var retentionDays: Int?
@@ -336,6 +337,18 @@ enum ConfigLoader {
             )
         )
         
+        entries.append(
+            .init(
+                key: "session.default_model",
+                value: config.session.defaultModel?.spelling ?? "(unset)",
+                source: source(
+                    toml: fromFile.session.defaultModel,
+                    environmentName: "FORGE_SESSION_DEFAULT_MODEL"
+                ),
+                isReadAtStart: false
+            )
+        )
+        
         let contextLimitSource = try resolveInt(
             toml: fromFile.session.contextLimit,
             environmentName: "FORGE_SESSION_CONTEXT_LIMIT",
@@ -441,8 +454,9 @@ enum ConfigLoader {
         }
         
         if let session = try file.table("session") {
-            try session.admit(["context_limit", "cold_compact_floor", "retention_days", "compaction_prompt"])
+            try session.admit(["default_model", "context_limit", "cold_compact_floor", "retention_days", "compaction_prompt"])
             
+            partial.session.defaultModel = try session.string("default_model")
             partial.session.contextLimit = try session.positiveInt("context_limit")
             partial.session.coldCompactFloor = try session.positiveInt("cold_compact_floor")
             partial.session.retentionDays = try session.positiveInt("retention_days")
@@ -559,7 +573,13 @@ enum ConfigLoader {
         let pool = ForgeConfig.PoolConfig(maximumConcurrentSteps: poolMax, maximumActiveRuns: runCap)
         
         let defaultSession = ForgeConfig.SessionConfig()
+        let defaultModel = try resolveDefaultModel(
+            toml: file.session.defaultModel,
+            environment: environment,
+            providers: providers
+        )
         let session = ForgeConfig.SessionConfig(
+            defaultModel: defaultModel,
             contextLimit: try resolveInt(
                 toml: file.session.contextLimit,
                 environmentName: "FORGE_SESSION_CONTEXT_LIMIT",
@@ -762,6 +782,41 @@ enum ConfigLoader {
         encoder.outputFormatting = .withoutEscapingSlashes
         
         return String(decoding: try encoder.encode(words), as: UTF8.self)
+    }
+    
+    private static func resolveDefaultModel(
+        toml: String?,
+        environment: [String: String],
+        providers: [ProviderConfig]
+    ) throws -> ModelReference? {
+        let raw: String
+        let origin: String
+        
+        if let toml {
+            raw = toml
+            origin = "config [session]: default_model"
+        } else if let fromEnvironment = environment["FORGE_SESSION_DEFAULT_MODEL"], !fromEnvironment.isEmpty {
+            raw = fromEnvironment
+            origin = "FORGE_SESSION_DEFAULT_MODEL"
+        } else {
+            return nil
+        }
+        
+        let reference: ModelReference
+        
+        do {
+            reference = try ModelReference(raw)
+        } catch let error as AgentValidationError {
+            throw ConfigError("\(origin): \(error.message)")
+        }
+        
+        guard providers.contains(where: { provider in provider.name == reference.provider }) else {
+            let names = providers.map(\.name).sorted().joined(separator: ", ")
+            
+            throw ConfigError("\(origin): unknown provider '\(reference.provider)' (have: \(names))")
+        }
+        
+        return reference
     }
     
     private static func resolveInt(

@@ -34,7 +34,7 @@ struct AgentAction: ForgeAction {
     static let signature = Signature(
         of: Self.self,
         returns: .string,
-        failing: .these([BackendNonzeroExit.type]),
+        failing: .these([BackendNonzeroExit.type, BackendUnavailable.type]),
         isolation: .isolated
     )
     

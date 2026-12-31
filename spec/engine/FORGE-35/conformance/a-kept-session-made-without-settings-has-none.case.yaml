@@ -1,7 +1,7 @@
 name: a-kept-session-made-without-settings-has-none
 note: >-
-  The second run names a permission and is handed none, and the backend is the one it was made on though
-  a second one is declared since.
+  Omitting permission keeps none and stays on the original backend after a second is declared, while
+  explicitly writing permission updates it in place.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -39,5 +39,11 @@ steps:
   params: {}
   expect: { result: !present }
 - call: workflow.dispatch
-  params: { path: main.yaml, inputs: { permission: full } }
+  params: { path: main.yaml }
   expect: { result: { status: ok, output: !matching '^((?!permission).)*$' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { permission: full } }
+  expect: { result: { status: ok, output: !matching 'bypass' } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { provider: claude, permission: full, turns: 3 } } }

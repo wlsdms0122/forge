@@ -51,10 +51,10 @@ struct InvokeAction: ForgeAction {
                 Parameter(name: "on", type: .optional(.named(ForgeVocabulary.eventsType)))
             
             case .compact:
-                Parameter(name: "compact", type: .named(ForgeVocabulary.compactionType))
+                Parameter(name: "compact", type: .optional(.named(ForgeVocabulary.compactionType)))
             
             case .compactMode:
-                Parameter(name: "compact_mode", type: .named(ForgeVocabulary.compactionModeType))
+                Parameter(name: "compact_mode", type: .optional(.named(ForgeVocabulary.compactionModeType)))
             
             case .timeout:
                 Parameter(name: "timeout", type: .optional(.double))
@@ -206,7 +206,8 @@ struct InvokeAction: ForgeAction {
         return .named(try SessionName(name))
     }
     
-    private static func compaction(_ value: Warp.Value) throws -> CompactionPolicy {
+    private static func compaction(_ value: Warp.Value) throws -> CompactionPolicy? {
+        guard value != .null else { return nil }
         guard case let .struct(compaction) = value else {
             throw RunRefused("invoke: compact is no case of \(ForgeVocabulary.compactionType)")
         }
@@ -216,7 +217,7 @@ struct InvokeAction: ForgeAction {
         let none: Warp.Name = "Forge.Compaction.none"
         
         if compaction.name == auto { return .automatic }
-        if compaction.name == none { return .none }
+        if compaction.name == none { return CompactionPolicy.none }
         
         guard case let .int(tokens)? = compaction.values.first else {
             throw RunRefused("invoke: compact's limit is no number of tokens")
@@ -225,7 +226,8 @@ struct InvokeAction: ForgeAction {
         return .limit(tokens)
     }
     
-    private static func compactionMode(_ value: Warp.Value) throws -> CompactionMode {
+    private static func compactionMode(_ value: Warp.Value) throws -> CompactionMode? {
+        guard value != .null else { return nil }
         // A value of an enum carries its case's spelling, whose last part is the case.
         guard
             case let .struct(written) = value,

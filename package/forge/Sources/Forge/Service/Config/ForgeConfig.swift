@@ -38,6 +38,8 @@ struct ForgeConfig: Sendable {
     
     struct SessionConfig: Sendable {
         // MARK: - Property
+        /// The `<provider>[:<model>]` used when an invoke opens a new session without a model.
+        let defaultModel: ModelReference?
         /// The conversation size, in tokens, past which a session is compacted
         /// before its next turn; nil leaves the conversation to the backend.
         let contextLimit: Int?
@@ -46,17 +48,19 @@ struct ForgeConfig: Sendable {
         let coldCompactFloor: Int?
         /// The days a session no invoke uses is kept.
         let retentionDays: Int
-        /// The file that holds the prompt Forge's compaction asks a conversation
+        /// The file that holds the prompt Forge's own compaction asks a conversation
         /// for its summary with; nil for the one the binary ships.
         let compactionPrompt: URL?
         
         // MARK: - Initializer
         init(
+            defaultModel: ModelReference? = nil,
             contextLimit: Int? = nil,
             coldCompactFloor: Int? = nil,
             retentionDays: Int = 7,
             compactionPrompt: URL? = nil
         ) {
+            self.defaultModel = defaultModel
             self.contextLimit = contextLimit
             self.coldCompactFloor = coldCompactFloor
             self.retentionDays = retentionDays
@@ -151,6 +155,7 @@ struct ForgeConfig: Sendable {
         return InvokeConfiguration(
             backends: BackendRegistry(backends),
             configurations: configurations,
+            defaultModel: session.defaultModel,
             compaction: CompactionSettings(
                 contextLimit: session.contextLimit,
                 coldCompactFloor: session.coldCompactFloor,
