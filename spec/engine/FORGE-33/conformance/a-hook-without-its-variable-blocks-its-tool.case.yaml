@@ -1,0 +1,8 @@
+name: a-hook-without-its-variable-blocks-its-tool
+note: >-
+  Without FORGE_HOOK in its environment, `forge hook` exits with 2 and writes
+  nothing to stdout.
+steps:
+- run: [ hook ]
+  input: '{}'
+  expect: { exit: 2, output: '', error: !present }

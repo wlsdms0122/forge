@@ -29,6 +29,8 @@ struct FakeAgy {
         let input: String
         /// Each file of the folder it was given beside its own, by its path there.
         let files: [String]
+        /// Value of `FORGE_HOOK` in the process environment, or nil when unset.
+        let hookVariable: String?
         
         // MARK: - Initializer
         // MARK: - Public
@@ -70,13 +72,14 @@ struct FakeAgy {
             fi
             if [ "$1 $2" = "--print /hooks" ]; then
               printf '%s\n' "$*" >> "$home/questions"
+              if [ "${FORGE_HOOK+x}" = x ]; then printf '%s' "$FORGE_HOOK" > "$home/question_hook"; fi
               answer=$(cat "$home/hooks")
               for argument in "$@"; do
                 [ "$before" = --add-dir ] && folder=$argument
                 before=$argument
               done
-              name=$(grep -o 'hook [0-9A-F-]*' "$folder/.agents/hooks.json" | head -1)
-              hook() { printf 'forge\\t%s\\t%s\\t%s\\tcommand\\tforge %s\\n' "$answer" "$1" "$2" "$name"; }
+              command=$(sed -n 's/.*"command":"answer=\$(\([^)]*\)).*/\1/p' "$folder/.agents/hooks.json" | head -1)
+              hook() { printf 'forge\\t%s\\t%s\\t%s\\tcommand\\tanswer=$(%s)\\n' "$answer" "$1" "$2" "$command"; }
               case "$answer" in
                 refusing) echo 'error: unknown command' >&2; exit 2 ;;
                 none) printf '%s\n' '{"conversation_id":"","status":"SUCCESS","response":"No hooks"}' ;;
@@ -87,6 +90,7 @@ struct FakeAgy {
             call=$(($(cat "$home/calls" 2>/dev/null || echo 0) + 1))
             echo "$call" > "$home/calls"
             printf '%s\n' "$@" > "$home/arguments.$call"
+            if [ "${FORGE_HOOK+x}" = x ]; then printf '%s' "$FORGE_HOOK" > "$home/hook.$call"; fi
             : > "$home/files.$call"
             conversation=
             agent=
@@ -165,9 +169,15 @@ struct FakeAgy {
             Call(
                 arguments: try read("arguments.\(call)").split(separator: "\n").map(String.init),
                 input: try read("input.\(call)"),
-                files: try read("files.\(call)").split(separator: "\n").map(String.init).sorted()
+                files: try read("files.\(call)").split(separator: "\n").map(String.init).sorted(),
+                hookVariable: try? read("hook.\(call)")
             )
         }
+    }
+    
+    /// Value of `FORGE_HOOK` seen during `--print /hooks`, or nil when unset.
+    func questionHookVariable() -> String? {
+        try? read("question_hook")
     }
     
     /// The arguments of each time it was asked for its hooks.

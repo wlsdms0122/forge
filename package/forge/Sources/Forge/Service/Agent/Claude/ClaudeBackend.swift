@@ -256,21 +256,23 @@ struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginRepo
                 in: session,
                 configuration: configuration,
                 settings: nil,
+                hookName: nil,
                 toolCalls: nil,
                 onEvent: onEvent,
                 onQuota: onQuota
             )
         }
         
-        let hook = hooks.register { payload in await ClaudeToolHook(toolCalls: toolCalls).answer(payload) }
+        let hookName = hooks.register { payload in await ClaudeToolHook(toolCalls: toolCalls).answer(payload) }
         
-        defer { hooks.remove(hook) }
+        defer { hooks.remove(hookName) }
         
         return try await run(
             message,
             in: session,
             configuration: configuration,
-            settings: try ClaudeToolHook.settings(command: hooks.command(of: hook)),
+            settings: try ClaudeToolHook.settings(command: hooks.command),
+            hookName: hookName,
             toolCalls: toolCalls,
             onEvent: onEvent,
             onQuota: onQuota
@@ -282,6 +284,7 @@ struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginRepo
         in session: ClaudeSession?,
         configuration: ClaudeAgentConfiguration,
         settings: String?,
+        hookName: String?,
         toolCalls: (any ToolCallObserving)?,
         onEvent: AgentInvocation.EventHandler?,
         onQuota: AgentInvocation.QuotaHandler?
@@ -298,6 +301,9 @@ struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginRepo
             session: established ? ["--resume", sessionID] : ["--session-id", sessionID],
             extra: ["--verbose"] + (settings.map { settings in ["--settings", settings] } ?? [])
         )
+        var environment = configuration.environment
+        environment[BackendHookRelay.environmentVariable] = hookName
+        
         let quotaDelivery: (continuation: AsyncStream<QuotaSnapshot>.Continuation, consumer: Task<Void, Never>)? =
             onQuota.map { handler in
                 let (stream, continuation) = AsyncStream.makeStream(of: QuotaSnapshot.self)
@@ -335,7 +341,7 @@ struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginRepo
                 executable: executable,
                 arguments: arguments,
                 cwd: configuration.workingDirectory,
-                environment: configuration.environment,
+                environment: environment,
                 stdin: input ?? "",
                 onStdoutLine: lineHandler
             )

@@ -26,10 +26,29 @@ struct AntigravityBackendHookTests {
         
         // Then
         #expect(agy.questions().isEmpty)
-        #expect(try agy.calls().map(\.files) == [[]])
+        let calls = try agy.calls()
+        #expect(calls.map(\.files) == [[]])
+        #expect(calls.first?.hookVariable == nil)
     }
     
-    @Test("the turns of a session are each handed the hooks, and agy is asked once whether it runs them")
+    @Test("a turn without a tool handler strips FORGE_HOOK from the child environment")
+    func turnWithoutAHandlerStripsHookVariable() async throws {
+        // Given
+        let agy = try FakeAgy(hooks: .none)
+        defer { agy.remove() }
+        let sut = AntigravityBackend(executable: agy.executable.path)
+        let agent = try Agent(model: "agy:m", environment: [BackendHookRelay.environmentVariable: "leaked"])
+        
+        // When
+        _ = try await sut.invoke(AgentInvocation(id: "t", agent: agent, prompt: "one"))
+        
+        // Then
+        let calls = try agy.calls()
+        #expect(calls.count == 1)
+        #expect(calls[0].hookVariable == nil)
+    }
+    
+    @Test("the turns of a session are each handed the hooks, a fresh FORGE_HOOK, and one shared folder")
     func sessionIsAskedOnce() async throws {
         // Given
         let agy = try FakeAgy()
@@ -42,8 +61,22 @@ struct AntigravityBackendHookTests {
         _ = try await sut.invoke(invocation(observer: StubToolCallObserver(), session: session))
         
         // Then
+        let calls = try agy.calls()
+        let firstHook = try #require(calls[0].hookVariable)
+        let secondHook = try #require(calls[1].hookVariable)
+        let folders = try calls.map { call in
+            let option = try #require(call.arguments.firstIndex(of: "--add-dir"))
+            
+            return call.arguments[option + 1]
+        }
+        
         #expect(agy.questions().count == 1)
-        #expect(try agy.calls().map(\.files) == [["./.agents/hooks.json"], ["./.agents/hooks.json"]])
+        #expect(agy.questionHookVariable() == nil)
+        #expect(calls.map(\.files) == [["./.agents/hooks.json"], ["./.agents/hooks.json"]])
+        #expect(!firstHook.isEmpty)
+        #expect(!secondHook.isEmpty)
+        #expect(firstHook != secondHook)
+        #expect(folders[0] == folders[1])
     }
     
     @Test("an agy that would not run the hooks is not started on the turn, and the failure says why", arguments: [

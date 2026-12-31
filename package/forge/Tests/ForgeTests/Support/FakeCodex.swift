@@ -32,6 +32,8 @@ struct FakeCodex {
         // MARK: - Property
         let arguments: [String]
         let prompt: String
+        /// Value of `FORGE_HOOK` in the process environment, or nil when unset.
+        let hookVariable: String?
         
         // MARK: - Initializer
         // MARK: - Public
@@ -94,6 +96,7 @@ struct FakeCodex {
             call=$(($(cat "$home/calls" 2>/dev/null || echo 0) + 1))
             echo "$call" > "$home/calls"
             printf '%s\n' "$@" > "$home/arguments.$call"
+            if [ "${FORGE_HOOK+x}" = x ]; then printf '%s' "$FORGE_HOOK" > "$home/hook.$call"; fi
             image=0
             before=
             for argument in "$@"; do
@@ -146,7 +149,8 @@ struct FakeCodex {
         return try (1...max(count, 1)).prefix(count).map { call in
             Call(
                 arguments: try read("arguments.\(call)").split(separator: "\n").map(String.init),
-                prompt: try read("prompt.\(call)")
+                prompt: try read("prompt.\(call)"),
+                hookVariable: try? read("hook.\(call)")
             )
         }
     }
@@ -174,12 +178,12 @@ struct FakeCodex {
     }
     
     /// The turn it holds, once it was called with one.
-    func heldTurn() async throws -> [String] {
+    func heldTurn() async throws -> Call {
         while !FileManager.default.fileExists(atPath: directory.appendingPathComponent("prompt.1").path) {
             try await Task.sleep(for: .milliseconds(20))
         }
         
-        return try calls()[0].arguments
+        return try calls()[0]
     }
     
     func lose(_ thread: String) throws {

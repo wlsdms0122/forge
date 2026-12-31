@@ -1,0 +1,10 @@
+name: an-internal-command-is-hidden-from-help
+note: >-
+  `forge --help` leaves out the internal `hook` command while `forge hook --help`
+  still prints how it is used.
+stopped: true
+steps:
+- run: [ --help ]
+  expect: { exit: 0, output: !matching '(?s)^((?!\bhook\b).)*$' }
+- run: [ hook, --help ]
+  expect: { exit: 0, output: !matching 'FORGE_HOOK' }
