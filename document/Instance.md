@@ -69,6 +69,8 @@ openai-compat = []
 
 A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. What you allow `claude` holds it back only together with a `--permission-mode` such as `dontAsk`: without one it goes by the mode your own `claude` is set to, and that may let it run anything. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. `agy` compares a rule with a command word by word from the beginning, so `command(git push)` is not about `git -C <path> push`, which the rule after it is. Neither was seen to stop a `git push $(...)` where everything else is allowed, since `agy` then compares the whole line. So allow what an agent needs, as here, and where a command must not run whatever its spelling, deny it in a [`tool_start`](Workflow.md#handle-the-events-of-a-session) handler. A search of the web has no rule: what keeps an agent of `agy` from one is an agent definition that lists its tools, as those of `read` and `write` do. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-28](../spec/engine/FORGE-28/SPEC.md#backends).
 
+`forge provider status` (or `forge provider status <name>`) reports what each configured provider can say about its installation, login, and remaining quota, in grouped blocks or `--json` (RPC `provider.status`). Probes are cached in memory for 60 seconds and time out after 10 seconds, keeping any previously known value beside the error. Email addresses and organization identifiers are never included. What each kind reports is in [FORGE-32](../spec/engine/FORGE-32/SPEC.md).
+
 ## Say who may start what
 
 Every run acts as its own workflow, `cli:<path>`, whoever started it. The policy gives for each who asks the workflows they may start, and what it does not give is refused. You are not in it: it is not asked of whoever runs the instance. All `.yaml` files in `policy/` count together, and a change holds from the next start.
@@ -144,6 +146,7 @@ A folder that carries workflows and services under one name is a package. A daem
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
 | `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
+| `forge provider status [<name>]` | shows each provider's version, login, and remaining quota | [FORGE-32](../spec/engine/FORGE-32/SPEC.md) |
 | `forge schedule create`, `list`, `update`, `disable`, `enable`, `delete` | starts workflows at a time | [FORGE-31](../spec/engine/FORGE-31/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-26](../spec/engine/FORGE-26/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-29](../spec/engine/FORGE-29/SPEC.md) |

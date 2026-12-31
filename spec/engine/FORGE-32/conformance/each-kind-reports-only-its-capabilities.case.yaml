@@ -1,0 +1,96 @@
+name: each-kind-reports-only-its-capabilities
+note: >-
+  Every provider reports installation, login, and quota with explicit states,
+  reporting only the capabilities its kind supports and omitting email and org.
+executables:
+  bin/claude: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then
+      echo "2.1.358 (Claude Code)"
+      exit 0
+    fi
+    if [ "$1 $2" = "auth status" ]; then
+      cat <<'EOF'
+    {"loggedIn":true,"authMethod":"claude.ai","loginExpiresAt":"2027-01-20T12:02:10.229Z","email":"secret@example.com","orgId":"org_secret","orgName":"Secret Org","subscriptionType":"max","planTier":"max_20x"}
+    EOF
+      exit 0
+    fi
+    exit 1
+  bin/agy: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then
+      echo "1.6.7"
+      exit 0
+    fi
+    if [ "$1" = "usage" ]; then
+      cat <<'EOF'
+    {"conversation_id":"","status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"window":"weekly","remaining_fraction":0.9169158,"reset_time":"2099-01-07T03:00:44Z"},{"window":"5h","remaining_fraction":0.68873787,"reset_time":"2099-01-01T08:00:44Z"}]},{"name":"Claude and GPT models","buckets":[{"window":"weekly","remaining_fraction":1},{"window":"5h","remaining_fraction":1}]}]}}}
+    EOF
+      exit 0
+    fi
+    exit 1
+  bin/codex: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then
+      echo "codex-cli 0.179.0"
+      exit 0
+    fi
+    exit 1
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+
+  [provider.agy]
+  kind = "agy"
+  executable = "<home>/bin/agy"
+
+  [provider.codex]
+  kind = "codex"
+  executable = "<home>/bin/codex"
+
+  [provider.local]
+  kind = "openai-compat"
+  endpoint = "http://127.0.0.1:11434/v1"
+steps:
+- call: provider.status
+  expect:
+    result:
+      providers:
+        - !only
+          name: agy
+          kind: agy
+          installation: !only { state: known, observed_at: !present, installed: true, version: "1.6.7" }
+          login: !only { state: unsupported }
+          quota: !only
+            state: known
+            observed_at: !present
+            groups:
+              - !only
+                name: Gemini Models
+                windows:
+                  - !only { window: 5h, remaining: !present, resets_at: "2099-01-01T08:00:44Z" }
+                  - !only { window: 7d, remaining: !present, resets_at: "2099-01-07T03:00:44Z" }
+              - !only
+                name: Claude and GPT models
+                windows:
+                  - !only { window: 5h, remaining: 1 }
+                  - !only { window: 7d, remaining: 1 }
+        - !only
+          name: claude
+          kind: claude
+          installation: !only { state: known, observed_at: !present, installed: true, version: "2.1.358" }
+          login: !only { state: known, observed_at: !present, logged_in: true, plan: max_20x, expires_at: "2027-01-20T12:02:10Z" }
+          quota: !only { state: unknown }
+        - !only
+          name: codex
+          kind: codex
+          installation: !only { state: known, observed_at: !present, installed: true, version: "0.179.0" }
+          login: !only { state: unsupported }
+          quota: !only { state: unsupported }
+        - !only
+          name: local
+          kind: openai-compat
+          installation: !only { state: unsupported }
+          login: !only { state: unsupported }
+          quota: !only { state: unsupported }

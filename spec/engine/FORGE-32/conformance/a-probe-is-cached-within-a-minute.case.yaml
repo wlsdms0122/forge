@@ -1,0 +1,29 @@
+name: a-probe-is-cached-within-a-minute
+note: >-
+  A second provider.status call within 60 seconds returns cached values without
+  spawning another probe command.
+executables:
+  bin/agy: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then
+      echo "1.6.7"
+      exit 0
+    fi
+    if [ "$1" = "usage" ]; then
+      count=$(($(cat "<home>/usage-count" 2>/dev/null || echo 0) + 1))
+      printf '%s' "$count" > "<home>/usage-count"
+      echo '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Pool","buckets":[{"window":"5h","remaining_fraction":1}]}]}}}'
+      exit 0
+    fi
+    exit 1
+config: |
+  [provider.agy]
+  kind = "agy"
+  executable = "<home>/bin/agy"
+steps:
+- call: provider.status
+  expect: { result: { providers: [ { name: agy, quota: { state: known } } ] } }
+- call: provider.status
+  expect: { result: { providers: [ { name: agy, quota: { state: known } } ] } }
+- read: usage-count
+  expect: "1"

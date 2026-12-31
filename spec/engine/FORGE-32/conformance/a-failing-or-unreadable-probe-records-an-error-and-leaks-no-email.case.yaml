@@ -1,0 +1,56 @@
+name: a-failing-or-unreadable-probe-records-an-error-and-leaks-no-email
+note: >-
+  Unreadable or failing probes attach error.code without leaking raw output or
+  email addresses, and leave other sections intact.
+executables:
+  bin/agy: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then
+      echo "1.6.7"
+      exit 0
+    fi
+    if [ "$1" = "usage" ]; then
+      echo "not json secret@example.com"
+      exit 0
+    fi
+    exit 1
+  bin/claude: |
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then
+      echo "2.1.358 (Claude Code)"
+      exit 0
+    fi
+    if [ "$1 $2" = "auth status" ]; then
+      echo "login expired for alice@example.com" >&2
+      exit 1
+    fi
+    exit 1
+config: |
+  [provider.agy]
+  kind = "agy"
+  executable = "<home>/bin/agy"
+
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+steps:
+- call: provider.status
+  expect:
+    result:
+      providers:
+        - name: agy
+          installation: { state: known, installed: true, version: "1.6.7" }
+          quota:
+            state: unknown
+            error:
+              code: unreadable
+              message: !matching '^((?!secret@example\.com).)*$'
+              at: !present
+        - name: claude
+          installation: { state: known, installed: true, version: "2.1.358" }
+          login:
+            state: unknown
+            error:
+              code: failed
+              message: "login expired for <redacted>"
+              at: !present
