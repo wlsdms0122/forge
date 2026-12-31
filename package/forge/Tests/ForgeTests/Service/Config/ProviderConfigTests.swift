@@ -14,13 +14,16 @@ struct ProviderConfigTests {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
-    @Test("a CLI kind without an executable runs the CLI from PATH")
-    func cliKindDefaultsExecutable() throws {
+    @Test("a CLI kind without an executable runs the CLI from PATH", arguments: [
+        ("codex", BackendConfiguration.codex(executable: "codex")),
+        ("agy", .antigravity(executable: "agy"))
+    ])
+    func cliKindDefaultsExecutable(kind: String, backend: BackendConfiguration) throws {
         // When
-        let sut = try ProviderConfig(name: "codex", kind: "codex", settings: [:], apiKey: nil)
+        let sut = try ProviderConfig(name: "x", kind: kind, settings: [:], apiKey: nil)
 
         // Then
-        #expect(sut.backend == .codex(executable: "codex"))
+        #expect(sut.backend == backend)
     }
     
     @Test("openai-compat carries its endpoint and the API key")
@@ -41,8 +44,8 @@ struct ProviderConfigTests {
     @Test(
         "a declaration forge cannot build is refused with what the kind needs",
         arguments: [
-            (nil, [:], "'kind' is required, one of claude, codex, openai-compat"),
-            ("made-up", [:], "kind 'made-up' is not one of claude, codex, openai-compat"),
+            (nil, [:], "'kind' is required, one of claude, codex, agy, openai-compat"),
+            ("made-up", [:], "kind 'made-up' is not one of claude, codex, agy, openai-compat"),
             ("openai-compat", [:], "openai-compat requires 'endpoint', the base URL"),
             ("claude", ["exectuable": "/opt/claude"], "claude does not read 'exectuable'; it reads executable"),
             (

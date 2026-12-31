@@ -35,6 +35,16 @@ enum BackendFactory {
                 hooks: hooks
             )
         
+        case let .antigravity(executable):
+            return AntigravityBackend(
+                executable: executable,
+                translator: AntigravityTranslator(
+                    permissions: table(of: permissions, for: .antigravity) { permission in
+                        permission.words[.antigravity]
+                    }
+                )
+            )
+        
         case let .openAICompatible(endpoint, apiKey):
             return AgentLoopBackend(
                 transport: OpenAICompatibleTransport(baseURL: endpoint, apiKey: apiKey),

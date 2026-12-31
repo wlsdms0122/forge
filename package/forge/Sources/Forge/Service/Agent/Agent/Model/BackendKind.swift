@@ -11,6 +11,7 @@ import Foundation
 package enum BackendKind: String, CaseIterable, Sendable {
     case claude
     case codex
+    case antigravity = "agy"
     case openAICompatible = "openai-compat"
     
     // MARK: - Property
@@ -19,6 +20,7 @@ package enum BackendKind: String, CaseIterable, Sendable {
         switch self {
         case .claude: [.png, .jpeg, .gif, .webP, .tiff, .heic, .bmp, .pdf]
         case .codex: [.png, .jpeg, .gif, .webP, .tiff]
+        case .antigravity: []
         case .openAICompatible: [.png, .jpeg, .gif, .webP]
         }
     }
@@ -33,7 +35,7 @@ package enum BackendKind: String, CaseIterable, Sendable {
             return
         }
         
-        let taken = attachmentKinds.map(\.rawValue).joined(separator: ", ")
+        let taken = attachmentKinds.isEmpty ? "none" : attachmentKinds.map(\.rawValue).joined(separator: ", ")
         
         throw BackendAttachmentUnsupported(
             "attachment '\(refused.path)' is of kind \(refused.kind.rawValue), and \(rawValue) takes \(taken)"
