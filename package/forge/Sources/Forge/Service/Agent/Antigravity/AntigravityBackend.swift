@@ -7,7 +7,10 @@
 
 import Foundation
 
-struct AntigravityBackend: CompactingBackend {
+/// Runs a turn as one process of `agy`. In a conversation opened with an agent
+/// its `/compact` may reach the model as a prompt and compact nothing, so the
+/// compacting is left to Forge.
+struct AntigravityBackend: Backend {
     // MARK: - Property
     /// The options this backend writes itself, or that would take the prompt,
     /// the conversation or the output from where it reads and writes them.
@@ -38,11 +41,7 @@ struct AntigravityBackend: CompactingBackend {
         if let folder { arguments += ["--add-dir", folder] }
         if let conversationIdentifier { arguments += ["--conversation", conversationIdentifier] }
         
-        // A conversation keeps the agent it was opened with. Where one is named
-        // `agy` hands `/compact` to the model and compacts nothing.
-        return arguments + (
-            conversationIdentifier == nil ? configuration.permissionArguments : configuration.agentlessArguments
-        )
+        return arguments + configuration.permissionArguments
     }
     
     /// The prompt on the one line `agy` reads it from.
@@ -112,8 +111,9 @@ struct AntigravityBackend: CompactingBackend {
         
         let turn = session?.turnIndex ?? 0
         let resumed = session?.conversationIdentifier
-        let agent = resumed == nil ? configuration.agentName.flatMap(AntigravityAgent.init) : nil
-        let directory = try agent.map { agent in try AntigravityDirectory(agents: [agent]) }
+        let directory = try configuration.agentName
+            .flatMap(AntigravityAgent.init)
+            .map { agent in try AntigravityDirectory(agent: agent) }
         
         defer { directory?.remove() }
         
@@ -155,13 +155,6 @@ struct AntigravityBackend: CompactingBackend {
             contextTokens: result.contextTokens,
             isCompacted: result.sawCompaction
         )
-    }
-    
-    func compact(
-        _ session: any BackendSession,
-        turn: @Sendable (String) async throws -> BackendResponse
-    ) async throws -> BackendResponse {
-        try await turn("/compact")
     }
     
     // MARK: - Private

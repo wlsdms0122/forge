@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Testing
 
 /// An agy executable that answers every turn as agy 1.6.5 does and keeps what
 /// each was called with. A turn that resumes nothing opens `conversation-<n>`,
@@ -54,6 +55,7 @@ struct FakeAgy {
               esac
               before=$argument
             done
+            echo $$ > "$home/process"
             cat > "$home/input.$call"
             if [ -n "$conversation" ] && grep -qx "$conversation" "$home/lost" 2>/dev/null; then
               printf '%s\n' "{\"event\":\"result\",\"result\":{\"conversation_id\":\"$conversation\",\"status\":\"ERROR\",\"response\":\"\",\"error\":\"conversation \\\"$conversation\\\" not found\",\"finished_reason\":\"error\"}}"
@@ -105,6 +107,13 @@ struct FakeAgy {
         while !FileManager.default.fileExists(atPath: directory.appendingPathComponent("input.1").path) {
             try await Task.sleep(for: .milliseconds(20))
         }
+    }
+    
+    /// Whether the process of the last turn is there still.
+    func isHoldingTurn() throws -> Bool {
+        let process = try #require(pid_t(read("process").trimmingCharacters(in: .whitespacesAndNewlines)))
+        
+        return kill(process, 0) == 0
     }
     
     func lose(_ conversation: String) throws {

@@ -101,8 +101,8 @@ struct AntigravityBackendTests {
         #expect(failure?.exitCode == 127)
     }
     
-    @Test("a compaction is agy's own, and leaves the size of the conversation unknown")
-    func compactsWithItsOwnCommand() async throws {
+    @Test("a turn agy compacted in says so, and leaves the size of the conversation unknown")
+    func compactedTurnSaysSo() async throws {
         // Given
         let agy = try FakeAgy()
         defer { agy.remove() }
@@ -111,15 +111,12 @@ struct AntigravityBackendTests {
         _ = try await sut.invoke(invocation("one", session: session))
         
         // When
-        let response = try await sut.compact(session) { prompt in
-            try await sut.invoke(invocation(prompt, session: session))
-        }
+        let response = try await sut.invoke(invocation("/compact", session: session))
         
         // Then
         #expect(response.isCompacted)
         #expect(response.contextTokens == nil)
         #expect(response.text.isEmpty)
-        #expect(try agy.calls()[1].input.contains("\"/compact\""))
     }
     
     @Test("a turn that ends at a refused tool returns an empty text")
@@ -172,6 +169,7 @@ struct AntigravityBackendTests {
         
         // Then
         await #expect(throws: CancellationError.self) { _ = try await turn.value }
+        #expect(try !agy.isHoldingTurn())
     }
     
     @Test("a permission that names an agent of Forge's goes with its definition, which is gone after the turn", arguments: [
@@ -199,25 +197,6 @@ struct AntigravityBackendTests {
         #expect(call.arguments.suffix(words.count) == words[...])
         let folder = try #require(call.arguments.firstIndex(of: "--add-dir").map { index in call.arguments[index + 1] })
         #expect(!FileManager.default.fileExists(atPath: folder))
-    }
-    
-    @Test("an agent is named where the conversation is opened, and the rest of the permission in every turn")
-    func agentIsNamedOnce() async throws {
-        // Given
-        let agy = try FakeAgy()
-        defer { agy.remove() }
-        let sut = backend(agy, permission: ["--mode", "plan", "--agent", "forge-read", "--sandbox"])
-        let session = sut.openSession()
-        
-        // When
-        _ = try await sut.invoke(invocation("one", permission: "p", session: session))
-        _ = try await sut.invoke(invocation("two", permission: "p", session: session))
-        
-        // Then
-        let calls = try agy.calls()
-        #expect(calls[0].arguments.suffix(5) == ["--mode", "plan", "--agent", "forge-read", "--sandbox"])
-        #expect(calls[1].arguments.suffix(5) == ["--conversation", "conversation-1", "--mode", "plan", "--sandbox"])
-        #expect(!calls[1].arguments.contains("--add-dir"))
     }
     
     @Test("a conversation is not gone on with under another agent, whose tools it would not have", arguments: [

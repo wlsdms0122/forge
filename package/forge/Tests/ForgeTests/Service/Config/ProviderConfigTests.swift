@@ -15,7 +15,8 @@ struct ProviderConfigTests {
     // MARK: - Initializer
     // MARK: - Test
     @Test("a CLI kind without an executable runs the CLI from PATH", arguments: [
-        ("codex", BackendConfiguration.codex(executable: "codex")),
+        ("claude", BackendConfiguration.claude(executable: "claude")),
+        ("codex", .codex(executable: "codex")),
         ("agy", .antigravity(executable: "agy"))
     ])
     func cliKindDefaultsExecutable(kind: String, backend: BackendConfiguration) throws {

@@ -17,7 +17,7 @@ struct AntigravityDirectory: Sendable {
     var path: String { url.path }
     
     // MARK: - Initializer
-    init(agents: [AntigravityAgent]) throws {
+    init(agent: AntigravityAgent) throws {
         self.url = FileManager.default.temporaryDirectory
             .appendingPathComponent("forge-agy-\(UUID().uuidString)", isDirectory: true)
         
@@ -30,10 +30,7 @@ struct AntigravityDirectory: Sendable {
                 attributes: [.posixPermissions: 0o700]
             )
             
-            for agent in agents {
-                try Data(agent.definition.utf8).write(to: folder.appendingPathComponent("\(agent.rawValue).md"))
-            }
-            
+            try Data(agent.definition.utf8).write(to: folder.appendingPathComponent("\(agent.rawValue).md"))
             try setPermissions(folder: 0o500, file: 0o400)
         } catch {
             remove()

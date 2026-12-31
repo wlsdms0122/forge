@@ -10,7 +10,7 @@ import Foundation
 /// The agents of agy's that the shipped permissions name. What keeps an agent
 /// from a tool no permission rule of agy's has a word for, a search of the web
 /// among them, is that its definition does not list it.
-enum AntigravityAgent: String, CaseIterable, Sendable {
+enum AntigravityAgent: String, Sendable {
     case read = "forge-read"
     case write = "forge-write"
     
