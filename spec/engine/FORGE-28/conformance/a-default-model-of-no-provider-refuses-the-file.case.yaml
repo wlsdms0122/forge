@@ -1,0 +1,35 @@
+name: a-default-model-of-no-provider-refuses-the-file
+note: >-
+  `[session] default_model` naming an unconfigured provider or malformed model refuses reload with
+  `ConfigError`, leaving the previous value in force.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [session]
+  default_model = "claude:small"
+steps:
+- write:
+    config.toml: |
+      [provider.claude]
+      kind = "claude"
+      executable = "<agent>"
+
+      [session]
+      default_model = "missing:small"
+- call: daemon.reload
+  expect: { error: { type: ConfigError, message: !matching 'default_model.*missing' } }
+- write:
+    config.toml: |
+      [provider.claude]
+      kind = "claude"
+      executable = "<agent>"
+
+      [session]
+      default_model = "claude:"
+- call: daemon.reload
+  expect: { error: { type: ConfigError, message: !matching 'default_model' } }
+- call: daemon.status
+  as: null
+  expect: { result: { config: { values: !holding [ { key: session.default_model, value: 'claude:small', source: toml } ] } } }

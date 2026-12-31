@@ -16,8 +16,8 @@ struct ReloadCommand: ParsableCommand {
         abstract: "Re-read config.toml and put in force what a running daemon can take.",
         discussion: """
             APPLIED    [provider.*], [permission.*], [pool], [service.*], and of
-                       [session] context_limit, cold_compact_floor and
-                       compaction_prompt. An invoke that has opened its session
+                       [session] default_model, context_limit, cold_compact_floor
+                       and compaction_prompt. An invoke that has opened its session
                        keeps what it opened with. A raised step cap starts the
                        steps that wait, and a lowered one stops none. A service
                        the file no longer declares is stopped, one it adds is

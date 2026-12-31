@@ -44,7 +44,7 @@ A key that is misspelled keeps the daemon from starting, and it says which. `for
 
 ## Choose backends and permissions
 
-Without a `[provider.<name>]` table the instance has one backend, the `claude` command. With one it has those you write, so write `claude` too. The name is what a workflow puts under `model`.
+Without a `[provider.<name>]` table the instance has one backend, the `claude` command. With one it has those you write, so write `claude` too. The name is what a workflow puts under `model`. With two or more backends, set `[session] default_model` (`<provider>` or `<provider>:<model>`) if workflows may leave `model` out.
 
 ```toml
 [provider.claude]

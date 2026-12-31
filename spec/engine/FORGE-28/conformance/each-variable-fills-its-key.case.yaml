@@ -10,6 +10,7 @@ environment:
   FORGE_LOG_MAXIMUM_BYTES: "1000000"
   FORGE_POOL_MAXIMUM_CONCURRENT_STEPS: "3"
   FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "4"
+  FORGE_SESSION_DEFAULT_MODEL: "claude:small"
   FORGE_SESSION_CONTEXT_LIMIT: "5"
   FORGE_SESSION_COLD_COMPACT_FLOOR: "6"
   FORGE_SESSION_RETENTION_DAYS: "8"
@@ -32,6 +33,7 @@ steps:
         - { key: log.maximum_bytes, value: "1000000", source: environment (FORGE_LOG_MAXIMUM_BYTES) }
         - { key: pool.maximum_concurrent_steps, value: "3", source: environment (FORGE_POOL_MAXIMUM_CONCURRENT_STEPS) }
         - { key: pool.maximum_active_runs, value: "4", source: environment (FORGE_POOL_MAXIMUM_ACTIVE_RUNS) }
+        - { key: session.default_model, value: "claude:small", source: environment (FORGE_SESSION_DEFAULT_MODEL) }
         - { key: session.context_limit, value: "5", source: environment (FORGE_SESSION_CONTEXT_LIMIT) }
         - { key: session.cold_compact_floor, value: "6", source: environment (FORGE_SESSION_COLD_COMPACT_FLOOR) }
         - { key: session.retention_days, value: "8", source: environment (FORGE_SESSION_RETENTION_DAYS) }

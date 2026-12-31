@@ -187,7 +187,7 @@ struct AgentService: AgentServing {
         with configuration: InvokeConfiguration
     ) throws -> AgentSession {
         let agent = try Self.agent(
-            model: settings.model,
+            model: settings.model ?? configuration.defaultModel?.spelling,
             effort: settings.effort,
             permission: settings.permission,
             settings: settings
@@ -237,7 +237,7 @@ struct AgentService: AgentServing {
                 SessionRecord(
                     provider: try configuration.backends.name(provider: session.agent.provider),
                     handle: try session.backend.record(of: session.handle),
-                    model: settings.model,
+                    model: settings.model ?? configuration.defaultModel?.spelling,
                     effort: settings.effort,
                     permission: settings.permission,
                     createdAt: now,
