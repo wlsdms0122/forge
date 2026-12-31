@@ -1,0 +1,22 @@
+name: effort-is-handed-to-the-agent-as-it-is-written
+note: >-
+  `effort` is handed to the agent as written, and left out hands nothing.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          - call:
+              procedure: invoke
+              arguments: { model: claude, effort: high, body: { closure: { returns: String, result: { agent: arguments } } } }
+          - call:
+              procedure: invoke
+              arguments: { model: claude, body: { closure: { returns: String, result: { agent: arguments } } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: [ !matching '--effort high', !matching '^((?!--effort).)*$' ] } }

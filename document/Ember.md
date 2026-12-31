@@ -64,7 +64,7 @@ Copy `agent/ember.yaml` to `agent/<name>.yaml`. The name of the file is the agen
 
 - `session`: the default is the conversation it goes on with where none is given. Change it to `<name>/home`.
 - `role`: who it is and what it does. What a command is for, say it here. How it asks, what a letter is and how it sleeps it is told by `ember:turn.yaml`. It is told once: a conversation that is open goes by the role it was told, and hears an edited one after a `compact` or a `/clear`.
-- `permission`, `model`, `cwd`: what it may do, what it thinks with and where it works. Two agents that may do the same can name one permission.
+- `permission`, `model`, `effort`, `cwd`: what it may do, what it thinks with, how deeply and where it works. Two agents that may do the same can name one permission.
 
 In `policy/ember.yaml`, say what it may start, with a line as `agent/ember.yaml` has it:
 

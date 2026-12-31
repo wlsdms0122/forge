@@ -117,9 +117,9 @@ The words handed to a command are its own, and Forge does not judge them, but fo
 
 | kind | options that are Forge's |
 |---|---|
-| `claude` | `-p`, `--print`, `--model`, `--input-format`, `--output-format`, `--session-id`, `--resume`, `--settings` |
-| `codex` | `--model`, `--json`, `--image`, `-i`, and a `-c` whose key is under `hooks` or `shell_environment_policy` |
-| `agy` | `-p`, `--print`, `--prompt`, `-i`, `--prompt-interactive`, `--model`, `--input-format`, `--output-format`, `-r`, `--resume`, `--conversation`, `-c`, `--continue`, `--server`, `--no-server` |
+| `claude` | `-p`, `--print`, `--model`, `--effort`, `--input-format`, `--output-format`, `--session-id`, `--resume`, `--settings` |
+| `codex` | `--model`, `--json`, `--image`, `-i`, and a `-c` whose key is `model_reasoning_effort` or is under `hooks` or `shell_environment_policy` |
+| `agy` | `-p`, `--print`, `--prompt`, `-i`, `--prompt-interactive`, `--model`, `--effort`, `--input-format`, `--output-format`, `-r`, `--resume`, `--conversation`, `-c`, `--continue`, `--server`, `--no-server` |
 
 **Note.** The words of the shipped names follow the versions of the commands, so they are told by `daemon.status` and not here. What a command does with them is not Forge's, and no case holds it. Another spelling a command takes for one of Forge's options is not looked for. How a pattern is held to what a model asks is measured with the agents of [FORGE-21](../FORGE-21/SPEC.md).
 

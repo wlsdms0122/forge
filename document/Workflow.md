@@ -143,6 +143,7 @@ procedures:
 ```
 
 - `model` is a backend of the instance, or a backend and a model of it, as `claude:opus`.
+- `effort` says how deeply the model thinks, in the backend's own words, and is handed over as written.
 - `permission` names what the agent may do. `read`, `write` and `full` are there from the start, and [Instance.md](Instance.md#choose-backends-and-permissions) says how to make others.
 - `attachments` of an `agent` are paths of images and other files that go with the prompt.
 - The text of an `agent` goes to the backend as it is written, and the backend may have a use for it: `claude` reads in the file of an `@/path/to/file`, runs a `/command` at the beginning, and leaves the conversation for an empty one at `/clear`. In the first turn after a compaction of Forge's own (`builtin`) the summary stands before the text, so a command there is not run. Where the text holds what somebody else wrote, [the permission](Instance.md#choose-backends-and-permissions) is what keeps the agent from a file.
@@ -171,7 +172,7 @@ procedures:
           body: { closure: { returns: String, result: { agent: { ref: message } } } }
 ```
 
-The model and the permission are those the session was first made with. To change them, `forge session delete` the name and begin anew. Runs that use one name at once take turns. A conversation grows and each turn pays for all of it, so give it a size past which it is summed up, here or for the whole instance, or call `compact` where a body has reached a good place for it. Named sessions are [FORGE-21](../spec/engine/FORGE-21/SPEC.md#which-session), and their compaction is [FORGE-7](../spec/engine/FORGE-7/SPEC.md).
+The model, the effort and the permission are those the session was first made with. To change them, `forge session delete` the name and begin anew. Runs that use one name at once take turns. A conversation grows and each turn pays for all of it, so give it a size past which it is summed up, here or for the whole instance, or call `compact` where a body has reached a good place for it. Named sessions are [FORGE-21](../spec/engine/FORGE-21/SPEC.md#which-session), and their compaction is [FORGE-7](../spec/engine/FORGE-7/SPEC.md).
 
 ## Handle the events of a session
 
