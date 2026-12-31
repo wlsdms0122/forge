@@ -14,11 +14,11 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "a letter" } } }
+    params: { service: "mailbox", payload: { send: { to: "ember", text: "a letter" } } }
     expect: { result: !present  }
   - call: workflow.dispatch
     params: { path: "agent/ember.yaml", inputs: { prompt: '[{"tool": "Read"}, {"tell": "read"}]' } }
     expect: { result: { status: "ok", output: !matching "a letter" } }
   - call: session.show
-    params: { name: "ember/home" }
+    params: { name: "ember" }
     expect: { result: { session: { turns: 2 } } }

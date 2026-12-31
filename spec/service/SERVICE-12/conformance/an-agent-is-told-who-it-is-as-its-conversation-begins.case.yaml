@@ -1,7 +1,7 @@
-name: a-copy-of-ember-is-another-agent
+name: an-agent-is-told-who-it-is-as-its-conversation-begins
 note: >-
-  `agent/moss.yaml` opens a session of its own by the same body, acts as itself, and hears what is
-  under its own name alone.
+  The first waking has two turns, the first of which says its name and its role. The second waking has
+  one, of the same conversation.
 shipped: true
 config: |
   [provider.claude]
@@ -11,17 +11,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-files:
-  document/copy.yaml: |
-    uses: [Forge]
-    procedures:
-      main:
-        access: public
-        returns: Any
-        failing: anything
-        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, "sed s#ember/home#moss/home# agent/ember.yaml > agent/moss.yaml" ] } } }
-  policy/moss.yaml: |
-    "cli:agent/moss.yaml": ["ember:turn.yaml"]
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -44,22 +33,11 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "copy.yaml" }
+    params: { path: "agent/ember.yaml", inputs: { prompt: "one" } }
     expect: { result: { status: "ok" } }
-  - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "for ember" } } }
-    expect: { result: !present  }
-  - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "moss/home", text: "for moss" } } }
-    expect: { result: !present  }
   - call: workflow.dispatch
-    params: { path: "agent/moss.yaml", inputs: {} }
+    params: { path: "agent/ember.yaml", inputs: { prompt: "two" } }
     expect: { result: { status: "ok" } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)`moss/home`.*for moss"
-  - call: service.send
-    params: { service: "mailbox", payload: { list: {} } }
-    expect: { result: { waiting: !only { ember/home: !present  } } }
-  - call: session.list
-    expect: { result: { sessions: [ { name: "moss/home" } ] } }
+    expect: !matching "(?s)^\\[([-0-9A-F]+)\\] [^\\[]*`ember`.*You look after the folder(?:(?!\\[end\\]).)*\n\\[end\\]\n\\[\\1\\] [^\\[]*one\n\\[end\\]\n\\[\\1\\] [^\\[]*two\n\\[end\\]\n$"

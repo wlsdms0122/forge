@@ -1,7 +1,6 @@
-name: a-letter-wakes-the-agent-its-name-gives
+name: a-session-that-is-woken-twice-reads-once
 note: >-
-  `ember/home` is a session of `agent/ember.yaml`. The letter is kept, and the turn that reads it is
-  of that session.
+  The second waking finds nothing that waits, so it opens no turn.
 shipped: true
 config: |
   [provider.claude]
@@ -33,16 +32,15 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/home", text: "a letter" } }
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember", question: "Which?" } }
     expect: { result: { status: "ok", output: !only { id: !present  } } }
-  - read: turns/all
-    within: 10
-    expect: !matching "(?s)a letter"
-  - call: workflow.list_active
-    within: 10
-    expect: { result: { runs: [] } }
-  - call: session.list
-    expect: { result: { sessions: [ { name: "ember/home" } ] } }
+    keep: { id: "result.output.id" }
   - call: service.send
-    params: { service: "mailbox", payload: { list: {} } }
-    expect: { result: { waiting: !only {}, delivered: [ { to: "ember/home", text: "a letter" } ] } }
+    params: { service: "inbox", payload: { answer: { id: "<id>", text: "once" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "ok", output: "done" } }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "ok", output: "" } }

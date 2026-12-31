@@ -1,6 +1,6 @@
-name: a-session-that-is-woken-twice-reads-once
+name: an-agent-does-not-start-without-its-inbox
 note: >-
-  The second waking finds nothing that waits, so it opens no turn.
+  The inbox is turned off. The run fails, no turn is opened, and the letter waits.
 shipped: true
 config: |
   [provider.claude]
@@ -10,6 +10,8 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
+  [package.inbox]
+  enabled = false
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -30,17 +32,15 @@ executables:
 steps:
   - call: service.list
     within: 10
-    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
-  - call: workflow.dispatch
-    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?" } }
-    expect: { result: { status: "ok", output: !only { id: !present  } } }
-    keep: { id: "result.output.id" }
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
   - call: service.send
-    params: { service: "inbox", payload: { answer: { id: "<id>", text: "once" } } }
+    params: { service: "mailbox", payload: { send: { to: "ember", text: "x" } } }
     expect: { result: !present  }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: {} }
-    expect: { result: { status: "ok", output: "done" } }
-  - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: {} }
-    expect: { result: { status: "ok", output: "" } }
+    params: { path: "agent/ember.yaml", inputs: { prompt: "work" } }
+    expect: { result: { status: "failed", error: { message: !matching "inbox" } } }
+  - read: turns/all
+    expect: !absent 
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { waiting: { ember: !present  } } }

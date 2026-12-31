@@ -6,7 +6,7 @@ procedures:
       that asks, and comes to it as a message once a person gave it.
     access: public
     parameters:
-      - to: { type: String, hint: "the name of the session the answer is for, <agent>/<title>" }
+      - to: { type: String, hint: "the name of the session the answer is for, <agent> or <agent>/<title>" }
       - question: { type: String, hint: one line }
       - body: { type: String?, hint: what the person has to know to answer }
       - choices: { type: Array<String>, default: [], hint: what there is to choose from; without any the answer is a text }

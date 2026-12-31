@@ -13,7 +13,7 @@ procedures:
     access: public
     parameters:
       - prompt: { type: String, default: "", hint: what it is asked; left out it hears what is kept for it }
-      - session: { type: String, default: ember/home, hint: "the conversation it goes on with, <agent>/<title>" }
+      - session: { type: String, default: ember, hint: "the conversation it goes on with, <agent> or <agent>/<title>" }
     returns: String
     failing: anything
     result:
