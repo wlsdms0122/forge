@@ -12,6 +12,110 @@ import Warp
 
 @Suite("AgentService Renewal Tests")
 struct AgentServiceRenewalTests {
+    private struct UnavailableBackend: Backend {
+        // MARK: - Property
+        // MARK: - Initializer
+        // MARK: - Public
+        func openSession() -> any BackendSession { TranscriptBackend.Session(id: UUID().uuidString) }
+        func record(of session: any BackendSession) throws -> JSONValue {
+            guard let session = session as? TranscriptBackend.Session else { throw BackendSessionNotKept("bad") }
+            
+            return ["id": .string(session.id)]
+        }
+        func session(from record: JSONValue) throws -> any BackendSession {
+            guard let id = record["id"]?.stringValue else { throw BackendSessionNotKept("bad") }
+            
+            return TranscriptBackend.Session(id: id)
+        }
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            throw BackendUnavailable("provider down")
+        }
+        
+        // MARK: - Private
+    }
+    
+    private final class NonContinuablePermissionBackend: Backend, @unchecked Sendable {
+        final class Session: BackendSession, @unchecked Sendable {
+            // MARK: - Property
+            let id: String
+            var permission: String?
+            
+            // MARK: - Initializer
+            init(id: String, permission: String? = nil) {
+                self.id = id
+                self.permission = permission
+            }
+            
+            // MARK: - Public
+            // MARK: - Private
+        }
+        
+        // MARK: - Property
+        // MARK: - Initializer
+        // MARK: - Public
+        func openSession() -> any BackendSession { Session(id: UUID().uuidString) }
+        
+        func record(of session: any BackendSession) throws -> JSONValue {
+            guard let session = session as? Session else { throw BackendSessionNotKept("bad") }
+            
+            var fields: [String: JSONValue] = ["id": .string(session.id)]
+            if let permission = session.permission { fields["permission"] = .string(permission) }
+            
+            return .object(fields)
+        }
+        
+        func session(from record: JSONValue) throws -> any BackendSession {
+            guard let id = record["id"]?.stringValue else { throw BackendSessionNotKept("bad") }
+            
+            return Session(id: id, permission: record["permission"]?.stringValue)
+        }
+        
+        func canContinue(_ session: any BackendSession, with agent: Agent) throws -> Bool {
+            guard let session = session as? Session else { return false }
+            
+            return session.permission == nil || session.permission == agent.permission
+        }
+        
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            let session = invocation.session as? Session
+            session?.permission = invocation.agent.permission
+            
+            return BackendResponse(text: invocation.prompt, stdoutLength: invocation.prompt.count, durationMs: 1)
+        }
+        
+        // MARK: - Private
+    }
+    
+    private final class FixedSummaryBackend: Backend, @unchecked Sendable {
+        // MARK: - Property
+        private let summary: String
+        
+        // MARK: - Initializer
+        init(summary: String) {
+            self.summary = summary
+        }
+        
+        // MARK: - Public
+        func openSession() -> any BackendSession { TranscriptBackend.Session(id: UUID().uuidString) }
+        func record(of session: any BackendSession) throws -> JSONValue {
+            guard let session = session as? TranscriptBackend.Session else { throw BackendSessionNotKept("bad") }
+            
+            return ["id": .string(session.id)]
+        }
+        func session(from record: JSONValue) throws -> any BackendSession {
+            guard let id = record["id"]?.stringValue else { throw BackendSessionNotKept("bad") }
+            
+            return TranscriptBackend.Session(id: id)
+        }
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            let text = invocation.isSummaryRequest ? summary : "agent-reply-ok"
+            
+            return BackendResponse(text: text, stdoutLength: text.count, durationMs: 1)
+        }
+        
+        // MARK: - Private
+    }
+    
     // MARK: - Property
     private let temporary = TemporaryDirectory("agent-renewal")
     private static let summaryCompaction = SummaryCompaction(request: "summarize")
@@ -307,13 +411,15 @@ struct AgentServiceRenewalTests {
         let lifecycle = AgentSessionLifecycle(onToolEnd: { _, _, add in
             await add(AddedContext(invoke: UUID(), text: "letter-from-hook"))
         })
-        
-        // Claude hook
         let claudeName = try SessionName("hook/claude")
+        let codexName = try SessionName("hook/codex")
+        let agyName = try SessionName("hook/agy")
+        
+        // When
         let claudeLoop = ToolEventLoop(lifecycle: lifecycle, slots: FreeStepSlot()) { _ in }
         _ = try await claudeLoop.run(telling: { event in
             try? journal.append(SessionJournal.entry(for: event), for: claudeName)
-        }) { toolCalls, _ in
+        }, { toolCalls, _ in
             let toolCalls = try #require(toolCalls)
             let hook = ClaudeToolHook(toolCalls: toolCalls)
             _ = await hook.answer([
@@ -331,14 +437,12 @@ struct AgentServiceRenewalTests {
             ])
             
             return AgentInvocationResult(text: "ok", durationMs: 1)
-        }
+        })
         
-        // Codex hook
-        let codexName = try SessionName("hook/codex")
         let codexLoop = ToolEventLoop(lifecycle: lifecycle, slots: FreeStepSlot()) { _ in }
         _ = try await codexLoop.run(telling: { event in
             try? journal.append(SessionJournal.entry(for: event), for: codexName)
-        }) { toolCalls, onEvent in
+        }, { toolCalls, onEvent in
             let toolCalls = try #require(toolCalls)
             let hook = CodexToolHook(toolCalls: toolCalls, terminator: SubprocessTerminator(), onEvent: onEvent)
             _ = await hook.answer([
@@ -355,14 +459,12 @@ struct AgentServiceRenewalTests {
             ])
             
             return AgentInvocationResult(text: "ok", durationMs: 1)
-        }
+        })
         
-        // Antigravity hook
-        let agyName = try SessionName("hook/agy")
         let agyLoop = ToolEventLoop(lifecycle: lifecycle, slots: FreeStepSlot()) { _ in }
         _ = try await agyLoop.run(telling: { event in
             try? journal.append(SessionJournal.entry(for: event), for: agyName)
-        }) { toolCalls, onEvent in
+        }, { toolCalls, onEvent in
             let toolCalls = try #require(toolCalls)
             let hook = AntigravityToolHook(toolCalls: toolCalls, terminator: SubprocessTerminator(), onEvent: onEvent)
             _ = await hook.answer([
@@ -386,7 +488,7 @@ struct AgentServiceRenewalTests {
             ])
             
             return AgentInvocationResult(text: "ok", durationMs: 1)
-        }
+        })
         
         // Then
         for name in [claudeName, codexName, agyName] {
@@ -412,89 +514,5 @@ struct AgentServiceRenewalTests {
             sessions: sessions,
             compaction: CompactionSettings(summary: summaryCompaction)
         )
-    }
-}
-
-private struct UnavailableBackend: Backend {
-    func openSession() -> any BackendSession { TranscriptBackend.Session(id: UUID().uuidString) }
-    func record(of session: any BackendSession) throws -> JSONValue {
-        guard let session = session as? TranscriptBackend.Session else { throw BackendSessionNotKept("bad") }
-        
-        return ["id": .string(session.id)]
-    }
-    func session(from record: JSONValue) throws -> any BackendSession {
-        guard let id = record["id"]?.stringValue else { throw BackendSessionNotKept("bad") }
-        
-        return TranscriptBackend.Session(id: id)
-    }
-    func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-        throw BackendUnavailable("provider down")
-    }
-}
-
-private final class NonContinuablePermissionBackend: Backend, @unchecked Sendable {
-    final class Session: BackendSession, @unchecked Sendable {
-        let id: String
-        var permission: String?
-        
-        init(id: String, permission: String? = nil) {
-            self.id = id
-            self.permission = permission
-        }
-    }
-    
-    func openSession() -> any BackendSession { Session(id: UUID().uuidString) }
-    
-    func record(of session: any BackendSession) throws -> JSONValue {
-        guard let session = session as? Session else { throw BackendSessionNotKept("bad") }
-        
-        var fields: [String: JSONValue] = ["id": .string(session.id)]
-        if let permission = session.permission { fields["permission"] = .string(permission) }
-        
-        return .object(fields)
-    }
-    
-    func session(from record: JSONValue) throws -> any BackendSession {
-        guard let id = record["id"]?.stringValue else { throw BackendSessionNotKept("bad") }
-        
-        return Session(id: id, permission: record["permission"]?.stringValue)
-    }
-    
-    func canContinue(_ session: any BackendSession, with agent: Agent) throws -> Bool {
-        guard let session = session as? Session else { return false }
-        
-        return session.permission == nil || session.permission == agent.permission
-    }
-    
-    func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-        let session = invocation.session as? Session
-        session?.permission = invocation.agent.permission
-        
-        return BackendResponse(text: invocation.prompt, stdoutLength: invocation.prompt.count, durationMs: 1)
-    }
-}
-
-private final class FixedSummaryBackend: Backend, @unchecked Sendable {
-    private let summary: String
-    
-    init(summary: String) {
-        self.summary = summary
-    }
-    
-    func openSession() -> any BackendSession { TranscriptBackend.Session(id: UUID().uuidString) }
-    func record(of session: any BackendSession) throws -> JSONValue {
-        guard let session = session as? TranscriptBackend.Session else { throw BackendSessionNotKept("bad") }
-        
-        return ["id": .string(session.id)]
-    }
-    func session(from record: JSONValue) throws -> any BackendSession {
-        guard let id = record["id"]?.stringValue else { throw BackendSessionNotKept("bad") }
-        
-        return TranscriptBackend.Session(id: id)
-    }
-    func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
-        let text = invocation.isSummaryRequest ? summary : "agent-reply-ok"
-        
-        return BackendResponse(text: text, stdoutLength: text.count, durationMs: 1)
     }
 }

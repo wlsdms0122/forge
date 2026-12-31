@@ -795,8 +795,8 @@ enum ConfigLoader {
         if let toml {
             raw = toml
             origin = "config [session]: default_model"
-        } else if let fromEnv = environment["FORGE_SESSION_DEFAULT_MODEL"], !fromEnv.isEmpty {
-            raw = fromEnv
+        } else if let fromEnvironment = environment["FORGE_SESSION_DEFAULT_MODEL"], !fromEnvironment.isEmpty {
+            raw = fromEnvironment
             origin = "FORGE_SESSION_DEFAULT_MODEL"
         } else {
             return nil

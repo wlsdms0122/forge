@@ -796,9 +796,9 @@ struct AgentService: AgentServing {
                 }
                 
                 await onEvent(event)
-            }) { toolCalls, onEvent in
+            }, { toolCalls, onEvent in
                 try await turn(prompt, attachments: attachments, in: session, toolCalls: toolCalls, onEvent: onEvent)
-            }
+            })
         } catch let lost as BackendSessionLost {
             throw lost
         } catch {

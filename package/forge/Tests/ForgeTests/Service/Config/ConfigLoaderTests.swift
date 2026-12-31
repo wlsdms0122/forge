@@ -451,9 +451,9 @@ struct ConfigLoaderTests {
             _ = try ConfigLoader.loadResolved(configPath: empty.path, instanceHome: home, environment: [:])
         }
         
-        let envEmpty = try writeTOML("", in: directory)
+        let environmentEmpty = try writeTOML("", in: directory)
         let (unsetConfig, _) = try ConfigLoader.loadResolved(
-            configPath: envEmpty.path,
+            configPath: environmentEmpty.path,
             instanceHome: home,
             environment: ["FORGE_SESSION_DEFAULT_MODEL": ""]
         )

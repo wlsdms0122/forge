@@ -28,6 +28,7 @@ struct InvokeConfiguration: Sendable {
         self.defaultModel = defaultModel
         self.compaction = compaction
     }
+    
     // MARK: - Public
     // MARK: - Private
 }

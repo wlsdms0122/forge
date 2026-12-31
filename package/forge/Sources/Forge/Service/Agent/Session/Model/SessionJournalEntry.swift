@@ -52,6 +52,7 @@ enum SessionJournalEntry: Sendable, Equatable, Codable {
         case compacted
     }
     
+    // MARK: - Property
     case summary(String)
     case turnStart(prompt: String, attachments: [AttachmentReference])
     case message(String)
