@@ -290,7 +290,25 @@ def stalled(x, count=300):
     x.check(status == "ok" and command.returncode == 5, "`forge workflow dispatch --stream` whose output nobody read exits with 5, and its run ends well", (status, command.returncode, said))
 
 
-SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"], installed: [], stalled: []}
+def apart(x):
+    """What `tool/instance.sh` runs, asked for by a caller whose variables lead to this daemon."""
+    caller = x.env | {"HOME": str(x.root), "FORGE_SOCKET": str(x.home / "forged.sock"), "FORGE_ACCESS_TOKEN": x.token}
+    def tool(folder, script): return subprocess.run([PROJECT / "tool/instance.sh", folder, "/bin/sh", "-c", script], env=caller, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    def lives(pid): return subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode == 0
+    reached = json.loads(subprocess.run([BINARIES / "forge", "status", "--json"], env=caller, capture_output=True, text=True).stdout)["daemon"]
+    x.check(reached["pid"] == x.daemon.pid, "the caller's own `forge` speaks to this daemon", reached)
+    ran = tool(BINARIES, 'forge serve > /dev/null 2>&1 & forge status --wait > /dev/null; echo "$HOME"; forge status --json; exit 7')
+    home, _, told = ran.stdout.partition("\n"); inside = json.loads(told or "{}").get("daemon", {})
+    x.check(inside.get("socket") == f"{home}/.config/forge/default/forged.sock" and inside["pid"] != x.daemon.pid, "what the tool runs speaks to the one it started, in a home of its own", (ran.stdout[:300], ran.stderr))
+    x.check(ran.returncode == 7 and home and not os.path.exists(home) and not lives(inside.get("pid", 0)), "it exits as its command does, and the daemon and the home are gone with it", (ran.returncode, home, ran.stderr))
+    home = tool(BINARIES, 'forge serve > /dev/null 2>&1 & echo "$HOME"').stdout.strip(); time.sleep(2)
+    x.check(home and not os.path.exists(home), "a daemon the command leaves as it starts is ended as well, and makes no home again", home)
+    leads = x.root / "leads"; leads.mkdir(); (leads / "forge").write_text(f'#!/bin/sh\nFORGE_SOCKET="{x.home}/forged.sock" exec "{BINARIES}/forge" "$@"\n'); (leads / "forge").chmod(0o755)
+    ran = tool(leads, f'touch "{x.root}/went"')
+    x.check(ran.returncode == 1 and str(x.home) in ran.stderr and not (x.root / "went").exists(), "where a daemon answers before the command, the command is not run", (ran.returncode, ran.stderr))
+
+
+SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"], installed: [], stalled: [], apart: []}
 
 
 def held(section):

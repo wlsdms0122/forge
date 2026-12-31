@@ -114,6 +114,26 @@ struct ScheduleStoreReloadTests {
         }
     }
     
+    @Test("A file that does not read is told of by what is missing or wrong in it", arguments: [
+        ("workflow: wf\nevery: 1h\n", "'maker' required"),
+        ("workflow: wf\nevery: 1h\nmaker: [a]\n", "'maker' must be a string"),
+        (
+            "workflow: wf\nevery: 1h\nconcurrency: often\nmaker: a\n",
+            "'concurrency': must be one of queue|skip|replace, given 'often'"
+        )
+    ])
+    func tellsWhatIsWrongInAFile(contents: String, reason: String) async throws {
+        // Given
+        let sut = try await makeStore()
+        try write(contents, as: "a", of: sut)
+        
+        // When
+        await sut.reload(with: DeclaredSchedules())
+        
+        // Then
+        #expect(await sut.snapshot().unusable.map(\.reason) == [reason])
+    }
+    
     @Test("One whose file is gone already is deleted all the same")
     func deletesWhatIsGone() async throws {
         // Given

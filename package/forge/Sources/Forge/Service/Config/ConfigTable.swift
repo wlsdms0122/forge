@@ -37,7 +37,7 @@ struct ConfigTable {
     /// What a path written in a file of settings names, a relative one under
     /// the folder of the file.
     static func url(_ path: String, under folder: URL) -> URL {
-        let expanded = (path as NSString).expandingTildeInPath
+        let expanded = UserHome().expand(path)
         
         if expanded.hasPrefix("/") { return URL(fileURLWithPath: expanded) }
         

@@ -15,6 +15,7 @@ struct DaemonStatusMethod: Sendable {
     let bootedAt: Date
     let configSnapshot: ConfigSnapshot
     let scheduleStore: ScheduleStore
+    let policyStore: PolicyStore
     let supervisor: ServiceSupervisor
     let serviceBus: ServiceBus
     
@@ -31,6 +32,7 @@ struct DaemonStatusMethod: Sendable {
         }
         
         let schedules = await scheduleStore.snapshot()
+        let policy = await policyStore.reload()
         let isStopping = await supervisor.isStopping
         let isUp = await supervisor.isUp
         let services = await supervisor.statuses()
@@ -58,16 +60,19 @@ struct DaemonStatusMethod: Sendable {
             })
         ]
         
-        let reasons = report.skipped.map(\.fields) + services.compactMap { record in
+        var reasons = report.skipped.map(\.fields)
+        reasons += services.compactMap { record in
             record.shortfall.map { shortfall in
                 .object(shortfall.merging(["table": .string("service.\(record.name)")]) { _, table in table })
             }
-        } + schedules.unusable.map { failure in
-            [
-                "schedule": .string(failure.path),
-                "reason": .string(failure.reason)
-            ]
         }
+        reasons += schedules.unusable.map { failure in
+            ["schedule": .string(failure.path), "reason": .string(failure.reason)]
+        }
+        reasons += policy.failures.map { failure in
+            ["policy": .string(failure.path), "reason": .string(failure.reason)]
+        }
+        
         let state: DaemonState
         
         if isStopping {

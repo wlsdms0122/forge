@@ -1,0 +1,7 @@
+name: a-home-that-is-empty-is-the-accounts
+note: >-
+  What a client is given under `~` is neither in the folder it is started in nor at the root. Nobody is at the socket, and nothing is written.
+environment: { HOME: "", FORGE_SOCKET: ~/nobody-of-a-case.sock }
+steps:
+- run: [workflow, active]
+  expect: { exit: 5, error: !matching '^(?!.*<home>).*/[^\s/~=(]+/nobody-of-a-case\.sock' }

@@ -21,5 +21,19 @@ struct LoadFailure: Sendable, Equatable {
     }
 
     // MARK: - Public
+    /// The words of an error that kept a file or a folder from being read.
+    static func reason(for error: any Error) -> String {
+        switch error {
+        case let error as DecodingError:
+            error.reason
+        
+        case let error as CocoaError:
+            error.localizedDescription
+        
+        default:
+            "\(error)"
+        }
+    }
+    
     // MARK: - Private
 }

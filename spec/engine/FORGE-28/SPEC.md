@@ -5,7 +5,7 @@ Supersedes: FORGE-25
 
 ## Summary
 
-An instance is one daemon with a name, a folder and a socket of its own. This spec says how the folder and the socket are found, what the configuration may write and where each value comes from, what a running daemon takes of a file that has changed, how a daemon tells of itself and whether all that is written in the file is there, and how it starts and ends.
+An instance is one daemon with a name, a folder and a socket of its own. This spec says how the folder and the socket are found, what the configuration may write and where each value comes from, what a running daemon takes of a file that has changed, how a daemon tells of itself and whether all that is written for it is there, and how it starts and ends.
 
 ## Motivation
 
@@ -15,7 +15,9 @@ A workflow, a schedule and a person at a terminal have to reach the same daemon,
 
 ### The instance and its home
 
-The name of an instance is one or more of `A` to `Z`, `a` to `z`, `0` to `9`, `.`, `_` and `-`, and is neither `.` nor `..`. Its home is the folder `forge/<name>` under `XDG_CONFIG_HOME`, or under `~/.config` where that is unset.
+The name of an instance is one or more of `A` to `Z`, `a` to `z`, `0` to `9`, `.`, `_` and `-`, and is neither `.` nor `..`. Its home is the folder `forge/<name>` under `XDG_CONFIG_HOME`, or under `~/.config` where that is unset or empty.
+
+The home of the user, which a `~` at the beginning of a path is, is the folder `HOME` names, or that of the account where `HOME` is unset or empty. It is so in `XDG_CONFIG_HOME`, in `FORGE_SOCKET` and in every path of the configuration.
 
 | in the home | what it is |
 |---|---|
@@ -64,7 +66,7 @@ A value is the file's, or else that of its variable, or else its default. What i
 | `[schedule.<name>]` | a workflow and when to start it | none, but for those a package brings | | at a reload |
 | `[package.<name>]` | whether a package is there | each that is found | | at the start |
 
-A path that is not absolute is under the folder of the file, or under the home where no file is read, and `~` at its beginning is the home of the user. An empty path is none. A default path is under the home, but for that of the [packages](../FORGE-27/SPEC.md#where-packages-are).
+A path that is not absolute is under the folder of the file, or under the home where no file is read, and `~` at its beginning is [the home of the user](#the-instance-and-its-home). An empty path is none. A default path is under the home, but for that of the [packages](../FORGE-27/SPEC.md#where-packages-are).
 
 The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-21](../FORGE-21/SPEC.md)'s, what a `[service.<name>]` may write is [FORGE-26](../FORGE-26/SPEC.md)'s, what a `[schedule.<name>]` may is [FORGE-31](../FORGE-31/SPEC.md#one-that-is-written)'s, and the packages are [FORGE-27](../FORGE-27/SPEC.md)'s.
 
@@ -181,6 +183,7 @@ Each of `reasons` tells of one thing that is not in force, with the `reason`:
 | a table that was [skipped](#backends) as the file was last read, those of the packages as [FORGE-27](../FORGE-27/SPEC.md#in-an-instance) says | `table`, spelled as a key is | |
 | a service whose [status](../FORGE-26/SPEC.md#services-the-daemon-looks-after) has a `reason` | `table` | the `log_file` that the status gives |
 | a file of a [schedule](../FORGE-31/SPEC.md#listing) that does not read or whose id another file has, or a folder of them that cannot be read | `schedule`, the `path` of the failure | |
+| a [failure of the policy](../FORGE-29/SPEC.md#asking-the-policy) as its files are now: one that does not read, a pattern left out of one, or a folder of them that cannot be read | `policy`, the `path` of the failure | |
 
 Those of a kind are in the order of their names. They are told in every `state`.
 
@@ -218,6 +221,7 @@ What an instance keeps in `state/` is said where each thing is: named sessions i
 ## Alternatives considered
 
 - **The socket as a key of the configuration.** A client would have to find and read the file of a daemon before it could call it.
+- **The home of the account, whatever `HOME` says.** Whoever moves `HOME` to try something apart would reach the daemon of the account, while the shell, and the programs beside forge, look in the new home.
 - **Passing over what the file writes and the daemon does not know.** A key misspelled would leave its default in force, and nobody would be told.
 - **A shipped permission for each thing a tool does.** What a tool does is the backend's, and the names would follow every backend's changes.
 - **A kind named by its program and by how it is reached**, as `claude-cli`. The program would go by two names, and nothing would be told apart by it: a provider may be named so as well.
@@ -228,4 +232,4 @@ What an instance keeps in `state/` is said where each thing is: named sessions i
 
 ## Notes
 
-**Note.** What no case holds: the default root `~/.config` and a `~` in a path, since both lead to the files of whoever runs the case; a signal that comes during the start, the state `stopping`, and `DaemonShuttingDown`, since a case cannot hold a daemon at either moment; `SIGINT`, which a shell keeps from what it starts beside itself; and the order of two reloads, whose answers may be the same.
+**Note.** What no case holds: a daemon whose `HOME` is empty, since its home is among the files of whoever runs the case, and a client is asked in its place; a signal that comes during the start, the state `stopping`, and `DaemonShuttingDown`, since a case cannot hold a daemon at either moment; `SIGINT`, which a shell keeps from what it starts beside itself; and the order of two reloads, whose answers may be the same.

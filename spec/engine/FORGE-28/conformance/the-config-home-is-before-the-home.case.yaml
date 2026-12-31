@@ -1,0 +1,7 @@
+name: the-config-home-is-before-the-home
+note: >-
+  `XDG_CONFIG_HOME` and `HOME` lead to two folders, and the daemon and the client are both in the first.
+environment: { HOME: <home>/user }
+steps:
+- { call: daemon.status, expect: { result: { daemon: { socket: <home>/forged.sock } } } }
+- { run: [workflow, active], expect: { exit: 0 } }

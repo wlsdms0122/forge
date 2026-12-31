@@ -36,11 +36,7 @@ enum YAMLSpec {
             root = try Yams.compose(yaml: text)
         } catch {
             throw DecodingError.dataCorrupted(
-                .init(
-                    codingPath: [],
-                    debugDescription: "The given data was not valid YAML.",
-                    underlyingError: error
-                )
+                .init(codingPath: [], debugDescription: "not valid YAML: \(problem(of: error))")
             )
         }
         
@@ -57,6 +53,34 @@ enum YAMLSpec {
     }
     
     // MARK: - Private
+    /// Where the text is no YAML and why, in one line.
+    private static func problem(of error: any Error) -> String {
+        switch error as? YamlError {
+        case let .scanner(context, problem, mark, _),
+            let .parser(context, problem, mark, _),
+            let .composer(context, problem, mark, _):
+            // The mark is where the reading stopped, and the context where what
+            // it stopped in began.
+            let beginning = context.map { context in
+                "\(context.text) in line \(context.mark.line), column \(context.mark.column): "
+            }
+            
+            return "line \(mark.line), column \(mark.column): \(beginning ?? "")\(problem)"
+        
+        case let .duplicatedKeysInMapping(duplicates, _):
+            let repeated = duplicates.values
+                .compactMap(\.last)
+                .min { one, other in (one.mark?.line ?? 0) < (other.mark?.line ?? 0) }
+            
+            guard let repeated, let mark = repeated.mark else { return "a key is written more than once" }
+            
+            return "line \(mark.line), column \(mark.column): the key '\(repeated.string ?? "")' is written more than once"
+        
+        default:
+            return "\(error)".components(separatedBy: .newlines).first ?? ""
+        }
+    }
+    
     private static func jsonObject(_ node: Node) throws -> Any {
         switch node {
         case .scalar(let scalar):
