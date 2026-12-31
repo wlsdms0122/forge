@@ -67,13 +67,15 @@ actor WorkflowRunner: RunDispatching {
     
     /// The one dispatch door, of RPC, scheduler and child steps alike. It throws
     /// where the run is refused. `principal` is who starts the run, for the policy
-    /// and the pool; the run does not act as it. Whoever tells of the run's id
-    /// before the run is over does so once it is admitted, so that a run someone
-    /// knows is in the pool.
+    /// and the pool; the run does not act as it. `grantee` is whom the policy is
+    /// asked of where that is another, on whose word `principal` starts it.
+    /// Whoever tells of the run's id before the run is over does so once it is
+    /// admitted, so that a run someone knows is in the pool.
     func admit(
         _ workflow: Workflow,
         inputs: [String: Warp.Value],
         principal: String,
+        grantee: String? = nil,
         origin: DispatchOrigin,
         rootID: String? = nil,
         parentNodeID: String? = nil,
@@ -84,7 +86,7 @@ actor WorkflowRunner: RunDispatching {
         mode: DispatchMode
     ) async throws -> Admission {
         try await DispatchAuthorization.requireDispatch(
-            principal: principal,
+            principal: grantee ?? principal,
             workflow: workflow.path,
             policyStore: policyStore,
             context: "dispatch"

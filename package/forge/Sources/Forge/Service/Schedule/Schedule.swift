@@ -7,13 +7,14 @@
 
 import Foundation
 
-struct Schedule: Sendable, Codable {
+struct Schedule: Sendable, Codable, Equatable {
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case id
         case workflow
         case concurrency
         case inputs
         case spec
+        case maker
     }
     
     // MARK: - Property
@@ -24,6 +25,20 @@ struct Schedule: Sendable, Codable {
     let enabled: Bool
     let inputs: [String: JSONValue]?
     let spec: [String: JSONValue]?
+    /// The principal that made it, or nil where it was made before that was kept.
+    let maker: String?
+    
+    /// Whom the policy is asked of as the schedule fires. What whoever runs the
+    /// instance made stands as they do. Any other maker lends it nothing, since
+    /// it outlives them.
+    var grantee: String {
+        guard let maker, Principal.isAdministrator(maker) else { return Principal.schedule(id) }
+        
+        return maker
+    }
+    
+    /// Whether whoever runs the instance made it.
+    var isAdministrators: Bool { maker.map(Principal.isAdministrator) ?? false }
     
     // MARK: - Initializer
     init(
@@ -33,7 +48,8 @@ struct Schedule: Sendable, Codable {
         concurrency: ConcurrencyPolicy = .queue,
         enabled: Bool = true,
         inputs: [String: JSONValue]? = nil,
-        spec: [String: JSONValue]? = nil
+        spec: [String: JSONValue]? = nil,
+        maker: String? = nil
     ) {
         self.id = id
         self.workflow = workflow
@@ -42,6 +58,7 @@ struct Schedule: Sendable, Codable {
         self.enabled = enabled
         self.inputs = inputs
         self.spec = spec
+        self.maker = maker
     }
     
     init(from decoder: Decoder) throws {
@@ -81,6 +98,7 @@ struct Schedule: Sendable, Codable {
         ) ?? .queue
         self.enabled = false
         self.inputs = try container.decodeIfPresent([String: JSONValue].self, forKey: .inputs)
+        self.maker = try container.decodeIfPresent(String.self, forKey: .maker)
     }
     
     // MARK: - Public
@@ -92,7 +110,8 @@ struct Schedule: Sendable, Codable {
             concurrency: concurrency,
             enabled: enabled,
             inputs: inputs,
-            spec: spec
+            spec: spec,
+            maker: maker
         )
     }
     
@@ -104,7 +123,8 @@ struct Schedule: Sendable, Codable {
             concurrency: concurrency,
             enabled: enabled,
             inputs: inputs,
-            spec: spec
+            spec: spec,
+            maker: maker
         )
     }
     
@@ -120,6 +140,7 @@ struct Schedule: Sendable, Codable {
         
         try container.encodeIfPresent(inputs, forKey: .inputs)
         try container.encodeIfPresent(spec, forKey: .spec)
+        try container.encodeIfPresent(maker, forKey: .maker)
     }
     
     // MARK: - Private

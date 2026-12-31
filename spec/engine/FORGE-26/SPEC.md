@@ -46,7 +46,7 @@ The `envelope` is Forge's to say, and not the sender's:
 
 | field | |
 |---|---|
-| `principal` | the [principal](../FORGE-17/SPEC.md#principals) that sent it |
+| `principal` | the [principal](../FORGE-29/SPEC.md#principals) that sent it |
 | `run_id` | the run it was sent from, empty where it was sent from none |
 | `origin`, `correlator` | those the run was [started with](../FORGE-14/SPEC.md#what-a-caller-says-of-a-run). Where there is no run, `{"kind": "rpc"}` and none |
 | `root_id`, `id` | the root of the run's tree and the node the run is, left out where there is no run |
@@ -166,7 +166,7 @@ What becomes of one that could not be started, or that ends without having been 
 
 ## Interactions
 
-[FORGE-17](../FORGE-17/SPEC.md#what-each-may-ask) says who may register, answer and control a service. Whoever may send starts one that has `spawn_on_send`: the configuration allows that, and `service.run` is not asked. [FORGE-1](../FORGE-1/SPEC.md#when-a-capability-is-a-verb) says when a capability is one.
+[FORGE-29](../FORGE-29/SPEC.md#what-each-may-ask) says who may register, answer and control a service. Whoever may send starts one that has `spawn_on_send`: the configuration allows that, and `service.run` is not asked. [FORGE-1](../FORGE-1/SPEC.md#when-a-capability-is-a-verb) says when a capability is one.
 
 ## Alternatives considered
 

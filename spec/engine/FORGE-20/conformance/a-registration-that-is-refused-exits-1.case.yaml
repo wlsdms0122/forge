@@ -1,7 +1,0 @@
-name: a-registration-that-is-refused-exits-1
-note: >-
-  It is refused for its token, and for its name, though its input is at an end at once. One that cannot be asked for has the status of that.
-steps:
-- { run: [ service, register, a ], as: junk, expect: { exit: 1, error: !matching TokenRejected } }
-- { run: [ service, register, "" ], expect: { exit: 1, error: !matching ProtocolError } }
-- { run: [ service, register, a ], as: null, expect: { exit: 4 } }

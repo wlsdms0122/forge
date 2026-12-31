@@ -5,5 +5,3 @@
 "cli:inbox/wake.yaml": [agent/ember.yaml]
 "cli:mailbox/tell.yaml": [agent/ember.yaml]
 "system:schedule:*": [agent/ember.yaml, inbox/wake.yaml]
-# The token the daemon began with. Whoever else starts an agent needs a line too.
-"system:admin": [agent/ember.yaml, inbox/wake.yaml, inbox/leave.yaml]

@@ -40,9 +40,7 @@ struct StatusCommand: ParsableCommand {
     // MARK: - Initializer
     // MARK: - Public
     func run() throws {
-        // `daemon.status` is the daemon's token-free introspection method, so
-        // status speaks with whatever the caller happened to pass.
-        let client = Client(global, context: "status", token: global.token ?? "")
+        let client = Client(global, context: "status", token: nil)
         
         switch wait ? settled(client) : client.send("daemon.status") {
         case let .err(type, message):

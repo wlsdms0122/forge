@@ -1,0 +1,25 @@
+name: a-schedule-of-a-package-stays-disabled-while-that-is-away
+note: >-
+  The package is turned off for one start of the daemon, and does not read for another. Back again, its
+  schedule is as it was left.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+    [schedule.tick]
+    workflow = "part.yaml"
+    every = "1d"
+steps:
+- { call: schedule.set_enabled, params: { id: 'tool:tick', enabled: false } }
+- write: { config.toml: "[directory]\npackage = 'package'\n[package.tool]\nenabled = false\n" }
+- { restart: true }
+- { call: schedule.list, expect: { result: { schedules: [] } } }
+- write: { config.toml: "[directory]\npackage = 'package'\n", package/tool/package.toml: "format = 9\nname = 'tool'\n" }
+- { restart: true }
+- { call: schedule.list, expect: { result: { schedules: [] } } }
+- write: { package/tool/package.toml: "format = 1\nname = 'tool'\n[schedule.tick]\nworkflow = 'part.yaml'\nevery = '1d'\n" }
+- { restart: true }
+- { call: schedule.list, expect: { result: { schedules: [ { id: 'tool:tick', enabled: false } ] } } }

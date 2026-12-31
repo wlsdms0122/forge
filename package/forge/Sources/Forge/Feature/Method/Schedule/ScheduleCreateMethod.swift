@@ -66,17 +66,9 @@ struct ScheduleCreateMethod: Sendable {
         let trigger: Trigger
         
         do {
-            trigger = try JSONDecoder().decode(
-                Trigger.self,
-                from: try JSONEncoder().encode(JSONValue.object(fields))
-            )
+            trigger = try Trigger(reading: fields, now: now)
         } catch {
-            throw ProtocolError("schedule.create: \(friendlyDecodingError(error, root: "trigger"))")
-        }
-        
-        if case let .every(interval) = trigger,
-            now.addingTimeInterval(Double(interval.seconds)) > Trigger.lastMoment {
-            throw ProtocolError("schedule.create: 'every' reaches past the year 9999: '\(Interval.format(interval.seconds))'")
+            throw ProtocolError("schedule.create: \(error.message)")
         }
         
         if case let .once(fireAt, timezone) = trigger, fireAt <= now {
@@ -141,7 +133,8 @@ struct ScheduleCreateMethod: Sendable {
             concurrency: concurrency,
             enabled: true,
             inputs: inputs,
-            spec: specJSON
+            spec: specJSON,
+            maker: claims.principal
         )
         let created = try await store.create(requested)
 
@@ -159,64 +152,6 @@ struct ScheduleCreateMethod: Sendable {
     }
 
     // MARK: - Private
-    private static func friendlyDecodingError(_ error: Error, root: String) -> String {
-        guard let decodingError = error as? DecodingError else { return "\(error)" }
-
-        func location(_ context: DecodingError.Context) -> String {
-            var path = root
-
-            for key in context.codingPath {
-                if let index = key.intValue {
-                    path += "[\(index)]"
-                } else {
-                    path += ".\(key.stringValue)"
-                }
-            }
-
-            return path
-        }
-
-        func jsonType(_ type: Any.Type) -> String {
-            let name = String(describing: type)
-
-            if name.contains("Dictionary") { return "object" }
-            if name.contains("Array")  { return "array" }
-            if name.contains("String") { return "string" }
-            if name.contains("Bool")   { return "boolean" }
-            if name.contains("Int") || name.contains("Double") || name.contains("Float") {
-                return "number"
-            }
-
-            return name
-        }
-
-        switch decodingError {
-        case .keyNotFound(let key, let context):
-            return "\(location(context)): missing required key '\(key.stringValue)'"
-
-        case .typeMismatch(let type, let context):
-            return "\(location(context)): expected \(jsonType(type))"
-
-        case .valueNotFound(let type, let context):
-            return "\(location(context)): value missing (expected \(jsonType(type)))"
-
-        case .dataCorrupted(let context):
-            let at = context.codingPath.isEmpty ? root : location(context)
-            var message = context.debugDescription
-
-            if let underlying = context.underlyingError {
-                let detail = "\(underlying)".trimmingCharacters(in: .whitespacesAndNewlines)
-
-                if !detail.isEmpty { message += " — \(detail)" }
-            }
-
-            return "\(at): \(message)"
-
-        @unknown default:
-            return "\(error)"
-        }
-    }
-
     private static func resolveDispatchTarget(
         fields: RPCObject,
         context: String,

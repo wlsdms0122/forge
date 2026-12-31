@@ -33,7 +33,6 @@ class Instance:
         for folder in ("state", "policy"): (self.home / folder).mkdir(parents=True)
         shutil.copytree(PROJECT / "resource/workflow", self.home / "document")
         shutil.copy(PROJECT / "resource/policy/mailbox.yaml", self.home / "policy/mailbox.yaml")
-        (self.home / "policy/all.yaml").write_text('"system:admin": ["*"]\n')
         claude = self.root / "claude"
         claude.write_text(f'#!/usr/bin/env python3\nimport json, os, sys\nwith open("{self.root}/prompts", "a") as file: file.write(json.dumps(sys.argv[-1]) + "\\n")\n'
                           f'os.execv(sys.executable, [sys.executable, "{PROJECT}/test/agent-stub", *sys.argv[1:]])\n')

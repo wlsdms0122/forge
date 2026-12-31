@@ -2,27 +2,26 @@
 
 An instance is one daemon with a name, and a folder of its own, its home: `~/.config/forge/<name>`. Workflows are in `document/` of the home, the policy in `policy/`, the logs in `log/`, and what outlives a restart in `state/`. Two instances share nothing, so try things out in one and work in another. This page starts one and looks after it. [Workflow.md](Workflow.md) says how to write what it runs.
 
-What a command takes and how it exits is [FORGE-20](../spec/engine/FORGE-20/SPEC.md), and `--help` of each prints its options. What a program sends to the socket in their place is [FORGE-19](../spec/engine/FORGE-19/SPEC.md).
+What a command takes and how it exits is [FORGE-30](../spec/engine/FORGE-30/SPEC.md), and `--help` of each prints its options. What a program sends to the socket in their place is [FORGE-19](../spec/engine/FORGE-19/SPEC.md).
 
 ## Start one
 
-A daemon starts nothing that its policy does not allow, so write that first. This lets you, the admin, start everything:
-
 ```sh
-mkdir -p ~/.config/forge/dev/document ~/.config/forge/dev/policy
-echo '"system:admin": ["*"]' > ~/.config/forge/dev/policy/main.yaml
+mkdir -p ~/.config/forge/dev/document
 forge serve --instance dev
 ```
 
-The daemon stays in the terminal and prints its first token there. In another terminal, name the instance and the token once, and every command finds the daemon:
+The daemon stays in the terminal. Put a first workflow into `document/`, such as the [`greet.yaml`](Workflow.md#one-file) of the other page. In another terminal, name the instance once, and every command finds the daemon:
 
 ```sh
-export FORGE_INSTANCE=dev FORGE_ACCESS_TOKEN=<the token>
+export FORGE_INSTANCE=dev
 forge status
 forge workflow dispatch greet.yaml
 ```
 
-A program that starts the daemon has no terminal to read. It sets `FORGE_BOOTSTRAP_FD` to the number of a descriptor, and the token is written there. `forge status --wait` returns once the daemon has started its services, and exits 1 where one is not there. Of a service with `spawn_on_send` it waits for the registration, and of any other only for the process. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-28](../spec/engine/FORGE-28/SPEC.md).
+You need neither a configuration nor a permission for this. The daemon runs as you, so what you ask of it is asked by whoever runs the instance, and that is allowed everything. What a workflow starts is somebody else, and may start [what you say](#say-who-may-start-what).
+
+`forge status --wait` returns once the daemon has started its services, and exits 1 where one is not there. Of a service with `spawn_on_send` it waits for the registration, and of any other only for the process. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-28](../spec/engine/FORGE-28/SPEC.md).
 
 ## Write a first configuration
 
@@ -66,28 +65,43 @@ A permission says what an agent may do, in the words of each kind of backend: ar
 
 ## Say who may start what
 
-Every run acts as its own workflow, `cli:<path>`, whoever started it. The policy gives for each who asks the workflows they may start. All `.yaml` files in `policy/` count together, and a change holds from the next start.
+Every run acts as its own workflow, `cli:<path>`, whoever started it. The policy gives for each who asks the workflows they may start, and what it does not give is refused. You are not in it: it is not asked of whoever runs the instance. All `.yaml` files in `policy/` count together, and a change holds from the next start.
 
 ```yaml
-"system:admin": ["*"]
 "system:schedule:*": [greet.yaml, "nightly/*"]
 "cli:sign.yaml": [greet.yaml]
 ```
 
 `forge policy check cli:sign.yaml greet.yaml` tells whether a start is allowed. Paths are compared as they are written, so name a workflow the same way everywhere.
 
-A token says who asks. A run and a service are given theirs by the daemon. For a colleague or a program, issue one with `forge token issue admin:kim` or `system:runner`. All tokens end with the daemon, and a command that exits with 6 needs a new one. Who may ask what, and the patterns, are [FORGE-17](../spec/engine/FORGE-17/SPEC.md).
+A token says who asks, where that is not you. A run and a service are given theirs by the daemon, in `FORGE_ACCESS_TOKEN`. For anybody else, issue one. `forge token issue admin:kim` is for whoever runs the instance beside you: it may do all you may, under a name of its own. `forge token issue system:runner` is for a program that runs workflows for others: it starts what the policy grants it, and may look after the services and reload the configuration as well. All tokens end with the daemon. A command that exits with 6 holds one of a daemon that is gone: give it a new one, or, where it is you who asks, `unset FORGE_ACCESS_TOKEN`.
+
+A program of yours that drops its token, or was started by one that does not hand on its variables, asks as you, as it could write your policy. So say in its [permission](#choose-backends-and-permissions) what an agent may run: one that may run `forge workflow dispatch *` alone keeps to its policy, and one that may run anything keeps to nothing. `forge *` is as wide as that, since `forge session hold <name> -- <command>` runs any command. Who may ask what, and the patterns, are [FORGE-29](../spec/engine/FORGE-29/SPEC.md).
 
 ## Start something at a time
 
+What is to happen every day is written in `config.toml`, and is there for as long as it is written:
+
+```toml
+[schedule.morning]
+workflow = "greet.yaml"
+at = "09:00"
+days = ["mon", "fri"]
+timezone = "Asia/Seoul"
+inputs = { who = "Monday" }
+```
+
+`forge reload` puts it in force, and `forge schedule list` shows when it fires next. `every = "1h"` stands in the place of `at`, `days` and `timezone` together. Where nothing fires, `forge status` says what is wrong with the table. To pause it, `forge schedule disable morning`, which holds through restarts and changes of the table until `forge schedule enable morning`. To be rid of it, take it out of the file and reload. If you had made one under the same id with the command below, that one is back then.
+
+For what a program or you want for a while, there is a command:
+
 ```sh
 forge schedule create --id tidy --workflow greet.yaml --every 1h --concurrency skip
-forge schedule create --id morning --workflow greet.yaml --at 09:00 --days mon,fri --timezone Asia/Seoul --inputs '{"who": "Monday"}'
 forge schedule create --workflow greet.yaml --after 30m
 forge schedule list
 ```
 
-A schedule asks the policy as itself, so it needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. `--concurrency skip` passes over a fire while the run before it still goes. A schedule stays through restarts until you delete it. Triggers and fires are [FORGE-23](../spec/engine/FORGE-23/SPEC.md).
+`--concurrency skip` passes over a fire while the run before it still goes. Such a schedule stays through restarts until you delete it. What you write or make fires without a line in the policy. One that a workflow makes asks the policy as itself, `system:schedule:<id>`, and needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. Triggers and fires are [FORGE-31](../spec/engine/FORGE-31/SPEC.md).
 
 ## Watch what runs
 
@@ -105,7 +119,7 @@ command = ["forge-mailbox", "serve", "--file", "mailbox.json"]
 working_directory = "state"
 ```
 
-`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/mailbox.log`. One that ends within a minute has failed and is left alone until `forge service run mailbox`, and `forge status` says why. One that ran for longer is started again, or, with `spawn_on_send`, waits for the next thing sent, as does one that had registered and ends with 0. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-20/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after). [Inbox.md](Inbox.md) and [Mailbox.md](Mailbox.md) are about the two that come with Forge.
+`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/mailbox.log`. One that ends within a minute has failed and is left alone until `forge service run mailbox`, and `forge status` says why. One that ran for longer is started again, or, with `spawn_on_send`, waits for the next thing sent, as does one that had registered and ends with 0. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-30/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after). [Inbox.md](Inbox.md) and [Mailbox.md](Mailbox.md) are about the two that come with Forge.
 
 ## The packages
 
@@ -121,12 +135,12 @@ The `job` service keeps records of work that several runs and people write on. [
 |---|---|---|
 | `forge serve` | runs the daemon | [FORGE-28](../spec/engine/FORGE-28/SPEC.md) |
 | `forge status`, `forge reload` | shows the daemon, what is missing and its values, reads `config.toml` again | [FORGE-28](../spec/engine/FORGE-28/SPEC.md) |
-| `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-20](../spec/engine/FORGE-20/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
+| `forge workflow check`, `describe` | reads a file as the daemon does, shows its inputs | [FORGE-30](../spec/engine/FORGE-30/SPEC.md#checking-a-file), [FORGE-2](../spec/engine/FORGE-2/SPEC.md#describing-one) |
 | `forge workflow dispatch` | starts a workflow | [FORGE-2](../spec/engine/FORGE-2/SPEC.md#starting-one) |
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
 | `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
-| `forge schedule create`, `list`, `disable`, `delete` | starts workflows at a time | [FORGE-23](../spec/engine/FORGE-23/SPEC.md) |
+| `forge schedule create`, `list`, `disable`, `enable`, `delete` | starts workflows at a time | [FORGE-31](../spec/engine/FORGE-31/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-26](../spec/engine/FORGE-26/SPEC.md) |
-| `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-17](../spec/engine/FORGE-17/SPEC.md) |
+| `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-29](../spec/engine/FORGE-29/SPEC.md) |
 | `forge resource list`, `read` | shows the files of the working directory | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#the-files-of-the-working-directory) |

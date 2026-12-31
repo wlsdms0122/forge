@@ -261,6 +261,26 @@ struct PolicyStoreTests {
         #expect(await !sut.allows(principal: "b", workflow: "tool:mail/x.yaml"))
     }
     
+    @Test("whoever runs the instance starts what no file grants, and nobody else does", arguments: [
+        ("system:admin", true),
+        ("admin:jineun", true),
+        ("admin:", false),
+        ("admin:a b", false),
+        ("system:runner", false),
+        ("service:admin", false),
+        ("cli:admin:x", false)
+    ])
+    func administratorIsNotAsked(principal: String, isAllowed: Bool) async {
+        // Given
+        let sut = PolicyStore(directory: nil)
+        
+        // When
+        let allowed = await sut.allows(principal: principal, workflow: "x.yaml")
+        
+        // Then
+        #expect(allowed == isAllowed)
+    }
+    
     // MARK: - Private
     
     private func writePolicy(_ yaml: String, named filename: String, in directory: URL) throws {

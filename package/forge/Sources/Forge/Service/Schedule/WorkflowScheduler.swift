@@ -99,6 +99,24 @@ actor WorkflowScheduler {
         for task in Array(onceFires.values) { await task.value }
     }
     
+    /// Puts the schedules the files of settings write in force, and answers the
+    /// ids of those that changed.
+    @discardableResult
+    func declare(_ declared: DeclaredSchedules) async -> [String] {
+        let change = await store.declare(declared)
+        
+        for id in change.renewed {
+            do {
+                try await ledger.clear(id: id)
+            } catch {
+                FileHandle.standardError.write(Data(
+                    "forge: the record of schedule '\(id)', of another under its id, was not cleared: \(error)\n".utf8))
+            }
+        }
+        
+        return change.changed
+    }
+    
     func tickOnce() async {
         await tick()
     }
@@ -297,8 +315,7 @@ actor WorkflowScheduler {
             
             await Self.dispatchScheduled(
                 target: target,
-                inputs: schedule.inputs ?? [:],
-                id: schedule.id,
+                schedule: schedule,
                 slot: slot,
                 runner: runner,
                 ledger: ledger
@@ -349,8 +366,7 @@ actor WorkflowScheduler {
         case let .resolved(target):
             await dispatchScheduled(
                 target: target,
-                inputs: schedule.inputs ?? [:],
-                id: schedule.id,
+                schedule: schedule,
                 slot: slot,
                 runner: runner,
                 ledger: ledger
@@ -369,7 +385,7 @@ actor WorkflowScheduler {
     }
     
     /// A fire is denied here when its slot can be known not to start a run: the
-    /// target does not resolve, or the policy refuses the fire's principal. The
+    /// target does not resolve, or the policy refuses it. The
     /// dispatch door enforces the policy again when the run is admitted, which
     /// of a fire that waits is at its turn.
     private static func resolveFireTarget(
@@ -397,7 +413,7 @@ actor WorkflowScheduler {
         
         do {
             try await DispatchAuthorization.requireDispatch(
-                principal: firePrincipal(schedule.id),
+                principal: schedule.grantee,
                 workflow: target.path,
                 policyStore: policyStore,
                 context: "schedule"
@@ -407,10 +423,6 @@ actor WorkflowScheduler {
         }
         
         return .resolved(target)
-    }
-    
-    private static func firePrincipal(_ scheduleID: String) -> String {
-        "system:schedule:\(scheduleID)"
     }
     
     private static func denyFireSlot(
@@ -450,21 +462,22 @@ actor WorkflowScheduler {
     /// its end.
     private static func dispatchScheduled(
         target: Workflow,
-        inputs: [String: JSONValue],
-        id: String,
+        schedule: Schedule,
         slot: Date,
         runner: WorkflowRunner,
         ledger: FireLedger
     ) async {
-        let principal = firePrincipal(id)
+        let id = schedule.id
+        let principal = Principal.schedule(id)
         let runID = WorkflowRunner.newRunID()
         let admission: WorkflowRunner.Admission
         
         do {
             admission = try await runner.admit(
                 target,
-                inputs: try target.inputs(inputs),
+                inputs: try target.inputs(schedule.inputs ?? [:]),
                 principal: principal,
+                grantee: schedule.grantee,
                 origin: .schedule(id),
                 runID: runID,
                 mode: .awaited

@@ -1,0 +1,24 @@
+name: a-table-of-a-schedule-is-read-or-refused
+note: >-
+  A key a table does not have, one that fires once and a workflow itself among them, and a value of
+  another type.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: 'String?' } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nonce = '2030-01-01 00:00:00'\ntimezone = 'UTC'\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'schedule\.a.*once' } } }
+- write: { config.toml: "[schedule.a]\nevery = '1d'\nspec = { returns = 'Int', result = 1 }\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'schedule\.a.*spec' } } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nevery = 60\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'schedule\.a.*every' } } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nevery = '1d'\nconcurrency = 1\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching 'schedule\.a.*concurrency' } } }
+- { call: schedule.list, expect: { result: { schedules: [] } } }

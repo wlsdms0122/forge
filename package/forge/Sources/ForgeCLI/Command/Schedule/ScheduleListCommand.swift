@@ -58,7 +58,11 @@ struct ScheduleListCommand: ParsableCommand {
                 status = "-"
             }
             
-            print("\(id)\t\(workflow)\t\(trigger)\t\(enabled ? "enabled" : "disabled")\t\(status)")
+            // One that is written in a file of settings has that file's path.
+            let written = schedule["source"]?.stringValue
+                .flatMap { source in source.hasPrefix("/") ? "\twritten in \(source)" : nil } ?? ""
+            
+            print("\(id)\t\(workflow)\t\(trigger)\t\(enabled ? "enabled" : "disabled")\t\(status)\(written)")
         }
     }
     

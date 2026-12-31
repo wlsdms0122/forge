@@ -25,6 +25,15 @@ struct PackageSet: Sendable {
     }
     
     // MARK: - Public
+    /// What the packages write of schedules, beside what the configuration does.
+    func schedules(beside written: [DeclaredSchedule], skipped: Set<String>) -> DeclaredSchedules {
+        DeclaredSchedules(
+            written + packages.flatMap(\.schedules),
+            skipped: packages.reduce(into: skipped) { ids, package in ids.formUnion(package.skippedSchedules) },
+            packages: Set(packages.map(\.name))
+        )
+    }
+    
     /// The packages that declare a service of the name.
     func declaring(_ service: String) -> [Package] {
         packages.filter { package in package.services.contains { declared in declared.name == service } }

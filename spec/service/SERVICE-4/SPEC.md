@@ -50,7 +50,7 @@ Not every asker can wait. An agent that works through the night meets something 
 - The first answer stands, and a later one is refused.
 - An `answer` or a `forget` whose envelope names a run is refused, whichever run asked.
 
-**Note.** So neither an agent nor anything it starts or schedules settles a question. This does not tell a person from a program that holds a token of its own.
+**Note.** So neither an agent nor anything it starts or schedules settles a question. This does not tell a person from a program that holds a token of its own, or that has [dropped](../../engine/FORGE-29/SPEC.md#motivation) the one of its run.
 
 ### Remembering
 

@@ -1,0 +1,21 @@
+name: a-schedule-an-admin-made-is-not-asked-of-the-policy
+note: >-
+  The policy grants nothing. What an admin made fires, once as it is made and once as its fire waited
+  for the daemon to be there again.
+files:
+  policy/note.txt: nothing
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: 'String?' } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, after: 1s } }
+- { read: ran, within: 15, expect: "ran\n" }
+- { call: schedule.create, params: { id: b, workflow: ran.yaml, after: 1s } }
+- { restart: killed }
+- { read: ran, within: 15, expect: "ran\nran\n" }

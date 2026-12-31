@@ -11,9 +11,12 @@ import TOMLKit
 enum ConfigLoader {
     struct PartialConfig {
         // MARK: - Property
+        /// The file it was read from.
+        var file: URL?
         var providers: [PartialProvider]?
         var permissions: [String: [BackendKind: [String]]] = [:]
         var services: [ServiceTable]?
+        var schedules: [ScheduleTable] = []
         var packages: [PartialPackage] = []
         var packageDirectory: String?
         var workingDirectory: String?
@@ -280,6 +283,18 @@ enum ConfigLoader {
             )
         }
         
+        for declared in config.schedules.schedules {
+            entries.append(
+                .init(
+                    key: "schedule.\(declared.schedule.id)",
+                    value: "workflow=\(declared.schedule.workflow)  \(declared.schedule.trigger.summary)"
+                        + "  concurrency=\(declared.schedule.concurrency.rawValue)",
+                    source: declared.package.map(ConfigSource.package) ?? .toml,
+                    isReadAtStart: false
+                )
+            )
+        }
+        
         entries.append(
             .init(
                 key: "interceptors.logging",
@@ -392,8 +407,9 @@ enum ConfigLoader {
         }
         
         var partial = PartialConfig()
+        partial.file = url
         
-        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "permission", "service", "package"])
+        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "permission", "service", "schedule", "package"])
         
         if let directory = try file.table("directory") {
             try directory.admit(["working", "policy", "package"])
@@ -443,6 +459,10 @@ enum ConfigLoader {
         
         if let services = try file.table("service") {
             partial.services = try services.tables().map { name, block in try ServiceTable(name, block) }
+        }
+        
+        if let schedules = try file.table("schedule") {
+            partial.schedules = try schedules.tables().map { name, block in try ScheduleTable(name, block) }
         }
         
         if let packages = try file.table("package") {
@@ -585,6 +605,11 @@ enum ConfigLoader {
         skipped += (inForce ?? packages).skipped
         
         let services = seat(written, among: inForce ?? packages, skipped: &skipped)
+        var skippedSchedules: Set<String> = []
+        let schedules = ScheduleTable.schedules(file.schedules, in: file.file ?? anchor) { name, reason in
+            skipped.append(SkippedTable(table: "schedule.\(name)", reason: reason))
+            skippedSchedules.insert(name)
+        }
         
         return ForgeConfig(
             stateDirectory: stateDirectory,
@@ -598,6 +623,7 @@ enum ConfigLoader {
             packageDirectory: writtenPackageDirectory ?? shippedPackages,
             packages: packages,
             services: services,
+            schedules: (inForce ?? packages).schedules(beside: schedules, skipped: skippedSchedules),
             interceptors: interceptors,
             pool: pool,
             session: session,

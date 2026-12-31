@@ -62,7 +62,7 @@ What says where a thing belongs, FORGE-1 whole and the first of SERVICE-1, is ju
 |---|---|
 | `name`, `note` | the name, and which rule is measured and how |
 | `shipped` | `true` where the workflows and the policies that come with Forge are in `document/` and `policy/` |
-| `files` | the files under the home of the instance, the text of each at its path. `document/` is the working directory and `policy/` holds the policy, by which `system:admin` may start everything where neither the case nor what is shipped says more |
+| `files` | the files under the home of the instance, the text of each at its path. `document/` is the working directory and `policy/` holds the policy |
 | `executables` | files as well, written as programs |
 | `config` | `config.toml`. Left out, it declares one backend, `claude`, that is `<agent>` |
 | `environment` | variables of the daemon and of the commands beside those every instance has |
@@ -88,7 +88,7 @@ And beside it:
 
 | key | |
 |---|---|
-| `as` | the token spoken with: the daemon's first, `system:admin`, where left out, and none where null |
+| `as` | the token spoken with: one of `system:admin` where left out, and none where null |
 | `open` | a name under which the connection of a `call`, or the command of a `run`, stays open |
 | `expect` | what has to come of it |
 | `within` | the seconds for which the step is done again until what comes of it is as expected |

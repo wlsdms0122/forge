@@ -116,6 +116,19 @@ struct ConfigTable {
         }
     }
     
+    /// A table as the JSON it says, a time as its text.
+    func object(_ key: String) throws -> [String: JSONValue]? {
+        guard let table = try value(key, as: .table, { value in value.table }) else { return nil }
+        
+        let text = table.convert(to: .json, options: [.allowUnicodeStrings, .quoteDateAndTimes, .quoteInfinitesAndNaNs])
+        
+        guard let object = try? JSONDecoder().decode([String: JSONValue].self, from: Data(text.utf8)) else {
+            throw refusal("'\(key)' does not read as an object")
+        }
+        
+        return object
+    }
+    
     /// Each entry of a table of named tables, as `[service.<name>]` is.
     func tables() throws -> [(name: String, table: ConfigTable)] {
         try keys.compactMap { key in try table(key).map { table in (key, table) } }

@@ -14,19 +14,60 @@ struct RPCRouterTests {
     // MARK: - Property
     // MARK: - Initializer
     // MARK: - Test
-    @Test("A method that takes a token refuses a call without one")
-    func tokenRequired() async throws {
+    @Test("A request without a token is refused where it is not the owner's", arguments: [[:], ["token": .null]] as [[String: JSONValue]])
+    func tokenRequiredOfOthers(params: [String: JSONValue]) async throws {
         // Given
-        let authority = TokenAuthority()
-        let sut = RPCRouter(methods: TokenNamespace(authority: authority).methods, authority: authority)
+        let sut = Self.router(TokenAuthority())
 
         // When
         let error = await #expect(throws: ProtocolError.self) {
-            _ = try await sut.dispatch(Self.request("token.issue", ["principal": "system:runner"]))
+            _ = try await sut.dispatch(Self.request("test.operator", params), isOwner: false)
         }
 
         // Then
-        #expect(error?.message.contains("'token' (string) required") == true)
+        #expect(error?.message.contains("'token' required") == true)
+    }
+
+    @Test("A request of the owner's without a token is the administrator's", arguments: [[:], ["token": .null]] as [[String: JSONValue]])
+    func ownerNeedsNoToken(params: [String: JSONValue]) async throws {
+        // Given
+        let sut = RPCRouter(
+            methods: [RPCMethod("test.who", .unary(.operator) { _, claims in .string(claims.principal) })],
+            authority: TokenAuthority()
+        )
+
+        // When
+        let principal = try await sut.dispatch(Self.request("test.who", params), isOwner: true)
+
+        // Then
+        #expect(principal == "system:admin")
+    }
+
+    @Test("An empty token and one that is no text are refused, the owner's too", arguments: ["", 7, true, [:]] as [JSONValue])
+    func tokenThatIsNoneIsRefused(token: JSONValue) async throws {
+        // Given
+        let sut = Self.router(TokenAuthority())
+
+        // When / Then
+        await #expect(throws: ProtocolError.self) {
+            _ = try await sut.dispatch(Self.request("test.operator", ["token": token]), isOwner: true)
+        }
+    }
+
+    @Test("The owner is who their token says while they hand one")
+    func tokenIsHeededOfTheOwner() async throws {
+        // Given
+        let authority = TokenAuthority()
+        let sut = Self.router(authority)
+        let run = authority.mint(TokenClaims(principal: "cli:response", runID: "wf-1"))
+
+        // When / Then
+        await #expect(throws: ProtocolError.self) {
+            _ = try await sut.dispatch(Self.operatorCall(token: run), isOwner: true)
+        }
+        await #expect(throws: TokenRejected.self) {
+            _ = try await sut.dispatch(Self.operatorCall(token: "stale"), isOwner: true)
+        }
     }
 
     @Test("A token another daemon minted is rejected")
@@ -39,7 +80,8 @@ struct RPCRouterTests {
         // When / Then
         await #expect(throws: TokenRejected.self) {
             _ = try await sut.dispatch(
-                Self.request("token.issue", ["token": .string(foreign), "principal": "system:runner"])
+                Self.request("token.issue", ["token": .string(foreign), "principal": "system:runner"]),
+                isOwner: false
             )
         }
     }
@@ -53,7 +95,7 @@ struct RPCRouterTests {
 
         // When
         let error = await #expect(throws: ProtocolError.self) {
-            _ = try await sut.dispatch(Self.operatorCall(token: run))
+            _ = try await sut.dispatch(Self.operatorCall(token: run), isOwner: false)
         }
 
         // Then
@@ -70,7 +112,7 @@ struct RPCRouterTests {
             let token = authority.mint(TokenClaims(principal: principal))
 
             // When
-            let result = try await sut.dispatch(Self.operatorCall(token: token))
+            let result = try await sut.dispatch(Self.operatorCall(token: token), isOwner: false)
 
             // Then
             #expect(result["ok"]?.boolValue == true, "\(principal) should pass the gate")
@@ -86,7 +128,7 @@ struct RPCRouterTests {
         )
 
         // When
-        let result = try await sut.dispatch(Self.request("daemon.ping", [:]))
+        let result = try await sut.dispatch(Self.request("daemon.ping", [:]), isOwner: false)
 
         // Then
         #expect(result["pong"]?.boolValue == true)

@@ -1,0 +1,19 @@
+name: a-fire-the-policy-refuses-is-denied
+note: >-
+  Its maker may start the workflow and the schedule may not. It fires once, runs nothing, and stays
+  listed with what became of it.
+files:
+  policy/all.yaml: '{"system:runner": ["*"]}'
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: token.issue, params: { principal: system:runner }, keep: { runner: result.token } }
+- { call: schedule.create, as: <runner>, params: { id: a, workflow: ran.yaml, after: 1s } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { id: a, last_outcome: denied, reason: policy_denied, last_attempt_at: !present , outcome_at: !present , spent: true, next_fire_at: !absent } ], flags: [ !only { kind: schedule_denied, schedule_id: a, reason: policy_denied, outcome_at: !present } ] } } }
+- { read: ran, expect: !absent }

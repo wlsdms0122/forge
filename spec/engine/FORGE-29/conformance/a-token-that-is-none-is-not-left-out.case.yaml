@@ -1,0 +1,12 @@
+name: a-token-that-is-none-is-not-left-out
+note: >-
+  An empty text and a value that is no text are refused to whoever would be let ask without a token.
+steps:
+- call: service.list
+  as: ""
+  expect: { error: { type: ProtocolError, message: !present } }
+- send: '{"id":"1","method":"service.list","params":{"token":7}}'
+  expect: { id: "1", error: { type: ProtocolError, message: !present } }
+- call: service.list
+  as: null
+  expect: { result: { services: [] } }

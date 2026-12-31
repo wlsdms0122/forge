@@ -1,0 +1,18 @@
+name: a-schedule-of-a-workflow-without-a-file
+note: >-
+  It is listed and granted as `<inline>`.
+files:
+  policy/all.yaml: '{"system:runner": ["<inline>"]}'
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: token.issue, params: { principal: system:runner }, keep: { runner: result.token } }
+- { call: schedule.create, as: <runner>, params: { id: a, spec: { returns: Int, result: 1 }, every: 1d }, expect: { result: { workflow: "<inline>" } } }
+- { call: schedule.create, as: <runner>, params: { id: b, workflow: ran.yaml, every: 1d }, expect: { error: { type: PolicyDenied } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, workflow: "<inline>" } ] } } }

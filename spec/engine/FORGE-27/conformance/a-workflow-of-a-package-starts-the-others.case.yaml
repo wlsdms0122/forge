@@ -5,7 +5,7 @@ config: |
   [directory]
   package = "package"
 files:
-  policy/all.yaml: '{"system:admin": ["tool:main.yaml"]}'
+  policy/all.yaml: '{"system:runner": ["tool:main.yaml"]}'
   package/tool/package.toml: |
     format = 1
     name = "tool"
@@ -26,5 +26,6 @@ files:
         failing: anything
         result: done
 steps:
-- { call: workflow.dispatch, params: { path: 'tool:part.yaml' }, expect: { error: { type: PolicyDenied } } }
-- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok, output: done } } }
+- { call: token.issue, params: { principal: system:runner }, keep: { runner: result.token } }
+- { call: workflow.dispatch, as: <runner>, params: { path: 'tool:part.yaml' }, expect: { error: { type: PolicyDenied } } }
+- { call: workflow.dispatch, as: <runner>, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok, output: done } } }

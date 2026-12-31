@@ -22,8 +22,8 @@ struct ServiceRegisterCommand: ParsableCommand {
             any failure here (connect refused, register rejected, connection
             lost) is a fail-fast exit(1), which the parent service should
             treat as fatal, and exit.
-            The bearer token comes from FORGE_ACCESS_TOKEN / --token (a
-            supervisor-minted, spawn-scoped token).
+            The token comes from FORGE_ACCESS_TOKEN / --token. The daemon
+            gives one to each service it starts.
 
             STDOUT  one JSON line per incoming frame: a `service.message`
                     (kind / message_id / payload / envelope), or a

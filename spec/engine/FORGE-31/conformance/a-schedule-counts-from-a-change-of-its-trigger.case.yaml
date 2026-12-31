@@ -1,0 +1,35 @@
+name: a-schedule-counts-from-a-change-of-its-trigger
+note: >-
+  Its trigger is changed three seconds after it was read, and the next slot is a day after that and not
+  after the reading. A change of the inputs alone leaves the slot as it was.
+config: |
+  [schedule.a]
+  workflow = "say.yaml"
+  every = "2d"
+  inputs = { word = "a" }
+files:
+  document/say.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { word: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0"', <home>/said, { ref: word } ] } } }
+  document/pause.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sleep, "1" ] } } } } }
+steps:
+- { call: schedule.list, expect: { result: { schedules: [ { id: a } ] } } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'say.yaml'\nevery = '1d'\ninputs = { word = 'a' }\n[schedule.new]\nworkflow = 'say.yaml'\nevery = '1d'\ninputs = { word = 'a' }\n" }
+- { call: workflow.dispatch, params: { path: pause.yaml } }
+- { call: workflow.dispatch, params: { path: pause.yaml } }
+- { call: workflow.dispatch, params: { path: pause.yaml } }
+- { call: daemon.reload }
+- { call: schedule.list, keep: { next: result.schedules.1.next_fire_at }, expect: { result: { schedules: [ { id: a }, { id: new } ] } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, next_fire_at: <next> }, { id: new } ] } } }
+- { call: workflow.dispatch, params: { path: pause.yaml } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'say.yaml'\nevery = '1d'\ninputs = { word = 'b' }\n" }
+- { call: daemon.reload, expect: { result: { applied: [ schedule.a, schedule.new ] } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, inputs: { word: b }, next_fire_at: <next> } ] } } }

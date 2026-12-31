@@ -1,0 +1,15 @@
+name: a-fire-that-waits-outlives-its-schedule
+note: >-
+  A second slot waits behind the first run as the schedule is deleted. Its run begins all the same.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done; echo end >> "$0"', <home>/said, <home>/go ] } } } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1s } }
+- { read: said, within: 15, expect: "begin\n" }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: !absent , last_attempt_at: !present } ] } } }
+- { call: schedule.delete, params: { id: a } }
+- write: { go: '' }
+- { read: said, within: 15, expect: !matching '^begin\nend\nbegin\nend\n' }

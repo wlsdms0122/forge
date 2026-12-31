@@ -37,7 +37,13 @@ struct ScheduleSetEnabledMethod: Sendable {
             workRegistry: workRegistry,
             context: "schedule.set_enabled"
         )
-
+        
+        // It fires without the policy being asked, so a grant that is taken back
+        // later would not end what somebody else sets going here.
+        guard !enabled || !authorized.isAdministrators || Principal.isAdministrator(claims.principal) else {
+            throw PolicyDenied("schedule.set_enabled: '\(authorized.id)' is an admin's, and an admin alone enables it")
+        }
+        
         try await store.setEnabled(
             id: authorized.id,
             enabled: enabled,

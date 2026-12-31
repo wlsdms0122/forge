@@ -5,16 +5,16 @@ files:
   policy/all.yaml: '"*": ["*"]'
   document/wait.yaml: |
     uses: [Forge]
-    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
   document/main.yaml: |
     uses: [Forge]
     procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/main.sh ] } } } } }
   main.sh: |
     for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do "$FORGE_BIN" workflow dispatch wait.yaml --async > /dev/null; done
     touch <home>/fifteen
-    until [ -e <home>/more ]; do sleep 0.02; done
+    until [ -e <home>/more ] || [ ! -e "$0" ]; do sleep 0.02; done
     "$FORGE_BIN" workflow dispatch wait.yaml --async > /dev/null
-    until [ -e <home>/go ]; do sleep 0.02; done
+    until [ -e <home>/go ] || [ ! -e "$0" ]; do sleep 0.02; done
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml, async: true }

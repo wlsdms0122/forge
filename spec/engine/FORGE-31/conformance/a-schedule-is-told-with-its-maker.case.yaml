@@ -1,0 +1,19 @@
+name: a-schedule-is-told-with-its-maker
+note: >-
+  A runner made one, and the file of another was written before that was kept.
+files:
+  policy/all.yaml: '{"system:runner": ["*"]}'
+  state/schedule/old.yaml: '{"workflow": "ran.yaml", "every": "1d"}'
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: 'String?' } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: token.issue, params: { principal: system:runner }, keep: { runner: result.token } }
+- { call: schedule.create, as: <runner>, params: { id: a, workflow: ran.yaml, every: 1d } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, maker: system:runner }, { id: old, maker: !absent } ] } } }

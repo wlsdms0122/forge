@@ -28,10 +28,10 @@ struct HookCommand: ParsableCommand {
             STDIN   the hook's input, as the backend writes it.
             STDOUT  the hook's output, as the backend reads it.
 
-            Exits as the daemon answers, and 2 where it could not ask: no
-            token, no daemon, or a name no process waits under. 2 is the
-            code a backend blocks the tool on, so a hook that could not ask
-            does not let the tool through.
+            Exits as the daemon answers, and 2 where it could not ask: an
+            empty token, no daemon, or a name no process waits under. 2 is
+            the code a backend blocks the tool on, so a hook that could not
+            ask does not let the tool through.
             """
     )
 
@@ -43,10 +43,7 @@ struct HookCommand: ParsableCommand {
     // MARK: - Initializer
     // MARK: - Public
     func run() throws {
-        let token = global.token ?? ProcessInfo.processInfo.environment["FORGE_ACCESS_TOKEN"] ?? ""
-
-        guard !token.isEmpty else { block("no token: the hook runs with FORGE_ACCESS_TOKEN set") }
-
+        let token = global.resolvedToken(orRefuse: block)
         let socketPath: String
 
         do {
@@ -64,11 +61,10 @@ struct HookCommand: ParsableCommand {
             block("the hook's input is not JSON")
         }
 
-        let result = RPC.call(
-            socketPath: socketPath,
-            method: "hook.call",
-            params: ["token": .string(token), "hook": .string(name), "payload": payload]
-        )
+        var params: [String: JSONValue] = ["hook": .string(name), "payload": payload]
+        params["token"] = token.map { token in .string(token) }
+
+        let result = RPC.call(socketPath: socketPath, method: "hook.call", params: params)
 
         guard case let .ok(reply) = result else {
             if case let .err(_, message) = result { block(message) }

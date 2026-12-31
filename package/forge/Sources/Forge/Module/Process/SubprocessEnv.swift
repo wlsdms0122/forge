@@ -13,12 +13,10 @@ enum SubprocessEnv {
     static let executable = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
         .resolvingSymlinksInPath()
     
+    /// Without a token the child is given an empty one, which is refused. Were
+    /// it given none, it would ask as the daemon's own user.
     static func baseline(accessToken: String?) -> [String: String] {
-        var environment: [String: String] = [:]
-        
-        if let accessToken {
-            environment["FORGE_ACCESS_TOKEN"] = accessToken
-        }
+        var environment = ["FORGE_ACCESS_TOKEN": accessToken ?? ""]
         
         for (key, value) in forgeBinEnv() { environment[key] = value }
         

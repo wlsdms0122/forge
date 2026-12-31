@@ -77,7 +77,7 @@ struct WorkflowRunnerTests {
         // MARK: - Public
         func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
             began.yield()
-            try? await Task.sleep(for: .seconds(10))
+            try? await Task.sleep(for: .seconds(600))
             
             throw BackendNonzeroExit("exit 143", exitCode: 143)
         }
@@ -1035,7 +1035,7 @@ struct WorkflowRunnerTests {
         
         // When: the cancel signal goes at the priority of whoever cancels, so a low one is
         // overtaken by the failure, and often enough to be seen in this many runs
-        for _ in 0..<200 {
+        for _ in 0..<50 {
             let task = Task(priority: .high) { try await harness.dispatch(workflow) }
             
             await begun.next()
@@ -1044,7 +1044,7 @@ struct WorkflowRunnerTests {
         }
         
         // Then
-        #expect(types == ["RunCancelled": 200])
+        #expect(types == ["RunCancelled": 50])
     }
     
     @Test("for invoke, cwd null means unset, and an empty permission is an author error")

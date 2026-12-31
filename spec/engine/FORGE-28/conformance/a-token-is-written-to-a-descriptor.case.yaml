@@ -1,0 +1,32 @@
+name: a-token-is-written-to-a-descriptor
+note: >-
+  Three daemons of other instances, each started by a run. The first writes the token and a line feed to the descriptor and closes it, and the token is an admin's. The second is told of none, says nothing of it, and is asked without a token. The third names one that is not open, and says that.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/other.sh ], timeout: 60 } } } } }
+  other.sh: |
+    unset FORGE_SOCKET FORGE_ACCESS_TOKEN FORGE_BOOTSTRAP_FD
+    up() { until [ -e "$XDG_CONFIG_HOME/forge/$1/runtime.json" ]; do sleep 0.02; done; }
+    mkfifo <home>/pipe
+    FORGE_BOOTSTRAP_FD=3 "$FORGE_BIN" serve --instance y 3> <home>/pipe >/dev/null 2>&1 &
+    first=$!
+    cat <home>/pipe > <home>/token
+    up y
+    "$FORGE_BIN" token issue system:admin --instance y --token "$(cat <home>/token)" --json > <home>/issued
+    "$FORGE_BIN" serve --instance z > <home>/out 2> <home>/error &
+    second=$!
+    FORGE_BOOTSTRAP_FD=77 "$FORGE_BIN" serve --instance w >/dev/null 2> <home>/closed &
+    third=$!
+    up z; up w; sleep 0.5
+    "$FORGE_BIN" token issue system:runner --instance z --json > <home>/unasked
+    kill -TERM $first $second $third
+    wait
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: ok } } }
+- { read: token, expect: !matching '^[^ \n]+\n$' }
+- { read: issued, expect: !matching '"principal":"system:admin"' }
+- { read: out, expect: "" }
+- { read: error, expect: "" }
+- { read: unasked, expect: !matching '"principal":"system:runner"' }
+- { read: closed, expect: !matching '77' }
