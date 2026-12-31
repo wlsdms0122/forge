@@ -21,8 +21,8 @@ struct ForgeCommand: AsyncParsableCommand {
                 forge serve   run the daemon: LLM backends, workflow
                               execution, schedules, the ACL gate for every
                               dispatch. long-running.
-                forge workflow / schedule / session / resource /
-                forge service / status / reload / policy / token
+                forge workflow / schedule / session / provider /
+                forge resource / service / status / reload / policy / token
                               client subcommands. speak line-delimited
                               JSON-RPC over the daemon's Unix socket, the
                               single surface for using forge. nothing else
@@ -83,6 +83,7 @@ struct ForgeCommand: AsyncParsableCommand {
             WorkflowCommand.self,
             ScheduleCommand.self,
             SessionCommand.self,
+            ProviderCommand.self,
             ResourceCommand.self,
             ServiceCommand.self,
             StatusCommand.self,
