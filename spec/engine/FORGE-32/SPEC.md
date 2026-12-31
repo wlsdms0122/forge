@@ -129,6 +129,7 @@ Where a backend reports used utilization `u`, `remaining` is `1 - u` clamped to 
 
 - A turn whose `invoke` supplied a non-empty `env_extra` does not record passive quota into the provider's shared status.
 - `daemon.reload` drops status for removed providers, discards status and cancels in-flight probes for providers whose backend configuration changed, and keeps cached status for unchanged providers.
+- An in-flight turn started under a provider's previous configuration does not record passive quota after a reload changes that provider.
 
 ## Interactions
 

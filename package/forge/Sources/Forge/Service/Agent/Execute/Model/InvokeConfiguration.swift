@@ -12,9 +12,19 @@ import Foundation
 struct InvokeConfiguration: Sendable {
     // MARK: - Property
     let backends: BackendRegistry
+    let configurations: [String: BackendConfiguration]
     let compaction: CompactionSettings
     
     // MARK: - Initializer
+    init(
+        backends: BackendRegistry,
+        configurations: [String: BackendConfiguration] = [:],
+        compaction: CompactionSettings
+    ) {
+        self.backends = backends
+        self.configurations = configurations
+        self.compaction = compaction
+    }
     // MARK: - Public
     // MARK: - Private
 }

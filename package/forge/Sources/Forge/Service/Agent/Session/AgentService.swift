@@ -212,6 +212,7 @@ struct AgentService: AgentServing {
             agent: agent,
             provider: provider,
             backend: backend,
+            backendConfiguration: configuration.configurations[provider],
             recordsQuota: settings.environment.isEmpty,
             compaction: settings.compact,
             compactionMode: settings.compactMode,
@@ -273,6 +274,7 @@ struct AgentService: AgentServing {
             agent: agent,
             provider: record.provider,
             backend: backend,
+            backendConfiguration: configuration.configurations[record.provider],
             recordsQuota: settings.environment.isEmpty,
             compaction: record.compact,
             compactionMode: record.compactMode,
@@ -776,8 +778,11 @@ struct AgentService: AgentServing {
         guard let providerStatus, session.recordsQuota else { return nil }
         
         let provider = session.provider
+        let configuration = session.backendConfiguration
         
-        return { snapshot in await providerStatus.recordQuota(snapshot, for: provider) }
+        return { snapshot in
+            await providerStatus.recordQuota(snapshot, for: provider, configuration: configuration)
+        }
     }
     
     /// The record follows the session, so a daemon that stops mid-invoke leaves

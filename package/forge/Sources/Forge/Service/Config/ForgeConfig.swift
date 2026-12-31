@@ -141,13 +141,16 @@ struct ForgeConfig: Sendable {
     /// What an invoke takes of these settings.
     func invokeConfiguration(hooks: BackendHookRelay) throws -> InvokeConfiguration {
         var backends: [String: any Backend] = [:]
+        var configurations: [String: BackendConfiguration] = [:]
         
         for provider in providers {
             backends[provider.name] = BackendFactory.make(provider.backend, permissions: permissions, hooks: hooks)
+            configurations[provider.name] = provider.backend
         }
         
         return InvokeConfiguration(
             backends: BackendRegistry(backends),
+            configurations: configurations,
             compaction: CompactionSettings(
                 contextLimit: session.contextLimit,
                 coldCompactFloor: session.coldCompactFloor,

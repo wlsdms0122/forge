@@ -23,6 +23,7 @@ final class AgentSession: @unchecked Sendable {
     let agent: Agent
     let provider: String
     let backend: any Backend
+    let backendConfiguration: BackendConfiguration?
     /// Whether turns in this session record quota into the provider status store.
     let recordsQuota: Bool
     // When the daemon compacts the session an invoke takes up.
@@ -71,6 +72,7 @@ final class AgentSession: @unchecked Sendable {
         agent: Agent,
         provider: String,
         backend: any Backend,
+        backendConfiguration: BackendConfiguration? = nil,
         recordsQuota: Bool = true,
         compaction: CompactionPolicy,
         compactionMode: CompactionMode,
@@ -86,6 +88,7 @@ final class AgentSession: @unchecked Sendable {
         self.agent = agent
         self.provider = provider
         self.backend = backend
+        self.backendConfiguration = backendConfiguration
         self.recordsQuota = recordsQuota
         self.compaction = compaction
         self.compactionMode = compactionMode

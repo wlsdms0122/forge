@@ -336,6 +336,72 @@ struct ClaudeStatusTests {
         #expect(status.quota.value?.groups.first?.windows.first?.remaining == 0.8)
     }
     
+    @Test("in-flight turn from an earlier provider configuration does not record quota after reload")
+    func inFlightTurnDoesNotRecordQuotaAfterProviderReload() async throws {
+        // Given
+        let directory = try temporary.make("reload-inflight")
+        let startedFile = directory.appendingPathComponent("started")
+        let releaseFile = directory.appendingPathComponent("release")
+        let v1Script = directory.appendingPathComponent("claude-v1")
+        let v1Body = """
+        #!/bin/sh
+        if [ "$1" = "--version" ]; then echo "1.0.0"; exit 0; fi
+        if [ "$1 $2" = "auth status" ]; then echo '{"loggedIn":true}'; exit 0; fi
+        touch '\(startedFile.path)'
+        while [ ! -f '\(releaseFile.path)' ]; do sleep 0.02; done
+        echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1898851600,"rateLimitType":"seven_day","utilization":0.9},"written_at":"2026-12-31T05:00:00Z"}'
+        echo '{"type":"result","result":"ok","session_id":"s-1"}'
+        """
+        try v1Body.write(to: v1Script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: v1Script.path)
+        
+        let v2Script = try makeFakeClaude(version: "2.0.0 (Claude Code)", authJSON: #"{"loggedIn":true}"#)
+        let v1Config = BackendConfiguration.claude(executable: v1Script.path)
+        let v2Config = BackendConfiguration.claude(executable: v2Script.path)
+        let v1Backend = ClaudeBackend(executable: v1Script.path)
+        let v2Backend = ClaudeBackend(executable: v2Script.path)
+        let store = ProviderStatusStore(
+            providers: [ProviderConfig(name: "claude", backend: v1Config)],
+            backends: BackendRegistry(["claude": v1Backend]),
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        let service = AgentService(
+            executor: AgentExecutor(),
+            sessions: SessionStore(directory: try temporary.make("sessions-reload")),
+            providerStatus: store,
+            configuration: {
+                InvokeConfiguration(
+                    backends: BackendRegistry(["claude": v1Backend]),
+                    configurations: ["claude": v1Config],
+                    compaction: CompactionSettings()
+                )
+            }
+        )
+        
+        // When
+        let turnTask = Task {
+            try await service.withSession(AgentSessionSettings(model: "claude")) {
+                .string(try await service.send(prompt: "hi"))
+            }
+        }
+        
+        while !FileManager.default.fileExists(atPath: startedFile.path) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        
+        await store.reconcile(
+            with: [ProviderConfig(name: "claude", backend: v2Config)],
+            backends: BackendRegistry(["claude": v2Backend])
+        )
+        try Data().write(to: releaseFile)
+        _ = try await turnTask.value
+        let status = try #require(try await store.status(name: "claude").first)
+        
+        // Then
+        #expect(status.installation.value?.version == "2.0.0")
+        #expect(status.quota.state == .unknown)
+    }
+    
     @Test("probes never write email or organization to responses or daemon logs", .exclusive(.logSink))
     func probesNeverLeakEmailOrOrganizationToLogs() async throws {
         // Given
