@@ -16,7 +16,8 @@ struct ServiceStatusCommand: ParsableCommand {
         abstract: "Show supervisor state of all managed services.",
         discussion: """
             One line per `[service.<name>]` entry: process state
-            (running / backoff / failed / stopped), pid, crash count, and
+            (running / backoff / failed / stopped, or waiting for the first
+            `send`, which starts it), pid, crash count, and
             `registered`: whether the service is currently
             registered on the daemon (the actual readiness signal).
             """

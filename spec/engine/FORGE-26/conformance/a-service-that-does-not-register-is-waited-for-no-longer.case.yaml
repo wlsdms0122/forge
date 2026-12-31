@@ -1,0 +1,15 @@
+name: a-service-that-does-not-register-is-waited-for-no-longer
+note: >-
+  The program runs on and registers nothing, and no `timeout` is given. What was sent is refused
+  all the same.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sleep", "300"]
+  spawn_on_send = true
+steps:
+- { call: service.send, params: { service: a }, expect: { error: { type: ServiceUnavailable } } }
+- { call: service.status, expect: { result: { services: [ { state: running, registered: false } ] } } }

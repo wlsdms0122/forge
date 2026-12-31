@@ -1,0 +1,43 @@
+name: what-is-sent-with-async-waits-as-well
+note: >-
+  A request that waits for no answer is told that its message was handed on once a service has
+  registered, and is refused where the service is given up before that.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/bin/service", "a"]
+  spawn_on_send = true
+
+  [service.b]
+  command = ["/usr/bin/false"]
+  spawn_on_send = true
+  restart_crash_loop_limit = 1
+executables:
+  bin/service: |
+    #!/usr/bin/python3
+    # Registers under its name once `go` is there, and answers with its process.
+    import json, os, subprocess, sys, time
+    def note(name, text):
+        with open("<home>/" + name, "a") as file: file.write(text + "\n")
+    note("starts", "start")
+    while not os.path.exists("<home>/go"): time.sleep(0.01)
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", sys.argv[1]],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    for line in bridge.stdout:
+        message = json.loads(line)
+        if message["kind"] != "service.message": continue
+        note("heard", json.dumps(message["payload"]))
+        bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"process": os.getpid()}}) + "\n")
+        bridge.stdin.flush()
+steps:
+- { call: service.send, params: { service: b, async: true }, expect: { error: { type: ServiceUnavailable } } }
+- { run: [ service, send, a, --payload, '{"x": 1}', --async, --json ], open: sent }
+- { read: starts, within: 10, expect: !present }
+- { write: { go: '' } }
+- { from: sent, expect: { status: dispatched } }
+- { read: heard, within: 10, expect: "{\"x\": 1}\n" }

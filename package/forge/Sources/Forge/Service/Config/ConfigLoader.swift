@@ -55,6 +55,7 @@ enum ConfigLoader {
         var workingDirectory: String?
         var environment: [String: String] = [:]
         var autoSpawn: Bool?
+        var spawnOnSend: Bool?
         var logFile: String?
         var backoffInitialMilliseconds: Int?
         var backoffMaximumMilliseconds: Int?
@@ -237,7 +238,8 @@ enum ConfigLoader {
                 .init(
                     key: "service.\(service.name)",
                     value: "command=\(command)\(workingDirectoryDescription)"
-                        + "  auto_spawn=\(service.autoSpawn)",
+                        + "  auto_spawn=\(service.autoSpawn)"
+                        + "  spawn_on_send=\(service.spawnOnSend)",
                     source: servicesSource,
                     isReadAtStart: false
                 )
@@ -519,6 +521,7 @@ enum ConfigLoader {
                 return nil
             }
             
+            let spawnOnSend = service.spawnOnSend ?? false
             let defaultRestart = ServiceConfig.RestartPolicy()
             let restart = ServiceConfig.RestartPolicy(
                 backoffInitial: service.backoffInitialMilliseconds.map { milliseconds in
@@ -541,7 +544,8 @@ enum ConfigLoader {
                 command: command,
                 workingDirectory: service.workingDirectory.map { workingDirectory in resolveURL(workingDirectory, anchor: anchor) },
                 environment: service.environment,
-                autoSpawn: service.autoSpawn ?? true,
+                autoSpawn: service.autoSpawn ?? !spawnOnSend,
+                spawnOnSend: spawnOnSend,
                 logFile: service.logFile.map { logFile in resolveURL(logFile, anchor: anchor) },
                 restart: restart
             )
@@ -606,6 +610,7 @@ enum ConfigLoader {
             "working_directory",
             "environment",
             "auto_spawn",
+            "spawn_on_send",
             "log_file",
             "restart_backoff_initial_milliseconds",
             "restart_backoff_maximum_milliseconds",
@@ -617,6 +622,7 @@ enum ConfigLoader {
         service.command = try block.strings("command") ?? []
         service.workingDirectory = try block.path("working_directory")
         service.autoSpawn = try block.bool("auto_spawn")
+        service.spawnOnSend = try block.bool("spawn_on_send")
         service.logFile = try block.path("log_file")
         service.backoffInitialMilliseconds = try block.positiveInt("restart_backoff_initial_milliseconds")
         service.backoffMaximumMilliseconds = try block.positiveInt("restart_backoff_maximum_milliseconds")

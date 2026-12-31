@@ -269,19 +269,143 @@ final class ServiceSupervisorTests {
         #expect(!FileManager.default.fileExists(atPath: pidFile.path), "stale record must still be removed")
     }
 
+    // MARK: - summon
+    @Test("One that starts by what is sent to it is not started before the boot is over")
+    func summonBeforeTheBootStartsNothing() async throws {
+        // Given
+        let supervisor = makeSupervisor([sentTo("svc")])
+
+        // When
+        try await supervisor.summon("svc")
+
+        // Then
+        #expect(await supervisor.statuses().map(\.state) == ["waiting"])
+        await supervisor.boot()
+        #expect(await supervisor.statuses().map(\.state) == ["waiting"])
+        try await supervisor.summon("svc")
+        try await waitForState(supervisor, "svc", "running")
+        await supervisor.stopAll()
+    }
+
+    @Test("A service that is restarted is on its way all along")
+    func summonHoldsThroughARestart() async throws {
+        // Given
+        let ready = temporaryDirectory.appendingPathComponent("ready")
+        let supervisor = makeSupervisor([slowToEnd("svc", ready: ready)])
+        await supervisor.boot()
+        _ = try await waitForLine(in: ready)
+        let before = try #require(await supervisor.statuses().first?.pid)
+
+        // When
+        async let restarted = supervisor.restart("svc")
+        try await Task.sleep(for: .milliseconds(100))
+
+        // Then
+        #expect(await supervisor.statuses().first?.pid == before, "the old process must still be ending")
+        try await supervisor.summon("svc")
+        #expect(try await restarted.pid != before)
+        await supervisor.stopAll()
+    }
+
+    @Test("A shutdown that comes while a run waits for the old process has the last word")
+    func shutdownOverrulesARunThatWaits() async throws {
+        // Given
+        let ready = temporaryDirectory.appendingPathComponent("ready")
+        let supervisor = makeSupervisor([slowToEnd("svc", ready: ready)])
+        await supervisor.boot()
+        _ = try await waitForLine(in: ready)
+
+        // When
+        async let first = supervisor.shutdown("svc")
+        try await Task.sleep(for: .milliseconds(100))
+        async let run = supervisor.run("svc")
+        try await Task.sleep(for: .milliseconds(100))
+        let last = try await supervisor.shutdown("svc")
+        _ = try await (first, run)
+
+        // Then
+        #expect(last.state == "stopped")
+        #expect(await supervisor.statuses().map(\.state) == ["stopped"])
+        await #expect(throws: ServiceUnavailable.self) { try await supervisor.summon("svc") }
+    }
+
+    @Test("A shutdown that comes while a restart waits for the old process has the last word")
+    func shutdownOverrulesARestartThatWaits() async throws {
+        // Given
+        let ready = temporaryDirectory.appendingPathComponent("ready")
+        let supervisor = makeSupervisor([slowToEnd("svc", ready: ready)])
+        await supervisor.boot()
+        _ = try await waitForLine(in: ready)
+
+        // When
+        async let restarted = supervisor.restart("svc")
+        try await Task.sleep(for: .milliseconds(100))
+        _ = try await supervisor.shutdown("svc")
+        _ = try await restarted
+
+        // Then
+        #expect(await supervisor.statuses().map(\.state) == ["stopped"])
+        await #expect(throws: ServiceUnavailable.self) { try await supervisor.summon("svc") }
+    }
+
+    @Test("A shutdown that comes before the boot is over has the last word")
+    func shutdownOverrulesTheBoot() async throws {
+        // Given
+        let supervisor = makeSupervisor([longRunning("svc")])
+        try await supervisor.summon("svc")
+        _ = try await supervisor.shutdown("svc")
+
+        // When
+        await supervisor.boot()
+
+        // Then
+        #expect(await supervisor.statuses().map(\.state) == ["stopped"])
+        await #expect(throws: ServiceUnavailable.self) { try await supervisor.summon("svc") }
+    }
+
+    @Test("A service that is not running is not waited for as the daemon ends")
+    func summonFailsAsTheDaemonEnds() async throws {
+        // Given
+        let supervisor = makeSupervisor([sentTo("svc")])
+        await supervisor.boot()
+
+        // When
+        await supervisor.beginShutdown()
+
+        // Then
+        await #expect(throws: ServiceUnavailable.self) { try await supervisor.summon("svc") }
+        #expect(await supervisor.statuses().map(\.state) == ["waiting"])
+    }
+
     // MARK: - reload
+    @Test("One declared again as its reload stops it starts by what is sent to it")
+    func overlappingReloadLeavesTheServiceWaiting() async throws {
+        // Given
+        let ready = temporaryDirectory.appendingPathComponent("ready")
+        let service = slowToEnd("svc", ready: ready, autoSpawn: false, spawnOnSend: true)
+        let supervisor = makeSupervisor([service])
+        await supervisor.boot()
+        try await supervisor.summon("svc")
+        _ = try await waitForLine(in: ready)
+
+        // When
+        async let dropped = supervisor.reload([])
+        try await Task.sleep(for: .milliseconds(100))
+        _ = await supervisor.reload([service])
+        _ = await dropped
+
+        // Then
+        #expect(await supervisor.statuses().map(\.state) == ["waiting"])
+        try await supervisor.summon("svc")
+        try await waitForState(supervisor, "svc", "running")
+        await supervisor.stopAll()
+    }
+
     @Test("A service a later reload declares again runs under control, though the reload that dropped it is not over")
     func overlappingReloadKeepsTheServiceDeclaredAgain() async throws {
         // Given
         let ready = temporaryDirectory.appendingPathComponent("ready")
-        let service = ServiceConfig(
-            name: "svc",
-            command: [
-                "/bin/sh", "-c",
-                "trap 'sleep 0.5; exit 0' TERM; echo ready > '\(ready.path)'; i=0; "
-                    + "while [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done"
-            ]
-        )
+        let service = slowToEnd("svc", ready: ready)
         let supervisor = makeSupervisor([service])
         await supervisor.boot()
         _ = try await waitForLine(in: ready)
@@ -297,6 +421,25 @@ final class ServiceSupervisorTests {
         let pid = try #require(await supervisor.statuses().first?.pid)
         _ = try await supervisor.shutdown("svc")
         #expect(kill(pid, 0) != 0, "the service that came back must stop when told to")
+    }
+
+    @Test("A shutdown that comes while a reload stops another has the last word over what it adds")
+    func shutdownOverrulesAReloadThatWaits() async throws {
+        // Given
+        let ready = temporaryDirectory.appendingPathComponent("ready")
+        let added = longRunning("new")
+        let supervisor = makeSupervisor([slowToEnd("old", ready: ready)])
+        await supervisor.boot()
+        _ = try await waitForLine(in: ready)
+
+        // When
+        async let reloaded = supervisor.reload([added])
+        try await Task.sleep(for: .milliseconds(100))
+        _ = try await supervisor.shutdown("new")
+        _ = await reloaded
+
+        // Then
+        #expect(await supervisor.statuses().map(\.state) == ["stopped"])
     }
 
     @Test("Reload stops removed services and starts added ones")
@@ -360,6 +503,30 @@ final class ServiceSupervisorTests {
     private func longRunning(_ name: String, autoSpawn: Bool = true) -> ServiceConfig {
         ServiceConfig(name: name, command: ["/bin/sh", "-c", "sleep 60"],
             autoSpawn: autoSpawn)
+    }
+    
+    private func sentTo(_ name: String) -> ServiceConfig {
+        ServiceConfig(name: name, command: ["/bin/sh", "-c", "sleep 60"], autoSpawn: false, spawnOnSend: true)
+    }
+    
+    // One that writes a line once it would hear a signal, and takes half a
+    // second to end.
+    private func slowToEnd(
+        _ name: String,
+        ready: URL,
+        autoSpawn: Bool = true,
+        spawnOnSend: Bool = false
+    ) -> ServiceConfig {
+        ServiceConfig(
+            name: name,
+            command: [
+                "/bin/sh", "-c",
+                "trap 'sleep 0.5; exit 0' TERM; echo ready > '\(ready.path)'; i=0; "
+                    + "while [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done"
+            ],
+            autoSpawn: autoSpawn,
+            spawnOnSend: spawnOnSend
+        )
     }
     
     // The first line a service writes to the file, once it is whole.

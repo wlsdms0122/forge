@@ -1,0 +1,21 @@
+name: what-is-sent-waits-for-a-service-that-lost-its-connection
+note: >-
+  The program of the table runs on as the connection that had the name closes. What is sent then
+  waits for the next to register.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/bin/sleep", "300"]
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ { state: running } ] } } }
+- { call: service.register, open: first, params: { service: a } }
+- { close: first }
+- { call: service.list, within: 5, expect: { result: { services: [] } } }
+- { run: [ service, send, a, --payload, '{"x": 1}', --json ], open: sent }
+- { call: service.register, open: second, params: { service: a } }
+- { from: second, expect: { payload: { x: 1 } }, keep: { id: message_id } }
+- { call: service.ack, params: { service: a, message_id: <id>, result: { y: 2 } } }
+- { from: sent, expect: { y: 2 } }

@@ -62,6 +62,39 @@ struct ServiceConfigParseTests {
         #expect(tabled.environment == ["A": "1"])
     }
     
+    @Test(
+        "One that starts by what is sent to it does not start with the daemon, unless it is written to",
+        arguments: [
+            ("spawn_on_send = true", false, true),
+            ("spawn_on_send = true\nauto_spawn = true", true, true),
+            ("spawn_on_send = false", true, false),
+            ("auto_spawn = false", false, false)
+        ]
+    )
+    func spawnOnSendMovesTheDefaultOfAutoSpawn(written: String, autoSpawn: Bool, spawnOnSend: Bool) throws {
+        // Given
+        let temporaryDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("forge-svc-toml-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+        let toml = temporaryDirectory.appendingPathComponent("config.toml")
+        try "[service.svc]\ncommand = [\"sleep\", \"60\"]\n\(written)\n"
+            .write(to: toml, atomically: true, encoding: .utf8)
+
+        // When
+        let config = try ConfigLoader.build(
+            file: try ConfigLoader.parse(toml),
+            tomlDirectory: temporaryDirectory,
+            instanceHome: temporaryDirectory,
+            environment: [:]
+        )
+
+        // Then
+        let service = try #require(config.services.first)
+        #expect(service.autoSpawn == autoSpawn)
+        #expect(service.spawnOnSend == spawnOnSend)
+    }
+
     @Test("A relative command path resolves against the directory containing the toml")
     func relativeCommandPathResolvesAgainstTheTOML() throws {
         // Given

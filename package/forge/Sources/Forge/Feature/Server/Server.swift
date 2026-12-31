@@ -89,9 +89,19 @@ package actor Server {
         let bus = WorkflowEventBus()
         let serviceBus = ServiceBus()
         let workRegistryLocal = WorkRegistry()
-        let messenger = ServiceMessenger(serviceBus: serviceBus, workRegistry: workRegistryLocal)
         let tokenAuthorityLocal = TokenAuthority()
+        let supervisorLocal = ServiceSupervisor(
+            services: config.services,
+            directory: config.stateDirectory.appendingPathComponent("services", isDirectory: true),
+            tokenAuthority: tokenAuthorityLocal
+        )
+        let messenger = ServiceMessenger(
+            serviceBus: serviceBus,
+            supervisor: supervisorLocal,
+            workRegistry: workRegistryLocal
+        )
         self.tokenAuthority = tokenAuthorityLocal
+        self.serviceSupervisor = supervisorLocal
         
         let workflowLoggerLocal = WorkflowLogger(bus: bus)
         let pool = WorkflowPool(
@@ -139,13 +149,6 @@ package actor Server {
         )
         self.serviceBus = serviceBus
         self.workRegistry = workRegistryLocal
-        
-        let supervisorLocal = ServiceSupervisor(
-            services: config.services,
-            directory: config.stateDirectory.appendingPathComponent("services", isDirectory: true),
-            tokenAuthority: tokenAuthorityLocal
-        )
-        self.serviceSupervisor = supervisorLocal
         
         let daemonStatusMethod = DaemonStatusMethod(
             instance: instance,

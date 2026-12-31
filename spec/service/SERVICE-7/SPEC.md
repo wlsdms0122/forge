@@ -10,7 +10,7 @@ The service `job` keeps the record of a piece of work that outlives the sessions
 
 ## Motivation
 
-Work that takes several agents, or one agent several times, has to be told of somewhere that none of them owns. A file they share would do until two of them write it at once, or until one ends without having said so. What such a record needs of Forge is who asks and whether a run is over, and Forge tells any service both ([FORGE-8](../../engine/FORGE-8/SPEC.md#a-message), [FORGE-14](../../engine/FORGE-14/SPEC.md#following-runs)). So it stands beside the engine, and can say what the engine could not: which words a status has.
+Work that takes several agents, or one agent several times, has to be told of somewhere that none of them owns. A file they share would do until two of them write it at once, or until one ends without having said so. What such a record needs of Forge is who asks and whether a run is over, and Forge tells any service both ([FORGE-26](../../engine/FORGE-26/SPEC.md#a-message), [FORGE-14](../../engine/FORGE-14/SPEC.md#following-runs)). So it stands beside the engine, and can say what the engine could not: which words a status has.
 
 ## Rules
 

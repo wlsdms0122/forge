@@ -66,10 +66,10 @@ The status is of the request and not of the work it started. A run that fails wa
 | `resource list`, `resource read <path> [--max-bytes <count>]` | [`resource.*`](../FORGE-16/SPEC.md) |
 | `session list`, `session show <name>`, `session delete <name>`, `session hold <name> [-- <command>...]` | [`session.*`](../FORGE-21/SPEC.md) |
 | `hook <name>` | [`hook.call`](../FORGE-24/SPEC.md) |
-| `service list`, `service describe <name>` | [`service.list`](../FORGE-8/SPEC.md) |
-| `service send <name> --payload <json> [--async]` | [`service.send`](../FORGE-8/SPEC.md) |
-| `service register <name> [--schema <json>]` | [`service.register`, `service.ack`](../FORGE-8/SPEC.md) |
-| `service run <name>`, `service shutdown <name>`, `service restart <name>`, `service status` | [the method of the same name](../FORGE-8/SPEC.md) |
+| `service list`, `service describe <name>` | [`service.list`](../FORGE-26/SPEC.md) |
+| `service send <name> --payload <json> [--async]` | [`service.send`](../FORGE-26/SPEC.md) |
+| `service register <name> [--schema <json>]` | [`service.register`, `service.ack`](../FORGE-26/SPEC.md) |
+| `service run <name>`, `service shutdown <name>`, `service restart <name>`, `service status` | [the method of the same name](../FORGE-26/SPEC.md) |
 | `token issue <principal>` | [`token.issue`](../FORGE-17/SPEC.md) |
 | `policy list`, `policy check <principal> <path>` | [`policy.*`](../FORGE-17/SPEC.md) |
 | `schedule list`, `schedule delete <id>` | [`schedule.*`](../FORGE-23/SPEC.md) |
@@ -93,8 +93,8 @@ An option is spelled with `-` where its field has `_`. `<json>` is one text of J
 
 | where | what |
 |---|---|
-| standard output | each line the [service is handed](../FORGE-8/SPEC.md#a-message), as it comes. The answer to the registration is not among them |
-| standard input | the answers, each the `message_id` and either `result` or `error`, as [`service.ack`](../FORGE-8/SPEC.md#answering) takes them |
+| standard output | each line the [service is handed](../FORGE-26/SPEC.md#a-message), as it comes. The answer to the registration is not among them |
+| standard input | the answers, each the `message_id` and either `result` or `error`, as [`service.ack`](../FORGE-26/SPEC.md#answering) takes them |
 | standard error | that it is registered, each answer that is passed over or refused, and what it ends for |
 
 It registers once. It exits 0 as its input ends, and 1 where it is not registered or the connection closes.

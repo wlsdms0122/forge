@@ -113,7 +113,7 @@ The events of a turn come between the `step.started` and the end of its step, in
 | `origin` | what started the run: an object of a `kind`, a text, and an `id`, a text or left out. Left out, `{"kind": "rpc"}` |
 | `root` | the tree the run is put in: an object of a `root_id`, its root, and a `parent_id`, the node the run is in, or none. Left out, the run is the root of its own |
 | `parameters` | an object that is written with every event of the run and every line of the log about it, and that the run does not see |
-| `correlator` | a text a [service](../FORGE-8/SPEC.md#a-message) is told with each message of the run. Forge reads nothing in it |
+| `correlator` | a text a [service](../FORGE-26/SPEC.md#a-message) is told with each message of the run. Forge reads nothing in it |
 
 A field of another form is refused with `ProtocolError`. A run started by another, by a step or with its token, has the parameters, the correlator and the tree of that one, and `{"kind": "workflow", "id": <its run_id>}` as its origin, whatever the request says. One a [schedule](../FORGE-23/SPEC.md#firing) starts has `{"kind": "schedule", "id": <its id>}`.
 

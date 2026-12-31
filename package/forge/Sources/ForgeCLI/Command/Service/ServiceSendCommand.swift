@@ -13,11 +13,12 @@ struct ServiceSendCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "send",
-        abstract: "Send a JSON payload to a registered service.",
+        abstract: "Send a JSON payload to a service.",
         discussion: """
             Hands a payload to a registered service
             (e.g. `slack`). The payload schema is service-specific; see
-            `forge service describe <name>`.
+            `forge service describe <name>`. One the daemon is starting is
+            waited for, and one with `spawn_on_send` is started.
 
             IDENTITY
                 The bearer token (FORGE_ACCESS_TOKEN or --token) carries the
