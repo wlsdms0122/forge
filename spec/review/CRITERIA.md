@@ -12,7 +12,7 @@ A no that shows the work is not this specification's rejects the spec, whatever 
 - **A2. It is general.** One rule covers the feature. A rule that adds a branch for one shape, where a general rule would cover it, fails until the general rule is found.
 
 - **A3. It stands in the right series.** What a run is lent, what outlives it and who may start it is FORGE's. What a program beside the daemon holds and hands over is SERVICE's. A spec of FORGE that names a service that comes with Forge, or anything built on the engine, fails.
-- **A4. It is made of nothing that exists.** Where a workflow over the verbs, the services and the schedules there are can do the work, it is a workflow, and the spec fails. The spec of a workflow that [comes with Forge](../service/SERVICE-1/SPEC.md#what-belongs-here) is held to what is said there instead.
+- **A4. It is made of nothing that exists.** Where a workflow over the verbs, the services and the schedules there are can do the work, it is a workflow, and the spec fails. The spec of a workflow that [comes with Forge](../service/SERVICE-9/SPEC.md#what-belongs-here) is held to what is said there instead.
 - **A5. It starts from Forge's role and not from one caller's request.** The Motivation holds with the caller that asked for the work left out.
 
 ## B. What it says is right

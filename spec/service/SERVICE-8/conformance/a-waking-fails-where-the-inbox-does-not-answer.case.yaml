@@ -1,0 +1,36 @@
+name: a-waking-fails-where-the-inbox-does-not-answer
+note: >-
+  The inbox is shut down, and started by nothing that is sent to it.
+shipped: true
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+  [permission.ember]
+  claude = ["--permission-mode", "dontAsk"]
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+files:
+  state/.keep: ''
+executables:
+  bin/claude: |
+    #!/usr/bin/python3
+    # Answers as claude does, and leaves what each turn was told in `turns/all`. A turn told to HOLD goes on until there is a file `go`.
+    import json, os, sys, time
+    prompt = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else ""
+    os.makedirs("<home>/turns", exist_ok=True)
+    with open("<home>/turns/all", "a") as told: told.write(f"{prompt}\n[end]\n")
+    while "HOLD" in prompt and os.path.isdir("<home>") and not os.path.exists("<home>/go"): time.sleep(0.02)
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}))
+    print(json.dumps({"type": "result", "result": "done", "usage": {"input_tokens": 1, "output_tokens": 1}}))
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: service.shutdown
+    params: { name: "inbox" }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "inbox:wake.yaml" }
+    expect: { result: { status: "failed", error: { message: !matching "inbox" } } }

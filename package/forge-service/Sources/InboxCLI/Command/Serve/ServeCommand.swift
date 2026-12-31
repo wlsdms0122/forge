@@ -7,6 +7,7 @@
 
 import ArgumentParser
 import ForgeService
+import Foundation
 import Inbox
 
 struct ServeCommand: ParsableCommand {
@@ -22,17 +23,29 @@ struct ServeCommand: ParsableCommand {
             """
     )
     
-    @Option(help: "The file the questions and the answers are kept in. Its directory has to exist.")
-    var file: String
+    @Option(help: """
+        The file the questions and the answers are kept in. Its directory has to exist. Left out, it is `inbox.json` \
+        in the folder FORGE_STATE names, which a daemon gives to what it starts.
+        """)
+    var file: String?
     
     // MARK: - Initializer
     // MARK: - Public
     func run() throws {
-        let ledger = try ReplacedFile<Ledger>(path: file, name: "ledger")
+        let ledger = try ReplacedFile<Ledger>(path: try path(), name: "ledger")
         var host = ServiceHost(try InboxService(file: ledger))
         
         try host.run()
     }
     
     // MARK: - Private
+    private func path() throws -> String {
+        if let file { return file }
+        
+        guard let state = ProcessInfo.processInfo.environment["FORGE_STATE"], !state.isEmpty else {
+            throw ValidationError("There is no folder to keep the questions in: write --file, or set FORGE_STATE.")
+        }
+        
+        return "\(state)/inbox.json"
+    }
 }

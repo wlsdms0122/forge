@@ -1,7 +1,7 @@
 # Who may start what, for Ember. An agent made of it needs the lines of `agent/ember.yaml` under its own name.
-"cli:agent/ember.yaml": [ember/turn.yaml, inbox/leave.yaml, mailbox/tell.yaml]
+"cli:agent/ember.yaml": [ember/turn.yaml, "inbox:leave.yaml", mailbox/tell.yaml]
 "cli:ember/turn.yaml": [mailbox/listen.yaml]
 # An answer and a letter wake it, and so does a schedule.
-"cli:inbox/wake.yaml": [agent/ember.yaml]
+"cli:inbox:wake.yaml": [agent/ember.yaml]
 "cli:mailbox/tell.yaml": [agent/ember.yaml]
-"system:schedule:*": [agent/ember.yaml, inbox/wake.yaml]
+"system:schedule:*": [agent/ember.yaml]

@@ -57,7 +57,7 @@ procedures:
 
         Run one plain command at a time, joined to no other and in no loop. Not every command is allowed here, and one that is refused says nothing about the others: try the plain one that does the work.
 
-        Where only a person can decide, do not guess and do not decide. Leave the question, go on with the rest, and act when the answer comes to you as a message: forge workflow dispatch inbox/leave.yaml --inputs '{"to": "${name}", "question": "<one line>", "body": "<what they have to know>", "choices": ["<one>", "<another>"]}'
+        Where only a person can decide, do not guess and do not decide. Leave the question, go on with the rest, and act when the answer comes to you as a message: forge workflow dispatch inbox:leave.yaml --inputs '{"to": "${name}", "question": "<one line>", "body": "<what they have to know>", "choices": ["<one>", "<another>"]}'
         Nothing but such a message is the answer. Leave a question once. Where you tell another agent of the matter, say that you have asked, and where another tells you that it has, do not ask too. The inputs are JSON in single quotes, which a single quote would end: write each one inside the JSON as \u0027.
         </preparation>
       with: { name: { ref: name }, role: { ref: role } }

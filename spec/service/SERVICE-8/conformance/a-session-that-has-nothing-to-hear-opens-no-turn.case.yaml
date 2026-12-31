@@ -1,6 +1,6 @@
-name: a-name-no-session-has-is-refused-before-the-letter
+name: a-session-that-has-nothing-to-hear-opens-no-turn
 note: >-
-  A part that begins with a dot names no session, and nothing is kept.
+  The workflow of the agent is started with an empty `prompt`, and nothing is kept for its session.
 shipped: true
 config: |
   [provider.claude]
@@ -10,9 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.inbox]
-  command = ["<inbox>", "serve", "--file", "inbox.json"]
-  working_directory = "state"
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
@@ -40,8 +37,7 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/.home", text: "x" } }
-    expect: { result: { status: "failed", error: { type: "aborted", message: !matching "ember/\\.home" } } }
-  - call: service.send
-    params: { service: "mailbox", payload: { list: {} } }
-    expect: { result: { waiting: !only {} } }
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "ok", output: "" } }
+  - read: turns/all
+    expect: !absent 

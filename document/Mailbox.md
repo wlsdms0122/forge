@@ -2,7 +2,7 @@
 
 `mailbox` holds the letters agents leave each other. It is a service that comes with Forge, and keeps them under the name they are for, until someone takes them. A name is a text and nothing more: whether anyone reads under it, and whether it is a session, is for those who write and read to agree on. The mailbox wakes no one.
 
-What it takes and what it promises is decided in [SERVICE-2](../spec/service/SERVICE-2/SPEC.md), and what the services do alike in [SERVICE-1](../spec/service/SERVICE-1/SPEC.md). This page says how to use it.
+What it takes and what it promises is decided in [SERVICE-2](../spec/service/SERVICE-2/SPEC.md), and what the services do alike in [SERVICE-9](../spec/service/SERVICE-9/SPEC.md). This page says how to use it.
 
 ## Run it
 

@@ -70,7 +70,7 @@ Not every asker can wait. An agent that works through the night meets something 
 ### A question that is left
 
 - It is open until it is answered or withdrawn, whoever left it.
-- Its answer waits in `answered`, under the question's `group`, until it is [taken](../SERVICE-1/SPEC.md#taking), in the order the answers came. The question is closed then.
+- Its answer waits in `answered`, under the question's `group`, until it is [taken](../SERVICE-9/SPEC.md#taking), in the order the answers came. The question is closed then.
 - `withdraw` closes one that is open as `unanswered`. One that is already answered, and one that was asked, is refused.
 - Whoever may call the inbox may withdraw any question that was left.
 
@@ -85,7 +85,7 @@ Not every asker can wait. An agent that works through the night meets something 
 
 ## Interactions
 
-The inbox wakes no one when an answer comes ([SERVICE-1](../SERVICE-1/SPEC.md#beside-the-engine)). `wait` tells whoever follows it, and `answered` holds what there is to take.
+The inbox wakes no one when an answer comes ([SERVICE-9](../SERVICE-9/SPEC.md#beside-the-engine)). `wait` tells whoever follows it, and `answered` holds what there is to take.
 
 ## Alternatives considered
 
@@ -94,7 +94,7 @@ The inbox wakes no one when an answer comes ([SERVICE-1](../SERVICE-1/SPEC.md#be
 - **A question that waits by a mark on `ask`.** One word would then have two answers, the answer itself and an `id`, and which one comes would hang on a parameter.
 - **Telling a question that is left by the call not waiting.** The envelope does not say whether the caller waits, and an answer that a caller stopped waiting for is not one that somebody will come for.
 - **An answer read by its `id`.** Whoever left the question has to have kept the `id`, and an agent whose conversation was compacted, or started over, has not. The group is a name it knows.
-- **Handing the answer to the mailbox.** It would arrive as a program's letter, and the weight of it is lost ([SERVICE-1](../SERVICE-1/SPEC.md#two-services)).
+- **Handing the answer to the mailbox.** It would arrive as a program's letter, and the weight of it is lost ([SERVICE-9](../SERVICE-9/SPEC.md#two-services)).
 - **The inbox starting a run when an answer comes.** It would have to know whom to wake and be let start runs, and each agent wakes in its own way.
 
 ## Notes

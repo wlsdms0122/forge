@@ -1,6 +1,7 @@
-name: what-is-kept-is-heard-when-the-session-is-opened
+name: a-letter-wakes-the-agent-its-name-gives
 note: >-
-  Nobody was woken for the letter. The session is opened for another reason and hears it.
+  `ember/home` is a session of `agent/ember.yaml`. The letter is kept, and the turn that reads it is
+  of that session.
 shipped: true
 config: |
   [provider.claude]
@@ -10,9 +11,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.inbox]
-  command = ["<inbox>", "serve", "--file", "inbox.json"]
-  working_directory = "state"
   [service.mailbox]
   command = ["<mailbox>", "serve", "--file", "mailbox.json"]
   working_directory = "state"
@@ -39,14 +37,17 @@ steps:
   - call: service.list
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
-  - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "left alone" } } }
-    expect: { result: !present  }
-  - read: turns/all
-    expect: !absent 
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: {} }
-    expect: { result: { status: "ok" } }
+    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/home", text: "a letter" } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)left alone"
+    expect: !matching "(?s)a letter"
+  - call: workflow.list_active
+    within: 10
+    expect: { result: { runs: [] } }
+  - call: session.list
+    expect: { result: { sessions: [ { name: "ember/home" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { waiting: !only {}, delivered: [ { to: "ember/home", text: "a letter" } ] } }
