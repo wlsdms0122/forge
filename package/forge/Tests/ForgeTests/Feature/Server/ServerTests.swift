@@ -34,6 +34,7 @@ struct ServerTests {
         "session.show": "token",
         "session.delete": "token",
         "session.hold": "token",
+        "provider.status": "token",
         "resource.list": "token",
         "resource.read": "token",
         "policy.list": "token",
