@@ -1,0 +1,309 @@
+//
+//  ClaudeStatusTests.swift
+//  ForgeTests
+//
+//  Created by JSilver on 12/31/26.
+//
+
+@testable import Forge
+import Foundation
+import Testing
+
+@Suite("ClaudeStatus Tests")
+struct ClaudeStatusTests {
+    // MARK: - Property
+    private let temporary = TemporaryDirectory("claude-status")
+    
+    // MARK: - Initializer
+    // MARK: - Test
+    @Test("probeInstallation extracts version number and reports missing executable")
+    func probesVersionAndMissingBinary() async throws {
+        // Given
+        let script = try makeFakeClaude(version: "2.1.358 (Claude Code)")
+        let present = ClaudeBackend(executable: script.path)
+        let missing = ClaudeBackend(executable: "/nonexistent/claude-\(UUID().uuidString)")
+        
+        // When
+        let installed = try await present.probeInstallation(timeout: .seconds(2))
+        let notInstalled = try await missing.probeInstallation(timeout: .seconds(2))
+        
+        // Then
+        #expect(installed.installed == true)
+        #expect(installed.version == "2.1.358")
+        #expect(notInstalled.installed == false)
+        #expect(notInstalled.version == nil)
+    }
+    
+    @Test("probeLogin reads loggedIn, plan, and expiry while stripping email, org, and authMethod")
+    func probesLoginWithoutLeakingEmailOrOrganization() async throws {
+        // Given
+        let authJSON = #"""
+        {
+          "loggedIn": true,
+          "authMethod": "claude.ai",
+          "apiProvider": "firstParty",
+          "loginExpiresAt": "2027-01-20T12:02:10.229Z",
+          "email": "secret-alice@example.com",
+          "orgId": "org_secret_123",
+          "orgName": "Secret Organization",
+          "subscriptionType": "max",
+          "planTier": "max_20x",
+          "storedLoginOrganizationUuid": "uuid-secret-999"
+        }
+        """#
+        let script = try makeFakeClaude(version: "2.1.358 (Claude Code)", authJSON: authJSON)
+        let backend = ClaudeBackend(executable: script.path)
+        let store = ProviderStatusStore(
+            providers: [ProviderConfig(name: "claude", backend: .claude(executable: script.path))],
+            backends: BackendRegistry(["claude": backend])
+        )
+        
+        // When
+        let status = try #require(try await store.status().first)
+        let jsonText = try status.json().text()
+        
+        // Then
+        #expect(status.login.state == .known)
+        #expect(status.login.value?.loggedIn == true)
+        #expect(status.login.value?.plan == "max_20x")
+        #expect(status.login.value?.expiresAt.map(ISO8601.string) == "2027-01-20T12:02:10Z")
+        #expect(status.quota.state == .unknown)
+        #expect(!jsonText.contains("secret-alice@example.com"))
+        #expect(!jsonText.contains("org_secret_123"))
+        #expect(!jsonText.contains("Secret Organization"))
+        #expect(!jsonText.contains("uuid-secret-999"))
+        #expect(!jsonText.contains("claude.ai"))
+    }
+    
+    @Test("probeLogin falls back to subscriptionType when planTier is absent and handles logged out on exit 1")
+    func probesPlanFallbackAndLoggedOut() async throws {
+        // Given
+        let fallbackScript = try makeFakeClaude(
+            version: "2.1.358 (Claude Code)",
+            authJSON: #"{"loggedIn":true,"subscriptionType":"pro"}"#
+        )
+        let loggedOutScript = try makeFakeClaude(
+            version: "2.1.358 (Claude Code)",
+            authJSON: #"{"loggedIn":false,"planTier":"max_20x"}"#,
+            authExitCode: 1
+        )
+        let unreadableScript = try makeFakeClaude(
+            version: "2.1.358 (Claude Code)",
+            authJSON: #"not json email=secret-bob@example.com org=SecretOrg"#
+        )
+        
+        // When
+        let fallback = try await ClaudeBackend(executable: fallbackScript.path).probeLogin(timeout: .seconds(2))
+        let loggedOut = try await ClaudeBackend(executable: loggedOutScript.path).probeLogin(timeout: .seconds(2))
+        let unreadable = await #expect(throws: ProviderProbeError.self) {
+            _ = try await ClaudeBackend(executable: unreadableScript.path).probeLogin(timeout: .seconds(2))
+        }
+        
+        // Then
+        #expect(fallback.loggedIn == true)
+        #expect(fallback.plan == "pro")
+        #expect(loggedOut.loggedIn == false)
+        #expect(loggedOut.plan == nil)
+        #expect(loggedOut.expiresAt == nil)
+        #expect(unreadable?.code == .unreadable)
+        #expect(unreadable?.message.contains("secret-bob@example.com") == false)
+        #expect(unreadable?.message.contains("SecretOrg") == false)
+    }
+    
+    @Test("StreamJSON parses rate_limit_event with normalized window, remaining fraction, and native status")
+    func streamJSONParsesRateLimitEvent() throws {
+        // Given
+        let frame = #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1798851600,"rateLimitType":"seven_day","utilization":0.89,"overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"surpassedThreshold":0.75,"unifiedWindows":{"seven_day":{"utilization":0.89,"resetsAt":1798851600,"status":"allowed_warning","surpassedThreshold":0.75}},"usageScopes":{"others":{"secret-org":{"utilization":0.03,"resets_at":1798851600,"at_limit":false}}},"overageEnabled":false},"uuid":"u-1","session_id":"s-1","written_at":"2026-12-31T04:45:50.153Z"}"#
+        let reader = StreamJSON.Reader()
+        
+        // When
+        reader.feed(line: frame, at: .fixture)
+        let quota = try #require(reader.snapshot().quota)
+        
+        // Then
+        #expect(ISO8601.string(quota.observedAt) == "2026-12-31T04:45:50Z")
+        #expect(quota.native == ["status": "allowed_warning"])
+        #expect(quota.groups.count == 1)
+        #expect(quota.groups[0].name == nil)
+        let entry = try #require(quota.groups[0].windows.first)
+        #expect(entry.window == "7d")
+        #expect(entry.remaining == 0.11)
+        #expect(entry.resetsAt.map(ISO8601.string) == "2027-01-02T01:00:00Z")
+    }
+    
+    @Test("failed claude turn still records rate_limit_event into provider status store")
+    func failedTurnStillRecordsQuota() async throws {
+        // Given
+        let rateLimitLine = #"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1898851600,"rateLimitType":"five_hour","utilization":1.0},"written_at":"2026-12-31T05:00:00Z"}"#
+        let script = try makeFakeClaude(
+            version: "2.1.358 (Claude Code)",
+            authJSON: #"{"loggedIn":true,"planTier":"max_20x"}"#,
+            turnOutput: "\(rateLimitLine)\n",
+            turnStderr: "rate limit exceeded",
+            turnExitCode: 1
+        )
+        let backend = ClaudeBackend(executable: script.path)
+        let registry = BackendRegistry(["claude": backend])
+        let store = ProviderStatusStore(
+            providers: [ProviderConfig(name: "claude", backend: .claude(executable: script.path))],
+            backends: registry,
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        let service = AgentService(
+            executor: AgentExecutor(),
+            sessions: SessionStore(directory: try temporary.make("sessions-fail")),
+            providerStatus: store,
+            configuration: { InvokeConfiguration(backends: registry, compaction: CompactionSettings()) }
+        )
+        
+        // When
+        await #expect(throws: BackendNonzeroExit.self) {
+            _ = try await service.withSession(AgentSessionSettings(model: "claude")) {
+                .string(try await service.send(prompt: "hi"))
+            }
+        }
+        let status = try #require(try await store.status(name: "claude").first)
+        
+        // Then
+        #expect(status.quota.state == .known)
+        #expect(status.quota.value?.native == ["status": "rejected"])
+        let window = try #require(status.quota.value?.groups.first?.windows.first)
+        #expect(window.window == "5h")
+        #expect(window.remaining == 0.0)
+    }
+    
+    @Test("turns with env_extra do not record quota into the shared provider status store")
+    func envExtraTurnDoesNotPolluteSharedQuota() async throws {
+        // Given
+        let rateLimitLine = #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1898851600,"rateLimitType":"seven_day","utilization":0.95},"written_at":"2026-12-31T05:00:00Z"}"#
+        let resultLine = #"{"type":"result","result":"ok","session_id":"s-1"}"#
+        let script = try makeFakeClaude(
+            version: "2.1.358 (Claude Code)",
+            authJSON: #"{"loggedIn":true}"#,
+            turnOutput: "\(rateLimitLine)\n\(resultLine)\n",
+            turnExitCode: 0
+        )
+        let backend = ClaudeBackend(executable: script.path)
+        let registry = BackendRegistry(["claude": backend])
+        let store = ProviderStatusStore(
+            providers: [ProviderConfig(name: "claude", backend: .claude(executable: script.path))],
+            backends: registry,
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        let service = AgentService(
+            executor: AgentExecutor(),
+            sessions: SessionStore(directory: try temporary.make("sessions-env")),
+            providerStatus: store,
+            configuration: { InvokeConfiguration(backends: registry, compaction: CompactionSettings()) }
+        )
+        
+        // When
+        _ = try await service.withSession(
+            AgentSessionSettings(model: "claude", environment: ["CLAUDE_CONFIG_DIR": "/tmp/other"])
+        ) {
+            .string(try await service.send(prompt: "other account"))
+        }
+        let afterEnvExtra = try #require(try await store.status(name: "claude").first)
+        
+        _ = try await service.withSession(AgentSessionSettings(model: "claude")) {
+            .string(try await service.send(prompt: "default account"))
+        }
+        let afterDefault = try #require(try await store.status(name: "claude").first)
+        
+        // Then
+        #expect(afterEnvExtra.quota.state == .unknown)
+        #expect(afterDefault.quota.state == .known)
+        #expect(afterDefault.quota.value?.groups.first?.windows.first?.remaining == 0.05)
+    }
+    
+    @Test("probes never write email or organization to responses or daemon logs", .exclusive(.logSink))
+    func probesNeverLeakEmailOrOrganizationToLogs() async throws {
+        // Given
+        let email = "private-user@corp.example"
+        let org = "Confidential Corp"
+        let authJSON = #"{"loggedIn":true,"email":"\#(email)","orgName":"\#(org)","orgId":"org_private","planTier":"max_20x"}"#
+        let okScript = try makeFakeClaude(version: "2.1.358 (Claude Code)", authJSON: authJSON)
+        let failScript = try makeFakeClaude(
+            version: "2.1.358 (Claude Code)",
+            authJSON: "",
+            authStderr: "token invalid for \(email)",
+            authExitCode: 1
+        )
+        let store = ProviderStatusStore(
+            providers: [
+                ProviderConfig(name: "ok", backend: .claude(executable: okScript.path)),
+                ProviderConfig(name: "fail", backend: .claude(executable: failScript.path))
+            ],
+            backends: BackendRegistry([
+                "ok": ClaudeBackend(executable: okScript.path),
+                "fail": ClaudeBackend(executable: failScript.path)
+            ])
+        )
+        
+        // When
+        let (jsonText, logText) = try await LogSinkCapture.capture("provider-status-privacy") { capture in
+            let statuses = try await store.status()
+            let json = try JSONValue.array(statuses.map { status in status.json() }).text()
+            let log = (try? String(contentsOf: capture.url, encoding: .utf8)) ?? ""
+            
+            return (json, log)
+        }
+        
+        // Then
+        #expect(!jsonText.contains(email))
+        #expect(!jsonText.contains(org))
+        #expect(!jsonText.contains("org_private"))
+        #expect(!logText.contains(email))
+        #expect(!logText.contains(org))
+        #expect(!logText.contains("org_private"))
+    }
+    
+    // MARK: - Public
+    // MARK: - Private
+    private func makeFakeClaude(
+        version: String,
+        authJSON: String = #"{"loggedIn":true}"#,
+        authStderr: String = "",
+        authExitCode: Int = 0,
+        turnOutput: String = #"{"type":"result","result":"ok","session_id":"s-1"}"# + "\n",
+        turnStderr: String = "",
+        turnExitCode: Int = 0
+    ) throws -> URL {
+        let directory = try temporary.make(UUID().uuidString)
+        let script = directory.appendingPathComponent("fakeclaude")
+        let versionFile = directory.appendingPathComponent("version")
+        let authFile = directory.appendingPathComponent("auth")
+        let authErrFile = directory.appendingPathComponent("auth.err")
+        let turnOutFile = directory.appendingPathComponent("turn.out")
+        let turnErrFile = directory.appendingPathComponent("turn.err")
+        
+        try version.write(to: versionFile, atomically: true, encoding: .utf8)
+        try authJSON.write(to: authFile, atomically: true, encoding: .utf8)
+        try authStderr.write(to: authErrFile, atomically: true, encoding: .utf8)
+        try turnOutput.write(to: turnOutFile, atomically: true, encoding: .utf8)
+        try turnStderr.write(to: turnErrFile, atomically: true, encoding: .utf8)
+        
+        let body = """
+        #!/bin/sh
+        home=$(dirname "$0")
+        if [ "$1" = "--version" ]; then
+          cat "$home/version"
+          printf '\\n'
+          exit 0
+        fi
+        if [ "$1 $2" = "auth status" ]; then
+          cat "$home/auth"
+          cat "$home/auth.err" >&2
+          exit \(authExitCode)
+        fi
+        cat "$home/turn.out"
+        cat "$home/turn.err" >&2
+        exit \(turnExitCode)
+        """
+        
+        try body.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        
+        return script
+    }
+}

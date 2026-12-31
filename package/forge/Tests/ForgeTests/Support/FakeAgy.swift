@@ -41,7 +41,13 @@ struct FakeAgy {
     var executable: URL { directory.appendingPathComponent("fakeagy") }
     
     // MARK: - Initializer
-    init(steps: [String]? = nil, hooks: HookAnswer = .enabled, holdsTurns: Bool = false) throws {
+    init(
+        version: String = "1.6.7",
+        usageJSON: String? = nil,
+        steps: [String]? = nil,
+        hooks: HookAnswer = .enabled,
+        holdsTurns: Bool = false
+    ) throws {
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("fake-agy-\(UUID().uuidString)")
         
@@ -50,6 +56,18 @@ struct FakeAgy {
         let script = #"""
             #!/bin/sh
             home=$(dirname "$0")
+            if [ "$1" = "--version" ]; then
+              printf '%s\n' "$(cat "$home/version")"
+              exit 0
+            fi
+            if [ "$1" = "usage" ]; then
+              count=$(($(cat "$home/usage_calls" 2>/dev/null || echo 0) + 1))
+              echo "$count" > "$home/usage_calls"
+              if [ -e "$home/usage_hang" ]; then exec sleep 60; fi
+              if [ -e "$home/usage_fail" ]; then cat "$home/usage_fail" >&2; exit 1; fi
+              cat "$home/usage"
+              exit 0
+            fi
             if [ "$1 $2" = "--print /hooks" ]; then
               printf '%s\n' "$*" >> "$home/questions"
               answer=$(cat "$home/hooks")
@@ -111,6 +129,8 @@ struct FakeAgy {
         try script.write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
         
+        try write(version, to: "version")
+        try write(usageJSON ?? Self.defaultUsageJSON, to: "usage")
         try write(hooks.rawValue, to: "hooks")
         
         if let steps { try write(steps.map { step in step + "\n" }.joined(), to: "steps") }
@@ -118,6 +138,26 @@ struct FakeAgy {
     }
     
     // MARK: - Public
+    static let defaultUsageJSON = #"{"conversation_id":"","status":"SUCCESS","response":"Gemini Models\tWeekly Limit Remaining\t92%\t2027-01-07T03:00:44Z\nGemini Models\tFive Hour Limit Remaining\t69%\t2026-12-31T08:00:44Z\nClaude and GPT models\tWeekly Limit Remaining\t100%\t\nClaude and GPT models\tFive Hour Limit Remaining\t100%\t\n","duration_seconds":0,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},"command":{"name":"usage","data":{"description":"Quota groups","groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.9169158,"reset_time":"2027-01-07T03:00:44Z"},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":0.68873787,"reset_time":"2026-12-31T08:00:44Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":1},{"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1}]}]}}}"#
+    
+    func usageCalls() -> Int {
+        Int((try? read("usage_calls"))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
+    }
+    
+    func setUsage(_ json: String) throws {
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent("usage_hang"))
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent("usage_fail"))
+        try write(json, to: "usage")
+    }
+    
+    func hangUsage() throws {
+        try write("", to: "usage_hang")
+    }
+    
+    func failUsage(_ stderr: String) throws {
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent("usage_hang"))
+        try write(stderr, to: "usage_fail")
+    }
     func calls() throws -> [Call] {
         let count = Int((try? read("calls"))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
         

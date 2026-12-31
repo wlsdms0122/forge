@@ -38,7 +38,8 @@ struct AgentExecutor: Sendable {
         _ session: any BackendSession,
         agent: Agent,
         on backend: any CompactingBackend,
-        toolCalls: (any ToolCallObserving)? = nil
+        toolCalls: (any ToolCallObserving)? = nil,
+        onQuota: AgentInvocation.QuotaHandler? = nil
     ) async throws -> AgentInvocationResult {
         let started = ContinuousClock.now
         let response = try await backend.compact(session) { prompt in
@@ -48,7 +49,8 @@ struct AgentExecutor: Sendable {
                     agent: agent,
                     prompt: prompt,
                     session: session,
-                    toolCalls: toolCalls
+                    toolCalls: toolCalls,
+                    onQuota: onQuota
                 ),
                 on: backend
             )

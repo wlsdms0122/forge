@@ -22,6 +22,8 @@ struct StreamParseResult: Sendable, Equatable {
     var sawReset: Bool = false
     /// The conversation the turn ended in.
     var sessionID: String?
+    /// Quota reported by `rate_limit_event` frames during the turn.
+    var quota: QuotaSnapshot?
     
     // MARK: - Initializer
     // MARK: - Public

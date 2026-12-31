@@ -21,7 +21,10 @@ final class AgentSession: @unchecked Sendable {
     @TaskLocal static var heldByWaitingInvokes: Set<SessionName> = []
     
     let agent: Agent
+    let provider: String
     let backend: any Backend
+    /// Whether turns in this session record quota into the provider status store.
+    let recordsQuota: Bool
     // When the daemon compacts the session an invoke takes up.
     let compaction: CompactionPolicy
     // Whose compaction shrinks the conversation.
@@ -66,7 +69,9 @@ final class AgentSession: @unchecked Sendable {
     // MARK: - Initializer
     init(
         agent: Agent,
+        provider: String,
         backend: any Backend,
+        recordsQuota: Bool = true,
         compaction: CompactionPolicy,
         compactionMode: CompactionMode,
         compactionSettings: CompactionSettings,
@@ -79,7 +84,9 @@ final class AgentSession: @unchecked Sendable {
         hasTurns: Bool = false
     ) {
         self.agent = agent
+        self.provider = provider
         self.backend = backend
+        self.recordsQuota = recordsQuota
         self.compaction = compaction
         self.compactionMode = compactionMode
         self.compactionSettings = compactionSettings

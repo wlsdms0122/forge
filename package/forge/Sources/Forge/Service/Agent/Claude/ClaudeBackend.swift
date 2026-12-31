@@ -7,7 +7,34 @@
 
 import Foundation
 
-struct ClaudeBackend: CompactingBackend {
+struct ClaudeBackend: CompactingBackend, InstallationReportingBackend, LoginReportingBackend, QuotaReportingBackend {
+    private struct AuthStatusPayload: Decodable {
+        let loggedIn: Bool
+        let planTier: String?
+        let subscriptionType: String?
+        let loginExpiresAt: String?
+    }
+    
+    private final class TaskCollector: @unchecked Sendable {
+        private let lock = NSLock()
+        private var tasks: [Task<Void, Never>] = []
+        
+        func add(_ task: Task<Void, Never>) {
+            lock.withLock { tasks.append(task) }
+        }
+        
+        func waitAll() async {
+            let pending = lock.withLock { () -> [Task<Void, Never>] in
+                let copy = tasks
+                tasks.removeAll()
+                
+                return copy
+            }
+            
+            for task in pending { await task.value }
+        }
+    }
+    
     // MARK: - Property
     /// The options this backend writes itself, for the prompt, the model, the
     /// output it reads, the conversation and the hooks.
@@ -111,7 +138,8 @@ struct ClaudeBackend: CompactingBackend {
             in: claudeSession,
             configuration: native,
             toolCalls: invocation.toolCalls,
-            onEvent: invocation.onEvent
+            onEvent: invocation.onEvent,
+            onQuota: invocation.onQuota
         )
         let parsed = output.parsed
         let toolEvents = parsed.toolEvents
@@ -193,6 +221,43 @@ struct ClaudeBackend: CompactingBackend {
         try await turn("/compact")
     }
     
+    func probeInstallation(timeout: Duration) async throws -> BackendInstallation {
+        try await ProviderProbe.probeVersion(executable: executable, timeout: timeout)
+    }
+    
+    func probeLogin(timeout: Duration) async throws -> BackendLogin {
+        let result = try await ProviderProbe.run(
+            executable: executable,
+            arguments: ["auth", "status", "--json"],
+            timeout: timeout
+        )
+        let now = Date()
+        
+        if result.exitCode != 0 {
+            if let payload = try? JSONDecoder().decode(AuthStatusPayload.self, from: result.stdoutData), !payload.loggedIn {
+                return BackendLogin(loggedIn: false, plan: nil, expiresAt: nil, observedAt: now)
+            }
+            
+            throw ProviderProbeError(
+                code: .failed,
+                message: ProviderProbe.failureMessage(exitCode: result.exitCode, stderr: result.stderr)
+            )
+        }
+        
+        guard let payload = try? JSONDecoder().decode(AuthStatusPayload.self, from: result.stdoutData) else {
+            throw ProviderProbeError(code: .unreadable, message: "claude auth status output is not readable")
+        }
+        
+        let plan = payload.loggedIn
+            ? [payload.planTier, payload.subscriptionType]
+                .compactMap { value in value?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .first { value in !value.isEmpty }
+            : nil
+        let expiresAt = payload.loggedIn ? payload.loginExpiresAt.flatMap(ISO8601.parse) : nil
+        
+        return BackendLogin(loggedIn: payload.loggedIn, plan: plan, expiresAt: expiresAt, observedAt: now)
+    }
+    
     // MARK: - Private
     /// One claude process over the session's conversation, and what it wrote.
     /// A turn outside a session runs in a conversation of its own. Its tools
@@ -202,7 +267,8 @@ struct ClaudeBackend: CompactingBackend {
         in session: ClaudeSession?,
         configuration: ClaudeAgentConfiguration,
         toolCalls: (any ToolCallObserving)?,
-        onEvent: AgentInvocation.EventHandler?
+        onEvent: AgentInvocation.EventHandler?,
+        onQuota: AgentInvocation.QuotaHandler?
     ) async throws -> (parsed: StreamParseResult, stdoutLength: Int) {
         guard let toolCalls, let hooks else {
             return try await run(
@@ -211,7 +277,8 @@ struct ClaudeBackend: CompactingBackend {
                 configuration: configuration,
                 settings: nil,
                 toolCalls: nil,
-                onEvent: onEvent
+                onEvent: onEvent,
+                onQuota: onQuota
             )
         }
         
@@ -225,7 +292,8 @@ struct ClaudeBackend: CompactingBackend {
             configuration: configuration,
             settings: try ClaudeToolHook.settings(command: hooks.command(of: hook)),
             toolCalls: toolCalls,
-            onEvent: onEvent
+            onEvent: onEvent,
+            onQuota: onQuota
         )
     }
     
@@ -235,7 +303,8 @@ struct ClaudeBackend: CompactingBackend {
         configuration: ClaudeAgentConfiguration,
         settings: String?,
         toolCalls: (any ToolCallObserving)?,
-        onEvent: AgentInvocation.EventHandler?
+        onEvent: AgentInvocation.EventHandler?,
+        onQuota: AgentInvocation.QuotaHandler?
     ) async throws -> (parsed: StreamParseResult, stdoutLength: Int) {
         let sessionID = session?.sessionID ?? UUID().uuidString
         let index = session?.turnIndex ?? 0
@@ -249,28 +318,47 @@ struct ClaudeBackend: CompactingBackend {
             session: established ? ["--resume", sessionID] : ["--session-id", sessionID],
             extra: ["--verbose"] + (settings.map { settings in ["--settings", settings] } ?? [])
         )
-        let reader = StreamJSON.Reader { event in
-            onEvent?(event)
-            
-            // claude runs no hook at the end of a call its permission rules
-            // refuse, and writes a call's result once its hooks are over: a
-            // result read is the end of a call no hook told the end of. The
-            // reader does not wait for the handler.
-            guard let toolCalls, case let .toolEnded(use, outcome) = event else { return }
-            
-            Task { try? await toolCalls.toolDidEnd(id: use.id, outcome: outcome) }
+        let quotaTasks = TaskCollector()
+        let quotaHandler: (@Sendable (QuotaSnapshot) -> Void)? = onQuota.map { handler in
+            { @Sendable snapshot in
+                quotaTasks.add(Task { await handler(snapshot) })
+            }
         }
+        let reader = StreamJSON.Reader(
+            onEvent: { event in
+                onEvent?(event)
+                
+                // claude runs no hook at the end of a call its permission rules
+                // refuse, and writes a call's result once its hooks are over: a
+                // result read is the end of a call no hook told the end of. The
+                // reader does not wait for the handler.
+                guard let toolCalls, case let .toolEnded(use, outcome) = event else { return }
+                
+                Task { try? await toolCalls.toolDidEnd(id: use.id, outcome: outcome) }
+            },
+            onQuota: quotaHandler
+        )
         let lineHandler: Subprocess.StdoutLineHandler = { (frame: Data, at: Date) in
             reader.feed(frame: frame, at: at)
         }
-        let result = try await Subprocess.run(
-            executable: executable,
-            arguments: arguments,
-            cwd: configuration.workingDirectory,
-            environment: configuration.environment,
-            stdin: input ?? "",
-            onStdoutLine: lineHandler
-        )
+        let result: SubprocessResult
+        
+        do {
+            result = try await Subprocess.run(
+                executable: executable,
+                arguments: arguments,
+                cwd: configuration.workingDirectory,
+                environment: configuration.environment,
+                stdin: input ?? "",
+                onStdoutLine: lineHandler
+            )
+        } catch {
+            await quotaTasks.waitAll()
+            
+            throw error
+        }
+        
+        await quotaTasks.waitAll()
         
         await toolCalls?.processDidEnd()
         

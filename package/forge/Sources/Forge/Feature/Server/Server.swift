@@ -128,6 +128,7 @@ package actor Server {
                 agent: AgentService(
                     executor: executor,
                     sessions: sessionStore,
+                    providerStatus: providerStatusStore,
                     configuration: { await configSnapshot.invoke }
                 ),
                 resources: ResourceReader(workingDirectory: workingDirectory),

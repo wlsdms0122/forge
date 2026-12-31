@@ -26,12 +26,18 @@ enum StreamJSON {
         private var sawCompaction = false
         private var sawReset = false
         private var sessionID: String?
+        private var quota: QuotaSnapshot?
         
         private let onEvent: AgentInvocation.EventHandler?
+        private let onQuota: (@Sendable (QuotaSnapshot) -> Void)?
         
         // MARK: - Initializer
-        init(onEvent: AgentInvocation.EventHandler? = nil) {
+        init(
+            onEvent: AgentInvocation.EventHandler? = nil,
+            onQuota: (@Sendable (QuotaSnapshot) -> Void)? = nil
+        ) {
             self.onEvent = onEvent
+            self.onQuota = onQuota
         }
         
         // MARK: - Public
@@ -125,6 +131,12 @@ enum StreamJSON {
             case "conversation_reset":
                 sawReset = true
                 contextTokens = nil
+            
+            case "rate_limit_event":
+                if let snapshot = Self.rateLimit(from: object, fallback: now) {
+                    quota = quota?.merging(snapshot) ?? snapshot
+                    onQuota?(snapshot)
+                }
             
             case "assistant":
                 let message = object["message"] as? [String: Any] ?? [:]
@@ -244,11 +256,91 @@ enum StreamJSON {
                 contextTokens: contextTokens,
                 sawCompaction: sawCompaction,
                 sawReset: sawReset,
-                sessionID: sessionID
+                sessionID: sessionID,
+                quota: quota
             )
         }
         
         // MARK: - Private
+        private static func rateLimit(from object: [String: Any], fallback: Date) -> QuotaSnapshot? {
+            guard let info = object["rate_limit_info"] as? [String: Any] else { return nil }
+            
+            let observedAt = (object["written_at"] as? String).flatMap(ISO8601.parse) ?? fallback
+            let status = (info["status"] as? String).flatMap { text in text.isEmpty ? nil : text }
+            var windowsByName: [String: QuotaWindowEntry] = [:]
+            
+            if let unified = info["unifiedWindows"] as? [String: [String: Any]] {
+                for (rawName, entry) in unified {
+                    let window = QuotaWindow.normalize(rawName)
+                    guard !window.isEmpty else { continue }
+                    
+                    let entryStatus = (entry["status"] as? String) ?? status
+                    let remaining = remainingFraction(utilization: entry["utilization"], status: entryStatus)
+                    let resetsAt = resetDate(from: entry["resetsAt"] ?? entry["resets_at"])
+                    
+                    windowsByName[window] = QuotaWindowEntry(
+                        window: window,
+                        remaining: remaining,
+                        resetsAt: resetsAt,
+                        observedAt: observedAt
+                    )
+                }
+            }
+            
+            if let rawType = info["rateLimitType"] as? String {
+                let window = QuotaWindow.normalize(rawType)
+                
+                if !window.isEmpty, windowsByName[window] == nil {
+                    let remaining = remainingFraction(utilization: info["utilization"], status: status)
+                    let resetsAt = resetDate(from: info["resetsAt"] ?? info["resets_at"])
+                    
+                    windowsByName[window] = QuotaWindowEntry(
+                        window: window,
+                        remaining: remaining,
+                        resetsAt: resetsAt,
+                        observedAt: observedAt
+                    )
+                }
+            }
+            
+            let windows = windowsByName.values.sorted { left, right in QuotaWindow.isShorter(left.window, right.window) }
+            let native: [String: JSONValue] = status.map { value in ["status": .string(value)] } ?? [:]
+            
+            guard !windows.isEmpty || !native.isEmpty else { return nil }
+            
+            return QuotaSnapshot(
+                observedAt: observedAt,
+                groups: windows.isEmpty ? [] : [QuotaGroup(name: nil, windows: windows)],
+                native: native
+            )
+        }
+        
+        private static func remainingFraction(utilization raw: Any?, status: String?) -> Double? {
+            if let utilization = numericDouble(raw) {
+                let remaining = min(max(1.0 - utilization, 0.0), 1.0)
+                
+                return (remaining * 1_000_000).rounded() / 1_000_000
+            }
+            
+            return status == "rejected" ? 0.0 : nil
+        }
+        
+        private static func resetDate(from raw: Any?) -> Date? {
+            if let seconds = numericDouble(raw) { return Date(timeIntervalSince1970: seconds) }
+            if let text = raw as? String { return ISO8601.parse(text) }
+            
+            return nil
+        }
+        
+        private static func numericDouble(_ raw: Any?) -> Double? {
+            guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+                return nil
+            }
+            
+            let value = number.doubleValue
+            
+            return value.isFinite ? value : nil
+        }
         /// A request reads the whole conversation in, cached or not, and the
         /// next one reads its answer too. One that read nothing has no size.
         private static func size(after usage: [String: Any]) -> Int? {
