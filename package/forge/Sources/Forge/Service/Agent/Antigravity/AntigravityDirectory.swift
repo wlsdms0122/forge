@@ -17,9 +17,12 @@ struct AntigravityDirectory: Sendable {
     var path: String { url.path }
     
     // MARK: - Initializer
-    init(agent: AntigravityAgent?, hooks: JSONValue? = nil) throws {
+    init(name: String, agent: AntigravityAgent?, hooks: JSONValue? = nil) throws {
         self.url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("forge-agy-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("forge-agy-\(name)", isDirectory: true)
+        
+        // A forge that ended mid-turn left its own there, which cannot be written.
+        remove()
         
         do {
             let settings = url.appendingPathComponent(".agents", isDirectory: true)
