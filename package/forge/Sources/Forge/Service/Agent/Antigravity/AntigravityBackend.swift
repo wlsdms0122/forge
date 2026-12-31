@@ -190,7 +190,8 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
             encoding: AntigravitySessionRecord(
                 conversationIdentifier: session.conversationIdentifier,
                 agentName: session.agentName,
-                turnIndex: session.turnIndex
+                turnIndex: session.turnIndex,
+                folderName: session.folderName
             )
         )
     }
@@ -203,7 +204,8 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         return AntigravitySession(
             conversationIdentifier: record.conversationIdentifier,
             agentName: record.agentName,
-            turnIndex: record.turnIndex
+            turnIndex: record.turnIndex,
+            folderName: record.folderName ?? UUID().uuidString
         )
     }
     
@@ -211,12 +213,13 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         let configuration = try translator.translate(invocation.agent)
         let session = invocation.session as? AntigravitySession
         let agent = configuration.agentName.flatMap(AntigravityAgent.init)
+        let folderName = session?.folderName ?? UUID().uuidString
         
         try Self.validate(configuration, in: session)
         try Task.checkCancellation()
         
         guard let toolCalls = invocation.toolCalls else {
-            let directory = try agent.map { agent in try AntigravityDirectory(agent: agent) }
+            let directory = try agent.map { agent in try AntigravityDirectory(name: folderName, agent: agent) }
             
             defer { directory?.remove() }
             
@@ -230,6 +233,7 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         defer { hooks.remove(name) }
         
         let directory = try AntigravityDirectory(
+            name: folderName,
             agent: agent,
             hooks: AntigravityToolHook.declaration(running: hooks.command(of: name))
         )
