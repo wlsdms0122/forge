@@ -6,6 +6,8 @@ steps:
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-p' } } }
 - write: { config.toml: "[permission.a]\nclaude = ['--print']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--print' } } }
+- write: { config.toml: "[permission.a]\nclaude = ['--effort']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--effort' } } }
 - write: { config.toml: "[permission.a]\nclaude = ['--input-format']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--input-format' } } }
 - write: { config.toml: "[permission.a]\nclaude = ['--output-format']\n" }
@@ -26,6 +28,8 @@ steps:
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-i' } } }
 - write: { config.toml: "[permission.a]\ncodex = ['-c', 'shell_environment_policy.inherit=all']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching shell_environment_policy } } }
+- write: { config.toml: "[permission.a]\ncodex = ['-c', 'model_reasoning_effort=\"low\"']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching model_reasoning_effort } } }
 - write: { config.toml: "[permission.a]\nagy = ['-p']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '-p' } } }
 - write: { config.toml: "[permission.a]\nagy = ['--print']\n" }
@@ -38,6 +42,8 @@ steps:
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--prompt-interactive' } } }
 - write: { config.toml: "[permission.a]\nagy = ['--model']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--model' } } }
+- write: { config.toml: "[permission.a]\nagy = ['--effort']\n" }
+- { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--effort' } } }
 - write: { config.toml: "[permission.a]\nagy = ['--input-format']\n" }
 - { call: daemon.reload, expect: { error: { type: ConfigError, message: !matching '--input-format' } } }
 - write: { config.toml: "[permission.a]\nagy = ['--output-format']\n" }

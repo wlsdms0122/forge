@@ -14,6 +14,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         case provider
         case handle
         case model
+        case effort
         case permission
         case createdAt = "created_at"
         case usedAt = "used_at"
@@ -32,6 +33,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
     let provider: String
     var handle: JSONValue
     let model: String?
+    let effort: String?
     let permission: String?
     let createdAt: String
     var usedAt: String
@@ -75,6 +77,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         provider: String,
         handle: JSONValue,
         model: String?,
+        effort: String? = nil,
         permission: String?,
         createdAt: String,
         usedAt: String,
@@ -91,6 +94,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         self.provider = provider
         self.handle = handle
         self.model = model
+        self.effort = effort
         self.permission = permission
         self.createdAt = createdAt
         self.usedAt = usedAt
@@ -111,6 +115,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         provider = try container.decode(String.self, forKey: .provider)
         handle = try container.decode(JSONValue.self, forKey: .handle)
         model = try container.decodeIfPresent(String.self, forKey: .model)
+        effort = try container.decodeIfPresent(String.self, forKey: .effort)
         // Null is a session made without one. A record that does not hold the
         // key does not say what its session is let do.
         permission = try container.decode(String?.self, forKey: .permission)
@@ -137,6 +142,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
         try container.encode(provider, forKey: .provider)
         try container.encode(handle, forKey: .handle)
         try container.encodeIfPresent(model, forKey: .model)
+        try container.encodeIfPresent(effort, forKey: .effort)
         try container.encode(permission, forKey: .permission)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(usedAt, forKey: .usedAt)
@@ -157,6 +163,7 @@ struct SessionRecord: Sendable, Equatable, Codable {
             provider: provider,
             handle: handle,
             model: model,
+            effort: effort,
             permission: permission,
             createdAt: time,
             usedAt: time,

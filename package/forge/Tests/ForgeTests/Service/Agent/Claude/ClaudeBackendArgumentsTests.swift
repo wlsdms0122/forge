@@ -61,7 +61,7 @@ struct ClaudeBackendArgumentsTests {
     @Test("without a permission claude is handed only what Forge writes itself, which no permission may hold")
     func forgeWritesOnlyItsOwnOptions() throws {
         // Given
-        let configuration = try configuration()
+        let configuration = try configuration(effort: "high")
         
         // When
         let first = arguments(configuration, session: ["--session-id", "S"], extra: ["--verbose", "--settings", "{}"])
@@ -73,6 +73,21 @@ struct ClaudeBackendArgumentsTests {
         
         // `-p` is `--print`, spelled short.
         #expect(sut == ClaudeBackend.ownOptions.subtracting(["-p"]).union(["--verbose"]))
+    }
+    
+    @Test("effort is handed as --effort, and left out emits none")
+    func effortIsHandedAsOption() throws {
+        // Given
+        let withEffort = try configuration(effort: "high")
+        let withoutEffort = try configuration()
+        
+        // When
+        let specified = arguments(withEffort, session: [])
+        let omitted = arguments(withoutEffort, session: [])
+        
+        // Then
+        #expect(adjacent(specified, "--effort", "high"))
+        #expect(!omitted.contains("--effort"))
     }
     
     @Test("output format flags are always attached, since parsing depends on them")
@@ -114,9 +129,9 @@ struct ClaudeBackendArgumentsTests {
     
     // MARK: - Public
     // MARK: - Private
-    private func configuration(permission: String? = nil) throws -> ClaudeAgentConfiguration {
+    private func configuration(permission: String? = nil, effort: String? = nil) throws -> ClaudeAgentConfiguration {
         try ClaudeTranslator(permissions: PermissionTable(["review": Self.words], for: .claude))
-            .translate(Agent(model: "claude:sonnet", permission: permission))
+            .translate(Agent(model: "claude:sonnet", effort: effort, permission: permission))
     }
     
     private func arguments(

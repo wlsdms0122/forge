@@ -79,6 +79,36 @@ struct CodexBackendCompactionTests {
         #expect(calls[1].arguments.contains("model_reasoning_effort=\"low\""))
         #expect(calls[1].arguments.contains("thread-1"))
     }
+    
+    @Test("a summary turn on a session with effort still reasons low once without duplicating the setting")
+    func summaryRequestReplacesSessionEffortWithLow() async throws {
+        // Given
+        let codex = try FakeCodex()
+        defer { codex.remove() }
+        let sut = CodexBackend(executable: codex.executable.path)
+        let session = sut.openSession()
+        let agent = try Agent(model: "codex", effort: "xhigh", workingDirectory: codex.directory.path)
+        _ = try await sut.invoke(
+            AgentInvocation(id: UUID().uuidString, agent: agent, prompt: "first", session: session)
+        )
+        
+        // When
+        _ = try await sut.invoke(
+            AgentInvocation(
+                id: UUID().uuidString,
+                agent: agent,
+                prompt: "summarize",
+                session: session,
+                isSummaryRequest: true
+            )
+        )
+        let calls = try codex.calls()
+        let summaryEfforts = calls[1].arguments.filter { argument in argument.hasPrefix("model_reasoning_effort=") }
+        
+        // Then
+        #expect(calls[0].arguments.contains("model_reasoning_effort=\"xhigh\""))
+        #expect(summaryEfforts == ["model_reasoning_effort=\"low\""])
+    }
 
     @Test("a resume of a thread codex has no record of fails as a lost session")
     func resumeOfAMissingThreadIsLost() async throws {

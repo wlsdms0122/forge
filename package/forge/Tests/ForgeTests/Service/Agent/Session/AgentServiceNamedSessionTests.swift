@@ -44,19 +44,21 @@ struct AgentServiceNamedSessionTests {
         #expect(record.contextTokens == 2000)
     }
     
-    @Test("the model and the permission are the session's, and the working directory is each invoke's")
+    @Test("the model, the effort and the permission are the session's, and the working directory is each invoke's")
     func sessionSettingsStandOverALaterInvoke() async throws {
         // Given
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, try temporary.make("settings"))
         let first = AgentSessionSettings(
             model: "claude:haiku",
+            effort: "high",
             permission: "read",
             cwd: "/first",
             session: .named(try SessionName("kept"))
         )
         let second = AgentSessionSettings(
             model: "claude:opus",
+            effort: "low",
             permission: "full",
             cwd: "/second",
             session: .named(try SessionName("kept"))
@@ -71,6 +73,7 @@ struct AgentServiceNamedSessionTests {
         let agent = try #require(backend.invocations.elements.last?.agent)
         
         #expect(agent.model?.displayName == "claude:haiku")
+        #expect(agent.effort == "high")
         #expect(agent.permission == "read")
         #expect(agent.workingDirectory == "/second")
     }
@@ -170,7 +173,11 @@ struct AgentServiceNamedSessionTests {
         let directory = try temporary.make("lost")
         let backend = TranscriptBackend()
         let sut = Self.agent(backend, directory)
-        let settings = AgentSessionSettings(model: "claude:haiku", session: .named(try SessionName("kept")))
+        let settings = AgentSessionSettings(
+            model: "claude:haiku",
+            effort: "high",
+            session: .named(try SessionName("kept"))
+        )
         
         _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "before")) }
         
@@ -190,6 +197,7 @@ struct AgentServiceNamedSessionTests {
         #expect(after.turns == 1)
         #expect(after.handle != before.handle)
         #expect(after.model == "claude:haiku")
+        #expect(after.effort == "high")
     }
     
     @Test("a conversation lost after a turn of this invoke fails the turn as a nonzero exit")

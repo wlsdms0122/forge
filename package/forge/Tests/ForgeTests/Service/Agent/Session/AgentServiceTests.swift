@@ -32,6 +32,30 @@ struct AgentServiceTests {
         #expect(recorder.invocations.elements.first?.agent.model?.displayName == "claude:probe")
     }
     
+    @Test("effort is handed to the backend, and an empty effort is refused before the body")
+    func effortIsPassedAndEmptyIsRefused() async throws {
+        // Given
+        let recorder = AgentRecorder()
+        let sut = AgentService(backend: recorder)
+        let entered = OrderedCollector<String>()
+        
+        // When
+        _ = try await sut.withSession(AgentSessionSettings(model: "claude:probe", effort: "high")) {
+            .string(try await sut.send(prompt: "hello"))
+        }
+        await #expect(throws: AgentValidationError.self) {
+            _ = try await sut.withSession(AgentSessionSettings(effort: "")) {
+                entered.append("body")
+                
+                return .null
+            }
+        }
+        
+        // Then
+        #expect(recorder.invocations.elements.first?.agent.effort == "high")
+        #expect(entered.elements.isEmpty)
+    }
+    
     @Test("send without a session throws as an author error")
     func sendThrowsWithoutSession() async throws {
         // Given

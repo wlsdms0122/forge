@@ -15,6 +15,7 @@ import Warp
 struct InvokeAction: ForgeAction {
     enum Parameters: Int, ParameterSet {
         case model
+        case effort
         case permission
         case environment
         case cwd
@@ -30,6 +31,9 @@ struct InvokeAction: ForgeAction {
             switch self {
             case .model:
                 Parameter(name: "model", type: .optional(.string))
+            
+            case .effort:
+                Parameter(name: "effort", type: .optional(.string))
             
             case .permission:
                 Parameter(name: "permission", type: .optional(.string))
@@ -85,6 +89,7 @@ struct InvokeAction: ForgeAction {
         
         let settings = AgentSessionSettings(
             model: invocation.string(.model),
+            effort: invocation.string(.effort),
             permission: invocation.string(.permission),
             cwd: try await environment.capabilities.resources.folder(invocation.string(.cwd).map(environment.naming)),
             environment: try ValueBridge.strings(invocation[.environment]),

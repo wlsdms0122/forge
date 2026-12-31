@@ -10,6 +10,7 @@ import Foundation
 struct ClaudeAgentConfiguration: Sendable, Equatable {
     // MARK: - Property
     let model: String?
+    let effort: String?
     let workingDirectory: String?
     let environment: [String: String]
     let permissionArguments: [String]

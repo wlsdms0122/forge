@@ -164,6 +164,7 @@ struct AgentLoopBackend: Backend {
                 messages: session.messages,
                 tools: tools,
                 model: model,
+                effort: native.effort,
                 jsonMode: jsonMode
             )
             let roundUsage = completion.usage

@@ -18,6 +18,7 @@ struct AgentLoopBackendTests {
             messages: [ChatMessage],
             tools: [ToolSpec],
             model: String?,
+            effort: String?,
             jsonMode: Bool
         ) async throws -> ChatCompletion {
             lastMessages = messages
@@ -39,6 +40,7 @@ struct AgentLoopBackendTests {
             messages: [ChatMessage],
             tools: [ToolSpec],
             model: String?,
+            effort: String?,
             jsonMode: Bool
         ) async throws -> ChatCompletion {
             call += 1
@@ -592,6 +594,23 @@ struct AgentLoopBackendTests {
         #expect(messages.map(\.role) == [.user, .assistant, .tool, .tool, .tool, .user, .user])
         #expect(messages.dropLast().last?.content.plainText == "<workflow>\nafter c1\n</workflow>")
         #expect(unread.elements == ["after c1"])
+    }
+    
+    @Test("effort is handed to the transport as written, and left nil where unset")
+    func effortIsHandedToTransport() async throws {
+        // Given
+        let transport = StubChatTransport([ChatCompletion(text: "one"), ChatCompletion(text: "two")])
+        let sut = Self.backend(transport)
+        
+        // When
+        _ = try await sut.invoke(invocation(try Agent(model: "local:m", effort: "high")))
+        let withEffort = await transport.lastEffort
+        _ = try await sut.invoke(invocation(try Agent(model: "local:m")))
+        let withoutEffort = await transport.lastEffort
+        
+        // Then
+        #expect(withEffort == "high")
+        #expect(withoutEffort == nil)
     }
     
     // MARK: - Public

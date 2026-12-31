@@ -306,8 +306,37 @@ struct SessionStoreTests {
         )
         
         #expect(written["permission"] == .null)
+        #expect(written["effort"] == nil)
         #expect(try await sut.record(name) == record)
         #expect(try await sut.entry(name).json()["permission"] == .null)
+        #expect(try await sut.entry(name).json()["effort"] == nil)
+    }
+    
+    @Test("a record keeps its effort when set, and shows it on the entry")
+    func effortIsKeptAndShown() async throws {
+        // Given
+        let directory = try temporary.make("effort")
+        let sut = SessionStore(directory: directory)
+        let name = try SessionName("kept")
+        let record = SessionRecord(
+            provider: "claude",
+            handle: ["session_id": "S-1", "turn_index": 1],
+            model: "claude:haiku",
+            effort: "high",
+            permission: "read",
+            createdAt: "2026-11-22T09:00:00Z",
+            usedAt: "2026-11-22T09:05:00Z",
+            turns: 1,
+            compact: .automatic,
+            compactMode: .automatic
+        )
+        
+        // When
+        try await sut.write(record, for: name)
+        
+        // Then
+        #expect(try await sut.record(name) == record)
+        #expect(try await sut.entry(name).json()["effort"] == "high")
     }
     
     @Test("a record that does not hold a permission does not read, and says so where it is shown")

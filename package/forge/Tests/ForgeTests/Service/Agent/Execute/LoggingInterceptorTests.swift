@@ -57,6 +57,42 @@ struct LoggingInterceptorTests {
         
         #expect(record.payload["user_len"] == .int(4))
         #expect(record.payload["attachments"] == nil)
+        #expect(record.payload["effort"] == nil)
+    }
+    
+    @Test("effort is logged on request, response and error when set, and omitted when unset")
+    func effortIsLoggedOnEveryEvent() async throws {
+        // Given
+        let (sut, url) = try await interceptor("effort")
+        let withEffort = AgentInvocation(
+            id: "a",
+            agent: try Agent(model: "claude:haiku", effort: "high"),
+            prompt: "look"
+        )
+        let withoutEffort = AgentInvocation(
+            id: "b",
+            agent: try Agent(model: "claude:haiku"),
+            prompt: "look"
+        )
+        let response = BackendResponse(text: "ok", usage: nil, toolEvents: [], stdoutLength: 2, durationMs: 10)
+        
+        // When
+        _ = try await sut.before(withEffort)
+        await sut.after(withEffort, response)
+        _ = await sut.onError(withEffort, BackendTimeout("slow"))
+        await sut.after(withoutEffort, response)
+        _ = await sut.onError(withoutEffort, BackendTimeout("slow"))
+        
+        // Then
+        let records = try Lines.nonEmpty(try String(contentsOf: url, encoding: .utf8))
+            .map { line in try JSONDecoder().decode(LogRecord.self, from: Data(line.utf8)) }
+        
+        #expect(records.count == 5)
+        #expect(records[0].kind == "agent.request" && records[0].payload["effort"] == "high")
+        #expect(records[1].kind == "agent.response" && records[1].payload["effort"] == "high")
+        #expect(records[2].kind == "agent.error" && records[2].payload["effort"] == "high")
+        #expect(records[3].kind == "agent.response" && records[3].payload["effort"] == nil)
+        #expect(records[4].kind == "agent.error" && records[4].payload["effort"] == nil)
     }
     
     // MARK: - Public
