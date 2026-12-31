@@ -31,22 +31,17 @@ struct RPCResponse: Sendable {
 
     // MARK: - Public
     func encode() throws -> Data {
-        var object: [String: Any] = ["id": id ?? NSNull()]
+        var object: [String: JSONValue] = ["id": id.map(JSONValue.string) ?? .null]
 
         switch payload {
         case let .result(result):
-            object["result"] = result.jsonObject
+            object["result"] = result
 
         case let .error(error):
-            object["error"] = error.jsonValue.jsonObject
+            object["error"] = error.jsonValue
         }
 
-        let data = try JSONSerialization.data(
-            withJSONObject: object,
-            options: [.sortedKeys, .withoutEscapingSlashes]
-        )
-
-        return data + Data([0x0a])
+        return try JSONValue.object(object).jsonData() + Data([0x0a])
     }
 
     // MARK: - Private
