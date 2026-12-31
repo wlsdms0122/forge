@@ -1,6 +1,7 @@
 name: a-catch-takes-a-child-whose-backend-gave-no-answer
 note: >-
-  Nothing listens at the port. No `catch` in the child takes that, and one around the child does.
+  Nothing listens at the port. The child does not catch `unavailable` and fails with
+  `BackendUnavailable`, and a `catch` around the child takes it as `child_run_failed`.
 files:
   policy/all.yaml: |
     "system:admin": ["*"]
@@ -28,15 +29,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        body:
-          - var: told
-            type: Any
-          - let: tried
-            value:
-              try:
-                body: [ { set: told, value: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } } } ]
-                catch: [ { set: told, value: caught } ]
-        result: { ref: told }
+        result: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } }
 config: |
   [provider.local]
   kind = "openai-compat"

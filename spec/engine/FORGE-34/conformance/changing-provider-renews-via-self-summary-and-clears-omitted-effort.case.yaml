@@ -71,7 +71,7 @@ steps:
   expect: { result: { status: ok, output: !present } }
 - call: workflow.dispatch
   params: { path: second.yaml }
-  expect: { result: { status: ok, output: !matching '^((?!--effort).)*--model small((?!--effort).)*$' } }
+  expect: { result: { status: ok, output: !matching '^((?!--effort).)*"--model", "small"((?!--effort).)*$' } }
 - read: turns
   expect: |
     new greet

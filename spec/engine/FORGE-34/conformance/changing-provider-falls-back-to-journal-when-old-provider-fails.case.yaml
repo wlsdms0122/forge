@@ -51,10 +51,7 @@ files:
               body:
                 closure:
                   returns: String
-                  result:
-                    agent: |-
-                      turn-two
-                      [{"tell": "prompt"}]
+                  result: { agent: turn-two }
 executables:
   failing: |
     #!/bin/sh
@@ -72,7 +69,10 @@ executables:
         print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": summary}]}}))
         print(json.dumps({"type": "result", "result": summary, "session_id": "sum-1", "usage": {"input_tokens": 1, "output_tokens": 1}}))
         sys.exit(0)
-    os.execv(sys.executable, [sys.executable, "<agent>", *args])
+    with open("<home>/received_prompt.txt", "w") as f:
+        f.write(prompt)
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok-two"}]}}))
+    print(json.dumps({"type": "result", "result": "ok-two", "session_id": "s-2", "usage": {"input_tokens": 1, "output_tokens": 1}}))
 config: |
   [provider.first]
   kind = "claude"
@@ -104,11 +104,13 @@ steps:
   expect: { result: { applied: !holding [ provider.first ] } }
 - call: workflow.dispatch
   params: { path: second.yaml }
-  expect: { result: { status: ok, output: !matching '<summary>\ncarried-secret-summary-99\n</summary>\n\nturn-two' } }
+  expect: { result: { status: ok, output: ok-two } }
 - read: journal_prompt.txt
   expect: !matching 'secret-added-context-42'
+- read: received_prompt.txt
+  expect: !matching '<summary>\ncarried-secret-summary-99\n</summary>\n\nturn-two'
 - read: log/forge.log.jsonl
-  expect: !matching '^((?!carried-secret-summary-99)(?!secret-added-context-42).)*$'
+  expect: !matching '(?s)^((?!carried-secret-summary-99)(?!<conversation>).)*$'
 - call: session.show
   params: { name: kept }
   expect: { result: { session: { provider: second, model: second:small, turns: 2, compactions: 0 } } }

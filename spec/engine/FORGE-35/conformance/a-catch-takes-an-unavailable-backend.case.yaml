@@ -7,17 +7,23 @@ files:
     procedures:
       main:
         access: public
-        returns: String
+        returns: Any
         failing: anything
-        result:
-          try:
-            body:
-              - let: reply
-                value: { call: { procedure: invoke, arguments: { body: { closure: { returns: String, result: { agent: hello } } } } } }
-            result: { ref: reply }
-            catch:
-              - when: unavailable
-                result: caught-unavailable
+        body:
+          - { var: said, type: String, value: '' }
+          - let: tried
+            value:
+              try:
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          body: { closure: { returns: String, result: { agent: hello } } }
+                catch:
+                  - set: said
+                    value: { ref: tried.type }
+        result: { ref: said }
 config: |
   [provider.local]
   kind = "openai-compat"
@@ -25,4 +31,4 @@ config: |
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }
-  expect: { result: { status: ok, output: caught-unavailable } }
+  expect: { result: { status: ok, output: unavailable } }
