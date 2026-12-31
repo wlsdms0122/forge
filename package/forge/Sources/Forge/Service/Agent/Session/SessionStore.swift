@@ -34,14 +34,16 @@ actor SessionStore {
     
     // MARK: - Property
     private let directory: URL
+    private let journal: SessionJournal
     
     // A name is a key while someone holds it.
     private var lines: [SessionName: Line] = [:]
     private var waiterSequence: UInt64 = 0
     
     // MARK: - Initializer
-    init(directory: URL) {
+    init(directory: URL, journalMaximumBytes: Int = SessionJournal.defaultMaximumBytes) {
         self.directory = directory
+        self.journal = SessionJournal(sessionsDirectory: directory, maximumBytes: journalMaximumBytes)
     }
     
     // MARK: - Public
@@ -127,7 +129,24 @@ actor SessionStore {
         }
         
         try FileManager.default.removeItem(at: file)
+        journal.delete(name)
         removeEmptyDirectories(above: file)
+    }
+    
+    func appendJournal(_ entry: SessionJournalEntry, for name: SessionName) {
+        try? journal.append(entry, for: name)
+    }
+    
+    func replaceJournal(for name: SessionName, withSummary summary: String) {
+        try? journal.replace(for: name, withSummary: summary)
+    }
+    
+    func readJournal(_ name: SessionName) -> [SessionJournalEntry] {
+        journal.read(name)
+    }
+    
+    func deleteJournal(_ name: SessionName) {
+        journal.delete(name)
     }
     
     /// Drops every session last used before the moment, and returns their

@@ -12,6 +12,21 @@ import Foundation
 /// the current task carries, so the session follows structured concurrency's
 /// task-local scoping.
 struct AgentService: AgentServing {
+    private final class Flag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var claimed = false
+        
+        func claim() -> Bool {
+            lock.withLock {
+                guard !claimed else { return false }
+                
+                claimed = true
+                
+                return true
+            }
+        }
+    }
+    
     // MARK: - Property
     private static let category = "session"
     
@@ -369,6 +384,9 @@ struct AgentService: AgentServing {
     /// The agent left the conversation for an empty one, where the session goes on.
     private func cleared(_ session: AgentSession) async throws {
         try startOver(session, due: Set(AgentSessionEvent.allCases))
+        
+        if let name = session.name { await sessions.deleteJournal(name) }
+        
         try await keep(session, isConfirmed: true) { _ in }
         
         await Log.shared.append(
@@ -580,9 +598,45 @@ struct AgentService: AgentServing {
         slots: any StepSlotProviding,
         onEvent: @escaping @Sendable (AgentTurnEvent) async -> Void
     ) async throws -> AgentInvocationResult {
+        let journalName = session.running.contains(.contextStart) ? nil : session.name
+        let startEntry: SessionJournalEntry? = journalName == nil ? nil : .turnStart(
+            prompt: SessionJournal.capped(prompt, limit: SessionJournal.promptCharacterLimit),
+            attachments: attachments.map { attachment in
+                SessionJournalEntry.AttachmentReference(path: attachment.path, kind: attachment.kind.rawValue)
+            }
+        )
+        let started = Flag()
+        let recordStart: @Sendable () async -> Void = {
+            guard let journalName, let startEntry, started.claim() else { return }
+            
+            await self.sessions.appendJournal(startEntry, for: journalName)
+        }
         let loop = Self.loop(over: session, with: lifecycle, slots: slots)
-        let result = try await loop.run(telling: onEvent) { toolCalls, onEvent in
-            try await turn(prompt, attachments: attachments, in: session, toolCalls: toolCalls, onEvent: onEvent)
+        let result: AgentInvocationResult
+        
+        do {
+            result = try await loop.run(telling: { event in
+                if let journalName {
+                    await recordStart()
+                    await self.sessions.appendJournal(SessionJournal.entry(for: event), for: journalName)
+                }
+                
+                await onEvent(event)
+            }) { toolCalls, onEvent in
+                try await turn(prompt, attachments: attachments, in: session, toolCalls: toolCalls, onEvent: onEvent)
+            }
+        } catch let lost as BackendSessionLost {
+            throw lost
+        } catch {
+            if let journalName {
+                await recordStart()
+                await sessions.appendJournal(
+                    .turnFailed(error: SessionJournal.capped(Self.message(of: error), limit: SessionJournal.errorCharacterLimit)),
+                    for: journalName
+                )
+            }
+            
+            throw error
         }
         
         session.usedAt = Date()
@@ -591,6 +645,16 @@ struct AgentService: AgentServing {
             try await cleared(session)
             
             return result
+        }
+        
+        if let journalName {
+            await recordStart()
+            await sessions.appendJournal(
+                .turnEnd(text: SessionJournal.capped(result.text, limit: SessionJournal.messageCharacterLimit)),
+                for: journalName
+            )
+            
+            if result.isCompacted { await sessions.appendJournal(.compacted, for: journalName) }
         }
         
         guard result.isCompacted else {
@@ -693,6 +757,14 @@ struct AgentService: AgentServing {
         }
         
         await compacted(session, by: result, reason: reason)
+        
+        if let name = session.name {
+            if let summary = session.summary {
+                await sessions.replaceJournal(for: name, withSummary: summary)
+            } else {
+                await sessions.appendJournal(.compacted, for: name)
+            }
+        }
         
         try await keep(session, isConfirmed: true) { record in record.compactions += 1 }
     }
