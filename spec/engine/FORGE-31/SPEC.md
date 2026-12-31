@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-23
+Release: 0.19.0
 
 ## Summary
 
