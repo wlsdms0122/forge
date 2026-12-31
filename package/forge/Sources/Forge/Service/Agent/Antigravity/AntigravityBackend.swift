@@ -122,19 +122,11 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         )
         
         if result.exitCode != 0 {
-            let stderrMessage = ProviderProbe.sanitize(result.stderr)
-            
-            if !stderrMessage.isEmpty {
-                throw ProviderProbeError(code: .failed, message: stderrMessage)
-            }
-            
-            let payloadError = (try? JSONDecoder().decode(UsagePayload.self, from: result.stdoutData))
-                .flatMap(\.error)
-                .map(ProviderProbe.sanitize)
+            let payloadError = (try? JSONDecoder().decode(UsagePayload.self, from: result.stdoutData))?.error
             
             throw ProviderProbeError(
                 code: .failed,
-                message: payloadError?.isEmpty == false ? payloadError! : "exit \(result.exitCode)"
+                message: ProviderProbe.message(result.stderr, payloadError, fallback: "exit \(result.exitCode)")
             )
         }
         
@@ -143,11 +135,9 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         }
         
         if let status = payload.status, status.uppercased() != "SUCCESS" {
-            let detail = payload.error.map(ProviderProbe.sanitize)
-            
             throw ProviderProbeError(
                 code: .failed,
-                message: detail?.isEmpty == false ? detail! : "agy usage status \(status)"
+                message: ProviderProbe.message(payload.error, fallback: "agy usage status \(status)")
             )
         }
         

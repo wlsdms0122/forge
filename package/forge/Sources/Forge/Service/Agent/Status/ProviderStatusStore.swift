@@ -341,11 +341,10 @@ actor ProviderStatusStore {
         }
         
         let raw = (error as? any ForgeError)?.message ?? String(describing: error)
-        let message = ProviderProbe.sanitize(raw)
         
         return ProviderProbeFailure(
             code: .failed,
-            message: message.isEmpty ? "probe failed" : message,
+            message: ProviderProbe.message(raw, fallback: "probe failed"),
             at: date
         )
     }

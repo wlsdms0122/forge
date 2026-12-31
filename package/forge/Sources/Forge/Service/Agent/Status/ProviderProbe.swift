@@ -103,18 +103,21 @@ enum ProviderProbe {
     
     /// First non-empty line of stderr with email addresses redacted and JSON omitted.
     static func failureMessage(exitCode: Int32, stderr: String) -> String {
-        let cleaned = sanitize(stderr)
-        
-        return cleaned.isEmpty ? "exit \(exitCode)" : cleaned
+        message(stderr, fallback: "exit \(exitCode)")
+    }
+    
+    /// First sanitized non-empty candidate, or `fallback` when none yields text.
+    static func message(_ candidates: String?..., fallback: String) -> String {
+        candidates.lazy.compactMap { candidate in candidate.flatMap(sanitize) }.first ?? fallback
     }
     
     /// Keeps only the first non-empty line, strips JSON payloads, and redacts emails.
-    static func sanitize(_ text: String) -> String {
-        guard let raw = Lines.nonEmpty(text).first else { return "" }
+    static func sanitize(_ text: String) -> String? {
+        guard let raw = Lines.nonEmpty(text).first else { return nil }
         
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        if trimmed.hasPrefix("{") || trimmed.hasPrefix("[") { return "" }
+        if trimmed.hasPrefix("{") || trimmed.hasPrefix("[") { return nil }
         
         let redacted = trimmed.replacingOccurrences(
             of: #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#,
