@@ -14,9 +14,7 @@ enum QuotaWindow {
     private static let named: [String: String] = [
         "five_hour": "5h",
         "seven_day": "7d",
-        "weekly": "7d",
-        "daily": "1d",
-        "hourly": "1h"
+        "weekly": "7d"
     ]
     
     private static let unitSeconds: [Character: Int] = [
@@ -36,16 +34,6 @@ enum QuotaWindow {
         if let mapped = named[trimmed] { return mapped }
         
         return trimmed
-    }
-    
-    /// Formats a positive duration in minutes using the largest evenly dividing unit.
-    static func duration(minutes: Int) -> String {
-        guard minutes > 0 else { return "\(minutes)m" }
-        
-        if minutes % 1_440 == 0 { return "\(minutes / 1_440)d" }
-        if minutes % 60 == 0 { return "\(minutes / 60)h" }
-        
-        return "\(minutes)m"
     }
     
     /// Length in seconds for a duration label (`5h`, `7d`, ...), or nil when unparsed.

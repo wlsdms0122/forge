@@ -19,9 +19,7 @@ struct QuotaWindowTests {
         ("seven_day", "7d"),
         ("weekly", "7d"),
         ("5h", "5h"),
-        ("7d", "7d"),
-        ("daily", "1d"),
-        ("hourly", "1h")
+        ("7d", "7d")
     ])
     func knownWindowNamesNormalize(raw: String, expected: String) {
         // Given
@@ -34,6 +32,8 @@ struct QuotaWindowTests {
     
     @Test("unmapped window labels stay verbatim", arguments: [
         "seven_day_opus",
+        "daily",
+        "hourly",
         "monthly",
         "burst"
     ])
@@ -44,21 +44,6 @@ struct QuotaWindowTests {
         
         // Then
         #expect(normalized == raw)
-    }
-    
-    @Test("minute durations pick the largest evenly dividing unit", arguments: [
-        (300, "5h"),
-        (10_080, "7d"),
-        (1_440, "1d"),
-        (90, "90m")
-    ])
-    func minuteDurationsFormatCleanly(minutes: Int, expected: String) {
-        // Given
-        // When
-        let formatted = QuotaWindow.duration(minutes: minutes)
-        
-        // Then
-        #expect(formatted == expected)
     }
     
     @Test("windows sort from shortest duration to longest, followed by unparsed names")

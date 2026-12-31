@@ -109,8 +109,6 @@ Known backend window names normalize to duration labels:
 |---|---|
 | `five_hour`, `5h` | `5h` |
 | `seven_day`, `weekly`, `7d` | `7d` |
-| `daily` | `1d` |
-| `hourly` | `1h` |
 
 Any other label is kept verbatim.
 
