@@ -26,7 +26,7 @@ def together(work, items):
 
 
 class Instance:
-    """A daemon with `services` and the workflows that come with Forge, whose claude is `agent-stub`."""
+    """A daemon with what comes with Forge, whose claude is `agent-stub`. It is waited for until `services` are there."""
     def __init__(self, name, services):
         self.root, self.home = WORK / name, WORK / name / "forge/x"
         self.services, self.said, self.failures = services, [], []
@@ -37,8 +37,7 @@ class Instance:
         claude.write_text(f'#!/usr/bin/env python3\nimport json, os, sys\nwith open("{self.root}/prompts", "a") as file: file.write(json.dumps(sys.argv[-1]) + "\\n")\n'
                           f'os.execv(sys.executable, [sys.executable, "{PROJECT}/test/agent-stub", *sys.argv[1:]])\n')
         claude.chmod(0o755)
-        (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude"\nexecutable = "{claude}"\n[permission.correspond]\nclaude = []\n' + "".join(
-            f'[service.{service}]\ncommand = ["{BINARIES}/forge-{service}", "serve", "--file", "{service}.json"]\nworking_directory = "state"\n' for service in services))
+        (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude"\nexecutable = "{claude}"\n[permission.correspond]\nclaude = []\n')
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "FORGE_", "ANTHROPIC_"))} | {"XDG_CONFIG_HOME": str(self.root), "FORGE_INSTANCE": "x"}
 
     def check(self, holds, what, detail=""):
@@ -183,7 +182,7 @@ def woken(x, rounds=10, lanes=4):
     """Letters told around the ends of turns. Each is read once, by the turn that goes or by one it opens."""
     told, outputs = [], []
     def letters(text): return [entry["text"] for line in text.split("\n") if line.startswith("{") and '"letters":' in line for entry in json.loads(line)["letters"]]
-    def tell(name, text): time.sleep(random.uniform(0, 0.5)); told.append((text, x.run("mailbox/tell.yaml", to=name, text=text).get("status")))
+    def tell(name, text): time.sleep(random.uniform(0, 0.5)); told.append((text, x.run("mailbox:tell.yaml", to=name, text=text).get("status")))
     def lane(number):
         for turn in range(rounds):
             name, mark = f"researcher/race-{number}", f"race-{number}-{turn}"

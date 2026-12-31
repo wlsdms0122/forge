@@ -1,9 +1,15 @@
+# An agent, by the name of this file. A copy under another name is another agent. Four things are yours to say: the
+# `role`, the folder it looks after (`cwd`), what it may do (`permission`), and the conversation it goes on with (the
+# default of `session`).
+#
+# What it may do is in `config.toml`, in words of its backend. What is not named there it cannot do:
+#
+#   [permission.ember]
+#   claude = ["--tools", "Bash,Read,Glob,Grep", "--allowedTools", "Read", "Glob", "Grep", "Bash(ls *)", "Bash(forge workflow dispatch inbox:leave.yaml *)", "Bash(forge workflow dispatch mailbox:tell.yaml *)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config"]
 uses: [Forge]
 procedures:
   main:
-    description: >-
-      Ember, an agent that lives between its wakings. A copy of this file is an agent of its own, by the
-      name of the file, and what makes it itself is its role, its permission and the folder it works in.
+    description: Ember, an agent that lives between its wakings.
     access: public
     parameters:
       - prompt: { type: String, default: "", hint: what it is asked; left out it hears what is kept for it }
@@ -15,6 +21,7 @@ procedures:
         procedure: invoke
         arguments:
           permission: ember
+          # cwd: /path/to/the/folder
           session: { case: { named: { name: { ref: session } } } }
           body:
             closure:
@@ -25,11 +32,11 @@ procedures:
                     call:
                       procedure: dispatch
                       arguments:
-                        path: ember/turn.yaml
+                        path: "ember:turn.yaml"
                         inputs:
                           dictionary:
                             session: { ref: session }
                             prompt: { ref: prompt }
                             role: |-
-                              You look after the folder you work in. Notice what has changed since you were last awake, keep things where they belong, and tell the person what they would want to know.
+                              You look after the folder you work in. Notice what has changed since you were last awake, and tell the person what they would want to know.
               result: { as: { of: { ref: answer }, type: String } }

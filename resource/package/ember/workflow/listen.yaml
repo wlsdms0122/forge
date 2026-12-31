@@ -24,7 +24,7 @@ procedures:
       - var: introduction
         type: String
         value:
-          format: "<preparation>\nYou are `${name}`, and other agents can write to you here. Their letters come as JSON, beside the output of a tool or as a message. You write one with: forge workflow dispatch mailbox/tell.yaml --inputs '{\"to\": \"<name>\", \"name\": \"${name}\", \"text\": \"<text>\"}'\nThe inputs are JSON in single quotes, which a single quote would end: write each one inside the JSON as \\u0027.\n</preparation>\n\n"
+          format: "<preparation>\nYou are `${name}`, and other agents can write to you here. Their letters come as JSON, beside the output of a tool or as a message. You write one with: forge workflow dispatch mailbox:tell.yaml --inputs '{\"to\": \"<name>\", \"name\": \"${name}\", \"text\": \"<text>\"}'\nThe inputs are JSON in single quotes, which a single quote would end: write each one inside the JSON as \\u0027.\n</preparation>\n\n"
           with: { name: { ref: name } }
       # Letters that waited as this run first looked and are still to be read.
       # Until it has looked, that there may be one.

@@ -1,6 +1,6 @@
-name: the-body-opens-no-session
+name: an-answer-is-told-as-what-was-asked-and-answered
 note: >-
-  `ember/turn.yaml` joins the session of whoever dispatches it, so started by itself it is refused.
+  The choice and the text beside it are told in words, and the choices that were offered are not.
 shipped: true
 config: |
   [provider.claude]
@@ -10,11 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
-files:
-  state/.keep: ''
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -37,8 +32,17 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "ember/turn.yaml", inputs: { session: "ember/home", role: "r", prompt: "p" } }
-    within: 5
-    expect: { result: { status: "failed", error: { type: !other "PolicyDenied" } } }
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?", choices: [ "yes", "never" ] } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
+    keep: { id: "result.output.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", text: "she knows" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "ok" } }
   - read: turns/all
-    expect: !absent 
+    within: 10
+    expect: !matching "(?s)Which\\?(?:(?!\\[end\\]).)*yes(?:(?!\\[end\\]).)*she knows"
+  - read: turns/all
+    expect: !matching "^((?!never).|\n)*$"

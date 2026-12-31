@@ -80,7 +80,7 @@ struct ServeCommand: AsyncParsableCommand {
                         read, write and full ship with the binary; a kind written
                         under one of them replaces that kind alone. An option Forge
                         writes itself fails serve.
-                [service.<name>]    managed child processes (no default; must be declared):
+                [service.<name>]    managed child processes, beside those of the packages:
                         command (argv) · working_directory · environment · auto_spawn · spawn_on_send · log_file.
                         One starts with the daemon, and with `spawn_on_send = true` by the
                         first `send` to it instead.

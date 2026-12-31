@@ -5,7 +5,7 @@ Supersedes: SERVICE-1
 
 ## Summary
 
-Three services are built with Forge and carry its version: the [inbox](../SERVICE-4/SPEC.md), which holds the questions programs ask a person, the [mailbox](../SERVICE-2/SPEC.md), which holds the letters agents leave each other, and [job](../SERVICE-7/SPEC.md), which holds the records of work. Beside them stand the workflows made for them, in a [package](../../engine/FORGE-27/SPEC.md) or to copy into an instance, and policies to copy. This spec says what belongs there and what the services do alike.
+Three services are built with Forge and carry its version: the [inbox](../SERVICE-4/SPEC.md), which holds the questions programs ask a person, the [mailbox](../SERVICE-2/SPEC.md), which holds the letters agents leave each other, and [job](../SERVICE-7/SPEC.md), which holds the records of work. Beside them stand the workflows made for them, in a [package](../../engine/FORGE-27/SPEC.md), and agents and policies to copy into an instance. This spec says what belongs there and what the services do alike.
 
 ## Motivation
 
@@ -67,14 +67,21 @@ A service keeps everything in one file. `job` keeps a file for each job, and [sa
 
 ### In a package
 
-The inbox comes as the package `inbox`, which brings the service `inbox` and the [workflows](../SERVICE-8/SPEC.md#an-answer) that speak with it. It is used from where it lies, so an instance has it without having declared or copied anything.
+Each service comes as a package of its own name, which brings the service and, where there are any, [the workflows that speak with it](../SERVICE-8/SPEC.md). [Ember](../SERVICE-10/SPEC.md) comes as one that brings no service. They are [the packages that ship](../../engine/FORGE-27/SPEC.md#where-packages-are) and are used from where they lie, so an instance has them without having declared or copied anything, and may [turn one off](../../engine/FORGE-27/SPEC.md#turning-one-off).
 
-- The service is started with the daemon, and again by what is sent to it.
-- It keeps its file, `inbox.json`, in the folder `FORGE_STATE` names.
+- A service has both `auto_spawn` and `spawn_on_send`: it is started with the daemon, and by what is sent to it once it is [`waiting`](../../engine/FORGE-26/SPEC.md#services-the-daemon-looks-after).
+- What it keeps is in the folder `FORGE_STATE` names, where it is not started with another place.
+
+| package | workflows | what it keeps |
+|---|---|---|
+| `inbox` | `inbox:leave.yaml`, `inbox:wake.yaml` | `inbox.json` |
+| `mailbox` | `mailbox:tell.yaml` | `mailbox.json` |
+| `job` | | the directory `job` |
+| `ember` | `ember:turn.yaml`, `ember:listen.yaml` | |
 
 ### What is there to copy
 
-The other workflows and the policies that come with Forge are copied into an instance, and are the instance's from then on. The engine reads none of them from the repository and knows none of their paths.
+What is a user's own to change, an agent and the policy that says who may start it, comes to be copied into an instance, out of a package or out of the repository, and is the instance's from then on. The engine reads none of it where it is copied from and knows none of the paths.
 
 ## Interactions
 

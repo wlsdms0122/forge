@@ -31,7 +31,7 @@ The whole is [a session's name](../../engine/FORGE-21/SPEC.md#which-session), an
 
 ### A letter
 
-`mailbox/tell.yaml` keeps the letter, and then starts the workflow of the reader's session with an empty `prompt`. It does not wait for it, and answers what the [mailbox](../SERVICE-2/SPEC.md) does.
+`mailbox:tell.yaml` keeps the letter, and then starts the workflow of the reader's session with an empty `prompt`. It does not wait for it, and answers what the [mailbox](../SERVICE-2/SPEC.md) does.
 
 | input | type | |
 |---|---|---|
@@ -64,7 +64,7 @@ A `to` that is no session's name, or of one part where no `workflow` is handed, 
 
 A group of one part is among the `left`, and so is one whose workflow is not there or may not be started. That is no failure of the run, which fails only where the inbox does not answer.
 
-**Note.** A [group](../SERVICE-4/SPEC.md#a-question-that-is-left) need not be the name of an agent, so an answer that wakes nobody may be as it is to be. A `to` of a letter is always one, and `mailbox/tell.yaml` fails.
+**Note.** A [group](../SERVICE-4/SPEC.md#a-question-that-is-left) need not be the name of an agent, so an answer that wakes nobody may be as it is to be. A `to` of a letter is always one, and `mailbox:tell.yaml` fails.
 
 ### The command that answers
 

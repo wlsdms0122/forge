@@ -1,0 +1,24 @@
+name: a-letter-is-heard-between-the-calls-of-a-turn
+note: >-
+  A letter waits as the agent is asked something, and the agent reads it at the end of its first tool call, in the turn
+  that goes. No turn of its own is opened for the letter: the two turns are the first words and this one.
+shipped: true
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+  [permission.ember]
+  claude = ["--permission-mode", "dontAsk"]
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "a letter" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: { prompt: '[{"tool": "Read"}, {"tell": "read"}]' } }
+    expect: { result: { status: "ok", output: !matching "a letter" } }
+  - call: session.show
+    params: { name: "ember/home" }
+    expect: { result: { session: { turns: 2 } } }

@@ -7,7 +7,6 @@
 
 import ArgumentParser
 import ForgeService
-import Foundation
 import Inbox
 
 struct ServeCommand: ParsableCommand {
@@ -42,10 +41,10 @@ struct ServeCommand: ParsableCommand {
     private func path() throws -> String {
         if let file { return file }
         
-        guard let state = ProcessInfo.processInfo.environment["FORGE_STATE"], !state.isEmpty else {
+        guard let state = StateFolder() else {
             throw ValidationError("There is no folder to keep the questions in: write --file, or set FORGE_STATE.")
         }
         
-        return "\(state)/inbox.json"
+        return state.path(of: "inbox.json")
     }
 }

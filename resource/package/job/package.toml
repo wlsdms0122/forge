@@ -1,0 +1,7 @@
+format = 1
+name = "job"
+
+[service.job]
+command = ["bin/forge-job", "serve"]
+auto_spawn = true
+spawn_on_send = true

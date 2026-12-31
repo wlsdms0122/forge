@@ -1,6 +1,6 @@
-name: an-agent-works-without-its-mailbox-where-it-is-asked
+name: an-agent-does-not-start-without-its-inbox
 note: >-
-  No mailbox is declared. A waking with a prompt answers it, and one with nothing to hear fails.
+  The inbox is turned off. The run fails, no turn is opened, and the letter waits.
 shipped: true
 config: |
   [provider.claude]
@@ -10,8 +10,8 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-files:
-  state/.keep: ''
+  [package.inbox]
+  enabled = false
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -32,13 +32,15 @@ executables:
 steps:
   - call: service.list
     within: 10
-    expect: { result: { services: !holding [ { service: "inbox" } ] } }
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "x" } } }
+    expect: { result: !present  }
   - call: workflow.dispatch
     params: { path: "agent/ember.yaml", inputs: { prompt: "work" } }
-    expect: { result: { status: "ok", output: "done" } }
+    expect: { result: { status: "failed", error: { message: !matching "inbox" } } }
   - read: turns/all
-    within: 10
-    expect: !matching "(?s)work"
-  - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: {} }
-    expect: { result: { status: "failed", error: { message: !matching "mailbox" } } }
+    expect: !absent 
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { waiting: { ember/home: !present  } } }

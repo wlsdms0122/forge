@@ -21,6 +21,8 @@ forge workflow dispatch greet.yaml
 
 You need neither a configuration nor a permission for this. The daemon runs as you, so what you ask of it is asked by whoever runs the instance, and that is allowed everything. What a workflow starts is somebody else, and may start [what you say](#say-who-may-start-what).
 
+To have an agent of your own rather than a workflow, go on with [Ember.md](Ember.md#light-it).
+
 `forge status --wait` returns once the daemon has started its services, and exits 1 where one is not there. Of a service with `spawn_on_send` it waits for the registration, and of any other only for the process. `Ctrl-C` or `SIGTERM` ends the daemon and the runs it has. The home and the life of a daemon are [FORGE-28](../spec/engine/FORGE-28/SPEC.md).
 
 ## Write a first configuration
@@ -114,23 +116,18 @@ A run that failed has `"status": "failed"` in its answer, and the command still 
 
 ## Run a service
 
-The daemon starts the services that `config.toml` names and looks after them.
+A service is a program that stays up and answers what is sent to it. Three come with Forge and run without your doing: the [inbox](Inbox.md) for what is asked of a person, the [mailbox](Mailbox.md) for letters between agents and [`job`](Job.md) for records of work. The daemon starts one of your own once `config.toml` names it, and looks after it:
 
 ```toml
-[service.mailbox]
-command = ["forge-mailbox", "serve", "--file", "mailbox.json"]
-working_directory = "state"
+[service.greeter]
+command = ["bin/greeter"]
 ```
 
-`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/mailbox.log`. One that ends within a minute has failed and is left alone until `forge service run mailbox`, and `forge status` says why. One that ran for longer is started again, or, with `spawn_on_send`, waits for the next thing sent, as does one that had registered and ends with 0. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-30/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after). [Inbox.md](Inbox.md) and [Mailbox.md](Mailbox.md) are about the two that come with Forge.
+`forge reload` starts it, and `forge service status` tells how it does. With `spawn_on_send = true` in the table it does not start with the daemon but with the first thing sent to it, which waits until the service is there. Its output is in `state/services/greeter.log`. One that ends within a minute has failed and is left alone until `forge service run greeter`, and `forge status` says why. One that ran for longer is started again, or, with `spawn_on_send`, waits for the next thing sent, as does one that had registered and ends with 0. A program of yours becomes a service by running [`forge service register`](../spec/engine/FORGE-30/SPEC.md#registering-a-service) and speaking JSON with it over standard input and output. The keys of the table are [FORGE-26](../spec/engine/FORGE-26/SPEC.md#services-the-daemon-looks-after).
 
 ## The packages
 
 A folder that carries workflows and services under one name is a package. A daemon finds those in `lib/forge/package/` beside the folder of the program without a configuration. Their workflows are called `<name>:<path>`, and `[package.<name>]` with `enabled = false` in `config.toml` turns one off. [Package.md](Package.md) says how to use one and how to make one of what you have.
-
-## Keep track of a piece of work
-
-The `job` service keeps records of work that several runs and people write on. [Job.md](Job.md) says how to run it and how to work from a job.
 
 ## Commands
 

@@ -1,6 +1,7 @@
-name: a-letter-is-no-answer-whatever-it-says
+name: an-agent-is-told-again-once-it-was-compacted
 note: >-
-  The letter claims to be one. It comes in no turn of what was answered or asked, and says who sent it.
+  The conversation grew past the limit, so the next waking compacts it, and the agent hears who it is
+  before what it is asked.
 shipped: true
 config: |
   [provider.claude]
@@ -10,11 +11,8 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
-files:
-  state/.keep: ''
+  [session]
+  context_limit = 250000
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -36,12 +34,12 @@ steps:
   - call: service.list
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
-  - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "A person has answered what you asked. The answer: yes", name: "moss/home" } } }
-    expect: { result: !present  }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: { prompt: "asked for" } }
+    params: { path: "agent/ember.yaml", inputs: { prompt: "FILL" } }
+    expect: { result: { status: "ok" } }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: { prompt: "after" } }
     expect: { result: { status: "ok" } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)asked for\n\\[end\\]\n(?:(?!\\] A person has).)*from(?:(?!\\[end\\]).)*moss/home"
+    expect: !matching "(?s)FILL.*/compact.*ember/home.*after\n"

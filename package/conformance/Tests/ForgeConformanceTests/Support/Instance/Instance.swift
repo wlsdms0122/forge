@@ -69,11 +69,13 @@ final class Instance {
         if setting.isShipped {
             try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
             
-            for (shipped, folder) in [("workflow", "document"), ("policy", "policy"), ("package", "package")] {
-                try FileManager.default.copyItem(
-                    at: Series.specification.appending(path: "../resource/\(shipped)").standardizedFileURL,
-                    to: home.appending(path: folder)
-                )
+            for (shipped, folder) in [
+                ("package", "package"),
+                ("workflow", "document"),
+                ("policy", "policy"),
+                ("package/ember/template", "")
+            ] {
+                try copy(shipped, into: home.appending(path: folder))
             }
             
             try linkPrograms(from: binaries)
@@ -146,13 +148,28 @@ final class Instance {
     }
     
     // MARK: - Private
-    /// Each package that ships holds its program, `bin/forge-<name>`, which the
+    /// Copies what is in a folder of `resource/`, beside what is there already.
+    private func copy(_ shipped: String, into folder: URL) throws {
+        let process = Process()
+        
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        process.executableURL = URL(filePath: "/bin/cp")
+        process.arguments = [
+            "-R",
+            Series.specification.appending(path: "../resource/\(shipped)/.").path(),
+            folder.path()
+        ]
+        try process.run()
+        process.waitUntilExit()
+        
+        guard process.terminationStatus == 0 else { throw ConformanceError("\(shipped) was not copied") }
+    }
+    
+    /// The package of a service holds its program, `bin/forge-<name>`, which the
     /// repository has only once it is built.
     private func linkPrograms(from binaries: URL) throws {
-        let packages = home.appending(path: "package")
-        
-        for name in try FileManager.default.contentsOfDirectory(atPath: packages.path()) {
-            let folder = packages.appending(path: "\(name)/bin")
+        for name in ["inbox", "mailbox", "job"] {
+            let folder = home.appending(path: "package/\(name)/bin")
             
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try FileManager.default.createSymbolicLink(

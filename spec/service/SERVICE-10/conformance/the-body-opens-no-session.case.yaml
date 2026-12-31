@@ -1,6 +1,6 @@
-name: an-agent-does-not-start-without-its-inbox
+name: the-body-opens-no-session
 note: >-
-  The inbox is turned off. The run fails, no turn is opened, and the letter waits.
+  The two workflows of the package join the session of whoever dispatches them, so started by itself each is refused.
 shipped: true
 config: |
   [provider.claude]
@@ -10,13 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [package.inbox]
-  enabled = false
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
-files:
-  state/.keep: ''
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -37,15 +30,14 @@ executables:
 steps:
   - call: service.list
     within: 10
-    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
-  - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "x" } } }
-    expect: { result: !present  }
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: { prompt: "work" } }
-    expect: { result: { status: "failed", error: { message: !matching "inbox" } } }
+    params: { path: "ember:turn.yaml", inputs: { session: "ember/home", role: "r", prompt: "p" } }
+    within: 5
+    expect: { result: { status: "failed", error: { type: !other "PolicyDenied" } } }
+  - call: workflow.dispatch
+    params: { path: "ember:listen.yaml", inputs: { to: "ember/home", prompt: "p" } }
+    within: 5
+    expect: { result: { status: "failed", error: { type: !other "PolicyDenied" } } }
   - read: turns/all
     expect: !absent 
-  - call: service.send
-    params: { service: "mailbox", payload: { list: {} } }
-    expect: { result: { waiting: { ember/home: !present  } } }

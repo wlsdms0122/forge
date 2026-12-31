@@ -11,11 +11,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
-files:
-  state/.keep: ''
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -38,7 +33,7 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/home", text: "a letter" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/home", text: "a letter" } }
     expect: { result: { status: "ok", output: !only { id: !present  } } }
   - read: turns/all
     within: 10

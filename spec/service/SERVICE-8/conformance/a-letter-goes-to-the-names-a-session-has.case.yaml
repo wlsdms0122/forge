@@ -11,11 +11,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
-files:
-  state/.keep: ''
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -38,71 +33,71 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "/home", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "/home", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember//home", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember//home", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/..", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/..", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/home.json", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/home.json", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember.json/home", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember.json/home", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/a b", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/a b", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/ b", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/ b", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/한", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/한", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/é", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/é", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember\\home", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember\\home", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/$b", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/$b", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/home\n", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/home\n", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/b\u0301", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/b\u0301", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: service.send
     params: { service: "mailbox", payload: { list: {} } }
     expect: { result: { waiting: !only {}, delivered: [] } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/B.c_d-e", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/B.c_d-e", text: "x" } }
     expect: { result: { status: "ok" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "EMBER/Home", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "EMBER/Home", text: "x" } }
     expect: { result: { status: "ok" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/b.jsonx", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/b.jsonx", text: "x" } }
     expect: { result: { status: "ok" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/json", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/json", text: "x" } }
     expect: { result: { status: "ok" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/home.", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/home.", text: "x" } }
     expect: { result: { status: "ok" } }
   - call: workflow.dispatch
-    params: { path: "mailbox/tell.yaml", inputs: { to: "ember/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", text: "x" } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", text: "x" } }
     expect: { result: { status: "ok" } }

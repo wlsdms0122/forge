@@ -1,6 +1,6 @@
 # FORGE-27: Packages
 
-Status: draft
+Status: accepted
 
 ## Summary
 
@@ -24,6 +24,8 @@ A package is a folder that holds a file `package.toml`, which declares it:
 | `name` | a text | what the package goes by |
 | `[service.<name>]` | a service | [one the package brings](#its-services) |
 | `[schedule.<name>]` | a schedule | [one the package brings](#its-schedules) |
+
+What else the folder holds is the package's own, and nothing is told of it.
 
 A name is written as [that of an instance](../FORGE-28/SPEC.md#the-instance-and-its-home) is, and `instance` is none. It is the one its author gave. Neither the folder it lies in nor whoever uses it gives it another.
 

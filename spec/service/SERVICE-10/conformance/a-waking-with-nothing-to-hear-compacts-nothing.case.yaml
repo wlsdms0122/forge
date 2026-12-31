@@ -1,7 +1,6 @@
-name: an-agent-is-told-again-once-it-was-compacted
+name: a-waking-with-nothing-to-hear-compacts-nothing
 note: >-
-  The conversation grew past the limit, so the next waking compacts it, and the agent hears who it is
-  before what it is asked.
+  The conversation is past its limit, and the waking has nothing to hear, so no model is called.
 shipped: true
 config: |
   [provider.claude]
@@ -11,13 +10,8 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
   [session]
   context_limit = 250000
-files:
-  state/.keep: ''
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -43,8 +37,7 @@ steps:
     params: { path: "agent/ember.yaml", inputs: { prompt: "FILL" } }
     expect: { result: { status: "ok" } }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: { prompt: "after" } }
+    params: { path: "agent/ember.yaml", inputs: {} }
     expect: { result: { status: "ok" } }
   - read: turns/all
-    within: 10
-    expect: !matching "(?s)FILL.*/compact.*ember/home.*after\n"
+    expect: !matching "^((?!/compact)(.|\n))*$"

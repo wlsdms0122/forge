@@ -1,6 +1,6 @@
-name: a-waking-with-nothing-to-hear-compacts-nothing
+name: an-agent-works-without-its-mailbox-where-it-is-asked
 note: >-
-  The conversation is past its limit, and the waking has nothing to hear, so no model is called.
+  The mailbox is turned off. A waking with a prompt answers it, and one with nothing to hear fails.
 shipped: true
 config: |
   [provider.claude]
@@ -10,13 +10,8 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [service.mailbox]
-  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
-  working_directory = "state"
-  [session]
-  context_limit = 250000
-files:
-  state/.keep: ''
+  [package.mailbox]
+  enabled = false
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -37,12 +32,13 @@ executables:
 steps:
   - call: service.list
     within: 10
-    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+    expect: { result: { services: !holding [ { service: "inbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: { prompt: "FILL" } }
-    expect: { result: { status: "ok" } }
+    params: { path: "agent/ember.yaml", inputs: { prompt: "work" } }
+    expect: { result: { status: "ok", output: "done" } }
+  - read: turns/all
+    within: 10
+    expect: !matching "(?s)work"
   - call: workflow.dispatch
     params: { path: "agent/ember.yaml", inputs: {} }
-    expect: { result: { status: "ok" } }
-  - read: turns/all
-    expect: !matching "^((?!/compact)(.|\n))*$"
+    expect: { result: { status: "failed", error: { message: !matching "mailbox" } } }
