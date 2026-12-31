@@ -20,8 +20,6 @@ actor AntigravityToolHook {
         let startedAt = Date()
         var completedAt: Date?
         var outcome: ToolOutcome?
-        /// The agent that made the call was handed what was returned at its end.
-        var isAnswered = false
         
         var event: ToolEvent {
             var event = ToolEvent(
@@ -58,6 +56,9 @@ actor AntigravityToolHook {
     private let terminator: SubprocessTerminator
     private let onEvent: AgentInvocation.EventHandler?
     private var calls: [Call] = []
+    /// The calls whose handlers ran since the agent of each conversation last
+    /// asked the model, in the order they were over.
+    private var handled: [String: [ToolUse]] = [:]
     
     // MARK: - Initializer
     init(
@@ -158,11 +159,12 @@ actor AntigravityToolHook {
         await toolCalls.processDidEnd()
         
         for index in calls.indices where calls[index].outcome == nil {
-            let outcome = streamed.first { event in event.id == calls[index].use.id }
-                .map { event in ToolOutcome(event) }
+            let event = streamed.first { event in event.id == calls[index].use.id }
+            let outcome = event.map { event in ToolOutcome(event) }
                 ?? ToolOutcome(status: .failed, output: ToolOutcome.unended)
             
             calls[index].outcome = outcome
+            calls[index].completedAt = event?.completedAt
             onEvent?(.toolEnded(calls[index].use, outcome))
             
             do {
@@ -210,6 +212,7 @@ actor AntigravityToolHook {
             
             if case let .deny(reason) = decision {
                 close(index, ToolOutcome(status: .denied, output: reason))
+                handled[conversation, default: []].append(use)
                 
                 return Self.denial(reason)
             }
@@ -233,6 +236,8 @@ actor AntigravityToolHook {
         
         do {
             try await toolCalls.toolDidEnd(calls[index].use, outcome: outcome)
+            
+            handled[calls[index].conversation, default: []].append(calls[index].use)
         } catch {
             fail(error)
         }
@@ -245,11 +250,8 @@ actor AntigravityToolHook {
         
         var texts: [String] = []
         
-        for index in calls.indices
-        where calls[index].conversation == conversation && calls[index].outcome != nil && !calls[index].isAnswered {
-            calls[index].isAnswered = true
-            
-            if let text = await toolCalls.takeContext(endedBy: calls[index].use, limit: nil) { texts.append(text) }
+        for use in handled.removeValue(forKey: conversation) ?? [] {
+            if let text = await toolCalls.takeContext(endedBy: use, limit: nil) { texts.append(text) }
         }
         
         guard !texts.isEmpty else { return BackendHookReply(json: [:]) }

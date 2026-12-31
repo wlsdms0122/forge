@@ -31,13 +31,14 @@ struct AntigravityTranslator: AgentTranslator {
     }
     
     /// The end of a call, as its stream and its hooks tell of it. A command
-    /// that ran is no error to agy, whatever it exited with.
+    /// that ran is no error to agy, whatever it exited with, and the output of
+    /// one that took long begins with how long.
     static func outcome(of name: String, output: String, error: String?) -> ToolOutcome {
         if let error, !error.isEmpty { return ToolOutcome(status: .failed, output: error) }
         
         guard
             name == commandToolName,
-            let exit = output.prefixMatch(of: /Command exited with code (-?\d+)\./),
+            let exit = output.prefixMatch(of: /(?:Duration: [^\n]*\n)?Command exited with code (-?\d+)\./),
             exit.1 != "0"
         else {
             return ToolOutcome(output: output)

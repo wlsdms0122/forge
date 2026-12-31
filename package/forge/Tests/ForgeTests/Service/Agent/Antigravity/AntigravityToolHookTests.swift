@@ -84,6 +84,23 @@ struct AntigravityToolHookTests {
         #expect(observer.started.map(\.isSubagents) == [false, false, true])
     }
     
+    @Test("the texts of calls made at once go in the order they were returned")
+    func textsGoInTheOrderReturned() async throws {
+        // Given
+        let observer = StubToolCallObserver(adding: ["sub/2": "first made", "sub/3": "first over"])
+        let sut = AntigravityToolHook(toolCalls: observer, terminator: SubprocessTerminator())
+        
+        for (event, step) in [("PreToolUse", 2), ("PreToolUse", 3), ("PostToolUse", 3), ("PostToolUse", 2)] {
+            _ = await sut.answer(payload(event, of: "sub", step: step))
+        }
+        
+        // When
+        let reply = await sut.answer(payload("PreInvocation", of: "sub"))
+        
+        // Then
+        #expect(reply.output.contains(#"first over\n\nfirst made"#))
+    }
+    
     @Test("a handler that fails keeps its tool from running, and starts no other and no request")
     func failureEndsTheTurn() async throws {
         // Given

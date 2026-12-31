@@ -45,6 +45,7 @@ struct AntigravityStreamReaderTests {
     @Test("a call fails where agy says so, where its command does and where it never ended", arguments: [
         (#","error":{"type":"TOOL_ERROR","message":"refused"}"#, "ERROR", "refused"),
         (#","output":"Command exited with code 3.\n\nCommand output:\nx""#, "DONE", "Command exited with code 3.\n\nCommand output:\nx"),
+        (#","output":"Duration: 25s\nCommand exited with code 1.\n\nx""#, "DONE", "Duration: 25s\nCommand exited with code 1.\n\nx"),
         ("", "ACTIVE", ToolOutcome.unended)
     ])
     func failedCall(ending: String, state: String, result: String) {
