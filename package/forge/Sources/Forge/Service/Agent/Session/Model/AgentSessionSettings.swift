@@ -10,6 +10,7 @@ import Foundation
 struct AgentSessionSettings: Sendable {
     // MARK: - Property
     let model: String?
+    let effort: String?
     let permission: String?
     let cwd: String?
     let environment: [String: String]
@@ -21,6 +22,7 @@ struct AgentSessionSettings: Sendable {
     // MARK: - Initializer
     init(
         model: String? = nil,
+        effort: String? = nil,
         permission: String? = nil,
         cwd: String? = nil,
         environment: [String: String] = [:],
@@ -29,6 +31,7 @@ struct AgentSessionSettings: Sendable {
         compactMode: CompactionMode = .automatic
     ) {
         self.model = model
+        self.effort = effort
         self.permission = permission
         self.cwd = cwd
         self.environment = environment

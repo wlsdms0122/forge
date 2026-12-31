@@ -50,6 +50,7 @@ struct AntigravityTranslator: AgentTranslator {
     func translate(_ agent: Agent) throws -> AntigravityAgentConfiguration {
         AntigravityAgentConfiguration(
             model: agent.model?.specifiedModel,
+            effort: agent.effort,
             workingDirectory: agent.workingDirectory,
             environment: agent.environment,
             permissionArguments: try permissions.meaning(for: agent) ?? []

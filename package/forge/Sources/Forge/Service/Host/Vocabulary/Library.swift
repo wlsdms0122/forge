@@ -56,6 +56,7 @@ enum Library {
             isolated: true
             parameters:
               - model: { type: String?, hint: "<provider>[:<model>], the backend's own where left out" }
+              - effort: { type: String?, hint: "how deeply the model thinks, handed to the backend as it is written; the backend's own where left out" }
               - permission: { type: String?, hint: "what the agent is let do, a name the daemon's config says the meaning of on each backend: read, write, full or one of its own; the backend's own settings where left out" }
               - env_extra: { type: "Dictionary<String, String>", default: {}, hint: "variables set over the agent's environment" }
               - cwd: { type: String?, hint: "the directory the session works in: an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package; the backend's own where left out" }
@@ -70,7 +71,7 @@ enum Library {
             result:
               call:
                 procedure: Forge.Native.invoke
-                arguments: [ { ref: model }, { ref: permission }, { ref: env_extra }, { ref: cwd }, { ref: session }, { ref: on }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
+                arguments: [ { ref: model }, { ref: effort }, { ref: permission }, { ref: env_extra }, { ref: cwd }, { ref: session }, { ref: on }, { ref: compact }, { ref: compact_mode }, { ref: timeout }, { ref: body } ]
         
           events:
             description: The handlers an invoke brings for the events of its session, of the turns it sends and of the tool calls of the session's turns, each under its event's name and none for an event left out.
@@ -293,6 +294,7 @@ enum Library {
         (procedure Forge.Native.invoke
           (isolated)
           (parameter model (type (optional String)))
+          (parameter effort (type (optional String)))
           (parameter permission (type (optional String)))
           (parameter env_extra (type (dictionary String String)))
           (parameter cwd (type (optional String)))

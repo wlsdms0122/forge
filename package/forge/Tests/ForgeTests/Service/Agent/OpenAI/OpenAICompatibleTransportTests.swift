@@ -219,6 +219,22 @@ struct OpenAICompatibleTransportTests {
 
         // Then
         #expect(body["model"] == nil)
+        #expect(body["reasoning_effort"] == nil)
+    }
+    
+    @Test("with effort specified, reasoning_effort is carried in the request body")
+    func requestBodyIncludesReasoningEffort() {
+        // Given
+        let body = OpenAICompatibleTransport.requestBody(
+            model: "m",
+            effort: "high",
+            messages: [ChatMessage(role: .user, content: "u")],
+            tools: [],
+            jsonMode: false
+        )
+        
+        // Then
+        #expect(body["reasoning_effort"] as? String == "high")
     }
     
     @Test("tools and tool calls are carried in the request body")

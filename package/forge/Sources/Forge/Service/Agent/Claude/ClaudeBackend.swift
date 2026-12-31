@@ -12,7 +12,7 @@ struct ClaudeBackend: CompactingBackend {
     /// The options this backend writes itself, for the prompt, the model, the
     /// output it reads, the conversation and the hooks.
     static let ownOptions: Set<String> = [
-        "-p", "--print", "--", "--model", "--input-format", "--output-format", "--session-id", "--resume", "--settings"
+        "-p", "--print", "--", "--model", "--effort", "--input-format", "--output-format", "--session-id", "--resume", "--settings"
     ]
     
     /// What claude writes to stderr when `--resume` names a conversation it does not have.
@@ -79,6 +79,7 @@ struct ClaudeBackend: CompactingBackend {
         if user == nil { arguments += ["--input-format", "stream-json"] }
         
         if let model = configuration.model { arguments += ["--model", model] }
+        if let effort = configuration.effort { arguments += ["--effort", effort] }
         
         arguments += session
         

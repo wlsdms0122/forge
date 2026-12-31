@@ -15,8 +15,8 @@ struct AntigravityBackend: Backend {
     /// The options this backend writes itself, or that would take the prompt,
     /// the conversation or the output from where it reads and writes them.
     static let ownOptions: Set<String> = [
-        "-p", "--print", "--prompt", "-i", "--prompt-interactive", "--model", "--input-format", "--output-format",
-        "-r", "--resume", "--conversation", "-c", "--continue", "--no-server", "--server"
+        "-p", "--print", "--prompt", "-i", "--prompt-interactive", "--model", "--effort", "--input-format",
+        "--output-format", "-r", "--resume", "--conversation", "-c", "--continue", "--no-server", "--server"
     ]
     
     let executable: String
@@ -45,6 +45,7 @@ struct AntigravityBackend: Backend {
         var arguments = ["--input-format", "stream-json", "--output-format", "stream-json", "--no-server"]
         
         if let model = configuration.model { arguments += ["--model", model] }
+        if let effort = configuration.effort { arguments += ["--effort", effort] }
         if let folder { arguments += ["--add-dir", folder] }
         if let conversationIdentifier { arguments += ["--conversation", conversationIdentifier] }
         

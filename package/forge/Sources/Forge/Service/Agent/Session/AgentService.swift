@@ -134,14 +134,15 @@ struct AgentService: AgentServing {
     }
     
     // MARK: - Private
-    /// The model and the permission are the session's; the working directory
-    /// and the environment are each invoke's own.
+    /// The model, the effort and the permission are the session's; the working
+    /// directory and the environment are each invoke's own.
     private static func agent(
         model: String?,
+        effort: String?,
         permission: String?,
         settings: AgentSessionSettings
     ) throws -> Agent {
-        for (name, value) in [("permission", permission), ("cwd", settings.cwd)] where value == "" {
+        for (name, value) in [("effort", effort), ("permission", permission), ("cwd", settings.cwd)] where value == "" {
             throw AgentValidationError("invoke: \(name) is empty; left out or null, it is unset")
         }
         
@@ -152,6 +153,7 @@ struct AgentService: AgentServing {
         
         return try Agent(
             model: model,
+            effort: effort,
             permission: permission,
             workingDirectory: settings.cwd,
             environment: environment
@@ -181,7 +183,12 @@ struct AgentService: AgentServing {
         _ settings: AgentSessionSettings,
         with configuration: InvokeConfiguration
     ) throws -> AgentSession {
-        let agent = try Self.agent(model: settings.model, permission: settings.permission, settings: settings)
+        let agent = try Self.agent(
+            model: settings.model,
+            effort: settings.effort,
+            permission: settings.permission,
+            settings: settings
+        )
         let backend = try configuration.backends.resolve(provider: agent.provider)
         
         guard settings.compactMode != .provider || backend is any CompactingBackend else {
@@ -224,6 +231,7 @@ struct AgentService: AgentServing {
                     provider: try configuration.backends.name(provider: session.agent.provider),
                     handle: try session.backend.record(of: session.handle),
                     model: settings.model,
+                    effort: settings.effort,
                     permission: settings.permission,
                     createdAt: now,
                     usedAt: now,
@@ -243,6 +251,7 @@ struct AgentService: AgentServing {
         let backend = try configuration.backends.resolve(provider: record.provider)
         let agent = try Self.agent(
             model: record.model ?? record.provider,
+            effort: record.effort,
             permission: record.permission,
             settings: settings
         )

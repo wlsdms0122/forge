@@ -9,8 +9,9 @@ import Foundation
 
 struct CodexBackend: Backend {
     // MARK: - Property
-    // The options, and the tables of codex's config, this backend writes itself.
+    // The options, and the keys and tables of codex's config, this backend writes itself.
     private static let ownOptions: Set<String> = ["--model", "--json", "--image", "-i"]
+    private static let ownKeys: Set<Substring> = ["model_reasoning_effort"]
     private static let ownTables: Set<Substring> = ["hooks", "shell_environment_policy"]
     // What codex says of a resume whose thread it has no record of.
     private static let missingThread = "no rollout found for thread id"
@@ -42,7 +43,7 @@ struct CodexBackend: Backend {
             let key = argument.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).first,
             key.count < argument.count,
             let table = key.split(separator: ".").first,
-            ownTables.contains(table)
+            ownKeys.contains(key) || ownTables.contains(table)
         else {
             return nil
         }
@@ -141,8 +142,10 @@ struct CodexBackend: Backend {
     func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
         let native = try translator.translate(invocation.agent)
         // The turn that writes a summary is the wait a compaction costs.
-        let agentArguments = translator.agentArguments(configuration: native)
-            + (invocation.isSummaryRequest ? ["-c", "model_reasoning_effort=\"low\""] : [])
+        let agentArguments = translator.agentArguments(
+            configuration: native,
+            effort: invocation.isSummaryRequest ? "low" : nil
+        )
         
         try Task.checkCancellation()
         

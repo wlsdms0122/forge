@@ -60,6 +60,7 @@ struct CodexTranslator: AgentTranslator {
         
         return CodexAgentConfiguration(
             model: agent.model?.specifiedModel,
+            effort: agent.effort,
             workingDirectory: agent.workingDirectory,
             environment: agent.environment,
             permissionArguments: try permissions.meaning(for: agent) ?? [],
@@ -71,10 +72,13 @@ struct CodexTranslator: AgentTranslator {
         )
     }
     
-    func agentArguments(configuration: CodexAgentConfiguration) -> [String] {
+    func agentArguments(configuration: CodexAgentConfiguration, effort: String? = nil) -> [String] {
         var arguments: [String] = []
         
         if let model = configuration.model { arguments += ["--model", model] }
+        if let effort = effort ?? configuration.effort {
+            arguments += ["-c", "model_reasoning_effort=\(Self.tomlString(effort))"]
+        }
         
         arguments += configuration.permissionArguments
         arguments += configuration.configurationArguments

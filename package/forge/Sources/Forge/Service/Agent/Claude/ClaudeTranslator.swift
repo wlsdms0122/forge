@@ -33,6 +33,7 @@ struct ClaudeTranslator: AgentTranslator {
     func translate(_ agent: Agent) throws -> ClaudeAgentConfiguration {
         ClaudeAgentConfiguration(
             model: agent.model?.specifiedModel,
+            effort: agent.effort,
             workingDirectory: agent.workingDirectory,
             environment: agent.environment,
             permissionArguments: try permissions.meaning(for: agent) ?? []

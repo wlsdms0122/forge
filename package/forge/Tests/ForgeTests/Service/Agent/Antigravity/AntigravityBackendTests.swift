@@ -222,6 +222,34 @@ struct AntigravityBackendTests {
         #expect(try agy.calls().count == 2)
     }
     
+    @Test("effort is handed as --effort verbatim beside the model, and left out emits none")
+    func effortIsHandedVerbatim() async throws {
+        // Given
+        let agy = try FakeAgy()
+        defer { agy.remove() }
+        let sut = AntigravityBackend(executable: agy.executable.path)
+        
+        // When
+        _ = try await sut.invoke(
+            AgentInvocation(
+                id: "t",
+                agent: try Agent(model: "agy:gemini-4-neon-high", effort: "low"),
+                prompt: "one"
+            )
+        )
+        _ = try await sut.invoke(invocation("two"))
+        
+        // Then
+        let calls = try agy.calls()
+        #expect(
+            calls[0].arguments == [
+                "--input-format", "stream-json", "--output-format", "stream-json", "--no-server",
+                "--model", "gemini-4-neon-high", "--effort", "low"
+            ]
+        )
+        #expect(!calls[1].arguments.contains("--effort"))
+    }
+    
     // MARK: - Public
     // MARK: - Private
     private func backend(_ agy: FakeAgy, permission words: [String]) -> AntigravityBackend {

@@ -10,6 +10,7 @@ import Foundation
 struct OpenAICompatibleAgentConfiguration: Sendable {
     // MARK: - Property
     let model: String?
+    let effort: String?
     let workingDirectory: String?
     let environment: [String: String]?
     let commandAuthorization: CommandAuthorizationPolicy
