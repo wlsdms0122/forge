@@ -24,14 +24,18 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
     // MARK: - Public
     func before(_ invocation: AgentInvocation) async throws -> AgentInvocation {
         let model = invocation.agent.model
+        let previewSource = invocation.loggedPrompt ?? invocation.prompt
         var payload: [String: Any] = [
             "id": invocation.id,
             "model": model?.displayName as Any? ?? NSNull(),
             "model_resolution": Self.modelResolution(model),
             "user_len": invocation.prompt.count,
-            "user_preview": String(invocation.prompt.prefix(Self.userPreviewLimit)),
             "cwd": invocation.agent.workingDirectory as Any? ?? NSNull()
         ]
+        
+        if !invocation.isSummaryRequest {
+            payload["user_preview"] = String(previewSource.prefix(Self.userPreviewLimit))
+        }
         
         if let effort = invocation.agent.effort { payload["effort"] = effort }
         
@@ -62,10 +66,13 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
             "model_resolution": Self.modelResolution(model),
             "duration_ms": response.durationMs,
             "stdout_len": response.stdoutLength,
-            "stdout_preview": String(response.text.prefix(AgentEventLog.responsePreviewLimit)),
             "tool_calls": response.toolEvents.count,
             "usage": response.usage?.asDictionary as Any? ?? NSNull()
         ]
+        
+        if !invocation.isSummaryRequest {
+            responsePayload["stdout_preview"] = String(response.text.prefix(AgentEventLog.responsePreviewLimit))
+        }
         
         if let effort = invocation.agent.effort { responsePayload["effort"] = effort }
         

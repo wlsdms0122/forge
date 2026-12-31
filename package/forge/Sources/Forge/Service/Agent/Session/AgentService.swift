@@ -12,6 +12,69 @@ import Foundation
 /// the current task carries, so the session follows structured concurrency's
 /// task-local scoping.
 struct AgentService: AgentServing {
+    private struct RenewalTarget {
+        let agent: Agent
+        let provider: String
+        let backend: any Backend
+        let backendConfiguration: BackendConfiguration?
+        let model: String?
+        let effort: String?
+        let permission: String?
+        let compaction: CompactionPolicy
+        let compactionMode: CompactionMode
+        
+        static func current(of session: AgentSession) -> RenewalTarget {
+            let storedModel: String?
+            let storedEffort: String?
+            let storedPermission: String?
+            
+            if case let .record(record, _, _) = session.keeping {
+                storedModel = record.model
+                storedEffort = record.effort
+                storedPermission = record.permission
+            } else {
+                storedModel = session.agent.model?.spelling
+                storedEffort = session.agent.effort
+                storedPermission = session.agent.permission
+            }
+            
+            return RenewalTarget(
+                agent: session.agent,
+                provider: session.provider,
+                backend: session.backend,
+                backendConfiguration: session.backendConfiguration,
+                model: storedModel,
+                effort: storedEffort,
+                permission: storedPermission,
+                compaction: session.compaction,
+                compactionMode: session.compactionMode
+            )
+        }
+    }
+    
+    private struct RenewalOrigin {
+        let agent: Agent
+        let provider: String
+        let backend: any Backend
+        let backendConfiguration: BackendConfiguration?
+        let handle: any BackendSession
+    }
+    
+    private enum RenewalSource {
+        /// Ask the existing conversation alone; fail if it cannot summarize.
+        case selfSummary(RenewalOrigin)
+        /// Ask the existing conversation first, falling back to the journal on failure.
+        case selfThenJournal(RenewalOrigin?)
+        /// Summarize the session journal on the target backend without touching the old handle.
+        case journalOnly
+    }
+    
+    private enum RenewalReason: Equatable {
+        case compaction(CompactionReason)
+        case settingsChanged
+        case conversationLost
+    }
+    
     private final class Flag: @unchecked Sendable {
         private let lock = NSLock()
         private var claimed = false
@@ -333,6 +396,7 @@ struct AgentService: AgentServing {
             agent: session.agent,
             prompt: session.summary
                 .map { summary in session.compactionSettings.summary.opening(prompt, after: summary) } ?? prompt,
+            loggedPrompt: session.summary == nil ? nil : prompt,
             attachments: attachments,
             session: session.handle,
             toolCalls: toolCalls,
@@ -733,13 +797,30 @@ struct AgentService: AgentServing {
         with lifecycle: AgentSessionLifecycle,
         slots: any StepSlotProviding
     ) async throws {
+        guard let backend = session.compactingBackend else {
+            let origin = RenewalOrigin(
+                agent: session.agent,
+                provider: session.provider,
+                backend: session.backend,
+                backendConfiguration: session.backendConfiguration,
+                handle: session.handle
+            )
+            
+            try await renewConversation(
+                session,
+                to: .current(of: session),
+                using: .selfSummary(origin),
+                reason: .compaction(reason),
+                with: lifecycle,
+                slots: slots
+            )
+            
+            return
+        }
+        
         let result = try await Self.loop(over: session, with: lifecycle, slots: slots).run { toolCalls in
             try await logged(in: session) {
-                guard let backend = session.compactingBackend else {
-                    return try await summarize(session, toolCalls: toolCalls)
-                }
-                
-                return try await executor.compact(
+                try await executor.compact(
                     session.handle,
                     agent: session.agent,
                     on: backend,
@@ -759,46 +840,245 @@ struct AgentService: AgentServing {
         await compacted(session, by: result, reason: reason)
         
         if let name = session.name {
-            if let summary = session.summary {
-                await sessions.replaceJournal(for: name, withSummary: summary)
-            } else {
-                await sessions.appendJournal(.compacted, for: name)
-            }
+            await sessions.appendJournal(.compacted, for: name)
         }
         
         try await keep(session, isConfirmed: true) { record in record.compactions += 1 }
     }
     
-    /// Forge's own compaction. The size the summarizing turn measured is the
-    /// old conversation's, so the new one has none until a turn reports it.
-    private func summarize(
+    /// Replaces a session's backing conversation with a fresh one under `target`,
+    /// carrying context across the seam as a summary. If producing the summary
+    /// fails, the session and its stored record stay untouched.
+    private func renewConversation(
         _ session: AgentSession,
-        toolCalls: (any ToolCallObserving)?
-    ) async throws -> AgentInvocationResult {
+        to target: RenewalTarget,
+        using source: RenewalSource,
+        reason: RenewalReason,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) async throws {
+        let outcome = try await produceSummary(
+            for: session,
+            target: target,
+            source: source,
+            with: lifecycle,
+            slots: slots
+        )
+        let newHandle = target.backend.openSession()
+        let previousSize = session.contextTokens
+        
+        session.agent = target.agent
+        session.provider = target.provider
+        session.backend = target.backend
+        session.backendConfiguration = target.backendConfiguration
+        session.compaction = target.compaction
+        session.compactionMode = target.compactionMode
+        session.handle = newHandle
+        
+        if let summary = outcome.summary {
+            session.summary = summary
+            session.contextTokens = nil
+            session.hasTurns = false
+            session.due.insert(.contextStart)
+            
+            if let name = session.name {
+                await sessions.replaceJournal(for: name, withSummary: summary)
+            }
+            
+            switch reason {
+            case let .compaction(compactionReason):
+                var payload: [String: Any] = [
+                    "reason": compactionReason.rawValue,
+                    "by": "builtin",
+                    "duration_ms": outcome.durationMs
+                ]
+                
+                if let previousSize { payload["context_tokens"] = previousSize }
+                if let name = session.name { payload["session"] = name.rawValue }
+                
+                await Log.shared.append("session.compacted", LogPayload(payload), category: Self.category)
+                
+                try await keep(session, isConfirmed: true) { record in
+                    Self.apply(target, to: &record)
+                    record.compactions += 1
+                }
+            
+            case .settingsChanged, .conversationLost:
+                var payload: [String: Any] = [
+                    "reason": reason == .settingsChanged ? "settings_changed" : "conversation_lost",
+                    "source": outcome.fromJournal ? "journal" : "self",
+                    "provider": target.provider,
+                    "duration_ms": outcome.durationMs
+                ]
+                
+                if let name = session.name { payload["session"] = name.rawValue }
+                
+                await Log.shared.append("session.renewed", LogPayload(payload), category: Self.category)
+                
+                try await keep(session, isConfirmed: true) { record in
+                    Self.apply(target, to: &record)
+                }
+            }
+        } else {
+            session.summary = nil
+            session.usedAt = nil
+            try startOver(session, due: Set(AgentSessionEvent.allCases).subtracting(session.running))
+            
+            if case .record(var record, let name, _) = session.keeping {
+                Self.apply(target, to: &record)
+                session.keeping = .record(record, name: name, isConfirmed: true)
+            }
+            
+            if let name = session.name {
+                await sessions.deleteJournal(name)
+            }
+            
+            var payload: [String: Any] = [
+                "reason": reason == .settingsChanged ? "settings_changed" : "conversation_lost",
+                "source": "empty",
+                "provider": target.provider
+            ]
+            
+            if let name = session.name { payload["session"] = name.rawValue }
+            
+            await Log.shared.append("session.renewed", LogPayload(payload), category: Self.category)
+            
+            try await keep(session, isConfirmed: true) { record in
+                Self.apply(target, to: &record)
+            }
+        }
+    }
+    
+    private func produceSummary(
+        for session: AgentSession,
+        target: RenewalTarget,
+        source: RenewalSource,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) async throws -> (summary: String?, durationMs: Int, fromJournal: Bool) {
+        switch source {
+        case let .selfSummary(origin):
+            let result = try await runSelfSummary(
+                of: origin,
+                in: session,
+                with: lifecycle,
+                slots: slots
+            )
+            
+            return (result.summary, result.durationMs, false)
+        
+        case let .selfThenJournal(origin):
+            if let origin {
+                do {
+                    let result = try await runSelfSummary(
+                        of: origin,
+                        in: session,
+                        with: lifecycle,
+                        slots: slots
+                    )
+                    
+                    return (result.summary, result.durationMs, false)
+                } catch {
+                    try Task.checkCancellation()
+                }
+            }
+            
+            return try await runJournalSummary(
+                for: session,
+                on: target,
+                with: lifecycle,
+                slots: slots
+            )
+        
+        case .journalOnly:
+            return try await runJournalSummary(
+                for: session,
+                on: target,
+                with: lifecycle,
+                slots: slots
+            )
+        }
+    }
+    
+    private func runSelfSummary(
+        of origin: RenewalOrigin,
+        in session: AgentSession,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) async throws -> (summary: String, durationMs: Int) {
         let compaction = session.compactionSettings.summary
-        let result = try await executor.run(
-            AgentInvocation(
-                id: UUID().uuidString,
-                agent: session.agent,
-                prompt: compaction.request,
-                session: session.handle,
-                isSummaryRequest: true,
-                toolCalls: toolCalls,
-                onQuota: quotaHandler(for: session)
-            ),
-            on: session.backend
-        )
+        let result = try await Self.loop(over: session, with: lifecycle, slots: slots).run { toolCalls in
+            try await logged(in: session) {
+                try await executor.run(
+                    AgentInvocation(
+                        id: UUID().uuidString,
+                        agent: origin.agent,
+                        prompt: compaction.request,
+                        session: origin.handle,
+                        isSummaryRequest: true,
+                        toolCalls: toolCalls,
+                        onQuota: quotaHandler(
+                            for: origin.provider,
+                            configuration: origin.backendConfiguration,
+                            recordsQuota: session.recordsQuota
+                        )
+                    ),
+                    on: origin.backend
+                )
+            }
+        }
+        let summary = try compaction.summary(in: result.text)
         
-        session.summary = try compaction.summary(in: result.text)
-        session.handle = session.backend.openSession()
+        return (summary, result.durationMs)
+    }
+    
+    private func runJournalSummary(
+        for session: AgentSession,
+        on target: RenewalTarget,
+        with lifecycle: AgentSessionLifecycle,
+        slots: any StepSlotProviding
+    ) async throws -> (summary: String?, durationMs: Int, fromJournal: Bool) {
+        guard
+            let name = session.name,
+            let rendered = SessionJournal.render(await sessions.readJournal(name))
+        else {
+            return (nil, 0, true)
+        }
         
-        return AgentInvocationResult(
-            text: result.text,
-            usage: result.usage,
-            toolEvents: result.toolEvents,
-            durationMs: result.durationMs,
-            isCompacted: true
-        )
+        let compaction = session.compactionSettings.summary
+        let ephemeral = target.backend.openSession()
+        let result = try await Self.loop(over: session, with: lifecycle, slots: slots).run { toolCalls in
+            try await logged(in: session) {
+                try await executor.run(
+                    AgentInvocation(
+                        id: UUID().uuidString,
+                        agent: target.agent,
+                        prompt: compaction.journalRequest(for: rendered),
+                        session: ephemeral,
+                        isSummaryRequest: true,
+                        toolCalls: toolCalls,
+                        onQuota: quotaHandler(
+                            for: target.provider,
+                            configuration: target.backendConfiguration,
+                            recordsQuota: session.recordsQuota
+                        )
+                    ),
+                    on: target.backend
+                )
+            }
+        }
+        let summary = try compaction.summary(in: result.text)
+        
+        return (summary, result.durationMs, true)
+    }
+    
+    private static func apply(_ target: RenewalTarget, to record: inout SessionRecord) {
+        record.provider = target.provider
+        record.model = target.model
+        record.effort = target.effort
+        record.permission = target.permission
+        record.compact = target.compaction
+        record.compactMode = target.compactionMode
     }
     
     /// A summary stands where the context a handler built was, and the
@@ -856,10 +1136,19 @@ struct AgentService: AgentServing {
     }
     
     private func quotaHandler(for session: AgentSession) -> AgentInvocation.QuotaHandler? {
-        guard let providerStatus, session.recordsQuota else { return nil }
-        
-        let provider = session.provider
-        let configuration = session.backendConfiguration
+        quotaHandler(
+            for: session.provider,
+            configuration: session.backendConfiguration,
+            recordsQuota: session.recordsQuota
+        )
+    }
+    
+    private func quotaHandler(
+        for provider: String,
+        configuration: BackendConfiguration?,
+        recordsQuota: Bool
+    ) -> AgentInvocation.QuotaHandler? {
+        guard let providerStatus, recordsQuota else { return nil }
         
         return { snapshot in
             await providerStatus.recordQuota(snapshot, for: provider, configuration: configuration)

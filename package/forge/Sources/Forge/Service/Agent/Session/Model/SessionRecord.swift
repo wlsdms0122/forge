@@ -30,20 +30,20 @@ struct SessionRecord: Sendable, Equatable, Codable {
     }
     
     // MARK: - Property
-    let provider: String
+    var provider: String
     var handle: JSONValue
-    let model: String?
-    let effort: String?
-    let permission: String?
+    var model: String?
+    var effort: String?
+    var permission: String?
     let createdAt: String
     var usedAt: String
     var turns: Int
     /// The conversation's size as its last turn ended; nil until a turn reports one.
     var contextTokens: Int?
     /// When the daemon compacts the session an invoke takes up.
-    let compact: CompactionPolicy
+    var compact: CompactionPolicy
     /// Whose compaction shrinks the conversation.
-    let compactMode: CompactionMode
+    var compactMode: CompactionMode
     /// How many times the daemon has compacted the conversation.
     var compactions: Int
     /// Whether the session started and no invoke's `session_start` handler has run since.

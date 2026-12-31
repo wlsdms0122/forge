@@ -20,16 +20,16 @@ final class AgentSession: @unchecked Sendable {
     // cannot join them, and waiting for one waits for itself.
     @TaskLocal static var heldByWaitingInvokes: Set<SessionName> = []
     
-    let agent: Agent
-    let provider: String
-    let backend: any Backend
-    let backendConfiguration: BackendConfiguration?
+    var agent: Agent
+    var provider: String
+    var backend: any Backend
+    var backendConfiguration: BackendConfiguration?
     /// Whether turns in this session record quota into the provider status store.
     let recordsQuota: Bool
     // When the daemon compacts the session an invoke takes up.
-    let compaction: CompactionPolicy
+    var compaction: CompactionPolicy
     // Whose compaction shrinks the conversation.
-    let compactionMode: CompactionMode
+    var compactionMode: CompactionMode
     let compactionSettings: CompactionSettings
     
     var handle: any BackendSession

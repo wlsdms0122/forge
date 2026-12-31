@@ -80,5 +80,17 @@ struct SummaryCompactionTests {
         #expect(opening == "<summary>\n1. Request: ship it\n</summary>\n\ngo on")
     }
 
+    @Test("a journal summary request wraps the journal in conversation tags ahead of the prompt")
+    func journalRequestWrapsJournalAheadOfPrompt() {
+        // Given
+        let sut = SummaryCompaction(request: "summarize it")
+
+        // When
+        let prompt = sut.journalRequest(for: "[user]\nhello")
+
+        // Then
+        #expect(prompt == "<conversation>\n[user]\nhello\n</conversation>\n\nsummarize it")
+    }
+
     // MARK: - Private
 }
