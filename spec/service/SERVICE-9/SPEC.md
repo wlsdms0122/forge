@@ -68,7 +68,7 @@ A service keeps everything in one file. `job` keeps a file for each job, and [sa
 
 ### In a package
 
-Each service comes as a package of its own name, which brings the service and, where there are any, [the workflows that speak with it](../SERVICE-8/SPEC.md). [Ember](../SERVICE-10/SPEC.md) comes as one that brings no service. They are [the packages that ship](../../engine/FORGE-27/SPEC.md#where-packages-are) and are used from where they lie, so an instance has them without having declared or copied anything, and may [turn one off](../../engine/FORGE-27/SPEC.md#turning-one-off).
+Each service comes as a package of its own name, which brings the service and, where there are any, [the workflows that speak with it](../SERVICE-11/SPEC.md). [Ember](../SERVICE-12/SPEC.md) comes as one that brings no service. They are [the packages that ship](../../engine/FORGE-27/SPEC.md#where-packages-are) and are used from where they lie, so an instance has them without having declared or copied anything, and may [turn one off](../../engine/FORGE-27/SPEC.md#turning-one-off).
 
 - A service has both `auto_spawn` and `spawn_on_send`: it is started with the daemon, and by what is sent to it once it is [`waiting`](../../engine/FORGE-26/SPEC.md#services-the-daemon-looks-after).
 - What it keeps is in the folder `FORGE_STATE` names, where it is not started with another place.

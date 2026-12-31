@@ -1,7 +1,6 @@
-name: a-waking-hears-answers-the-prompt-and-letters
+name: what-a-failed-waking-took-is-not-handed-over-again
 note: >-
-  All three wait. The answer and the prompt open the waking, and the letter comes as a turn of its own
-  after them.
+  The first turn that carries the answer or the letter is refused. The next waking has nothing to hear, and the services hold both as taken.
 shipped: true
 config: |
   [provider.claude]
@@ -21,6 +20,7 @@ executables:
     session = option("--resume") or option("--session-id")
     os.makedirs("<home>/turns", exist_ok=True)
     with open("<home>/turns/all", "a") as told: told.write(f"[{session}] {prompt}\n[end]\n")
+    if "REFUSE" in prompt: sys.exit(1)
     context = 300000 if "FILL" in prompt else 1
     if prompt == "/compact":
         print(json.dumps({"type": "system", "subtype": "compact_boundary", "compact_metadata": {"trigger": "manual"}}))
@@ -33,18 +33,27 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?" } }
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember", question: "Which?" } }
     expect: { result: { status: "ok", output: !only { id: !present  } } }
     keep: { id: "result.output.id" }
   - call: service.send
-    params: { service: "inbox", payload: { answer: { id: "<id>", text: "answered" } } }
-    expect: { result: !present  }
-  - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "written" } } }
+    params: { service: "inbox", payload: { answer: { id: "<id>", text: "REFUSE" } } }
     expect: { result: !present  }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: { prompt: "asked for" } }
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "failed" } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "ember", text: "REFUSE" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "failed" } }
+  - write: { calm: "" }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: {} }
     expect: { result: { status: "ok" } }
   - read: turns/all
-    within: 10
-    expect: !matching "(?s)answered[^\\[]*asked for\n\\[end\\]\n.*written"
+    expect: !matching "^(?:(?!REFUSE)[^R]|R(?!EFUSE)|REFUSE(?!(?:.|\n)*REFUSE(?:.|\n)*REFUSE))*$"
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { waiting: !only {}, delivered: !holding [ { text: "REFUSE" } ] } }

@@ -1,7 +1,7 @@
 name: the-first-agent-asks-and-writes-by-the-policy-it-comes-with
 note: >-
   Nothing is written for `agent/ember.yaml` beside the policy that is copied with it. It leaves a question and is woken
-  by the answer. It writes to `moss/home`, and the letter wakes that agent, whose own line lets it live and no more.
+  by the answer. It writes to `moss`, and the letter wakes that agent, whose own line lets it live and no more.
 shipped: true
 config: |
   [provider.claude]
@@ -17,7 +17,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, "sed s#ember/home#moss/home# agent/ember.yaml > agent/moss.yaml" ] } } }
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, "sed 's/default: ember,/default: moss,/' agent/ember.yaml > agent/moss.yaml" ] } } }
   policy/moss.yaml: |
     "cli:agent/moss.yaml": ["ember:turn.yaml"]
 steps:
@@ -28,22 +28,22 @@ steps:
     params: { path: "copy.yaml" }
     expect: { result: { status: "ok" } }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: { prompt: '[{"do": "forge workflow dispatch inbox:leave.yaml --inputs ''{\"to\": \"ember/home\", \"question\": \"Which?\"}''"}, {"do": "forge workflow dispatch mailbox:tell.yaml --inputs ''{\"to\": \"moss/home\", \"name\": \"ember/home\", \"text\": \"a letter\"}''"}, {"say": "asked"}]' } }
+    params: { path: "agent/ember.yaml", inputs: { prompt: '[{"do": "forge workflow dispatch inbox:leave.yaml --inputs ''{\"to\": \"ember\", \"question\": \"Which?\"}''"}, {"do": "forge workflow dispatch mailbox:tell.yaml --inputs ''{\"to\": \"moss\", \"name\": \"ember\", \"text\": \"a letter\"}''"}, {"say": "asked"}]' } }
     expect: { result: { status: "ok", output: "asked" } }
   - call: service.send
     params: { service: "mailbox", payload: { list: {} } }
     within: 10
-    expect: { result: { waiting: !only {}, delivered: [ { to: "moss/home", from: { says: "ember/home" } } ] } }
+    expect: { result: { waiting: !only {}, delivered: [ { to: "moss", from: { says: "ember" } } ] } }
   - call: service.send
     params: { service: "inbox", payload: { list: {} } }
-    expect: { result: { open: [ { group: "ember/home", title: "Which?" } ] } }
+    expect: { result: { open: [ { group: "ember", title: "Which?" } ] } }
     keep: { id: "result.open.0.id" }
   - call: service.send
     params: { service: "inbox", payload: { answer: { id: "<id>", text: "yes" } } }
     expect: { result: !present  }
   - call: workflow.dispatch
     params: { path: "inbox:wake.yaml" }
-    expect: { result: { status: "ok", output: !only { woken: [ "ember/home" ], left: [] } } }
+    expect: { result: { status: "ok", output: !only { woken: [ "ember" ], left: [] } } }
   - call: service.send
     params: { service: "inbox", payload: { list: {} } }
     within: 10

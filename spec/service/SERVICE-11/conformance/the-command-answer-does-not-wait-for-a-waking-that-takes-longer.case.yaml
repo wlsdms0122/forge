@@ -51,14 +51,14 @@ steps:
     within: 10
     expect: !matching "HOLD"
   - call: service.send
-    params: { service: "inbox", payload: { leave: { group: "ember/home", title: "Which?", choices: [] } } }
+    params: { service: "inbox", payload: { leave: { group: "ember", title: "Which?", choices: [] } } }
     expect: { result: !only { id: !present  } }
     keep: { id: "result.id" }
   - run: [ session, hold, terminal/one, "--", /usr/bin/env, "FORGE_BIN=<forge>", <inbox>, answer, "<id>", --text, late ]
-    expect: { exit: 0, output: '', error: !matching 'ember/home.*inbox:wake.yaml' }
+    expect: { exit: 0, output: '', error: !matching 'ember.*inbox:wake.yaml' }
   - call: service.send
     params: { service: "inbox", payload: { list: {} } }
-    expect: { result: { answered: [ { group: "ember/home" } ] } }
+    expect: { result: { answered: [ { group: "ember" } ] } }
   - write: { go: '' }
   - read: turns/all
     within: 10

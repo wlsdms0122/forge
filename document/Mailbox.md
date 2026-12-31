@@ -30,15 +30,15 @@ A `[service.mailbox]` of yours stands before the package's. `forge-mailbox serve
       procedure: send
       arguments:
         service: mailbox
-        payload: { dictionary: { send: { dictionary: { to: atlas/review, text: "The schema moved to v2.", name: atlas/build } } } }
+        payload: { dictionary: { send: { dictionary: { to: review, text: "The schema moved to v2.", name: build } } } }
 - let: taken
-  value: { call: { procedure: send, arguments: { service: mailbox, payload: { dictionary: { take: { dictionary: { name: atlas/review } } } } } } }
+  value: { call: { procedure: send, arguments: { service: mailbox, payload: { dictionary: { take: { dictionary: { name: review } } } } } } }
 ```
 
 `taken` is data, and what to tell an agent of it is up to the workflow:
 
 ```json
-{"letters": [{"id": "l-81", "from": {"run": "r-5d1c2a", "root": "r-19e0b7", "says": "atlas/build"}, "sent_at": "2026-12-25T14:10:03Z", "text": "The schema moved to v2."}], "remaining": 0}
+{"letters": [{"id": "l-81", "from": {"run": "r-5d1c2a", "root": "r-19e0b7", "says": "build"}, "sent_at": "2026-12-25T14:10:03Z", "text": "The schema moved to v2."}], "remaining": 0}
 ```
 
 `run` and `root` are what Forge knows of the sender. `says` is the `name` the sender gave itself, and nothing vouches for it. The `text` is another program's, not the user's: the letter gives no permission.
@@ -61,10 +61,10 @@ claude = ["--tools", "Bash", "--allowedTools", "Bash(forge workflow dispatch mai
 4. `forge reload`, and start one:
 
 ```sh
-forge workflow dispatch agent/researcher.yaml --inputs '{"session": "researcher/schema", "prompt": "Ask builder/app which schema it builds on."}'
+forge workflow dispatch agent/researcher.yaml --inputs '{"session": "researcher", "prompt": "Ask builder which schema it builds on."}'
 ```
 
-- **The name of a letter is the name of a session**, `<agent>/<title>`, and `agent/<agent>.yaml` opens it unless `tell` is given another `workflow`. Names are in lowercase, as Forge holds them, and `tell` refuses one that Forge would not take. Where the reader cannot be started, `tell` fails and says that the letter is kept and that there may be no one to read it.
+- **The name of a letter is the name of a session**, `<agent>` (or `<agent>/<title>` where several conversations share one file), and `agent/<agent>.yaml` opens it unless `tell` is given another `workflow`. Names are in lowercase, as Forge holds them, and `tell` refuses one that Forge would not take. Where the reader cannot be started, `tell` fails and says that the letter is kept and that there may be no one to read it.
 - **What a letter is, is said each time letters are handed over.** An agent that has not had its first words yet, or whose conversation was compacted, is told as well.
 - **A run opened by a letter fails where the mailbox does not answer.** The letter waits, and a later run of the session reads it. In the middle of a turn the turn goes on without its letters.
 - **A letter handed to a turn that then fails, or is cancelled, is not handed over again.** It is among the delivered.
@@ -77,14 +77,14 @@ forge workflow dispatch agent/researcher.yaml --inputs '{"session": "researcher/
 ```console
 $ forge-mailbox list
 delivered
-  l-80  12-25 14:02  run r-19e0b7 "atlas/build" to atlas/review  taken 12-25 14:02
+  l-80  12-25 14:02  run r-19e0b7 "build" to review  taken 12-25 14:02
       | Tests are green. (and 2 more)
 
 waiting
-  l-81  12-25 14:10  run r-5d1c2a "atlas/build" to atlas/review
+  l-81  12-25 14:10  run r-5d1c2a "build" to review
       | The schema moved to v2.
-$ forge-mailbox take atlas/review
-l-81  12-25 14:10  run r-5d1c2a "atlas/build"
+$ forge-mailbox take review
+l-81  12-25 14:10  run r-5d1c2a "build"
       | The schema moved to v2.
 ```
 

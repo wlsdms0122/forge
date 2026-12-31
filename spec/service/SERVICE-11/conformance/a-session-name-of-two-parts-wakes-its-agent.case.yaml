@@ -1,6 +1,6 @@
-name: an-answer-is-told-as-what-was-asked-and-answered
+name: a-session-name-of-two-parts-wakes-its-agent
 note: >-
-  The choice and the text beside it are told in words, and the choices that were offered are not.
+  A two-part name such as `ember/side` still maps by its first part to `agent/ember.yaml` for both letters and inbox answers.
 shipped: true
 config: |
   [provider.claude]
@@ -20,29 +20,33 @@ executables:
     session = option("--resume") or option("--session-id")
     os.makedirs("<home>/turns", exist_ok=True)
     with open("<home>/turns/all", "a") as told: told.write(f"[{session}] {prompt}\n[end]\n")
-    context = 300000 if "FILL" in prompt else 1
-    if prompt == "/compact":
-        print(json.dumps({"type": "system", "subtype": "compact_boundary", "compact_metadata": {"trigger": "manual"}}))
-        print(json.dumps({"type": "result", "result": "", "usage": {"input_tokens": 0, "output_tokens": 0}}))
-        sys.exit(0)
-    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}], "usage": {"input_tokens": context, "output_tokens": 1}}}))
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}))
     print(json.dumps({"type": "result", "result": "done", "usage": {"input_tokens": 1, "output_tokens": 1}}))
 steps:
   - call: service.list
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?", choices: [ "yes", "never" ] } }
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember/side", text: "two-part letter" } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
+  - read: turns/all
+    within: 10
+    expect: !matching "(?s)`ember/side`.*two-part letter"
+  - call: workflow.dispatch
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/side", question: "Two parts?" } }
     expect: { result: { status: "ok", output: !only { id: !present  } } }
     keep: { id: "result.output.id" }
   - call: service.send
-    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", text: "she knows" } } }
+    params: { service: "inbox", payload: { answer: { id: "<id>", text: "still works" } } }
     expect: { result: !present  }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: {} }
-    expect: { result: { status: "ok" } }
+    params: { path: "inbox:wake.yaml" }
+    expect: { result: { status: "ok", output: !only { woken: [ "ember/side" ], left: [] } } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)Which\\?(?:(?!\\[end\\]).)*yes(?:(?!\\[end\\]).)*she knows"
-  - read: turns/all
-    expect: !matching "^((?!never).|\n)*$"
+    expect: !matching "(?s)You asked: Two parts\\?\nThe answer: still works"
+  - call: workflow.list_active
+    within: 10
+    expect: { result: { runs: [] } }
+  - call: session.list
+    expect: { result: { sessions: [ { name: "ember/side" } ] } }

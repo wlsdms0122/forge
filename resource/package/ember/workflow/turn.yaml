@@ -7,7 +7,7 @@ procedures:
       nothing to hear it stays asleep, and no model is called.
     access: public
     parameters:
-      - session: { type: String, hint: "the name of the session, <agent>/<title>, under which its answers and letters are kept" }
+      - session: { type: String, hint: "the name of the session, <agent> or <agent>/<title>, under which its answers and letters are kept" }
       - role: { type: String, hint: "who the agent is and what it does; told before anything else, and again once the conversation was compacted" }
       - prompt: { type: String, default: "", hint: what it is asked; left out it hears what is kept for it }
     returns: String

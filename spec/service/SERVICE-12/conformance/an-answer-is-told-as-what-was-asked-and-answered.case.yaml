@@ -1,6 +1,6 @@
-name: an-agent-does-not-start-without-its-inbox
+name: an-answer-is-told-as-what-was-asked-and-answered
 note: >-
-  The inbox is turned off. The run fails, no turn is opened, and the letter waits.
+  The choice and the text beside it are told in words, and the choices that were offered are not.
 shipped: true
 config: |
   [provider.claude]
@@ -10,8 +10,6 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
-  [package.inbox]
-  enabled = false
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -32,15 +30,19 @@ executables:
 steps:
   - call: service.list
     within: 10
-    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember", question: "Which?", choices: [ "yes", "never" ] } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
+    keep: { id: "result.output.id" }
   - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "x" } } }
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", text: "she knows" } } }
     expect: { result: !present  }
   - call: workflow.dispatch
-    params: { path: "agent/ember.yaml", inputs: { prompt: "work" } }
-    expect: { result: { status: "failed", error: { message: !matching "inbox" } } }
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "ok" } }
   - read: turns/all
-    expect: !absent 
-  - call: service.send
-    params: { service: "mailbox", payload: { list: {} } }
-    expect: { result: { waiting: { ember/home: !present  } } }
+    within: 10
+    expect: !matching "(?s)Which\\?(?:(?!\\[end\\]).)*yes(?:(?!\\[end\\]).)*she knows"
+  - read: turns/all
+    expect: !matching "^((?!never).|\n)*$"

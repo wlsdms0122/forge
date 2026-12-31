@@ -32,7 +32,7 @@ steps:
     within: 10
     expect: !matching "HOLD\n\\[end\\]\n$"
   - call: service.send
-    params: { service: "inbox", payload: { leave: { group: "ember/home", title: "Which?", choices: [] } } }
+    params: { service: "inbox", payload: { leave: { group: "ember", title: "Which?", choices: [] } } }
     expect: { result: !only { id: !present  } }
     keep: { id: "result.id" }
   - call: service.send
@@ -40,13 +40,13 @@ steps:
     expect: { result: !present  }
   - call: workflow.dispatch
     params: { path: "inbox:wake.yaml" }
-    expect: { result: { status: "ok", output: { woken: [ "ember/home" ] } } }
+    expect: { result: { status: "ok", output: { woken: [ "ember" ] } } }
   - call: workflow.dispatch
     params: { path: "inbox:wake.yaml" }
-    expect: { result: { status: "ok", output: { woken: [ "ember/home" ] } } }
+    expect: { result: { status: "ok", output: { woken: [ "ember" ] } } }
   - call: service.send
     params: { service: "inbox", payload: { list: {} } }
-    expect: { result: { answered: [ { group: "ember/home" } ] } }
+    expect: { result: { answered: [ { group: "ember" } ] } }
   - write: { go: '' }
   - call: workflow.list_active
     within: 10

@@ -36,6 +36,12 @@ steps:
     params: { path: "mailbox:tell.yaml", inputs: { to: "", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
+    params: { path: "mailbox:tell.yaml", inputs: { to: ".ember", text: "x" } }
+    expect: { result: { status: "failed" } }
+  - call: workflow.dispatch
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember.json", text: "x" } }
+    expect: { result: { status: "failed" } }
+  - call: workflow.dispatch
     params: { path: "mailbox:tell.yaml", inputs: { to: "ember/", text: "x" } }
     expect: { result: { status: "failed" } }
   - call: workflow.dispatch
@@ -83,6 +89,12 @@ steps:
   - call: service.send
     params: { service: "mailbox", payload: { list: {} } }
     expect: { result: { waiting: !only {}, delivered: [] } }
+  - call: workflow.dispatch
+    params: { path: "mailbox:tell.yaml", inputs: { to: "ember", text: "x" } }
+    expect: { result: { status: "ok" } }
+  - call: workflow.dispatch
+    params: { path: "mailbox:tell.yaml", inputs: { to: "EMBER", text: "x" } }
+    expect: { result: { status: "ok" } }
   - call: workflow.dispatch
     params: { path: "mailbox:tell.yaml", inputs: { to: "ember/B.c_d-e", text: "x" } }
     expect: { result: { status: "ok" } }

@@ -32,7 +32,7 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: service.send
-    params: { service: "mailbox", payload: { send: { to: "ember/home", text: "left alone" } } }
+    params: { service: "mailbox", payload: { send: { to: "ember", text: "left alone" } } }
     expect: { result: !present  }
   - read: turns/all
     expect: !absent 

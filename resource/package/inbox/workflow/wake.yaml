@@ -2,7 +2,7 @@ uses: [Forge]
 procedures:
   main:
     description: >-
-      Wakes the sessions whose questions were answered, and ends. A session <agent>/<title> is opened by
+      Wakes the sessions whose questions were answered, and ends. A session <agent> (or <agent>/<title>) is opened by
       agent/<agent>.yaml, which takes its answers. Tells which it started, and which it left and why. What it leaves is
       kept, and the next run of it tries again.
     access: public
@@ -55,7 +55,6 @@ procedures:
     body:
       - let: parts
         value: { of: { ref: group }, split: "/" }
-      - value: { conditional: { when: { of: { count: { ref: parts } }, is: 1 }, then: [ { value: { return: "it is not the name of an agent's session, <agent>/<title>" } } ] } }
       - var: refusal
         type: String?
       - let: started

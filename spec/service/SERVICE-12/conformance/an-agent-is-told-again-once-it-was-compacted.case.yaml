@@ -1,6 +1,7 @@
-name: a-letter-is-kept-under-the-name-forge-holds
+name: an-agent-is-told-again-once-it-was-compacted
 note: >-
-  The name is written in another case, and the session hears its letter.
+  The conversation grew past the limit, so the next waking compacts it, and the agent hears who it is
+  before what it is asked.
 shipped: true
 config: |
   [provider.claude]
@@ -10,6 +11,8 @@ config: |
   claude = ["--permission-mode", "dontAsk"]
   [permission.correspond]
   claude = ["--permission-mode", "dontAsk"]
+  [session]
+  context_limit = 250000
 executables:
   bin/claude: |
     #!/usr/bin/python3
@@ -32,11 +35,11 @@ steps:
     within: 10
     expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
   - call: workflow.dispatch
-    params: { path: "mailbox:tell.yaml", inputs: { to: "Ember/HOME", text: "a letter" } }
+    params: { path: "agent/ember.yaml", inputs: { prompt: "FILL" } }
+    expect: { result: { status: "ok" } }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: { prompt: "after" } }
     expect: { result: { status: "ok" } }
   - read: turns/all
     within: 10
-    expect: !matching "(?s)a letter"
-  - call: service.send
-    params: { service: "mailbox", payload: { list: {} } }
-    expect: { result: { delivered: [ { to: "ember/home" } ] } }
+    expect: !matching "(?s)FILL.*/compact.*`ember`.*after\n"
