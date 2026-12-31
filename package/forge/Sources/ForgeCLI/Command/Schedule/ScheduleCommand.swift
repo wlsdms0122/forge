@@ -12,7 +12,7 @@ struct ScheduleCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "schedule",
-        abstract: "Inspect, create, and toggle workflow schedules.",
+        abstract: "Inspect, create, change, and toggle workflow schedules.",
         discussion: """
             Schedules fire a workflow on a trigger. Repeating: `--every`
             interval or `--at` wall-clock, forever. One-shot: `--once`
@@ -20,9 +20,11 @@ struct ScheduleCommand: ParsableCommand {
             single surface covers both repeating and one-shot.
 
             A schedule you make with `create` is daemon state, one file each
-            under state_directory/schedule/, and `delete` removes it. A
-            repeating one stands until it is deleted; a one-shot is removed
-            once it has fired.
+            under state_directory/schedule/. `update` changes it, and `delete`
+            removes it. A repeating one stands until it is deleted; a one-shot
+            is removed once it has fired. After changing such a file by hand,
+            run `forge reload` before anything else: the next command that
+            changes the schedule overwrites the file.
 
             One you want for good is written in config.toml instead, and is
             there for as long as it is written:
@@ -40,6 +42,7 @@ struct ScheduleCommand: ParsableCommand {
         subcommands: [
             ScheduleListCommand.self,
             ScheduleCreateCommand.self,
+            ScheduleUpdateCommand.self,
             ScheduleDeleteCommand.self,
             ScheduleEnableCommand.self,
             ScheduleDisableCommand.self,

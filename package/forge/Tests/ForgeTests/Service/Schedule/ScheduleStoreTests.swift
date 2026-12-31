@@ -28,12 +28,12 @@ struct ScheduleStoreTests {
         workflow: consolidate
         every: 1h
         """#
-        try yaml.write(to: directory.appendingPathComponent("consolidate-hourly.yaml"),
+        try yaml.made().write(to: directory.appendingPathComponent("consolidate-hourly.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let schedule = await store.lookup("consolidate-hourly")
+        let schedule = await store.lookup("consolidate-hourly")?.schedule
 
         // Then
         #expect(schedule != nil)
@@ -52,12 +52,12 @@ struct ScheduleStoreTests {
         try #"""
         workflow: wf
         every: 1h
-        """#.write(to: directory.appendingPathComponent("a/x.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("a/x.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let schedule = await sut.lookup("a/x")
+        let schedule = await sut.lookup("a/x")?.schedule
 
         // Then
         #expect(schedule?.id == "a/x", "the id is the file's path under the directory")
@@ -76,17 +76,17 @@ struct ScheduleStoreTests {
         try #"""
         workflow: top
         every: 1h
-        """#.write(to: directory.appendingPathComponent("x.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("x.yaml"),
             atomically: true, encoding: .utf8)
         try #"""
         workflow: nested
         every: 2h
-        """#.write(to: directory.appendingPathComponent("a/x.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("a/x.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await sut.reload()
+        let snapshot = await sut.snapshot()
 
         // Then
         let byID = Dictionary(uniqueKeysWithValues: snapshot.entries.map { entry in (entry.schedule.id, entry.schedule.workflow) })
@@ -105,12 +105,12 @@ struct ScheduleStoreTests {
         id: x
         workflow: wf
         every: 1h
-        """#.write(to: directory.appendingPathComponent("a/x.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("a/x.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await sut.reload()
+        let snapshot = await sut.snapshot()
 
         // Then
         #expect(snapshot.entries.isEmpty, "a body id that differs from the file's path is refused")
@@ -129,12 +129,12 @@ struct ScheduleStoreTests {
         try #"""
         workflow: consolidate
         every: 1h
-        """#.write(to: directory.appendingPathComponent("derived.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("derived.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let schedule = await store.lookup("derived")
+        let schedule = await store.lookup("derived")?.schedule
 
         // Then
         #expect(schedule != nil, "for a file without an id, the filename must be its identity")
@@ -152,12 +152,12 @@ struct ScheduleStoreTests {
         at: "09:20"
         days: [mon, wed, fri]
         timezone: Asia/Seoul
-        """#.write(to: directory.appendingPathComponent("standup.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("standup.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let schedule = await store.lookup("standup")
+        let schedule = await store.lookup("standup")?.schedule
 
         // Then
         #expect(schedule?.trigger == .at(hour: 9, minute: 20, days: [.mon, .wed, .fri], timezone: .seoul))
@@ -176,12 +176,12 @@ struct ScheduleStoreTests {
         inputs:
           scope: quick
           limit: 5
-        """#.write(to: directory.appendingPathComponent("quick.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("quick.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let schedule = await store.lookup("quick")
+        let schedule = await store.lookup("quick")?.schedule
 
         // Then
         #expect(schedule?.concurrency == .skip)
@@ -198,23 +198,25 @@ struct ScheduleStoreTests {
         id: s
         workflow: wf
         every: 5m
-        """#.write(to: directory.appendingPathComponent("s.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("s.yaml"),
             atomically: true, encoding: .utf8)
-        let store = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let store = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let first = await store.lookup("s")?.trigger
+        let first = await store.lookup("s")?.schedule.trigger
 
         // Then
         #expect(first == .every(Interval(seconds: 300)))
-        try await Task.sleep(for: .seconds(1))
         try #"""
         id: s
         workflow: wf
         every: 1h
-        """#.write(to: directory.appendingPathComponent("s.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("s.yaml"),
             atomically: true, encoding: .utf8)
-        let after = await store.lookup("s")?.trigger
+        #expect(await store.lookup("s")?.schedule.trigger == first, "what is held is what fires until somebody asks for the files")
+        let change = await store.reload(with: DeclaredSchedules())
+        #expect(change.changed == ["s"])
+        let after = await store.lookup("s")?.schedule.trigger
         #expect(after == .every(Interval(seconds: 3600)), "interval must be refreshed")
     }
 
@@ -229,15 +231,18 @@ struct ScheduleStoreTests {
             .at(hour: 0, minute: 5, days: [], timezone: .utc),
         ]
         for record in cases {
-            let schedule = Schedule(id: "b", workflow: "wf", trigger: record)
+            let made = MadeSchedule(
+                Schedule(id: "", workflow: "wf", trigger: record),
+                standing: ScheduleStanding(from: Date(timeIntervalSince1970: 1_000), by: record).enabled(false, at: .now)
+            )
 
             // When
-            let data = try JSONEncoder().encode(schedule)
-            let decoded = try JSONDecoder().decode(Schedule.self, from: data)
+            let decoded = try JSONDecoder().decode(MadeSchedule.self, from: JSONEncoder().encode(made))
 
             // Then
-            #expect(decoded.trigger == record, "round-trip broken: \(record)")
+            #expect(decoded == made, "round-trip broken: \(record)")
         }
     }
+
     // MARK: - Private
 }

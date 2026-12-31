@@ -23,6 +23,7 @@ steps:
 - { call: workflow.cancel, as: <ended>, params: { run_id: <run> }, expect: { error: { type: TokenRejected } } }
 - { call: workflow.cancel, as: <ended>, expect: { error: { type: TokenRejected } } }
 - { call: schedule.set_enabled, as: <ended>, params: { id: a, enabled: true }, expect: { error: { type: TokenRejected } } }
+- { call: schedule.update, as: <ended>, params: { id: a, every: 1d }, expect: { error: { type: TokenRejected } } }
 - { call: schedule.delete, as: <ended>, params: { id: a }, expect: { error: { type: TokenRejected } } }
 - { call: schedule.create, as: <ended>, expect: { error: { type: TokenRejected } } }
 - { call: service.send, as: <ended>, expect: { error: { type: TokenRejected } } }

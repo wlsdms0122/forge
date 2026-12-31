@@ -14,27 +14,28 @@ struct ScheduleNamespace: Sendable {
 
     // MARK: - Initializer
     init(
-        store: ScheduleStore,
-        ledger: FireLedger,
-        workflows: WorkflowReader,
+        scheduler: WorkflowScheduler,
         policyStore: PolicyStore,
         workRegistry: WorkRegistry
     ) {
-        let list = ScheduleListMethod(store: store, ledger: ledger)
+        let list = ScheduleListMethod(store: scheduler.store, ledger: scheduler.ledger)
         let setEnabled = ScheduleSetEnabledMethod(
-            store: store,
+            scheduler: scheduler,
             policyStore: policyStore,
             workRegistry: workRegistry
         )
         let create = ScheduleCreateMethod(
-            store: store,
-            workflows: workflows,
+            scheduler: scheduler,
+            policyStore: policyStore,
+            workRegistry: workRegistry
+        )
+        let update = ScheduleUpdateMethod(
+            scheduler: scheduler,
             policyStore: policyStore,
             workRegistry: workRegistry
         )
         let delete = ScheduleDeleteMethod(
-            store: store,
-            ledger: ledger,
+            scheduler: scheduler,
             policyStore: policyStore,
             workRegistry: workRegistry
         )
@@ -48,6 +49,9 @@ struct ScheduleNamespace: Sendable {
             }),
             RPCMethod("schedule.create", .unary(.token) { request, claims in
                 try await create.handle(request, claims: claims)
+            }),
+            RPCMethod("schedule.update", .unary(.token) { request, claims in
+                try await update.handle(request, claims: claims)
             }),
             RPCMethod("schedule.delete", .unary(.token) { request, claims in
                 try await delete.handle(request, claims: claims)

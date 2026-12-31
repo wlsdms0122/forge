@@ -12,26 +12,26 @@ struct DeclaredSchedules: Sendable {
     // MARK: - Property
     let schedules: [DeclaredSchedule]
     
-    /// The ids of the tables that are written and give no schedule.
-    private let skipped: Set<String>
+    /// Those whose tables are written and give no schedule.
+    private let skipped: Set<ScheduleKey>
     /// The packages that were read, and so write no more than is here.
     private let packages: Set<String>
     
     // MARK: - Initializer
     init(_ schedules: [DeclaredSchedule] = [], skipped: Set<String> = [], packages: Set<String> = []) {
         self.schedules = schedules
-        self.skipped = skipped
+        self.skipped = Set(skipped.map(ScheduleKey.init))
         self.packages = packages
     }
     
     // MARK: - Public
-    /// Whether a table that gives no schedule is written under the id.
-    func isSkipped(_ id: String) -> Bool { skipped.contains { one in StoreScan.isSameID(one, id) } }
+    /// Whether a table that gives no schedule is written under the key.
+    func isSkipped(_ key: ScheduleKey) -> Bool { skipped.contains(key) }
     
-    /// Whether the schedule of the id may be there again: its table is skipped,
-    /// or its package is not there.
-    func mayReturn(_ id: String) -> Bool {
-        isSkipped(id) || PackageAddress(id).map { address in !packages.contains(address.name) } ?? false
+    /// Whether the schedule of the key may be there again: its table is
+    /// skipped, or its package is not there.
+    func mayReturn(_ key: ScheduleKey) -> Bool {
+        isSkipped(key) || PackageAddress(key.text).map { address in !packages.contains(address.name) } ?? false
     }
     
     // MARK: - Private

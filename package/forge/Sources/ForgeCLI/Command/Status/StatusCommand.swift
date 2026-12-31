@@ -20,8 +20,9 @@ struct StatusCommand: ParsableCommand {
               ready      all of it is there. A service that starts by what is
                          sent to it, or that was shut down, is not missed
               degraded   something is not there: a service that failed or does
-                         not register, or a table that was skipped. Each is
-                         listed with the reason and the end of its log
+                         not register, a table that was skipped, or the
+                         file of a schedule that does not read. Each is listed
+                         with the reason and the end of its log
               stopping   the daemon is ending
             """
     )
@@ -92,8 +93,10 @@ struct StatusCommand: ParsableCommand {
         if let state = result["state"]?.stringValue { print("state:\(pad("state"))\(state)") }
         
         for row in result["reasons"]?.arrayValue ?? [] {
+            let name = row["table"]?.stringValue ?? row["schedule"]?.stringValue.map { path in "schedule \(path)" }
+            
             for (index, line) in (Shortfall(row)?.lines ?? []).enumerated() {
-                print(index == 0 ? "  [\(row["table"]?.stringValue ?? "?")] \(line)" : "      \(line)")
+                print(index == 0 ? "  [\(name ?? "?")] \(line)" : "      \(line)")
             }
         }
         

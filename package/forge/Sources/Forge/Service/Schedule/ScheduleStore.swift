@@ -6,20 +6,19 @@
 //
 
 import Foundation
-import Yams
 
+/// The schedules there are. What is held here is what fires, and the files are
+/// what is left of it past the end of the daemon, so they are read as the daemon
+/// starts and as somebody asks for it.
 actor ScheduleStore {
     struct Entry: Sendable {
         // MARK: - Property
         let schedule: Schedule
-        // When the schedule was created: `create` writes its file, and the
-        // daemon writes it no more. One a file of settings writes was then
-        // first seen there.
-        let mtime: Date
-        // Since when it counts where that is not since its creation: when it
-        // was last enabled, or a table of a file of settings last changed it.
-        let enabledAt: Date?
-        let path: URL
+        let standing: ScheduleStanding
+        /// Its own for as long as it is there, and of no other under its id.
+        let number: Int
+        /// The file it is kept in, or the one that writes it.
+        let file: URL
         let source: String
         /// What a file of settings writes, or nil of one that was made.
         var declaration: DeclaredSchedule?
@@ -31,19 +30,52 @@ actor ScheduleStore {
     
     struct Snapshot: Sendable {
         // MARK: - Property
+        /// In the order of their ids.
         let entries: [Entry]
-        let failures: [LoadFailure]
+        /// The files that give no schedule and are to be mended, as of the last
+        /// reading.
+        let unusable: [LoadFailure]
+        /// Those that were made and whose id is written.
+        let displaced: [LoadFailure]
+        /// Those there are, whether or not they read and stand.
+        let known: Set<ScheduleKey>
+        /// Whether the folder was seen whole, so that there are no others.
+        let isComplete: Bool
+        
+        var failures: [LoadFailure] {
+            (unusable + displaced).sorted { lhs, rhs in lhs.path < rhs.path }
+        }
         
         // MARK: - Initializer
         // MARK: - Public
         // MARK: - Private
     }
     
-    struct TickSnapshot: Sendable {
+    /// What another reading changed, by the ids.
+    struct Change: Sendable {
         // MARK: - Property
-        let entries: [Entry]
-        let declaredIDs: Set<String>
-        let declarationsComplete: Bool
+        let added: [String]
+        let removed: [String]
+        /// Those that were there and are, with another definition, enabled where
+        /// they were not or the other way, or kept elsewhere.
+        let changed: [String]
+        /// Those whose tables in the files of settings are others than before.
+        let written: [String]
+        /// Those under which what fired until now was of another schedule than
+        /// fires from here.
+        let renewed: Set<ScheduleKey>
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        // MARK: - Private
+    }
+    
+    /// One that was made, and its file.
+    private struct Made {
+        // MARK: - Property
+        var value: MadeSchedule
+        let file: URL
+        let source: String
         
         // MARK: - Initializer
         // MARK: - Public
@@ -57,67 +89,47 @@ actor ScheduleStore {
     }
     
     // MARK: - Property
-    let directory: URL
-    let enabledFile: URL
+    nonisolated let directory: URL
+    nonisolated let standingFile: URL
     
-    private let standingFile: URL
-    private var files: SpecDirectory<Entry>
-    private var cache: [String: Entry] = [:]
-    private var enabledIDs: [String: Enablement]
-    private var enabledFailure: LoadFailure?
+    private var made: [ScheduleKey: Made] = [:]
+    /// The number of each that stands.
+    private var numbers: [ScheduleKey: Int] = [:]
+    private var lastNumber = 0
+    private var unread: Set<ScheduleKey> = []
     private var failureCache: [String: LoadFailure] = [:]
+    /// Of the files that read, those whose id another file has.
+    private var duplicates: [LoadFailure] = []
     private var scanFailures: [LoadFailure] = []
-    private var failedIDs: Set<String> = []
-    private var scanIncomplete = false
-    private var declared = DeclaredSchedules()
-    /// Of each schedule a file of settings writes, by its id.
-    private var standings: [String: ScheduleStanding]
+    private var written = DeclaredSchedules()
+    /// Of those that are written or may be again.
+    private var standings: [ScheduleKey: ScheduleStanding]
+    /// What `standingFile` has of them.
+    private var savedStandings: [ScheduleKey: ScheduleStanding]
     
-    /// Those the files of settings write, and those that were made but for the
-    /// ones whose id is written.
-    private var entries: [Entry] {
-        let written = declared.schedules.compactMap { declaration in entry(of: declaration) }
-        
-        return written + cache.values
-            .filter { entry in declaration(of: entry.schedule.id) == nil }
-            .map { entry in effective(entry) }
-    }
+    /// Those that stand.
+    private var entries: [Entry] { numbers.keys.compactMap(live) }
     
     private var displaced: [LoadFailure] {
-        cache.values.compactMap { entry in
-            declaration(of: entry.schedule.id).map { declaration in
+        made.compactMap { key, one in
+            declaration(of: key).map { declaration in
                 LoadFailure(
-                    path: entry.source,
+                    path: one.source,
                     reason: "'\(declaration.schedule.id)' is written in \(declaration.file.path), which stands:"
                         + " this one does not fire until one of the two gives up the id",
-                    mtime: entry.mtime
+                    mtime: Self.lastChange(of: one.file)
                 )
             }
         }
     }
     
-    private var currentSnapshot: Snapshot {
-        Snapshot(
-            entries: entries
-                .sorted { lhs, rhs in lhs.schedule.id < rhs.schedule.id },
-            failures: (
-                Array(failureCache.values)
-                    + scanFailures
-                    + displaced
-                    + (enabledFailure.map { failure in [failure] } ?? [])
-            )
-                .sorted { lhs, rhs in lhs.path < rhs.path }
-        )
-    }
-    
     // MARK: - Initializer
-    init(directory: URL, enabledFile: URL) {
+    /// `standingFile` has what is kept of the schedules that are written.
+    init(directory: URL, standingFile: URL) {
         self.directory = directory
-        self.enabledFile = enabledFile
-        self.standingFile = enabledFile.deletingLastPathComponent().appendingPathComponent("schedule-standing.json")
-        self.files = SpecDirectory(directory: directory, kind: "schedule")
-        (self.enabledIDs, self.enabledFailure) = Self.loadEnabled(enabledFile)
-        self.standings = Self.loadStandings(standingFile)
+        self.standingFile = standingFile
+        self.savedStandings = Self.loadStandings(standingFile)
+        self.standings = savedStandings
     }
     
     // MARK: - Public
@@ -133,106 +145,51 @@ actor ScheduleStore {
         }
     }
     
-    /// Puts what the files of settings write in the place of what they wrote
-    /// before. It answers the ids whose schedule is another now, and the ones
-    /// under which what fired until now was of another than fires from here.
+    /// Reads the folder and puts what the files of settings write in the place
+    /// of what they wrote before.
     @discardableResult
-    func declare(_ declared: DeclaredSchedules) async -> (changed: [String], renewed: [String]) {
-        await reload()
+    func reload(with declared: DeclaredSchedules) -> Change {
+        let held = Dictionary(uniqueKeysWithValues: entries.map { entry in (entry.schedule.key, entry) })
+        let tables = Dictionary(uniqueKeysWithValues: written.schedules.map { one in (one.schedule.id, one) })
+        let freshTables = Dictionary(uniqueKeysWithValues: declared.schedules.map { one in (one.schedule.id, one) })
         
-        let held = Dictionary(uniqueKeysWithValues: self.declared.schedules.map { one in (one.schedule.id, one) })
-        let fresh = Dictionary(uniqueKeysWithValues: declared.schedules.map { one in (one.schedule.id, one) })
-        let now = Date()
-        let stood = Set(standings.filter { _, standing in standing.trigger != nil }.keys)
-        var next = standings.filter { id, _ in
-            fresh[id] != nil
-                || declared.mayReturn(id) && !fresh.keys.contains { written in StoreScan.isSameID(written, id) }
-        }
+        read()
         
-        for id in next.keys where fresh[id] == nil { next[id]?.trigger = nil }
+        let renewed = settle(under: declared)
+        let standing = Set(made.keys).union(declared.schedules.map(\.schedule.key))
         
-        for (id, declaration) in fresh {
-            let trigger = declaration.schedule.trigger.summary
-            
-            if next[id] == nil {
-                // The id in letters of another case, which is gone with this.
-                let before = standings.first { old, _ in fresh[old] == nil && StoreScan.isSameID(old, id) }
-                var standing = ScheduleStanding(seenAt: now, trigger: trigger)
-                standing.isEnabled = before?.value.isEnabled ?? true
-                next[id] = standing
-            } else if next[id]?.trigger != trigger {
-                next[id]?.trigger = trigger
-                next[id]?.countsFrom = now
-            }
-        }
+        numbers = Dictionary(uniqueKeysWithValues: standing.map { key in
+            (key, renewed.contains(key) ? nextNumber() : numbers[key] ?? nextNumber())
+        })
         
-        let made = failedIDs.union(cache.keys)
-        let taken = stood.symmetricDifference(fresh.keys).filter { id in
-            made.contains { one in StoreScan.isSameID(one, id) }
-        }
-        let renewed = Set(standings.keys).symmetricDifference(next.keys).union(taken)
+        let fresh = Dictionary(uniqueKeysWithValues: entries.map { entry in (entry.schedule.key, entry) })
         
-        resume(displacedBy: stood.subtracting(fresh.keys), at: now)
-        
-        do {
-            try persistStandings(next)
-        } catch {
-            FileHandle.standardError.write(Data(
-                "forge: what is kept of the schedules that are written was not saved (\(standingFile.path)): \(error)\n".utf8))
-        }
-        
-        standings = next
-        self.declared = declared
-        
-        let ids = Set(held.keys).union(fresh.keys)
-        
-        return (ids.filter { id in held[id] != fresh[id] }.sorted(), renewed.sorted())
-    }
-    
-    @discardableResult
-    func reload() async -> Snapshot {
-        var ledger = LoadFailureLedger(prior: failureCache)
-        let reading = files.read(recording: &ledger) { file, data in
-            try Self.entry(decoding: data, of: file)
-        }
-        
-        failureCache = ledger.fresh
-        failedIDs = Set(failureCache.keys.map(Self.id(of:)))
-        scanFailures = reading.scanFailures
-        scanIncomplete = !reading.scanFailures.isEmpty
-        cache = Dictionary(uniqueKeysWithValues: reading.loaded.map { loaded in (loaded.value.schedule.id, loaded.value) })
-        FileHandle.standardError.write(Data(ledger.announcement.utf8))
-        
-        return currentSnapshot
-    }
-    
-    func all() async -> [Schedule] {
-        await reload().entries.map(\.schedule)
-    }
-    
-    func tickSnapshot() async -> TickSnapshot {
-        await reload()
-        
-        return TickSnapshot(
-            entries: entries,
-            declaredIDs: Set(cache.keys).union(failedIDs).union(standings.keys),
-            declarationsComplete: !scanIncomplete
+        return Change(
+            added: fresh.filter { key, _ in held[key] == nil }.values.map(\.schedule.id).sorted(),
+            removed: held.filter { key, _ in fresh[key] == nil }.values.map(\.schedule.id).sorted(),
+            changed: fresh.filter { key, entry in held[key].map { one in Self.differ(one, entry) } ?? false }
+                .values.map(\.schedule.id).sorted(),
+            written: Set(tables.keys).union(freshTables.keys)
+                .filter { id in tables[id] != freshTables[id] }.sorted(),
+            renewed: renewed
         )
     }
     
-    func lookup(_ id: String) async -> Schedule? {
-        await reload()
-        
-        return live(id)?.schedule
+    func snapshot() -> Snapshot {
+        Snapshot(
+            entries: entries.sorted { lhs, rhs in lhs.schedule.id < rhs.schedule.id },
+            unusable: (Array(failureCache.values) + duplicates + scanFailures)
+                .sorted { lhs, rhs in lhs.path < rhs.path },
+            displaced: displaced,
+            known: unread.union(made.keys).union(standings.keys),
+            isComplete: scanFailures.isEmpty
+        )
     }
     
-    /// Whether the schedule read before is still there, and no other made
-    /// under its id since.
-    func isKept(_ entry: Entry) async -> Bool {
-        await reload()
-        
-        return live(entry.schedule.id)?.mtime == entry.mtime
-    }
+    func lookup(_ id: String) -> Entry? { live(ScheduleKey(id)) }
+    
+    /// Whether the schedule is still there, and no other under its id since.
+    func isKept(_ entry: Entry) -> Bool { numbers[entry.schedule.key] == entry.number }
     
     // The schedule `id`, when the caller may dispatch its workflow: control
     // of a schedule is dispatch of the workflow it fires.
@@ -243,7 +200,7 @@ actor ScheduleStore {
         workRegistry: WorkRegistry,
         context: String
     ) async throws -> Schedule {
-        guard let schedule = await lookup(id) else {
+        guard let schedule = lookup(id)?.schedule else {
             throw ProtocolError("\(context): schedule not found: \(id)")
         }
         
@@ -258,109 +215,116 @@ actor ScheduleStore {
         return schedule
     }
     
-    func setEnabled(id: String, enabled: Bool, authorizedWorkflow: String) async throws {
-        let entry = try await requireLive(id)
+    func setEnabled(id: String, enabled: Bool, authorizedWorkflow: String) throws {
+        let entry = try requireLive(id)
         try requireIdentity(entry, id: id, authorizedWorkflow: authorizedWorkflow)
         
-        if entry.declaration != nil {
-            guard let standing = standings[id], standing.isEnabled != enabled else { return }
-            
-            var next = standings
-            next[id]?.isEnabled = enabled
-            
-            if enabled { next[id]?.countsFrom = Date() }
-            
-            try persistStandings(next)
-            standings = next
-            
-            return
-        }
+        guard entry.standing.isEnabled != enabled else { return }
         
-        let workflow = entry.schedule.workflow
-
-        guard enabledIDs[id]?.workflow != (enabled ? workflow : nil) else { return }
-
-        var next = enabledIDs
-        next[id] = enabled ? Enablement(workflow: workflow, enabledAt: Date()) : nil
-
-        try persistEnabled(next)
+        let key = entry.schedule.key
+        let standing = entry.standing.enabled(enabled, at: Date())
+        
+        if entry.declaration == nil {
+            guard var one = made[key] else { return }
+            
+            one.value.standing = standing
+            
+            try Self.save(one)
+            made[key] = one
+        } else {
+            let next = standings.merging([key: standing]) { _, next in next }
+            
+            try save(next)
+            standings = next
+        }
     }
     
-    @discardableResult
-    func create(_ schedule: Schedule) async throws -> Schedule {
-        guard StoreScan.isSafeID(schedule.id) else {
-            throw ProtocolError("schedule id must match [A-Za-z0-9._-], 1 to 250 of them, with no leading dot: '\(schedule.id)'")
+    /// Refuses an id under which no schedule can be made.
+    func requireFree(_ id: String) throws {
+        guard StoreScan.isSafeID(id) else {
+            throw ProtocolError("schedule id must match [A-Za-z0-9._-], 1 to 250 of them, with no leading dot: '\(id)'")
         }
         
-        switch await observedIDState(schedule.id) {
+        switch state(of: id) {
         case .absent:
             break
         
         case let .live(entry):
             throw ProtocolError(
                 entry.declaration.map { declaration in
-                    "schedule id '\(schedule.id)' is taken: it is written in \(declaration.file.path)"
-                } ?? "schedule id already exists: '\(schedule.id)'"
+                    "schedule id '\(id)' is taken: it is written in \(declaration.file.path)"
+                } ?? "schedule id already exists: '\(id)'"
             )
         
         case .unknown(let reason):
             throw ProtocolError(
-                "cannot prove schedule id '\(schedule.id)' is unused: \(reason); retry after resolving")
+                "cannot prove schedule id '\(id)' is unused: \(reason); mend it and reload")
         }
-        
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        
-        let file = directory.appendingPathComponent("\(schedule.id).\(StoreScan.specFileExtension)")
-        
-        try write(schedule, to: file)
-        
-        if schedule.enabled {
-            var next = enabledIDs
-            next[schedule.id] = Enablement(workflow: schedule.workflow, enabledAt: nil)
-            
-            do {
-                try persistEnabled(next)
-            } catch {
-                try? FileManager.default.removeItem(at: file)
-                
-                throw ProtocolError("schedule '\(schedule.id)' was not made, as it could not be enabled: \(error)")
-            }
-        }
-        
-        return schedule
     }
     
-    func delete(id: String, authorizedWorkflow: String? = nil) async throws {
-        let entry = try await requireLive(id)
+    /// Makes the schedule, enabled, as of the moment its trigger was read at.
+    func create(_ schedule: Schedule, at moment: Date = Date()) throws {
+        try requireFree(schedule.id)
         
-        if let declaration = entry.declaration {
-            let table = "[schedule.\(declaration.schedule.id.split(separator: ":").last ?? "")]"
-            
-            throw ProtocolError(
-                declaration.package.map { package in
-                    "schedule '\(id)' is written as \(table) in the package '\(package)' (\(declaration.file.path)): disable it, or turn the package off"
-                } ?? "schedule '\(id)' is written as \(table) in \(declaration.file.path): take it out there, and reload"
-            )
-        }
+        let source = "\(schedule.id).\(StoreScan.specFileExtension)"
+        let file = directory.appendingPathComponent(source)
+        let data = try YAMLSpec.encode(
+            MadeSchedule(schedule, standing: ScheduleStanding(from: moment, by: schedule.trigger)))
+        // What the file says of it, which has seconds alone of a time and one
+        // spelling of a number, so that reading it again finds no other.
+        let value = try Self.schedule(decoding: data, of: source)
+        
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Self.write(data, toNew: file)
+        
+        made[schedule.key] = Made(value: value, file: file, source: source)
+        numbers[schedule.key] = nextNumber()
+    }
+    
+    /// Puts the fields in the place of those of the schedule, and answers what it
+    /// is from then on. With another trigger it counts from the moment.
+    func update(
+        id: String,
+        with fields: ScheduleFields,
+        by principal: String,
+        at moment: Date,
+        authorizedWorkflow: String
+    ) throws -> Schedule {
+        let entry = try requireLive(id)
+        try requireMade(entry, id: id, inPackage: "the package alone changes it", inFile: "change it there, and reload")
+        try requireIdentity(entry, id: id, authorizedWorkflow: authorizedWorkflow)
+        
+        let next = entry.schedule.changed(with: fields, by: principal)
+        let data = try YAMLSpec.encode(
+            MadeSchedule(next, standing: entry.standing.counting(by: next.trigger, at: moment)))
+        let value = try Self.schedule(decoding: data, of: entry.source)
+        
+        try data.write(to: entry.file, options: .atomic)
+        made[entry.schedule.key] = Made(value: value, file: entry.file, source: entry.source)
+        
+        return value.schedule
+    }
+    
+    func delete(id: String, authorizedWorkflow: String? = nil) throws {
+        let entry = try requireLive(id)
+        try requireMade(
+            entry, id: id, inPackage: "disable it, or turn the package off", inFile: "take it out there, and reload")
         
         if let authorizedWorkflow {
             try requireIdentity(entry, id: id, authorizedWorkflow: authorizedWorkflow)
         }
         
-        try FileManager.default.removeItem(at: entry.path)
-        cache.removeValue(forKey: id)
+        try remove(entry)
+    }
+    
+    /// Deletes the one that has fired for the only time, where it is still the
+    /// one read before and fires then, and answers whether it was.
+    func deleteSpent(_ entry: Entry) throws -> Bool {
+        guard isKept(entry), live(entry.schedule.key)?.schedule.trigger == entry.schedule.trigger else { return false }
         
-        if enabledIDs[id] != nil {
-            var next = enabledIDs
-            next.removeValue(forKey: id)
-            
-            do {
-                try persistEnabled(next)
-            } catch {
-                FileHandle.standardError.write(Data(
-                    "forge: schedule enabled-ledger prune failed (\(id)): \(error)\n".utf8))
-            }
-        }
+        try remove(entry)
+        
+        return true
     }
     
     // MARK: - Private
@@ -370,110 +334,209 @@ actor ScheduleStore {
         String(source.dropLast(StoreScan.specFileExtension.count + 1))
     }
     
-    private static func entry(decoding data: Data, of file: ObservedFile) throws -> Entry {
-        var schedule = try YAMLSpec.decode(Schedule.self, from: data)
-        let source = file.file.source
+    private static func schedule(decoding data: Data, of source: String) throws -> MadeSchedule {
+        let made = try YAMLSpec.decode(MadeSchedule.self, from: data)
         let id = id(of: source)
         
-        if schedule.id.isEmpty { schedule = schedule.withID(id) }
-        
-        guard schedule.id == id else {
+        guard made.schedule.id.isEmpty || made.schedule.id == id else {
             throw LoadRefusal(
-                message: "schedule id '\(schedule.id)' must equal the file's path '\(id)': identity is where the file sits (rename the file or drop the id from the body)",
-                line: "schedule id/path mismatch (\(source)): id '\(schedule.id)' vs path '\(id)'"
+                message: "schedule id '\(made.schedule.id)' must equal the file's path '\(id)': identity is where the file sits (rename the file or drop the id from the body)",
+                line: "schedule id/path mismatch (\(source)): id '\(made.schedule.id)' vs path '\(id)'"
             )
         }
         
-        return Entry(
-            schedule: schedule,
-            mtime: file.mtime,
-            enabledAt: nil,
-            path: file.file.url,
-            source: source
-        )
+        return MadeSchedule(made.schedule.withID(id), standing: made.standing)
     }
     
-    private func declaration(of id: String) -> DeclaredSchedule? {
-        declared.schedules.first { declaration in declaration.schedule.id == id }
-            ?? declared.schedules.first { declaration in StoreScan.isSameID(declaration.schedule.id, id) }
+    /// Whether one is another than the other, but for since when it counts.
+    private static func differ(_ one: Entry, _ other: Entry) -> Bool {
+        one.schedule != other.schedule
+            || one.standing.isEnabled != other.standing.isEnabled
+            || one.declaration != other.declaration
     }
     
-    /// Those that were made under ids that were written until now are back, and
-    /// count from here.
-    private func resume(displacedBy ids: Set<String>, at moment: Date) {
-        var next = enabledIDs
+    private static func lastChange(of file: URL) -> Date {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
         
-        for (id, enablement) in enabledIDs where ids.contains(where: { gone in StoreScan.isSameID(gone, id) }) {
-            next[id] = Enablement(workflow: enablement.workflow, enabledAt: moment)
+        return attributes?[.modificationDate] as? Date ?? .distantPast
+    }
+    
+    private func nextNumber() -> Int {
+        lastNumber += 1
+        
+        return lastNumber
+    }
+    
+    /// Takes one that was made away. A file that is gone already is as good.
+    private func remove(_ entry: Entry) throws {
+        do {
+            try FileManager.default.removeItem(at: entry.file)
+        } catch CocoaError.fileNoSuchFile {
         }
         
-        guard next != enabledIDs else { return }
+        made.removeValue(forKey: entry.schedule.key)
+        numbers.removeValue(forKey: entry.schedule.key)
+    }
+    
+    /// What the files of the folder hold. Where the folder is not seen, what was
+    /// held of it stays.
+    private func read() {
+        var ledger = LoadFailureLedger(prior: failureCache)
+        var files = SpecDirectory<MadeSchedule>(directory: directory, kind: "schedule")
+        let reading = files.read(recording: &ledger) { file, data in
+            try Self.schedule(decoding: data, of: file.file.source)
+        }
+        let unseen = made.filter { _, one in
+            reading.obstructions.contains { obstruction in obstruction.covers(source: one.source) }
+        }
         
+        failureCache = ledger.fresh
+        unread = Set(failureCache.keys.map { source in ScheduleKey(Self.id(of: source)) })
+        scanFailures = reading.scanFailures
+        made = [:]
+        duplicates = []
+        
+        // A file system that tells the case of letters apart holds more than one
+        // file of an id.
+        for loaded in reading.loaded.sorted(by: { lhs, rhs in lhs.file.file.source < rhs.file.file.source }) {
+            let key = loaded.value.schedule.key
+            
+            if let other = made[key] {
+                duplicates.append(LoadFailure(
+                    path: loaded.file.file.source,
+                    reason: "'\(loaded.value.schedule.id)' is one id with that of \(other.source), which stands",
+                    mtime: loaded.file.mtime
+                ))
+            } else {
+                made[key] = Made(value: loaded.value, file: loaded.file.file.url, source: loaded.file.file.source)
+            }
+        }
+        
+        made.merge(unseen) { seen, _ in seen }
+        
+        FileHandle.standardError.write(Data(ledger.announcement.utf8))
+    }
+    
+    /// Settles which schedule stands under each id with these written, and
+    /// answers the ones that are another than before.
+    private func settle(under declared: DeclaredSchedules) -> Set<ScheduleKey> {
+        let settlement = ScheduleSettlement(
+            made: made.mapValues(\.value),
+            unread: unread,
+            written: declared,
+            kept: standings,
+            at: Date()
+        )
+        
+        standings = settlement.written
+        written = declared
+        
+        // The files of those that were made say since when they count only once
+        // it is written which of them stand. Read again the other way round, one
+        // that is back would be back anew, and would fire a slot it has fired.
         do {
-            try persistEnabled(next)
+            try save(standings)
         } catch {
             FileHandle.standardError.write(Data(
-                "forge: schedule enabled-ledger not saved as schedules came back: \(error)\n".utf8))
+                "forge: what is kept of the schedules that are written was not saved (\(standingFile.path)): \(error)\n".utf8))
         }
+        
+        for (key, standing) in settlement.made where standing != made[key]?.value.standing {
+            made[key]?.value.standing = standing
+            
+            guard let one = made[key], savedStandings == standings else { continue }
+            
+            do {
+                try Self.save(one)
+            } catch {
+                FileHandle.standardError.write(Data(
+                    "forge: since when schedule '\(key.text)' counts was not saved: \(error)\n".utf8))
+            }
+        }
+        
+        return settlement.renewed
     }
     
-    private func entry(of declaration: DeclaredSchedule) -> Entry? {
-        standings[declaration.schedule.id].map { standing in
+    private func declaration(of key: ScheduleKey) -> DeclaredSchedule? {
+        written.schedules.first { declaration in declaration.schedule.key == key }
+    }
+    
+    /// The schedule that stands under the key.
+    private func live(_ key: ScheduleKey) -> Entry? {
+        guard let number = numbers[key] else { return nil }
+        
+        if let declaration = declaration(of: key) {
+            return standings[key].map { standing in
+                Entry(
+                    schedule: declaration.schedule,
+                    standing: standing,
+                    number: number,
+                    file: declaration.file,
+                    source: declaration.file.path,
+                    declaration: declaration
+                )
+            }
+        }
+        
+        return made[key].map { one in
             Entry(
-                schedule: declaration.schedule.withEnabled(standing.isEnabled),
-                mtime: standing.seenAt,
-                enabledAt: standing.countsFrom,
-                path: declaration.file,
-                source: declaration.file.path,
-                declaration: declaration
+                schedule: one.value.schedule,
+                standing: one.value.standing,
+                number: number,
+                file: one.file,
+                source: one.source
             )
         }
     }
     
-    /// The schedule that stands under the id.
-    private func live(_ id: String) -> Entry? {
-        if let declaration = declaration(of: id) { return entry(of: declaration) }
+    private func state(of id: String) -> IDState {
+        let key = ScheduleKey(id)
         
-        let entry = cache[id] ?? cache.values.first { entry in StoreScan.isSameID(entry.schedule.id, id) }
+        if let entry = live(key) { return .live(entry) }
         
-        return entry.map { entry in effective(entry) }
-    }
-    
-    private func observedIDState(_ id: String) async -> IDState {
-        await reload()
-        
-        if let entry = live(id) { return .live(entry) }
-        
-        if declared.isSkipped(id) {
+        if written.isSkipped(key) {
             return .unknown(reason: "a table that is skipped writes it (see daemon.status reasons)")
         }
         
-        if failedIDs.contains(where: { failed in StoreScan.isSameID(failed, id) }) {
+        if unread.contains(key) {
             return .unknown(
                 reason: "declaration file for '\(id)' exists but failed to load (see schedule.list failures)"
             )
         }
         
-        if scanIncomplete {
+        if !scanFailures.isEmpty {
             return .unknown(
-                reason: "declaration set could not be fully enumerated this reload (directory unobservable)"
+                reason: "declaration set could not be fully enumerated as it was last read (directory unobservable)"
             )
         }
         
         return .absent
     }
     
-    private func requireLive(_ id: String) async throws -> Entry {
-        switch await observedIDState(id) {
+    private func requireLive(_ id: String) throws -> Entry {
+        switch state(of: id) {
         case .live(let entry):
             return entry
         
         case .unknown(let reason):
-            throw ProtocolError("schedule '\(id)' state unknown: \(reason); retry after resolving")
+            throw ProtocolError("schedule '\(id)' state unknown: \(reason); mend it and reload")
         
         case .absent:
             throw ProtocolError("schedule not found: \(id)")
         }
+    }
+    
+    /// Refuses one that a file of settings writes, with what to do in its place.
+    private func requireMade(_ entry: Entry, id: String, inPackage: String, inFile: String) throws {
+        guard let declaration = entry.declaration else { return }
+        
+        let table = "[schedule.\(declaration.schedule.id.split(separator: ":").last ?? "")]"
+        
+        throw ProtocolError(
+            declaration.package.map { package in
+                "schedule '\(id)' is written as \(table) in the package '\(package)' (\(declaration.file.path)): \(inPackage)"
+            } ?? "schedule '\(id)' is written as \(table) in \(declaration.file.path): \(inFile)"
+        )
     }
     
     private func requireIdentity(
@@ -487,75 +550,51 @@ actor ScheduleStore {
         }
     }
     
-    private func effective(_ entry: Entry) -> Entry {
-        // A schedule reads as disabled from its file.
-        guard
-            let enablement = enabledIDs[entry.schedule.id],
-                enablement.workflow == entry.schedule.workflow
-        else {
-            return entry
-        }
-
-        return Entry(
-            schedule: entry.schedule.withEnabled(true),
-            mtime: entry.mtime,
-            enabledAt: enablement.enabledAt,
-            path: entry.path,
-            source: entry.source
-        )
+    private static func save(_ made: Made) throws {
+        try YAMLSpec.encode(made.value).write(to: made.file, options: .atomic)
     }
     
-    private func persistEnabled(_ next: [String: Enablement]) throws {
-        try Self.writeEnabled(next, to: enabledFile)
-        enabledIDs = next
-        enabledFailure = nil
-    }
-    
-    private func persistStandings(_ next: [String: ScheduleStanding]) throws {
-        guard next != standings else { return }
+    /// Writes the standings of those that are written, where the file has others.
+    private func save(_ next: [ScheduleKey: ScheduleStanding]) throws {
+        guard next != savedStandings else { return }
         
-        let data = try JSONSerialization.data(
-            withJSONObject: next.mapValues(\.json),
-            options: [.sortedKeys, .prettyPrinted]
-        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+        
+        let object = Dictionary(uniqueKeysWithValues: next.map { key, standing in (key.text, standing) })
         
         try FileManager.default.createDirectory(
             at: standingFile.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        try data.write(to: standingFile, options: .atomic)
+        try encoder.encode(object).write(to: standingFile, options: .atomic)
+        savedStandings = next
     }
     
-    private static func loadStandings(_ path: URL) -> [String: ScheduleStanding] {
+    private static func loadStandings(_ path: URL) -> [ScheduleKey: ScheduleStanding] {
         guard FileManager.default.fileExists(atPath: path.path) else { return [:] }
         
-        guard
-            let data = try? Data(contentsOf: path),
-            let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        else {
+        do {
+            let object = try JSONDecoder().decode([String: ScheduleStanding].self, from: Data(contentsOf: path))
+            
+            return Dictionary(
+                object.map { id, standing in (ScheduleKey(id), standing) },
+                uniquingKeysWith: { one, _ in one }
+            )
+        } catch {
             FileHandle.standardError.write(Data(
-                "forge: '\(path.path)' does not read: each schedule that is written counts from now, and is enabled\n".utf8))
+                "forge: '\(path.path)' does not read: each schedule that is written counts from now, and is enabled: \(error)\n".utf8))
             
             return [:]
         }
-        
-        return raw.compactMapValues(ScheduleStanding.init(json:))
     }
     
-    private func write(_ schedule: Schedule, to url: URL) throws {
-        let data = try JSONEncoder().encode(schedule)
-        var object = try JSONSerialization.jsonObject(with: data)
-        
-        if var dictionary = object as? [String: Any] {
-            dictionary.removeValue(forKey: "id")
-            object = dictionary
-        }
-        
-        let text = try Yams.serialize(node: Self.quotedNode(from: object))
+    /// Writes the file where there is none.
+    private static func write(_ data: Data, toNew url: URL) throws {
         let temporary = url.deletingLastPathComponent()
             .appendingPathComponent(".tmp-\(UUID().uuidString)")
         
-        try Data(text.utf8).write(to: temporary)
+        try data.write(to: temporary)
         
         do {
             try FileManager.default.moveItem(at: temporary, to: url)
@@ -569,103 +608,5 @@ actor ScheduleStore {
             
             throw error
         }
-    }
-    
-    private static func quotedNode(from any: Any) throws -> Node {
-        switch any {
-        case let dictionary as [String: Any]:
-            let pairs = try dictionary
-                .sorted { lhs, rhs in lhs.key < rhs.key }
-                .map { pair in
-                    (Node(pair.key, Tag(.str), .doubleQuoted), try quotedNode(from: pair.value))
-                }
-            
-            return Node(pairs, Tag(.map))
-        
-        case let array as [Any]:
-            return Node(try array.map(quotedNode(from:)), Tag(.seq))
-        
-        case let string as String:
-            return Node(string, Tag(.str), .doubleQuoted)
-        
-        case let number as NSNumber:
-            if CFGetTypeID(number) == CFBooleanGetTypeID() {
-                return Node(number.boolValue ? "true" : "false")
-            }
-            
-            return Node("\(number)")
-        
-        case is NSNull:
-            return Node("null")
-        
-        default:
-            throw EncodingError.invalidValue(
-                any,
-                EncodingError.Context(
-                    codingPath: [],
-                    debugDescription: "unrepresentable value in schedule serialization: \(type(of: any))"
-                )
-            )
-        }
-    }
-    
-    private static func writeEnabled(_ ids: [String: Enablement], to path: URL) throws {
-        let data = try JSONSerialization.data(
-            withJSONObject: ids.mapValues(\.json),
-            options: [.sortedKeys, .prettyPrinted]
-        )
-        
-        try FileManager.default.createDirectory(
-            at: path.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try data.write(to: path, options: .atomic)
-    }
-    
-    private static func loadEnabled(_ path: URL) -> ([String: Enablement], LoadFailure?) {
-        let data: Data
-        
-        do {
-            data = try Data(contentsOf: path)
-        } catch {
-            if !FileManager.default.fileExists(atPath: path.path) { return ([:], nil) }
-            
-            return ([:], surfaceLedgerFailure(path, "unreadable: \(error)", quarantining: nil))
-        }
-        
-        let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        let ids = raw?.compactMapValues(Enablement.init(json:))
-
-        guard let ids, ids.count == raw?.count else {
-            let quarantine = path.deletingLastPathComponent().appendingPathComponent(
-                path.lastPathComponent + ".corrupt-\(UInt64(Date().timeIntervalSince1970))"
-            )
-            let moved = (try? FileManager.default.moveItem(at: path, to: quarantine)) != nil
-            
-            return ([:], surfaceLedgerFailure(
-                path,
-                "unparseable: expected a JSON {id: {workflow, enabled_at}} object",
-                quarantining: moved ? quarantine.lastPathComponent : nil
-            ))
-        }
-        
-        return (ids, nil)
-    }
-    
-    private static func surfaceLedgerFailure(
-        _ path: URL,
-        _ reason: String,
-        quarantining quarantine: String?
-    ) -> LoadFailure {
-        let suffix = quarantine.map { name in " (preserved as '\(name)')" } ?? ""
-        
-        FileHandle.standardError.write(Data(
-            "forge: schedule enabled-ledger '\(path.path)' \(reason)\(suffix); treating every schedule as disabled until the ledger is rewritten\n".utf8))
-        
-        return LoadFailure(
-            path: path.lastPathComponent,
-            reason: "enabled-ledger \(reason)\(suffix)",
-            mtime: .distantPast
-        )
     }
 }

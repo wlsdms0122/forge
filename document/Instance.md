@@ -61,7 +61,7 @@ claude = ["--tools", "", "--disallowedTools", "Read(//**)"]
 openai-compat = []
 ```
 
-A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-28](../spec/engine/FORGE-28/SPEC.md#backends).
+A permission says what an agent may do, in the words of each kind of backend: arguments for a command, and patterns of commands for an endpoint. Its keys are kinds and not the names of your providers, so `claude` there speaks for every provider of that kind. What you allow `claude` holds it back only together with a `--permission-mode` such as `dontAsk`: without one it goes by the mode your own `claude` is set to, and that may let it run anything. An agent of `claude` without a tool still reads the files its prompt names after an `@`, which the last words of `none` keep it from. The key of an endpoint is read from a variable of the daemon, `FORGE_PROVIDER_LOCAL_API_KEY` here. Both tables are [FORGE-28](../spec/engine/FORGE-28/SPEC.md#backends).
 
 ## Say who may start what
 
@@ -98,10 +98,13 @@ For what a program or you want for a while, there is a command:
 ```sh
 forge schedule create --id tidy --workflow greet.yaml --every 1h --concurrency skip
 forge schedule create --workflow greet.yaml --after 30m
+forge schedule update tidy --every 2h
 forge schedule list
 ```
 
-`--concurrency skip` passes over a fire while the run before it still goes. Such a schedule stays through restarts until you delete it. What you write or make fires without a line in the policy. One that a workflow makes asks the policy as itself, `system:schedule:<id>`, and needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. Triggers and fires are [FORGE-31](../spec/engine/FORGE-31/SPEC.md).
+`--concurrency skip` passes over a fire while the run before it still goes. Such a schedule stays through restarts until you delete it. `update` changes when it fires, its `--inputs` or its `--concurrency`, and leaves the rest as it was. The daemon keeps each in a file under `state/schedule/`. If you change one of those by hand, run `forge reload` before anything else: until then the schedule fires as it was, and the next command that changes it overwrites your file.
+
+What you write or make fires without a line in the policy. One that a workflow makes asks the policy as itself, `system:schedule:<id>`, and needs a line of its own such as the one above. Without it each fire is denied, which `forge schedule list` shows. Triggers and fires are [FORGE-31](../spec/engine/FORGE-31/SPEC.md).
 
 ## Watch what runs
 
@@ -140,7 +143,7 @@ The `job` service keeps records of work that several runs and people write on. [
 | `forge workflow active`, `watch`, `cancel`, `health` | follows runs and ends them | [FORGE-14](../spec/engine/FORGE-14/SPEC.md) |
 | `forge session list`, `show`, `delete` | looks after named conversations | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
 | `forge session hold <name> -- <command>` | keeps runs out of a conversation while you are in it | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#reading-and-dropping-what-is-kept) |
-| `forge schedule create`, `list`, `disable`, `enable`, `delete` | starts workflows at a time | [FORGE-31](../spec/engine/FORGE-31/SPEC.md) |
+| `forge schedule create`, `list`, `update`, `disable`, `enable`, `delete` | starts workflows at a time | [FORGE-31](../spec/engine/FORGE-31/SPEC.md) |
 | `forge service status`, `run`, `restart`, `send` | looks after services and speaks to them | [FORGE-26](../spec/engine/FORGE-26/SPEC.md) |
 | `forge policy check`, `forge token issue` | asks the policy, makes a token | [FORGE-29](../spec/engine/FORGE-29/SPEC.md) |
 | `forge resource list`, `read` | shows the files of the working directory | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#the-files-of-the-working-directory) |

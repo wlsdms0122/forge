@@ -43,13 +43,16 @@ actor FireLedger {
         
         // MARK: - Initializer
         // MARK: - Public
+        /// Whether the trigger has one slot, and this is what came of it.
+        func isOfOnlySlot(of trigger: Trigger) -> Bool { attemptedSlot == trigger.onlySlot }
+        
         // MARK: - Private
     }
     
     // MARK: - Property
     private let path: URL
     
-    private var records: [String: FireRecord]
+    private var records: [ScheduleKey: FireRecord]
     
     // MARK: - Initializer
     init(path: URL) {
@@ -58,13 +61,13 @@ actor FireLedger {
     }
     
     // MARK: - Public
-    func snapshot() -> [String: FireRecord] { records }
+    func snapshot() -> [ScheduleKey: FireRecord] { records }
     
-    func lastAttempt(id: String) -> Date? { records[id]?.attemptedSlot }
+    func lastAttempt(of key: ScheduleKey) -> Date? { records[key]?.attemptedSlot }
     
-    func recordAttempt(id: String, slot: Date, wall: Date = Date()) throws {
+    func recordAttempt(of key: ScheduleKey, slot: Date, wall: Date = Date()) throws {
         var next = records
-        next[id] = FireRecord(
+        next[key] = FireRecord(
             attemptedSlot: slot,
             recordedAt: wall,
             state: .pending,
@@ -78,13 +81,13 @@ actor FireLedger {
     
     /// Writes what came of a slot. A schedule deleted as it fired has no record
     /// left, and one a later slot has come of has the record of that slot.
-    func close(id: String, slot: Date, _ disposition: Disposition, at: Date = Date()) {
-        guard var record = records[id], record.attemptedSlot == slot else { return }
+    func close(_ key: ScheduleKey, slot: Date, _ disposition: Disposition, at: Date = Date()) {
+        guard var record = records[key], record.attemptedSlot == slot else { return }
         
         guard record.state == .pending else {
             FileHandle.standardError.write(
                 Data(
-                    ("forge: fire-ledger double close('\(id)'): \(record.state) then"
+                    ("forge: fire-ledger double close('\(key.text)'): \(record.state) then"
                         + " \(disposition.label) — one slot must close once\n").utf8
                 )
             )
@@ -96,14 +99,14 @@ actor FireLedger {
         record.closedAt = at
         
         var next = records
-        next[id] = record
+        next[key] = record
         
         do {
             try Self.write(next, to: path)
         } catch {
             FileHandle.standardError.write(
                 Data(
-                    ("forge: fire-ledger outcome persist failed for '\(id)'"
+                    ("forge: fire-ledger outcome persist failed for '\(key.text)'"
                         + " (attempt anchor intact): \(error)\n").utf8
                 )
             )
@@ -112,19 +115,19 @@ actor FireLedger {
         records = next
     }
     
-    func clear(id: String) throws {
-        guard records[id] != nil else { return }
+    func clear(_ key: ScheduleKey) throws {
+        guard records[key] != nil else { return }
         
         var next = records
-        next.removeValue(forKey: id)
+        next.removeValue(forKey: key)
         
         try Self.write(next, to: path)
         
         records = next
     }
     
-    func prune(liveIDs: Set<String>) throws {
-        let next = records.filter { id, _ in liveIDs.contains(id) }
+    func prune(keeping live: Set<ScheduleKey>) throws {
+        let next = records.filter { key, _ in live.contains(key) }
         
         guard next.count != records.count else { return }
         
@@ -134,8 +137,9 @@ actor FireLedger {
     }
     
     // MARK: - Private
-    private static func write(_ records: [String: FireRecord], to path: URL) throws {
-        let object = records.mapValues { record -> [String: String] in
+    private static func write(_ records: [ScheduleKey: FireRecord], to path: URL) throws {
+        let object = records.reduce(into: [String: [String: String]]()) { object, element in
+            let record = element.value
             var entry = [
                 "attempted_at": ISO8601.string(record.attemptedSlot),
                 "recorded_at": ISO8601.string(record.recordedAt)
@@ -158,7 +162,7 @@ actor FireLedger {
                 entry["outcome_at"] = ISO8601.string(closedAt)
             }
             
-            return entry
+            object[element.key.text] = entry
         }
         
         let data = try JSONSerialization.data(
@@ -173,7 +177,7 @@ actor FireLedger {
         try data.write(to: path, options: .atomic)
     }
     
-    private static func load(_ path: URL) -> [String: FireRecord] {
+    private static func load(_ path: URL) -> [ScheduleKey: FireRecord] {
         let data: Data
         
         do {
@@ -204,12 +208,12 @@ actor FireLedger {
             return [:]
         }
         
-        var records: [String: FireRecord] = [:]
+        var records: [ScheduleKey: FireRecord] = [:]
         
         for (id, value) in raw {
             if let text = value as? String {
                 if let date = ISO8601.parse(text) {
-                    records[id] = FireRecord(
+                    records[ScheduleKey(id)] = FireRecord(
                         attemptedSlot: date,
                         recordedAt: date,
                         state: .unknown,
@@ -247,7 +251,7 @@ actor FireLedger {
                 state = .unknown
             }
             
-            records[id] = FireRecord(
+            records[ScheduleKey(id)] = FireRecord(
                 attemptedSlot: attempted,
                 recordedAt: object["recorded_at"].flatMap(ISO8601.parse) ?? attempted,
                 state: state,

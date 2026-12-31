@@ -22,13 +22,13 @@ struct StoreObservationTests {
         // Given
         let directory = try temporary.make("sched")
         defer { try? FileManager.default.removeItem(at: directory) }
-        try write("workflow: w\nevery: 1h\n", named: "good", in: directory)
+        try write("workflow: w\nevery: 1h\n".made(), named: "good", in: directory)
         try write("steps: notalist\n", named: "bad", in: directory)
-        let store = ScheduleStore(directory: directory,
-            enabledFile: try temporary.file("schedule-enabled.json"))
+        let store = await ScheduleStore.started(directory: directory,
+            standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await store.reload()
+        let snapshot = await store.snapshot()
 
         // Then
         #expect(snapshot.entries.map(\.schedule.id) == ["good"])
@@ -41,8 +41,8 @@ struct StoreObservationTests {
         let directory = try temporary.make("sched-obstruction")
         let closed = directory.appendingPathComponent("closed")
         try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: true)
-        try write("workflow: w\nevery: 1h\n", named: "visible", in: directory)
-        try write("workflow: w\nevery: 1h\n", named: "hidden", in: closed)
+        try write("workflow: w\nevery: 1h\n".made(), named: "visible", in: directory)
+        try write("workflow: w\nevery: 1h\n".made(), named: "hidden", in: closed)
         try FileManager.default.setAttributes([.posixPermissions: 0o000],
             ofItemAtPath: closed.path)
         defer {
@@ -50,11 +50,11 @@ struct StoreObservationTests {
                 ofItemAtPath: closed.path)
             try? FileManager.default.removeItem(at: directory)
         }
-        let store = ScheduleStore(directory: directory,
-            enabledFile: try temporary.file("schedule-enabled.json"))
+        let store = await ScheduleStore.started(directory: directory,
+            standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await store.reload()
+        let snapshot = await store.snapshot()
 
         // Then
         #expect(snapshot.entries.map(\.schedule.id) == ["visible"])

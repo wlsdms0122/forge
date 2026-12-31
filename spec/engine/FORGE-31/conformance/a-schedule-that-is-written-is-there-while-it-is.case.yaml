@@ -34,5 +34,5 @@ steps:
       [schedule.new]
       workflow = "ran.yaml"
       every = "1d"
-- { call: daemon.reload, expect: { result: { applied: [ schedule.changed, schedule.gone, schedule.new ], restart: [], skipped: [] } } }
+- { call: daemon.reload, expect: { result: { applied: [ schedule.changed, schedule.gone, schedule.new ], restart: [], skipped: [], schedules: !only { added: [ new ], removed: [ gone ], changed: [ changed ] } } } }
 - { call: schedule.list, expect: { result: { schedules: [ { id: changed, inputs: { who: Kim } }, { id: kept }, { id: new } ] } } }

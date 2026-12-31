@@ -72,7 +72,7 @@ package actor Server {
         )
         let scheduleStore = ScheduleStore(
             directory: config.stateDirectory.appendingPathComponent("schedule"),
-            enabledFile: config.stateDirectory.appendingPathComponent("schedule-enabled.json")
+            standingFile: config.stateDirectory.appendingPathComponent("schedule-standing.json")
         )
         let fireLedger = FireLedger(
             path: config.stateDirectory.appendingPathComponent("fire-ledger.json")
@@ -170,9 +170,7 @@ package actor Server {
             eventBus: bus
         )
         let schedule = ScheduleNamespace(
-            store: scheduleStore,
-            ledger: fireLedger,
-            workflows: workflowsLocal,
+            scheduler: scheduler,
             policyStore: policyStoreLocal,
             workRegistry: workRegistryLocal
         )
@@ -191,7 +189,7 @@ package actor Server {
                 configSnapshot: configSnapshot,
                 pool: pool,
                 supervisor: supervisorLocal,
-                declareSchedules: { declared in await scheduler.declare(declared) }
+                reloadSchedules: { declared in await scheduler.reload(with: declared) }
             )
         )
         let service = ServiceNamespace(
@@ -238,7 +236,7 @@ package actor Server {
         await Log.shared.setErrorSink(config.errorLog)
         await Log.shared.setMaxBytes(config.logMaximumBytes)
         await scheduleStore.ensureDirectory()
-        await workflowScheduler.declare(config.schedules)
+        await workflowScheduler.reload(with: config.schedules)
         await policyStore.reload()
         await workflowLogger.start()
         await workflowScheduler.start()

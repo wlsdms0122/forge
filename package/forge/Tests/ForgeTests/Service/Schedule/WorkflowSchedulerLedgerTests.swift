@@ -26,19 +26,19 @@ struct WorkflowSchedulerLedgerTests {
         try fixture.write(workflow, to: wfDir)
         let reader = try fixture.reader(directory: wfDir)
         let schedDir = try fixture.temporary.make("outcome-sched")
-        try "id: ok\nworkflow: wfo.yaml\nevery: 1s\nconcurrency: skip\n"
+        try "id: ok\nworkflow: wfo.yaml\nevery: 1s\nconcurrency: skip\n".made()
         .write(to: schedDir.appendingPathComponent("ok.yaml"), atomically: true, encoding: .utf8)
-        try "id: ghost\nworkflow: nope\nevery: 1s\n"
+        try "id: ghost\nworkflow: nope\nevery: 1s\n".made()
         .write(to: schedDir.appendingPathComponent("ghost.yaml"), atomically: true, encoding: .utf8)
         let ledger = FireLedger(path: try fixture.temporary.make("outcome-led").appendingPathComponent("l.json"))
         let scheduler = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedDir, ids: ["ok": "wfo.yaml", "ghost": "nope"]),
-            ledger: ledger, runner: fixture.runner(workflows: reader), tickIntervalSeconds: 1)
+            store: try await fixture.scheduleStore(directory: schedDir),
+            ledger: ledger, runner: fixture.runner(workflows: reader))
 
         // When
         try await Task.sleep(for: .milliseconds(1_200))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await fixture.wait { await ledger.snapshot()["ok"]?.state != .pending }
         var snapshot = await ledger.snapshot()
 
@@ -46,7 +46,7 @@ struct WorkflowSchedulerLedgerTests {
         #expect(snapshot["ok"]?.state == .closed(.launched), "a slot whose run was admitted must close as launched")
         #expect(snapshot["ghost"]?.state == .closed(.denied(reason: "workflow_missing")), "a slot that fails resolution must close as denied(reason) — the reason is embedded in the outcome")
         try await Task.sleep(for: .milliseconds(1_200))
-        await scheduler.tickOnce()
+        await scheduler.tick()
         snapshot = await ledger.snapshot()
         #expect(snapshot["ok"]?.state == .closed(.skipped), "a slot abandoned by policy must close as skipped")
         try await Task.sleep(for: .milliseconds(2_000))
@@ -61,22 +61,21 @@ struct WorkflowSchedulerLedgerTests {
         try fixture.write(workflow, to: wfDir)
         let reader = try fixture.reader(directory: wfDir)
         let schedDir = try fixture.temporary.make("policy-sched")
-        try "id: every\nworkflow: wfpol.yaml\nevery: 1s\n"
+        try "workflow: wfpol.yaml\nevery: 1s\n".made(by: "cli:make.yaml")
         .write(to: schedDir.appendingPathComponent("every.yaml"), atomically: true, encoding: .utf8)
-        try "id: once\nworkflow: wfpol.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n"
+        try "workflow: wfpol.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n".made(by: "cli:make.yaml")
         .write(to: schedDir.appendingPathComponent("once.yaml"), atomically: true, encoding: .utf8)
         let ledger = FireLedger(path: try fixture.temporary.make("policy-led").appendingPathComponent("l.json"))
         let sut = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedDir, ids: ["every": "wfpol.yaml", "once": "wfpol.yaml"]),
+            store: try await fixture.scheduleStore(directory: schedDir),
             ledger: ledger,
-            runner: fixture.runner(workflows: reader, policy: ["user:*": ["*"]]),
-            tickIntervalSeconds: 1)
+            runner: fixture.runner(workflows: reader, policy: ["user:*": ["*"]]))
 
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(1_200))
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { await ledger.snapshot()["once"]?.state != .pending }
         let snapshot = await ledger.snapshot()
 
@@ -94,32 +93,35 @@ struct WorkflowSchedulerLedgerTests {
         let reader = try fixture.reader(directory: fixture.temporary.make("live-wf"))
         let schedDir = try fixture.temporary.make("live-sched")
         let schedFile = schedDir.appendingPathComponent("keep.yaml")
-        let body = "id: keep\nworkflow: nope\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n"
+        let body = "id: keep\nworkflow: nope\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n".made()
         try body.write(to: schedFile, atomically: true, encoding: .utf8)
         let ledger = FireLedger(path: try fixture.temporary.make("live-led").appendingPathComponent("l.json"))
         let scheduler = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedDir, ids: ["keep": "nope"]),
-            ledger: ledger, runner: fixture.runner(workflows: reader), tickIntervalSeconds: 1)
+            store: try await fixture.scheduleStore(directory: schedDir),
+            ledger: ledger, runner: fixture.runner(workflows: reader))
 
         // When
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await Task.sleep(for: .milliseconds(300))
         let fired = await ledger.snapshot()["keep"]
 
         // Then
         #expect(fired != nil, "the fire attempt must remain in the ledger")
         try "id: [broken".write(to: schedFile, atomically: true, encoding: .utf8)
-        await scheduler.tickOnce()
+        await scheduler.reload(with: DeclaredSchedules())
+        await scheduler.tick()
         let duringBreak = await ledger.snapshot()["keep"]
         #expect(duringBreak != nil, "a decode failure is not declaration removal — wiping the fired ledger would re-fire the once on recovery")
         try body.write(to: schedFile, atomically: true, encoding: .utf8)
-        await scheduler.tickOnce()
+        await scheduler.reload(with: DeclaredSchedules())
+        await scheduler.tick()
         try await Task.sleep(for: .milliseconds(300))
         let restored = await ledger.snapshot()["keep"]
         #expect(restored?.attemptedSlot == fired?.attemptedSlot, "after recovery the same slot record persists — no re-fire (at-most-once)")
         try FileManager.default.removeItem(at: schedFile)
-        await scheduler.tickOnce()
+        await scheduler.reload(with: DeclaredSchedules())
+        await scheduler.tick()
         let afterRemove = await ledger.snapshot()["keep"]
         #expect(afterRemove == nil, "when the declaration is removed, the ledger must be pruned (GC preserved)")
     }
@@ -147,12 +149,12 @@ struct WorkflowSchedulerLedgerTests {
         do {
 
             // When
-            try await ledger.recordAttempt(id: "x", slot: .fixture)
+            try await ledger.recordAttempt(of: "x", slot: .fixture)
 
             // Then
             Issue.record("record must throw on persist failure")
         } catch {  }
-        let fired = await ledger.lastAttempt(id: "x")
+        let fired = await ledger.lastAttempt(of: "x")
         #expect(fired == nil, "on disk persist failure, in-memory must not update either (blocks divergence)")
     }
 
@@ -167,7 +169,7 @@ struct WorkflowSchedulerLedgerTests {
             ledgerPath: try fixture.unwritableLedgerPath("fire"))
 
         // When
-        await scheduler.tickOnce()
+        await scheduler.tick()
         try await Task.sleep(for: .milliseconds(400))
 
         // Then
@@ -188,7 +190,7 @@ struct WorkflowSchedulerLedgerTests {
             workflows: [workflow], scheduleYAML: ["o": onceYAML], ledgerPath: ledgerPath)
 
         // When
-        await schedA.tickOnce()
+        await schedA.tick()
         try await Task.sleep(for: .milliseconds(400))
 
         // Then
@@ -196,7 +198,7 @@ struct WorkflowSchedulerLedgerTests {
         try FileManager.default.removeItem(at: blocker)
         let schedB = try await fixture.scheduler(
             workflows: [workflow], scheduleYAML: ["o": onceYAML], ledgerPath: ledgerPath)
-        await schedB.tickOnce()
+        await schedB.tick()
         try await fixture.wait { fixture.read(marker) == "o" }
         #expect(fixture.read(marker) == "o", "restart after recovery: must fire exactly once (the buggy version yields 'oo')")
     }
@@ -209,24 +211,24 @@ struct WorkflowSchedulerLedgerTests {
         let ledger = FireLedger(path: path)
 
         // When
-        try await ledger.recordAttempt(id: "k", slot: .fixture)
-        let seeded = await ledger.lastAttempt(id: "k")
+        try await ledger.recordAttempt(of: "k", slot: .fixture)
+        let seeded = await ledger.lastAttempt(of: "k")
 
         // Then
         #expect(seeded != nil)
         try FileManager.default.removeItem(at: path)
         try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
         do {
-            try await ledger.clear(id: "k")
+            try await ledger.clear("k")
             Issue.record("clear must throw on persist failure")
         } catch {  }
-        let afterClear = await ledger.lastAttempt(id: "k")
+        let afterClear = await ledger.lastAttempt(of: "k")
         #expect(afterClear != nil, "on clear persist failure the in-memory entry is kept (the safe direction)")
         do {
-            try await ledger.prune(liveIDs: [])
+            try await ledger.prune(keeping: [])
             Issue.record("prune must throw on persist failure")
         } catch {  }
-        let afterPrune = await ledger.lastAttempt(id: "k")
+        let afterPrune = await ledger.lastAttempt(of: "k")
         #expect(afterPrune != nil, "on prune persist failure the in-memory entry is kept")
     }
 
@@ -251,21 +253,18 @@ struct WorkflowSchedulerLedgerTests {
     func firstFireCountsFromCreation() async throws {
         // Given
         let marker = try fixture.marker("created")
+        let created = Date().addingTimeInterval(-5_400)
         let workflow = fixture.markerWorkflow(path: "wfcreated.yaml", marker: marker, tag: "x", sleep: 0)
         let sut = try await fixture.scheduler(
             workflows: [workflow],
-            scheduleYAML: ["overdue": "workflow: wfcreated.yaml\nevery: 1h\n", "early": "workflow: wfcreated.yaml\nevery: 1d\n"]
+            scheduleYAML: [
+                "overdue": "workflow: wfcreated.yaml\nevery: 1h\n".made(at: created),
+                "early": "workflow: wfcreated.yaml\nevery: 1d\n".made(at: created)
+            ]
         )
 
-        for id in ["overdue", "early"] {
-            try FileManager.default.setAttributes(
-                [.modificationDate: Date().addingTimeInterval(-5_400)],
-                ofItemAtPath: fixture.temporary.url.appendingPathComponent("schedule/\(id).yaml").path
-            )
-        }
-
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { !fixture.read(marker).isEmpty }
 
         // Then
@@ -282,23 +281,19 @@ struct WorkflowSchedulerLedgerTests {
         let workflow = fixture.markerWorkflow(path: "wfenabled.yaml", marker: marker, tag: "x", sleep: 0)
         let sut = try await fixture.scheduler(
             workflows: [workflow],
-            scheduleYAML: ["e": "workflow: wfenabled.yaml\n\(trigger)\n"]
-        )
-        try FileManager.default.setAttributes(
-            [.modificationDate: Date().addingTimeInterval(-5_400)],
-            ofItemAtPath: fixture.temporary.url.appendingPathComponent("schedule/e.yaml").path
+            scheduleYAML: ["e": "workflow: wfenabled.yaml\n\(trigger)\n".made(at: Date().addingTimeInterval(-5_400))]
         )
 
         // When
         try await sut.store.setEnabled(id: "e", enabled: false, authorizedWorkflow: "wfenabled.yaml")
         try await sut.store.setEnabled(id: "e", enabled: true, authorizedWorkflow: "wfenabled.yaml")
-        await sut.tickOnce()
-        await restarted(sut).tickOnce()
+        await sut.tick()
+        await restarted(sut).tick()
         try await Task.sleep(for: .milliseconds(400))
 
         // Then
         #expect(fixture.read(marker) == "")
-        #expect(await sut.store.lookup("e")?.enabled == true)
+        #expect(await sut.store.lookup("e")?.standing.isEnabled == true)
     }
 
     @Test("A schedule enabled again between two ticks counts from then, and a slot that passes while the daemon is down fires once")
@@ -310,17 +305,17 @@ struct WorkflowSchedulerLedgerTests {
             workflows: [workflow],
             scheduleYAML: ["e": "workflow: wfagain.yaml\nevery: 2s\n"]
         )
-        await sut.tickOnce()
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(2_100))
 
         // When
         try await sut.store.setEnabled(id: "e", enabled: false, authorizedWorkflow: "wfagain.yaml")
         try await sut.store.setEnabled(id: "e", enabled: true, authorizedWorkflow: "wfagain.yaml")
-        await sut.tickOnce()
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(400))
         let enabled = fixture.read(marker)
         try await Task.sleep(for: .milliseconds(1_800))
-        await restarted(sut).tickOnce()
+        await restarted(sut).tick()
         try await Task.sleep(for: .milliseconds(400))
 
         // Then
@@ -340,11 +335,11 @@ struct WorkflowSchedulerLedgerTests {
         .write(to: ledgerPath)
         let scheduler = try await fixture.scheduler(
             workflows: [workflow],
-            scheduleYAML: ["ff": "id: ff\nworkflow: wfff.yaml\nevery: 1s\n"],
+            scheduleYAML: ["ff": "id: ff\nworkflow: wfff.yaml\nevery: 1s\n".made(at: now.addingTimeInterval(-60))],
             ledgerPath: ledgerPath)
 
         // When
-        await scheduler.tickOnce()
+        await scheduler.tick()
         let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: ledgerPath)) as! [String: [String: String]]
 
         // Then
@@ -360,10 +355,9 @@ struct WorkflowSchedulerLedgerTests {
 
         return WorkflowScheduler(
             workflows: await scheduler.workflows,
-            store: ScheduleStore(directory: await store.directory, enabledFile: await store.enabledFile),
+            store: await ScheduleStore.started(directory: store.directory, standingFile: store.standingFile),
             ledger: await scheduler.ledger,
-            runner: await scheduler.runner,
-            tickIntervalSeconds: 1
+            runner: await scheduler.runner
         )
     }
 }

@@ -7,7 +7,7 @@ files:
     procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/other.sh ], timeout: 60 } } } } }
   other.sh: |
     unset FORGE_SOCKET FORGE_ACCESS_TOKEN FORGE_BOOTSTRAP_FD
-    up() { until [ -e "$XDG_CONFIG_HOME/forge/$1/runtime.json" ]; do sleep 0.02; done; }
+    up() { until [ -e "$XDG_CONFIG_HOME/forge/$1/runtime.json" ] || [ ! -e "$0" ]; do sleep 0.02; done; }
     mkfifo <home>/pipe
     FORGE_BOOTSTRAP_FD=3 "$FORGE_BIN" serve --instance y 3> <home>/pipe >/dev/null 2>&1 &
     first=$!

@@ -12,20 +12,19 @@ import Testing
 @Suite("ScheduleCreate Tests")
 struct ScheduleCreateTests {
     // MARK: - Property
-    private let temporary = TemporaryDirectory("schedulecreate")
+    private let fixture = SchedulerFixture("schedulecreate")
 
     // MARK: - Initializer
     // MARK: - Test
     @Test("A refused inline spec gives the refusal's message as its reason")
     func refusedSpecGivesTheRefusalMessage() async throws {
         // Given
-        let directory = try temporary.make("refused")
+        let directory = try fixture.temporary.make("refused")
         defer { try? FileManager.default.removeItem(at: directory) }
         let authority = TokenAuthority()
         let reader = try WorkflowReader(directory: nil)
         let method = ScheduleCreateMethod(
-            store: ScheduleStore(directory: directory, enabledFile: directory.appendingPathComponent("enabled.json")),
-            workflows: reader,
+            scheduler: try await fixture.scheduler(over: ScheduleStore.started(directory: directory, standingFile: directory.appendingPathComponent("standing.json"))),
             policyStore: PolicyStore(seed: ["cli:response": ["<inline>"]]), workRegistry: WorkRegistry())
         let token = authority.mint(TokenClaims(principal: "cli:response"))
         let badSpec: [String: JSONValue] = [

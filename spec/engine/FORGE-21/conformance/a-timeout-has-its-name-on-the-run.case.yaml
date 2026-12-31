@@ -20,7 +20,7 @@ files:
                     - value:
                         call:
                           procedure: shell
-                          arguments: { command: [ /bin/sh, '-c', 'until [ -e "$0" ]; do sleep 0.02; done', <home>/never ] }
+                          arguments: { command: [ /bin/sh, '-c', 'until [ -e "$0" ] || [ ! -d <home> ]; do sleep 0.02; done', <home>/never ] }
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }

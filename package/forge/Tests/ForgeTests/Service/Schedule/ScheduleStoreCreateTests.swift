@@ -23,47 +23,28 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("create")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let schedule = Schedule(id: "watch-1", workflow: "slack-watch",
             trigger: .every(Interval(seconds: 600)))
 
         // When
-        let created = try await sut.create(schedule)
+        try await sut.create(schedule)
 
         // Then
-        #expect(created.id == "watch-1", "create keeps the requested id without any prefix")
         #expect(FileManager.default.fileExists(
                 atPath: directory.appendingPathComponent("watch-1.yaml").path))
-        let entries = await sut.reload().entries
+        let entries = await sut.snapshot().entries
         let entry = try #require(entries.first { entry in entry.schedule.id == "watch-1" }, "created schedule not found")
-        #expect(entry.schedule.enabled, "create must seed the enabled ledger so it is born enabled")
+        #expect(entry.standing.isEnabled)
+        #expect(entry.standing.countsBy == schedule.trigger)
     }
 
-    @Test("One that cannot be enabled is not made, and its id stays free")
-    func createLeavesNothingWhereItCannotEnable() async throws {
-        // Given
-        let directory = try temporary.make("unenabled")
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let blocked = try temporary.make("blocked").appendingPathComponent("file")
-        try Data().write(to: blocked)
-        let sut = ScheduleStore(directory: directory, enabledFile: blocked.appendingPathComponent("enabled.json"))
-        let schedule = Schedule(id: "a", workflow: "wf", trigger: .every(Interval(seconds: 60)))
-        
-        // When
-        let error = await failure { try await sut.create(schedule) }
-        
-        // Then
-        #expect(error != nil)
-        #expect(await sut.reload().entries.isEmpty)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
-    }
-    
     @Test("Create rejects a duplicate id")
     func createRejectsDuplicateId() async throws {
         // Given
         let directory = try temporary.make("dup")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let schedule = Schedule(id: "dup", workflow: "wf", trigger: .every(Interval(seconds: 60)))
         try await sut.create(schedule)
 
@@ -82,10 +63,10 @@ struct ScheduleStoreCreateTests {
         let yaml = #"""
         workflow: wf
         every: 1h
-        """#
+        """#.made()
         let file = directory.appendingPathComponent("taken.yaml")
         try yaml.write(to: file, atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let error = await failure {
@@ -107,10 +88,10 @@ struct ScheduleStoreCreateTests {
         id: other
         workflow: wf
         every: 1h
-        """#
+        """#.made()
         let destFile = directory.appendingPathComponent("target.yaml")
         try foreignYAML.write(to: destFile, atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let error = await failure {
@@ -123,7 +104,7 @@ struct ScheduleStoreCreateTests {
         #expect(try String(contentsOf: destFile, encoding: .utf8) == foreignYAML, "existing declaration file must not be clobbered by create")
         let other = await sut.lookup("other")
         #expect(other == nil, "a declaration whose id and path disagree is not accepted as live")
-        let failures = await sut.reload().failures
+        let failures = await sut.snapshot().failures
         #expect(failures.contains { failure in failure.reason.contains("must equal the file's path") }, "the mismatch must be loud via failures, got: \(failures.map(\.reason))")
     }
 
@@ -135,19 +116,19 @@ struct ScheduleStoreCreateTests {
         try "id: [broken".write(
             to: directory.appendingPathComponent("broken.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let blocked = await failure {
             try await sut.create(Schedule(id: "broken", workflow: "wf",
                     trigger: .every(Interval(seconds: 60))))
         }
-        let created = try await sut.create(Schedule(id: "fresh", workflow: "wf",
+        try await sut.create(Schedule(id: "fresh", workflow: "wf",
                 trigger: .every(Interval(seconds: 60))))
 
         // Then
         #expect(blocked != nil, "an id declared by a broken file cannot be proven absent")
-        let fresh = await sut.lookup(created.id)
+        let fresh = await sut.lookup("fresh")
         #expect(fresh != nil, "an unrelated file's load failure must not block create for another id")
     }
 
@@ -156,7 +137,7 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("dot")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let error = await failure {
@@ -174,20 +155,20 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("del")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
-        let created = try await sut.create(Schedule(id: "tmp", workflow: "wf",
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
+        try await sut.create(Schedule(id: "tmp", workflow: "wf",
                 trigger: .every(Interval(seconds: 60))))
-        let before = await sut.lookup(created.id)
+        let before = await sut.lookup("tmp")
 
         // When
-        try await sut.delete(id: created.id)
+        try await sut.delete(id: "tmp")
 
         // Then
         #expect(before != nil)
-        let after = await sut.lookup(created.id)
+        let after = await sut.lookup("tmp")
         #expect(after == nil)
         #expect(!FileManager.default.fileExists(
-                atPath: directory.appendingPathComponent("\(created.id).yaml").path))
+                atPath: directory.appendingPathComponent("tmp.yaml").path))
     }
 
     @Test("Delete removes a schedule written as a file")
@@ -199,9 +180,9 @@ struct ScheduleStoreCreateTests {
         id: written
         workflow: wf
         every: 1h
-        """#.write(to: directory.appendingPathComponent("written.yaml"),
+        """#.made().write(to: directory.appendingPathComponent("written.yaml"),
             atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         try await sut.delete(id: "written")
@@ -222,13 +203,13 @@ struct ScheduleStoreCreateTests {
         workflow: wf-x
         every: 1m
         spec: {}
-        """#.write(to: directory.appendingPathComponent("he.yaml"), atomically: true, encoding: .utf8)
+        """#.made().write(to: directory.appendingPathComponent("he.yaml"), atomically: true, encoding: .utf8)
         try #"""
         id: ok
         workflow: wf-y
         every: 1m
-        """#.write(to: directory.appendingPathComponent("ok.yaml"), atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        """#.made().write(to: directory.appendingPathComponent("ok.yaml"), atomically: true, encoding: .utf8)
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
         let control = await sut.lookup("ok")
@@ -247,11 +228,11 @@ struct ScheduleStoreCreateTests {
         id: ha
         every: 1m
         spec: {}
-        """#.write(to: directory.appendingPathComponent("ha.yaml"), atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        """#.made().write(to: directory.appendingPathComponent("ha.yaml"), atomically: true, encoding: .utf8)
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let fetched = await sut.lookup("ha")
+        let fetched = await sut.lookup("ha")?.schedule
 
         // Then
         let schedule = try #require(fetched, "a spec must load")
@@ -271,12 +252,12 @@ struct ScheduleStoreCreateTests {
             to: directory.appendingPathComponent("broken.yaml"), atomically: true, encoding: .utf8)
         try FileManager.default.createDirectory(
             at: directory.appendingPathComponent("a"), withIntermediateDirectories: true)
-        try "workflow: w\nevery: 1h\n".write(
+        try "workflow: w\nevery: 1h\n".made().write(
             to: directory.appendingPathComponent("a/ok.yaml"), atomically: true, encoding: .utf8)
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
 
         // When
-        let snapshot = await sut.reload()
+        let snapshot = await sut.snapshot()
 
         // Then
         #expect(snapshot.failures.map(\.path) == ["broken.yaml"], "the decode failure must surface, and only it")
@@ -288,10 +269,10 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("kept")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         let schedule = Schedule(id: "a", workflow: "w", trigger: .every(Interval(seconds: 600)))
         try await sut.create(schedule)
-        let entry = try #require(await sut.reload().entries.first)
+        let entry = try #require(await sut.snapshot().entries.first)
 
         // Then
         #expect(await sut.isKept(entry))
@@ -314,7 +295,7 @@ struct ScheduleStoreCreateTests {
         // Given
         let directory = try temporary.make("case")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let sut = ScheduleStore(directory: directory, enabledFile: try temporary.file("schedule-enabled.json"))
+        let sut = await ScheduleStore.started(directory: directory, standingFile: try temporary.file("standing.json"))
         try await sut.create(Schedule(id: "Note", workflow: "w", trigger: .every(Interval(seconds: 600))))
 
         // When
@@ -324,7 +305,7 @@ struct ScheduleStoreCreateTests {
 
         // Then
         #expect(error is ProtocolError)
-        #expect(await sut.lookup("note")?.id == "Note")
+        #expect(await sut.lookup("note")?.schedule.id == "Note")
     }
 
     // MARK: - Private

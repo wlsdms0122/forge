@@ -1,7 +1,7 @@
 name: a-schedule-that-is-written-stays-disabled
 note: >-
-  Past the end of the daemon and through a change of its table, until it is enabled. One that was
-  written no more and is again is another, and is enabled.
+  Past the end of the daemon and through a change of its table, the case of the letters of its name
+  among them, until it is enabled. One that was written no more and is again is another, and is enabled.
 config: |
   [schedule.a]
   workflow = "ran.yaml"
@@ -28,6 +28,11 @@ steps:
 - write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nevery = '2d'\n" }
 - { call: daemon.reload, expect: { result: { skipped: [] } } }
 - { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: false } ] } } }
+- write: { config.toml: "[schedule.A]\nworkflow = 'ran.yaml'\nevery = '2d'\n" }
+- { call: daemon.reload }
+- { call: schedule.list, expect: { result: { schedules: [ { id: A, enabled: false } ] } } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nevery = '2d'\n" }
+- { call: daemon.reload }
 - { call: schedule.set_enabled, params: { id: a, enabled: true } }
 - { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: true, next_fire_at: !present } ] } } }
 - { call: schedule.set_enabled, params: { id: a, enabled: false } }

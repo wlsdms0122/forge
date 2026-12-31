@@ -18,8 +18,8 @@ files:
             procedure: Standard.Concurrent.allKeyed
             arguments:
             - dictionary:
-                a: { closure: { returns: String, result: { shell: [ /bin/sh, -c, 'touch <home>/a; until [ -e <home>/b ]; do sleep 0.02; done; printf a' ] } } }
-                b: { closure: { returns: String, result: { shell: [ /bin/sh, -c, 'touch <home>/b; until [ -e <home>/a ]; do sleep 0.02; done; printf b' ] } } }
+                a: { closure: { returns: String, result: { shell: [ /bin/sh, -c, 'touch <home>/a; until [ -e <home>/b ] || [ ! -d <home> ]; do sleep 0.02; done; printf a' ] } } }
+                b: { closure: { returns: String, result: { shell: [ /bin/sh, -c, 'touch <home>/b; until [ -e <home>/a ] || [ ! -d <home> ]; do sleep 0.02; done; printf b' ] } } }
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }

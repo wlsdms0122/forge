@@ -121,7 +121,7 @@ The words handed to a command are its own, and Forge does not judge them, but fo
 
 ### Reading it again
 
-`daemon.reload` reads the file again and puts in force the keys the table says are read at a reload. It has no fields. A file that would keep a daemon from starting refuses the request with the same `ConfigError`, and nothing changes. Reloads happen one after the other, in the order they came. The variables stay those the daemon was started with.
+`daemon.reload` reads the file again and puts in force the keys the table says are read at a reload. It reads the files of the [schedules that were made](../FORGE-31/SPEC.md#its-file) again as well. It has no fields. A file that would keep a daemon from starting refuses the request with the same `ConfigError`, and nothing changes. Reloads happen one after the other, in the order they came. The variables stay those the daemon was started with.
 
 | field of the answer | |
 |---|---|
@@ -129,6 +129,7 @@ The words handed to a command are its own, and Forge does not judge them, but fo
 | `restart` | the keys read at the start whose value a start would find to be another than the one in force |
 | `skipped` | the skipped tables, each its `table` and the `reason` |
 | `services` | the names of the services `added`, `removed` and `changed` |
+| `schedules` | the ids of the schedules `added`, `removed` and `changed`, those that were made among them |
 
 Keys are spelled and sorted as text, as `daemon.status` spells them. `session.compaction_prompt` is applied where the text of its file has changed, and a service or a schedule where any of its settings has.
 
@@ -173,7 +174,15 @@ The `state` is the first of these that fits:
 
 A service is on its way until its process has begun or could not be started, and one with `spawn_on_send` until it registers, for 10 seconds after its process began at most.
 
-Each of `reasons` is a `table` of the file, spelled as a key is, and the `reason` it is not in force: first the tables that were [skipped](#backends) as the file was last read, those of the packages as [FORGE-27](../FORGE-27/SPEC.md#in-an-instance) says, then the services whose [status](../FORGE-26/SPEC.md#services-the-daemon-looks-after) has a `reason`, each with the `log_file` that the status gives. Both are in the order of their names, and are told in every `state`.
+Each of `reasons` tells of one thing that is not in force, with the `reason`:
+
+| in this order | named by | |
+|---|---|---|
+| a table that was [skipped](#backends) as the file was last read, those of the packages as [FORGE-27](../FORGE-27/SPEC.md#in-an-instance) says | `table`, spelled as a key is | |
+| a service whose [status](../FORGE-26/SPEC.md#services-the-daemon-looks-after) has a `reason` | `table` | the `log_file` that the status gives |
+| a file of a [schedule](../FORGE-31/SPEC.md#listing) that does not read or whose id another file has, or a folder of them that cannot be read | `schedule`, the `path` of the failure | |
+
+Those of a kind are in the order of their names. They are told in every `state`.
 
 **Note.** A service that was shut down, one that is `waiting` and one that is started only as it is asked for are as they are to be, and no reason tells of them.
 

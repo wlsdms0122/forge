@@ -15,7 +15,7 @@ steps:
       kind = "claude"
       executable = "<agent>"
 - call: daemon.reload
-  expect: { result: !only { applied: [ permission.review.claude, pool.maximum_active_runs ], restart: [ !matching policy ], skipped: [], services: !only { added: [], removed: [], changed: [] } } }
+  expect: { result: !only { applied: [ permission.review.claude, pool.maximum_active_runs ], restart: [ !matching policy ], skipped: [], services: !only { added: [], removed: [], changed: [] }, schedules: !only { added: [], removed: [], changed: [] } } }
 - call: workflow.health
   expect: { result: { runs: { cap: 3 } } }
 - call: daemon.status

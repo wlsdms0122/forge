@@ -27,7 +27,7 @@ files:
                   failing: anything
                   body:
                   - { value: { call: { procedure: agent, arguments: { prompt: arguments } } } }
-                  - { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'touch "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/opened, <home>/go ] } } } }
+                  - { value: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'touch "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done', <home>/opened, <home>/go ] } } } }
                   result: { call: { procedure: agent, arguments: { prompt: arguments } } }
 steps:
 - call: workflow.dispatch_stream

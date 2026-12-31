@@ -83,7 +83,7 @@ The type of a refusal is said by the spec whose rule refuses. These belong to no
 | `service.register` | yes | [FORGE-26](../FORGE-26/SPEC.md) |
 | `service.send`, `service.list`, `service.ack`, `service.run`, `service.shutdown`, `service.restart`, `service.status` | | [FORGE-26](../FORGE-26/SPEC.md) |
 | `token.issue`, `policy.list`, `policy.check` | | [FORGE-29](../FORGE-29/SPEC.md) |
-| `schedule.list`, `schedule.create`, `schedule.set_enabled`, `schedule.delete` | | [FORGE-31](../FORGE-31/SPEC.md) |
+| `schedule.list`, `schedule.create`, `schedule.update`, `schedule.set_enabled`, `schedule.delete` | | [FORGE-31](../FORGE-31/SPEC.md) |
 | `daemon.status`, `daemon.reload` | | [FORGE-28](../FORGE-28/SPEC.md) |
 
 ## Interactions

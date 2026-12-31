@@ -40,6 +40,12 @@ struct DaemonReloadMethodTests {
                 tokenAuthority: TokenAuthority(),
                 lastRegistered: { _ in nil }
             )
+            
+            let schedules = ScheduleStore(
+                directory: home.appendingPathComponent("schedule"),
+                standingFile: home.appendingPathComponent("schedule-standing.json")
+            )
+            
             sut = DaemonReloadMethod(
                 configPath: nil,
                 instanceHome: home,
@@ -48,7 +54,7 @@ struct DaemonReloadMethodTests {
                 configSnapshot: snapshot,
                 pool: pool,
                 supervisor: supervisor,
-                declareSchedules: { _ in [] }
+                reloadSchedules: { declared in await schedules.reload(with: declared) }
             )
         }
         
@@ -163,13 +169,15 @@ struct DaemonReloadMethodTests {
             "applied": ["service.kept", "service.new", "service.old", "session.context_limit"],
             "restart": ["session.retention_days"],
             "skipped": [],
-            "services": ["added": ["new"], "removed": ["old"], "changed": ["kept"]]
+            "services": ["added": ["new"], "removed": ["old"], "changed": ["kept"]],
+            "schedules": ["added": [], "removed": [], "changed": []]
         ])
         #expect(second == [
             "applied": [],
             "restart": ["session.retention_days"],
             "skipped": [],
-            "services": ["added": [], "removed": [], "changed": []]
+            "services": ["added": [], "removed": [], "changed": []],
+            "schedules": ["added": [], "removed": [], "changed": []]
         ])
         #expect(await harness.value("session.context_limit") == "2000")
         #expect(await harness.value("session.retention_days") == "3")

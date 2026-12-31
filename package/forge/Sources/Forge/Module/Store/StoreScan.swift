@@ -105,12 +105,6 @@ struct StoreScan {
         id.wholeMatch(of: /[A-Za-z0-9_-][A-Za-z0-9._-]{0,249}/) != nil
     }
     
-    // Whether two ids are one, which a file system that does not tell the case
-    // of letters apart keeps in one file.
-    static func isSameID(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.lowercased() == rhs.lowercased()
-    }
-    
     func isUnobserved(source: String) -> Bool {
         obstructions.contains { obstruction in obstruction.covers(source: source) }
     }

@@ -28,6 +28,7 @@ struct ServerTests {
         "schedule.list": "token",
         "schedule.set_enabled": "token",
         "schedule.create": "token",
+        "schedule.update": "token",
         "schedule.delete": "token",
         "session.list": "token",
         "session.show": "token",
