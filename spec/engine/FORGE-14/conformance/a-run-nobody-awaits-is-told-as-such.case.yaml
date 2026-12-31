@@ -11,7 +11,7 @@ files:
     procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, <home>/main.sh ] } } } } }
   main.sh: |
     "$FORGE_BIN" workflow dispatch one.yaml --async > /dev/null
-    until grep -q '"workflow_name":"one.yaml"' <home>/log/forge.log.jsonl; do sleep 0.02; done
+    until grep -q '"workflow_name":"one.yaml"' <home>/log/forge.log.jsonl || [ ! -e "$0" ]; do sleep 0.02; done
 steps:
 - call: workflow.dispatch_stream
   params: { path: main.yaml }

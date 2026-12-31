@@ -1,0 +1,30 @@
+name: of-two-packages-with-a-service-neither-has-it
+note: >-
+  Both are told, and what else they declare is there. A table of one that is skipped leaves the name to the other. Once the configuration declares the service nothing is told of it, and once it no more does both are told again.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/a/package.toml: |
+    format = 1
+    name = "a"
+    [service.t]
+    [service.s]
+    command = ["/usr/bin/true"]
+    auto_spawn = false
+  package/b/package.toml: |
+    format = 1
+    name = "b"
+    [service.t]
+    command = ["/usr/bin/true"]
+    auto_spawn = false
+    [service.s]
+    command = ["/usr/bin/true"]
+    auto_spawn = false
+steps:
+- { call: service.status, expect: { result: { services: [ { name: t } ] } } }
+- { call: daemon.status, expect: { result: { reasons: !holding [ { table: package.a, reason: !matching 'service\.s.*b' }, { table: package.b, reason: !matching 'service\.s.*a' } ] } } }
+- write: { config.toml: "[directory]\npackage = 'package'\n[service.s]\ncommand = ['/usr/bin/true']\nauto_spawn = false\n" }
+- { call: daemon.reload, expect: { result: { skipped: [ { table: package.a, reason: !matching 'service\.t' } ], services: { added: [ s ] } } } }
+- write: { config.toml: "[directory]\npackage = 'package'\n" }
+- { call: daemon.reload, expect: { result: { skipped: !holding [ { table: package.a, reason: !matching 'service\.s.*b' }, { table: package.b, reason: !matching 'service\.s.*a' } ], services: { removed: [ s ] } } } }

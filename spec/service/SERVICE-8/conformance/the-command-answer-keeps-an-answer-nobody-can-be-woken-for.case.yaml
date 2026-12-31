@@ -1,0 +1,57 @@
+name: the-command-answer-keeps-an-answer-nobody-can-be-woken-for
+note: >-
+  The package is turned off, and the inbox is a service of the configuration. The workflow that wakes is not there.
+shipped: true
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+  [permission.ember]
+  claude = ["--permission-mode", "dontAsk"]
+  [package.inbox]
+  enabled = false
+  [service.inbox]
+  command = ["<inbox>", "serve", "--file", "inbox.json"]
+  working_directory = "state"
+files:
+  document/seed.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: terminal/one } } }
+              body: { closure: { returns: String, result: { agent: OPEN } } }
+executables:
+  bin/claude: |
+    #!/usr/bin/python3
+    # Answers as claude does, and leaves what each turn was told in `turns/all`. A turn told to HOLD goes on until there is a file `go`, and one told to OPEN is left out.
+    import json, os, sys, time
+    prompt = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else ""
+    os.makedirs("<home>/turns", exist_ok=True)
+    if prompt != "OPEN":
+        with open("<home>/turns/all", "a") as told: told.write(f"{prompt}\n[end]\n")
+    while "HOLD" in prompt and os.path.isdir("<home>") and not os.path.exists("<home>/go"): time.sleep(0.02)
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}))
+    print(json.dumps({"type": "result", "result": "done", "usage": {"input_tokens": 1, "output_tokens": 1}}))
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "seed.yaml" }
+    expect: { result: { status: "ok" } }
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { group: "ember/home", title: "Which?", choices: [] } } }
+    expect: { result: !only { id: !present  } }
+    keep: { id: "result.id" }
+  - run: [ session, hold, terminal/one, "--", /usr/bin/env, "FORGE_BIN=<forge>", <inbox>, answer, "<id>", --text, x, --json ]
+    expect: { exit: 0, json: !only { woken: [], left: [ !only { group: "ember/home", reason: !matching "inbox:wake.yaml" } ] } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { answered: [ { group: "ember/home" } ] } }

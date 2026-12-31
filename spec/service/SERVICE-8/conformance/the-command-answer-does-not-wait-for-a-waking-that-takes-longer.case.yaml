@@ -1,0 +1,65 @@
+name: the-command-answer-does-not-wait-for-a-waking-that-takes-longer
+note: >-
+  The only slot a step may take is held by a turn, so the workflow that wakes gets on once that is over. The command
+  has ended before, and the agent is woken all the same.
+shipped: true
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+  [permission.ember]
+  claude = ["--permission-mode", "dontAsk"]
+  [pool]
+  maximum_concurrent_steps = 1
+files:
+  document/seed.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: terminal/one } } }
+              body: { closure: { returns: String, result: { agent: OPEN } } }
+executables:
+  bin/claude: |
+    #!/usr/bin/python3
+    # Answers as claude does, and leaves what each turn was told in `turns/all`. A turn told to HOLD goes on until there is a file `go`, and one told to OPEN is left out.
+    import json, os, sys, time
+    prompt = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else ""
+    os.makedirs("<home>/turns", exist_ok=True)
+    if prompt != "OPEN":
+        with open("<home>/turns/all", "a") as told: told.write(f"{prompt}\n[end]\n")
+    while "HOLD" in prompt and os.path.isdir("<home>") and not os.path.exists("<home>/go"): time.sleep(0.02)
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}))
+    print(json.dumps({"type": "result", "result": "done", "usage": {"input_tokens": 1, "output_tokens": 1}}))
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "seed.yaml" }
+    expect: { result: { status: "ok" } }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", async: true, inputs: { prompt: "HOLD" } }
+    expect: { result: { status: "running" } }
+  - read: turns/all
+    within: 10
+    expect: !matching "HOLD"
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { group: "ember/home", title: "Which?", choices: [] } } }
+    expect: { result: !only { id: !present  } }
+    keep: { id: "result.id" }
+  - run: [ session, hold, terminal/one, "--", /usr/bin/env, "FORGE_BIN=<forge>", <inbox>, answer, "<id>", --text, late ]
+    expect: { exit: 0, output: '', error: !matching 'ember/home.*inbox:wake.yaml' }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { answered: [ { group: "ember/home" } ] } }
+  - write: { go: '' }
+  - read: turns/all
+    within: 10
+    expect: !matching "The answer: late"

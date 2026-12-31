@@ -8,12 +8,15 @@
 import Foundation
 
 enum SubprocessEnv {
+    /// The file this process runs, through any link, as it was when first asked
+    /// for: a link led elsewhere since names another binary.
+    static let executable = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+        .resolvingSymlinksInPath()
+    
+    /// Without a token the child is given an empty one, which is refused. Were
+    /// it given none, it would ask as the daemon's own user.
     static func baseline(accessToken: String?) -> [String: String] {
-        var environment: [String: String] = [:]
-        
-        if let accessToken {
-            environment["FORGE_ACCESS_TOKEN"] = accessToken
-        }
+        var environment = ["FORGE_ACCESS_TOKEN": accessToken ?? ""]
         
         for (key, value) in forgeBinEnv() { environment[key] = value }
         
@@ -24,19 +27,10 @@ enum SubprocessEnv {
     static func forgeBinEnv(
         path: String? = ProcessInfo.processInfo.environment["PATH"]
     ) -> [String: String] {
-        let executable = executablePath()
-        var environment: [String: String] = ["FORGE_BIN": executable]
-        let directory = (executable as NSString).deletingLastPathComponent
-        
-        if !directory.isEmpty {
-            environment["PATH"] = "\(directory):\(path ?? "/usr/bin:/bin")"
-        }
-        
-        return environment
-    }
-    
-    static func executablePath() -> String {
-        Bundle.main.executablePath ?? CommandLine.arguments[0]
+        [
+            "FORGE_BIN": executable.path,
+            "PATH": "\(executable.deletingLastPathComponent().path):\(path ?? "/usr/bin:/bin")"
+        ]
     }
     
     static func merge(

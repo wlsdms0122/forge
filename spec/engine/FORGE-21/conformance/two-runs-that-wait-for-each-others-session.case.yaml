@@ -23,7 +23,7 @@ files:
                         call:
                           procedure: shell
                           arguments:
-                            command: [ /bin/sh, '-c', 'touch "<home>/on-$1"; until [ -e "<home>/on-$2" ]; do sleep 0.02; done', sh, { ref: outer }, { ref: inner } ]
+                            command: [ /bin/sh, '-c', 'touch "<home>/on-$1"; until [ -e "<home>/on-$2" ] || [ ! -d <home> ]; do sleep 0.02; done', sh, { ref: outer }, { ref: inner } ]
                   result:
                     call:
                       procedure: invoke

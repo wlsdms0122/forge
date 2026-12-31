@@ -21,7 +21,7 @@ executables:
   agent: |
     #!/bin/sh
     touch <home>/on
-    until [ -e <home>/go ]; do sleep 0.02; done
+    until [ -e <home>/go ] || [ ! -d <home> ]; do sleep 0.02; done
     exec <agent> "$@"
 steps:
 - call: workflow.dispatch

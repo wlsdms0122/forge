@@ -13,10 +13,28 @@ struct StatusCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "status",
-        abstract: "Show the daemon's identity, effective config, and runtime counts."
+        abstract: "Show how the daemon stands, its effective config, and runtime counts.",
+        discussion: """
+            `state` is one of
+              starting   something the config names is on its way
+              ready      all of it is there. A service that starts by what is
+                         sent to it, or that was shut down, is not missed
+              degraded   something is not there: a service that failed or does
+                         not register, a table that was skipped, the file of a
+                         schedule or of the policy that does not read, or a
+                         pattern left out of the policy. Each is listed with
+                         the reason and the end of its log
+              stopping   the daemon is ending
+            """
     )
     
     @OptionGroup var global: GlobalOptions
+    
+    @Flag(help: """
+        Wait until the state is no longer `starting`, and up to 10 seconds for \
+        a daemon to answer. Exits 0 where it is `ready` and 1 where it is not.
+        """)
+    var wait: Bool = false
     
     @Flag(help: "Emit JSON.")
     var json: Bool = false
@@ -24,11 +42,9 @@ struct StatusCommand: ParsableCommand {
     // MARK: - Initializer
     // MARK: - Public
     func run() throws {
-        // `daemon.status` is the daemon's token-free introspection method, so
-        // status speaks with whatever the caller happened to pass.
-        let client = Client(global, context: "status", token: global.token ?? "")
+        let client = Client(global, context: "status", token: nil)
         
-        switch client.send("daemon.status") {
+        switch wait ? settled(client) : client.send("daemon.status") {
         case let .err(type, message):
             if type == "ClientError" {
                 reportNotRunning(instance: global.instance, socketPath: client.socketPath)
@@ -39,16 +55,54 @@ struct StatusCommand: ParsableCommand {
         case let .ok(result):
             if json {
                 result.printJSON()
-                
-                return
+            } else {
+                printPlain(result)
             }
             
-            printPlain(result)
+            if wait, state(of: result) != .ready { throw ExitCode.failure }
         }
     }
     
     // MARK: - Private
+    private func settled(_ client: Client) -> RPCResult {
+        let deadline = ContinuousClock.now + .seconds(10)
+        var hasAnswered = false
+        
+        while true {
+            let result = client.send("daemon.status")
+            
+            switch result {
+            case let .ok(status) where state(of: status) == .starting:
+                hasAnswered = true
+            
+            case .err("ClientError", _) where !hasAnswered && ContinuousClock.now < deadline:
+                break
+            
+            default:
+                return result
+            }
+            
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+    }
+    
+    private func state(of result: JSONValue) -> DaemonState? {
+        result["state"]?.stringValue.flatMap(DaemonState.init)
+    }
+    
     private func printPlain(_ result: JSONValue) {
+        if let state = result["state"]?.stringValue { print("state:\(pad("state"))\(state)") }
+        
+        for row in result["reasons"]?.arrayValue ?? [] {
+            let name = row["table"]?.stringValue
+                ?? row["schedule"]?.stringValue.map { path in "schedule \(path)" }
+                ?? row["policy"]?.stringValue.map { path in "policy \(path)" }
+            
+            for (index, line) in (Shortfall(row)?.lines ?? []).enumerated() {
+                print(index == 0 ? "  [\(name ?? "?")] \(line)" : "      \(line)")
+            }
+        }
+        
         if let daemon = result["daemon"] {
             for key in ["instance", "version", "socket", "pid", "started_at", "uptime_s"] {
                 if let value = daemon[key] { print("\(key):\(pad(key))\(value.plainText)") }
@@ -78,7 +132,6 @@ struct StatusCommand: ParsableCommand {
         if let runtime = result["runtime"]?.objectValue {
             print("\nruntime:")
             
-            
             if let schedules = runtime["schedules"]?.objectValue {
                 let enabled = schedules["enabled"]?.plainText ?? "0"
                 let total = schedules["total"]?.plainText ?? "0"
@@ -86,14 +139,36 @@ struct StatusCommand: ParsableCommand {
                 print("  schedules: \(enabled)/\(total) enabled")
             }
             
-            
             if let services = runtime["services"]?.arrayValue, !services.isEmpty {
-                let parts = services.map { service in
-                    "\(service["name"]?.plainText ?? "?")=\(service["state"]?.plainText ?? "?")"
-                }
+                print("  services:")
                 
-                print("  services:  \(parts.joined(separator: " "))")
+                let width = services.compactMap { service in service["name"]?.stringValue?.count }.max() ?? 0
+                
+                for service in services {
+                    let name = service["name"]?.stringValue ?? "?"
+                    let gap = String(repeating: " ", count: width - name.count)
+                    
+                    print("    \(name)\(gap)  \(standing(of: service))")
+                }
             }
+        }
+    }
+    
+    private func standing(of service: JSONValue) -> String {
+        let state = service["state"]?.stringValue ?? "?"
+        
+        switch state {
+        case "waiting" where service["last_exit_code"] == nil:
+            return "waiting, and not tried yet: what is sent to it starts it"
+        
+        case "waiting":
+            return "waiting: what is sent to it starts it"
+        
+        case "running" where service["registered"]?.boolValue != true:
+            return "running, not registered"
+        
+        default:
+            return state
         }
     }
     

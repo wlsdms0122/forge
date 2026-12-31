@@ -9,13 +9,13 @@ import Foundation
 
 struct ScheduleSetEnabledMethod: Sendable {
     // MARK: - Property
-    let store: ScheduleStore
+    let scheduler: WorkflowScheduler
     let policyStore: PolicyStore
     let workRegistry: WorkRegistry
 
     // MARK: - Initializer
-    init(store: ScheduleStore, policyStore: PolicyStore, workRegistry: WorkRegistry) {
-        self.store = store
+    init(scheduler: WorkflowScheduler, policyStore: PolicyStore, workRegistry: WorkRegistry) {
+        self.scheduler = scheduler
         self.policyStore = policyStore
         self.workRegistry = workRegistry
     }
@@ -30,15 +30,21 @@ struct ScheduleSetEnabledMethod: Sendable {
             throw ProtocolError("schedule.set_enabled: 'enabled' (bool) required")
         }
 
-        let authorized = try await store.requireControl(
+        let authorized = try await scheduler.store.requireControl(
             of: id,
             claims: claims,
             policyStore: policyStore,
             workRegistry: workRegistry,
             context: "schedule.set_enabled"
         )
-
-        try await store.setEnabled(
+        
+        // It fires without the policy being asked, so a grant that is taken back
+        // later would not end what somebody else sets going here.
+        guard !enabled || !authorized.isAdministrators || Principal.isAdministrator(claims.principal) else {
+            throw PolicyDenied("schedule.set_enabled: '\(authorized.id)' is an admin's, and an admin alone enables it")
+        }
+        
+        try await scheduler.setEnabled(
             id: authorized.id,
             enabled: enabled,
             authorizedWorkflow: authorized.workflow

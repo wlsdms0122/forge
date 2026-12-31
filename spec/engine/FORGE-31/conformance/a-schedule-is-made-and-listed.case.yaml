@@ -1,0 +1,18 @@
+name: a-schedule-is-made-and-listed
+note: >-
+  With everything a request may write. What is answered and what is listed is the whole of each.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- call: schedule.create
+  params: { id: a, workflow: ran.yaml, at: "09:20", timezone: Asia/Seoul, days: [ fri, MON ], inputs: { x: [ 1 ] }, concurrency: skip }
+  expect: { result: !only { id: a, workflow: ran.yaml, trigger: !only { at: "09:20", timezone: Asia/Seoul, days: [ mon, fri ] } } }
+- call: schedule.list
+  expect: { result: !only { schedules: [ !only { id: a, workflow: ran.yaml, trigger: !only { at: "09:20", timezone: Asia/Seoul, days: [ mon, fri ] }, inputs: { x: [ 1 ] }, concurrency: skip, enabled: true, source: a.yaml, maker: system:admin, next_fire_at: !present } ], failures: [], flags: [] } }

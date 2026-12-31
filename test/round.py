@@ -26,21 +26,18 @@ def together(work, items):
 
 
 class Instance:
-    """A daemon with `services` and the workflows that come with Forge, whose claude is `agent-stub`."""
+    """A daemon with what comes with Forge, whose claude is `agent-stub`. It is waited for until `services` are there."""
     def __init__(self, name, services):
         self.root, self.home = WORK / name, WORK / name / "forge/x"
         self.services, self.said, self.failures = services, [], []
         for folder in ("state", "policy"): (self.home / folder).mkdir(parents=True)
         shutil.copytree(PROJECT / "resource/workflow", self.home / "document")
         shutil.copy(PROJECT / "resource/policy/mailbox.yaml", self.home / "policy/mailbox.yaml")
-        (self.home / "policy/all.yaml").write_text('"system:admin": ["*"]\n')
         claude = self.root / "claude"
         claude.write_text(f'#!/usr/bin/env python3\nimport json, os, sys\nwith open("{self.root}/prompts", "a") as file: file.write(json.dumps(sys.argv[-1]) + "\\n")\n'
                           f'os.execv(sys.executable, [sys.executable, "{PROJECT}/test/agent-stub", *sys.argv[1:]])\n')
         claude.chmod(0o755)
-        (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude"\nexecutable = "{claude}"\n[permission.correspond]\nclaude = []\n' + "".join(
-            f'[service.{service}]\ncommand = ["{BINARIES}/forge-{service}", "serve", "--file", "{service}.json"]\nworking_directory = "state"\n'
-            "restart_backoff_initial_milliseconds = 50\nrestart_backoff_maximum_milliseconds = 50\n" for service in services))
+        (self.home / "config.toml").write_text(f'[provider.claude]\nkind = "claude"\nexecutable = "{claude}"\n[permission.correspond]\nclaude = []\n')
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "FORGE_", "ANTHROPIC_"))} | {"XDG_CONFIG_HOME": str(self.root), "FORGE_INSTANCE": "x"}
 
     def check(self, holds, what, detail=""):
@@ -75,6 +72,7 @@ class Instance:
     def run(self, path, **inputs): return self.ask("workflow.dispatch", path=path, inputs=inputs).get("result", {})
     def registered(self): return until(lambda: set(self.services) <= {s["service"] for s in self.ask("service.list")["result"]["services"]})
     def pid(self, service): return next(s.get("pid") for s in self.ask("service.status")["result"]["services"] if s["name"] == service)
+    def state(self, service): return next(s["state"] for s in self.ask("service.status")["result"]["services"] if s["name"] == service)
     def letter(self, to, text): return (self.send("mailbox", send={"to": to, "text": text}) or {}).get("id")
     def take(self, name): return self.send("mailbox", take={"name": name})
     def mail(self): return self.send("mailbox", list={})
@@ -83,12 +81,12 @@ class Instance:
         return [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
 
     def killed(self, service, times=4):
-        """Ends the service by force, fewer times than the daemon gives it up at, and tells how often its file read."""
+        """Ends the service by force and has it started again, and tells how often its file read."""
         readable = 0
         for _ in range(times):
             time.sleep(0.4); old = self.pid(service); os.kill(old, signal.SIGKILL)
             with contextlib.suppress(ValueError): json.loads((self.home / f"state/{service}.json").read_text()); readable += 1
-            until(lambda: self.pid(service) not in (None, old)); self.registered()
+            until(lambda: self.state(service) == "failed"); self.ask("service.run", name=service); self.registered()
         return readable
 
 
@@ -184,7 +182,7 @@ def woken(x, rounds=10, lanes=4):
     """Letters told around the ends of turns. Each is read once, by the turn that goes or by one it opens."""
     told, outputs = [], []
     def letters(text): return [entry["text"] for line in text.split("\n") if line.startswith("{") and '"letters":' in line for entry in json.loads(line)["letters"]]
-    def tell(name, text): time.sleep(random.uniform(0, 0.5)); told.append((text, x.run("mailbox/tell.yaml", to=name, text=text).get("status")))
+    def tell(name, text): time.sleep(random.uniform(0, 0.5)); told.append((text, x.run("mailbox:tell.yaml", to=name, text=text).get("status")))
     def lane(number):
         for turn in range(rounds):
             name, mark = f"researcher/race-{number}", f"race-{number}-{turn}"
@@ -240,6 +238,17 @@ def unused(x):
     x.boot(); x.check(sorted(before) == ["researcher/new", "researcher/old"] and until(lambda: names() == ["researcher/new"], 5), "it is dropped as the daemon starts, and one used since is not", (before, names()))
 
 
+def installed(x):
+    """The packages that lie beside the binary are there, and none of them is in the configuration."""
+    stands = until(lambda: next((status for status in [x.ask("daemon.status")["result"]] if status["state"] != "starting"), None))
+    values = {value["key"]: value["value"] for value in stands["config"]["values"]}
+    names = [folder.name for folder in (PROJECT / "resource/package").iterdir() if folder.is_dir()]
+    x.check(stands["state"] == "ready" and names and all(f"package.{name}" in values for name in names), "the daemon is ready with every package that ships", (stands["state"], stands.get("reasons"), values))
+    left = x.run("inbox:leave.yaml", to="ember/home", question="Which?")
+    x.check([entry["id"] for entry in x.send("inbox", list={})["open"]] == [left.get("output", {}).get("id")], "a question is left in the inbox that came with it", left)
+    x.check((x.home / "state/inbox.json").is_file(), "the inbox keeps what it holds in the state of the instance")
+
+
 def stalled(x, count=300):
     """Readers of a stream that stop after its first line, while each step of the run tells of a megabyte."""
     def loud(name, steps):
@@ -281,7 +290,25 @@ def stalled(x, count=300):
     x.check(status == "ok" and command.returncode == 5, "`forge workflow dispatch --stream` whose output nobody read exits with 5, and its run ends well", (status, command.returncode, said))
 
 
-SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"], stalled: []}
+def apart(x):
+    """What `tool/instance.sh` runs, asked for by a caller whose variables lead to this daemon."""
+    caller = x.env | {"HOME": str(x.root), "FORGE_SOCKET": str(x.home / "forged.sock"), "FORGE_ACCESS_TOKEN": x.token}
+    def tool(folder, script): return subprocess.run([PROJECT / "tool/instance.sh", folder, "/bin/sh", "-c", script], env=caller, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    def lives(pid): return subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode == 0
+    reached = json.loads(subprocess.run([BINARIES / "forge", "status", "--json"], env=caller, capture_output=True, text=True).stdout)["daemon"]
+    x.check(reached["pid"] == x.daemon.pid, "the caller's own `forge` speaks to this daemon", reached)
+    ran = tool(BINARIES, 'forge serve > /dev/null 2>&1 & forge status --wait > /dev/null; echo "$HOME"; forge status --json; exit 7')
+    home, _, told = ran.stdout.partition("\n"); inside = json.loads(told or "{}").get("daemon", {})
+    x.check(inside.get("socket") == f"{home}/.config/forge/default/forged.sock" and inside["pid"] != x.daemon.pid, "what the tool runs speaks to the one it started, in a home of its own", (ran.stdout[:300], ran.stderr))
+    x.check(ran.returncode == 7 and home and not os.path.exists(home) and not lives(inside.get("pid", 0)), "it exits as its command does, and the daemon and the home are gone with it", (ran.returncode, home, ran.stderr))
+    home = tool(BINARIES, 'forge serve > /dev/null 2>&1 & echo "$HOME"').stdout.strip(); time.sleep(2)
+    x.check(home and not os.path.exists(home), "a daemon the command leaves as it starts is ended as well, and makes no home again", home)
+    leads = x.root / "leads"; leads.mkdir(); (leads / "forge").write_text(f'#!/bin/sh\nFORGE_SOCKET="{x.home}/forged.sock" exec "{BINARIES}/forge" "$@"\n'); (leads / "forge").chmod(0o755)
+    ran = tool(leads, f'touch "{x.root}/went"')
+    x.check(ran.returncode == 1 and str(x.home) in ran.stderr and not (x.root / "went").exists(), "where a daemon answers before the command, the command is not run", (ran.returncode, ran.stderr))
+
+
+SECTIONS = {race: ["mailbox"], leaving: ["mailbox"], killed: ["mailbox", "inbox"], many: ["mailbox", "inbox"], woken: ["mailbox"], asking: ["mailbox", "inbox"], unread: [], unused: ["mailbox"], installed: [], stalled: [], apart: []}
 
 
 def held(section):

@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-9
+Superseded-By: FORGE-29
 Release: 0.16.0
 
 ## Summary
@@ -32,7 +33,7 @@ A token is refused for what it is before a method looks at who holds it or at wh
 | principal | who it is | who gives its token |
 |---|---|---|
 | `cli:<path>` | a run of the workflow at the [path](../FORGE-2/SPEC.md#the-path), `<inline>` among them, and every process the run starts | the daemon, to the run as it starts |
-| `service:<name>` | the [service of that name](../FORGE-8/SPEC.md#services-the-daemon-looks-after) that the daemon looks after | the daemon, each time it starts the service |
+| `service:<name>` | the [service of that name](../FORGE-26/SPEC.md#services-the-daemon-looks-after) that the daemon looks after | the daemon, each time it starts the service |
 | `system:schedule:<id>` | a [schedule](../FORGE-23/SPEC.md) as it fires | nobody: the daemon alone acts as it |
 | `system:runner` | a program that runs workflows for others | an admin |
 | `system:admin` | whoever runs the instance | the daemon, to whoever starts it, and an admin |
@@ -69,9 +70,9 @@ Where the table says no, and where a service names another, the request is refus
 
 ### The policy
 
-The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires. It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, enable, disable and delete the schedule.
+The policy says which principal may start which workflow. It is asked wherever a run would start: of whoever asks for one by a request, of a run whose [`dispatch`](../FORGE-16/SPEC.md) step does, and of a schedule each time it fires. It is asked as well of whoever would hold what starts or goes: one who may start the workflow of a run that goes may cancel the run, and one who may start the workflow of a schedule may make, enable, disable and delete the schedule. Of what a run of a workflow of [a package](../FORGE-27/SPEC.md#what-it-may-start) asks for in the same package the policy is not asked.
 
-What it does not grant is refused with `PolicyDenied`, and nothing of the workflow runs. Where it grants nothing, nothing starts, whoever asks. A workflow that is [no workflow](../FORGE-2/SPEC.md#the-file) is refused for that before the policy is asked.
+What it does not grant is refused with `PolicyDenied`, and nothing of the workflow runs. Where it grants nothing, nothing starts that it is asked of, whoever asks. A workflow that is [no workflow](../FORGE-2/SPEC.md#the-file) is refused for that before the policy is asked.
 
 It is written in the files under the folder of the policy whose names end in `.yaml`, those in folders inside it among them, and hidden ones not. Each is an object that gives for a pattern of principals a list of patterns of workflows, all of them texts, and any other file, an empty one among them, does not read. The files are one policy: a principal may start what any of them grants it, and nothing takes a grant back.
 
@@ -101,7 +102,7 @@ The files are read as they are each time the policy is asked.
 
 ## Interactions
 
-[FORGE-19](../FORGE-19/SPEC.md) gives the shape of a request and of a refusal, and [FORGE-25](../FORGE-25/SPEC.md) where the folder of the policy is and how a daemon hands over its first token. The principal of the caller is what a [service](../FORGE-8/SPEC.md#a-message) is told of who sent a message.
+[FORGE-19](../FORGE-19/SPEC.md) gives the shape of a request and of a refusal, and [FORGE-28](../FORGE-28/SPEC.md) where the folder of the policy is and how a daemon hands over its first token. The principal of the caller is what a [service](../FORGE-26/SPEC.md#a-message) is told of who sent a message.
 
 ## Alternatives considered
 

@@ -1,0 +1,26 @@
+name: a-request-without-a-token-is-an-admins
+note: >-
+  Whoever runs the case is the user the daemon runs as. Without a token, and with a null one, which is
+  one left out, they issue a token, which an admin alone does, and start what no policy grants.
+files:
+  policy/note.txt: nothing
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- call: token.issue
+  as: null
+  params: { principal: system:runner }
+  expect: { result: { principal: system:runner } }
+- send: '{"id":"1","method":"token.issue","params":{"token":null,"principal":"system:runner"}}'
+  expect: { id: "1", result: { principal: system:runner } }
+- call: workflow.dispatch
+  as: null
+  params: { path: ran.yaml }
+  expect: { result: { status: ok } }
+- { read: ran, expect: "ran\n" }

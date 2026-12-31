@@ -1,6 +1,0 @@
-name: a-key-is-told-as-the-file-nests-it
-note: >-
-  Each key of `[directory]` and `[log]` with its default, as those of the other tables are.
-steps:
-- call: daemon.status
-  expect: { result: { config: { values: !holding [ { key: directory.working, value: <home>/document }, { key: directory.policy, value: <home>/policy }, { key: log.jsonl, value: <home>/log/forge.log.jsonl }, { key: log.error, value: <home>/log/error.log }, { key: log.maximum_bytes, value: "52428800" } ] } } }

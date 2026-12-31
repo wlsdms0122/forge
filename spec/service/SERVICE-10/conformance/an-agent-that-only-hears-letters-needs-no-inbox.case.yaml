@@ -1,0 +1,29 @@
+name: an-agent-that-only-hears-letters-needs-no-inbox
+note: >-
+  The inbox is turned off. An agent that calls `ember:listen.yaml` answers what it is asked, and hears the letter that
+  waits for it after that. With nothing to hear it answers with an empty text.
+shipped: true
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+  [permission.correspond]
+  claude = ["--permission-mode", "dontAsk"]
+  [package.inbox]
+  enabled = false
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "researcher/home", text: "a letter" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "agent/researcher.yaml", inputs: { session: "researcher/home", prompt: '[{"say": "answered"}]' } }
+    expect: { result: { status: "ok", output: "answered" } }
+  - call: service.send
+    params: { service: "mailbox", payload: { list: {} } }
+    expect: { result: { waiting: !only {}, delivered: [ { to: "researcher/home" } ] } }
+  - call: workflow.dispatch
+    params: { path: "agent/researcher.yaml", inputs: { session: "researcher/home", prompt: "" } }
+    expect: { result: { status: "ok", output: "" } }

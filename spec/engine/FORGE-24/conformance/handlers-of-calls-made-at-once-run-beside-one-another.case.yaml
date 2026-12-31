@@ -29,7 +29,7 @@ files:
                                   command:
                                     - /bin/sh
                                     - '-c'
-                                    - 'touch "$0-$1"; until [ -e "$0-a" ] && [ -e "$0-b" ]; do sleep 0.02; done'
+                                    - 'touch "$0-$1"; until [ -e "$0-a" ] && [ -e "$0-b" ] || [ ! -d <home> ]; do sleep 0.02; done'
                                     - <home>/at
                                     - { ref: use.id }
                         result: null

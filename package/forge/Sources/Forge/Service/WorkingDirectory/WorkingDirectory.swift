@@ -8,7 +8,8 @@
 import Foundation
 
 /// Where a daemon resolves the paths it is handed. An absolute path names its
-/// file as written; a relative one names the file under the directory.
+/// file as written, an address of a package the file under that package's
+/// folder, and any other relative one the file under the directory.
 actor WorkingDirectory {
     struct Entry: Sendable {
         // MARK: - Property
@@ -24,23 +25,42 @@ actor WorkingDirectory {
     // MARK: - Property
     let directory: URL?
     
+    /// The folder of each package's files, by the name of the package.
+    private let packages: [String: URL]
+    private let disabled: Set<String>
+    
     // MARK: - Initializer
-    init(directory: URL?) {
+    init(directory: URL?, packages: PackageSet = PackageSet()) {
         self.directory = directory?.standardizedFileURL
+        self.packages = Dictionary(uniqueKeysWithValues: packages.packages.map { package in
+            (package.name, package.workflowDirectory)
+        })
+        self.disabled = packages.disabled
     }
     
     // MARK: - Public
     /// The file this path names, or nil where no file is there, a directory
     /// among them.
     func file(at path: String) throws -> URL? {
-        let url = try url(of: path)
+        guard let url = try url(of: path) else { return nil }
         
         return isFile(url) ? url : nil
     }
     
+    /// The words for a path no file was found at.
+    nonisolated func absence(of path: String) -> String {
+        guard let address = PackageAddress(path), packages[address.name] == nil else {
+            return "not found: \(path)"
+        }
+        
+        return disabled.contains(address.name)
+            ? "not found: \(path): the package '\(address.name)' is turned off"
+            : "not found: \(path): there is no package '\(address.name)'"
+    }
+    
     func resolve(_ path: String) throws -> URL {
         guard let url = try file(at: path) else {
-            throw ResourceError("resource not found: \(path)")
+            throw ResourceError("resource \(absence(of: path))")
         }
         
         return url
@@ -57,8 +77,15 @@ actor WorkingDirectory {
     
     /// The folder at a path, or the directory itself without one, joined as the
     /// system reads it: `..` after a link is where the link leads.
-    func folder(_ path: String?) -> String? {
+    func folder(_ path: String?) throws -> String? {
         guard let path else { return directory?.path }
+        
+        if let address = PackageAddress(path) {
+            guard let folder = packages[address.name] else { throw ResourceError("folder \(absence(of: path))") }
+            
+            return "\(folder.path)/\(address.path)"
+        }
+        
         guard !path.isEmpty, !path.hasPrefix("/"), let directory else { return path }
         
         return "\(directory.path)/\(path)"
@@ -115,15 +142,20 @@ actor WorkingDirectory {
     /// A policy matches a workflow by the prefix of its path as written, so a
     /// path never steps back or in place: `bot/../brain/x.yaml` would pass a
     /// grant on `bot/*`.
-    private func url(of path: String) throws -> URL {
+    ///
+    /// Nil where the path is an address and there is no package of its name.
+    private func url(of path: String) throws -> URL? {
+        let address = PackageAddress(path)
         let absolute = path.hasPrefix("/")
-        let parts = path.split(separator: "/", omittingEmptySubsequences: false).dropFirst(absolute ? 1 : 0)
+        let parts = (address?.path ?? path).split(separator: "/", omittingEmptySubsequences: false).dropFirst(absolute ? 1 : 0)
         
         guard parts.allSatisfy({ part in !part.isEmpty && part != "." && part != ".." }) else {
             throw ResourceError("path '\(path)' has an empty, '.' or '..' part; a policy matches the path as written")
         }
         
         if absolute { return URL(fileURLWithPath: path) }
+        
+        if let address { return packages[address.name]?.appendingPathComponent(address.path) }
         
         guard let directory else {
             throw ResourceError("relative path '\(path)' given but working_directory not configured")
@@ -137,7 +169,11 @@ actor WorkingDirectory {
             throw ResourceError("resource path '\(path)' is absolute; a resource is named under the working directory")
         }
         
-        let url = try url(of: path)
+        guard PackageAddress(path) == nil else {
+            throw ResourceError("resource path '\(path)' names a file of a package; a resource is named under the working directory")
+        }
+        
+        guard let url = try url(of: path) else { return nil }
         
         guard !path.split(separator: "/").contains(where: { part in part.hasPrefix(".") }) else {
             throw ResourceError("resource path '\(path)' has a hidden component; hidden files are not resources")

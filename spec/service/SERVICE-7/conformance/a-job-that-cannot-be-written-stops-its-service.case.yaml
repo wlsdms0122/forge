@@ -1,12 +1,11 @@
 name: a-job-that-cannot-be-written-stops-its-service
 note: >-
-  A folder stands where its file is to be. The job is not answered for, and the service is given up after some tries.
+  A folder stands where its file is to be. The job is not answered for, and the service ends. Run again,
+  it tells the id as one that does not read.
 config: |
   [service.job]
   command = ["<job>", "serve", "--directory", "job"]
   working_directory = "state"
-  restart_backoff_initial_milliseconds = 50
-  restart_backoff_maximum_milliseconds = 50
 files:
   state/.keep: ''
 steps:
@@ -14,5 +13,7 @@ steps:
 - { call: service.send, params: { service: job, payload: { create: { id: a, title: A } } } }
 - { write: { state/job/b.json/there: '' } }
 - { call: service.send, params: { service: job, payload: { create: { id: b, title: B } } }, expect: { error: { type: ServiceUnavailable } } }
+- { call: service.status, within: 10, expect: { result: { services: [ { name: job, state: failed } ] } } }
+- { call: service.run, params: { name: job } }
 - { call: service.list, within: 10, expect: { result: { services: !holding [ { service: job } ] } } }
 - { call: service.send, params: { service: job, payload: { list: { } } }, expect: { result: { jobs: [ { id: a } ], unreadable: [ b ] } } }

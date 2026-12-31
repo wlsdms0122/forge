@@ -1,0 +1,27 @@
+name: a-package-schedules-its-own-workflows-alone
+note: >-
+  One of another package, one by its absolute path, and a table that would refuse the configuration.
+  Each is skipped and told of, and the one that is right is there.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+    [schedule.good]
+    workflow = "part.yaml"
+    every = "1d"
+    [schedule.other]
+    workflow = "other:part.yaml"
+    every = "1d"
+    [schedule.absolute]
+    workflow = "/part.yaml"
+    every = "1d"
+    [schedule.once]
+    workflow = "part.yaml"
+    once = "2030-01-01 00:00:00"
+steps:
+- { call: schedule.list, expect: { result: { schedules: [ { id: 'tool:good' } ] } } }
+- call: daemon.status
+  expect: { result: { state: degraded, reasons: [ { table: package.tool, reason: !matching 'schedule\.once' }, { table: package.tool, reason: !matching 'schedule\.absolute' }, { table: package.tool, reason: !matching 'schedule\.other' } ] } }

@@ -1,0 +1,17 @@
+name: a-service-says-what-it-takes
+note: >-
+  A service registers with the schema of its payloads, which names each kind.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.list
+    expect: { result: { services: !holding [ { service: "mailbox", schema: !present  } ] } }
+  - run: [ "service", "describe", "mailbox" ]
+    expect: { exit: 0, output: !matching "(?s)send.*take|take.*send" }

@@ -4,15 +4,16 @@
 
 ## Running it
 
-`open-package build` leaves `forge-job` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `forge-job` by its name. An instance runs it once its `config.toml` declares it:
+There is nothing to do. The service is a [package](Package.md) that lies beside the program, and it runs with the daemon. An instance that is to have none turns it off in its `config.toml`:
 
 ```toml
-[service.job]
-command = ["forge-job", "serve", "--directory", "job"]
-working_directory = "state"
+[package.job]
+enabled = false
 ```
 
-`forge reload` starts it. The jobs are in `state/job`, a file for each. They are read as the service starts, so change one by hand only while it is stopped. One that does not read stays as it is, and `forge-job list` names it. The jobs a daemon before 0.16 kept are not read.
+A `[service.job]` of yours stands before the package's, and `forge-job serve` takes the directory it keeps the jobs in with `--directory`.
+
+The jobs are in `state/job` of the instance, a file for each. They are read as the service starts, so change one by hand only while it is stopped. One that does not read stays as it is, and `forge-job list` names it. The jobs a daemon before 0.16 kept are not read.
 
 An agent whose tools are held to patterns has to be let run it: `Bash(forge *)` does not let it run `forge-job`, which takes a `Bash(forge-job *)` of its own. A workflow needs neither, and sends to the service with `send`.
 

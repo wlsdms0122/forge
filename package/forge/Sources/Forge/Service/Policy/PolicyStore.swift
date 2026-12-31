@@ -113,7 +113,11 @@ actor PolicyStore {
         return currentSnapshot
     }
     
+    /// Whoever runs the instance writes the policy, so it is not asked of them.
     func allows(principal: String, workflow: String) async -> Bool {
+        if Principal.isAdministrator(principal) { return true }
+        if isInsidePackage(principal: principal, workflow: workflow) { return true }
+        
         await reload()
         
         for (principalPattern, workflowPatterns) in merged {
@@ -134,4 +138,15 @@ actor PolicyStore {
     }
     
     // MARK: - Private
+    /// Whether a workflow of a package asks for another of the same one.
+    private func isInsidePackage(principal: String, workflow: String) -> Bool {
+        guard
+            let caller = Principal.workflow(of: principal).flatMap({ path in PackageAddress(path) }),
+            let called = PackageAddress(workflow)
+        else {
+            return false
+        }
+        
+        return caller.name == called.name
+    }
 }

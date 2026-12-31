@@ -152,7 +152,7 @@ struct RunIdentityTests {
                 params: ["token": .string(token), "principal": .string(principal)]
             )
             
-            if (try? await sut.dispatch(request)) != nil { passed.append("\(method) \(principal)") }
+            if (try? await sut.dispatch(request, isOwner: true)) != nil { passed.append("\(method) \(principal)") }
         }
         
         // Then

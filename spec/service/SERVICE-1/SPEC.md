@@ -1,6 +1,7 @@
 # SERVICE-1: What comes with Forge
 
 Status: accepted
+Superseded-By: SERVICE-9
 Release: 0.14.0
 
 ## Summary
@@ -26,7 +27,7 @@ A workflow comes with Forge where others make their own of it, or have to agree 
 
 ### Beside the engine
 
-- The engine does not know the services. A service is declared in the instance's configuration, registers as any program's does, and reaches Forge through its command line alone.
+- The engine does not know the services. A service is declared in the instance's configuration or by a package, registers as any program's does, and reaches Forge through its command line alone.
 - A service does not know another.
 - A service holds and hands over. It wakes no one, starts no run and does not read what it holds. When to ask, whom to wake and what an agent is told is a workflow's.
 

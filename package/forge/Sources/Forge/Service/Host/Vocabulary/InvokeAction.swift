@@ -86,7 +86,7 @@ struct InvokeAction: ForgeAction {
         let settings = AgentSessionSettings(
             model: invocation.string(.model),
             permission: invocation.string(.permission),
-            cwd: await environment.capabilities.resources.folder(invocation.string(.cwd)),
+            cwd: try await environment.capabilities.resources.folder(invocation.string(.cwd).map(environment.naming)),
             environment: try ValueBridge.strings(invocation[.environment]),
             session: try Self.session(invocation[.session]),
             compact: try Self.compaction(invocation[.compact]),
@@ -109,6 +109,11 @@ struct InvokeAction: ForgeAction {
         
         // Tells the texts of this invoke's `tool_end` from those of one it joins.
         let invoke = UUID()
+        // The turn a handler is called for may be one of a run below this one.
+        let frame = RunFrame.current
+        let call: @Sendable (Closure, [Warp.Value]) async throws -> Warp.Value = { handler, values in
+            try await frame.perform { try await invocation.call(handler, handing: values) }
+        }
         var onSessionStart: AgentSessionLifecycle.Handler?
         var onContextStart: AgentSessionLifecycle.Handler?
         var onTurnStart: AgentSessionLifecycle.TurnStartHandler?
@@ -117,30 +122,30 @@ struct InvokeAction: ForgeAction {
         var onToolEnd: AgentSessionLifecycle.ToolEndHandler?
         
         if let handler = closure(events["session_start"]) {
-            onSessionStart = { _ = try await invocation.call(handler) }
+            onSessionStart = { _ = try await call(handler, []) }
         }
         
         if let handler = closure(events["context_start"]) {
-            onContextStart = { _ = try await invocation.call(handler) }
+            onContextStart = { _ = try await call(handler, []) }
         }
         
         if let handler = closure(events["turn_start"]) {
-            onTurnStart = { prompt in _ = try await invocation.call(handler, handing: [.string(prompt)]) }
+            onTurnStart = { prompt in _ = try await call(handler, [.string(prompt)]) }
         }
         
         if let handler = closure(events["turn_end"]) {
-            onTurnEnd = { turn in _ = try await invocation.call(handler, handing: [try turn.value(for: invoke)]) }
+            onTurnEnd = { turn in _ = try await call(handler, [try turn.value(for: invoke)]) }
         }
         
         if let handler = closure(events["tool_start"]) {
             onToolStart = { use in
-                try toolDecision(try await invocation.call(handler, handing: [try use.value]))
+                try toolDecision(try await call(handler, [try use.value]))
             }
         }
         
         if let handler = closure(events["tool_end"]) {
             onToolEnd = { use, outcome, add in
-                let returned = try await invocation.call(handler, handing: [try use.value, try outcome.value])
+                let returned = try await call(handler, [try use.value, try outcome.value])
                 
                 guard case let .string(text) = returned, !text.isEmpty else { return }
                 

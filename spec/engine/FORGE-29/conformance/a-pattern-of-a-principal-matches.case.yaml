@@ -1,0 +1,17 @@
+name: a-pattern-of-a-principal-matches
+note: >-
+  Each form of a pattern, what it covers and what is just outside it.
+files:
+  policy/all.yaml: |
+    "cli:a.yaml": [exact]
+    "cli:*": [class]
+    "system:schedule:*": [deeper]
+    "*": [every]
+steps:
+- { call: policy.check, params: { principal: "cli:a.yaml", workflow: exact }, expect: { result: !only { principal: "cli:a.yaml", workflow: exact, allowed: true } } }
+- { call: policy.check, params: { principal: "cli:a.yaml.yaml", workflow: exact }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: "cli:b/c.yaml", workflow: class }, expect: { result: { allowed: true } } }
+- { call: policy.check, params: { principal: "client:b", workflow: class }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: "system:schedule:a", workflow: deeper }, expect: { result: { allowed: true } } }
+- { call: policy.check, params: { principal: "system:runner", workflow: deeper }, expect: { result: { allowed: false } } }
+- { call: policy.check, params: { principal: "anyone", workflow: every }, expect: { result: { allowed: true } } }

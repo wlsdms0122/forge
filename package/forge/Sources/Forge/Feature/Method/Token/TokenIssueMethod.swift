@@ -24,26 +24,11 @@ struct TokenIssueMethod: Sendable {
     }
     
     static func isWellFormed(_ principal: String) -> Bool {
-        if principal == "system:runner" || principal == "system:admin" { return true }
-        
-        guard principal.hasPrefix("admin:") else { return false }
-        
-        let user = principal.dropFirst("admin:".count)
-        
-        if user.isEmpty { return false }
-        
-        return user.allSatisfy { character in
-            character.isASCII
-                && (character.isLetter
-                    || character.isNumber
-                    || character == "_"
-                    || character == "."
-                    || character == "-")
-        }
+        principal == "system:runner" || Principal.isAdministrator(principal)
     }
     
     static func canIssue(presenter: String, requested: String) -> Bool {
-        presenter == "system:admin" || presenter.hasPrefix("admin:")
+        Principal.isAdministrator(presenter)
     }
     
     func handle(_ request: RPCRequest, claims: TokenClaims) async throws -> JSONValue {

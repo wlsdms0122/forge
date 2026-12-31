@@ -1,7 +1,0 @@
-name: a-command-without-a-token-asks-nothing
-note: >-
-  Neither the option nor the variable is there.
-steps:
-- run: [workflow, active]
-  as: null
-  expect: { exit: 4, output: "", error: !matching FORGE_ACCESS_TOKEN }

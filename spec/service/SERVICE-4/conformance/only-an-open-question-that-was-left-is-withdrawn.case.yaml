@@ -6,8 +6,6 @@ config: |
   [service.inbox]
   command = ["<inbox>", "serve", "--file", "inbox.json"]
   working_directory = "state"
-  restart_backoff_initial_milliseconds = 50
-  restart_backoff_maximum_milliseconds = 50
 files:
   state/.keep: ''
 steps:

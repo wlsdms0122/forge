@@ -1,0 +1,8 @@
+name: a-command-without-a-token-asks-without-one
+note: >-
+  Neither the option nor the variable is there, and the command issues a token as whoever runs the
+  instance does.
+steps:
+- run: [token, issue, system:runner, --json]
+  as: null
+  expect: { exit: 0, json: { principal: system:runner } }

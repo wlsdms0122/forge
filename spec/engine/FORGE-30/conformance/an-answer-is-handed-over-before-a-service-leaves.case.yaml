@@ -1,0 +1,27 @@
+name: an-answer-is-handed-over-before-a-service-leaves
+note: >-
+  The program ends its side as soon as it has written its answer, which is long enough to take the daemon a while to read.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/bin/service"]
+  spawn_on_send = true
+executables:
+  bin/service: |
+    #!/usr/bin/python3
+    # Answers one message, and ends.
+    import json, os, subprocess
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", "a"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    message = json.loads(bridge.stdout.readline())
+    bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"said": "yes", "rest": ["x"] * 300000}}) + "\n")
+    bridge.stdin.close()
+    open(message["payload"]["home"] + "/left", "w").write(str(bridge.wait()))
+steps:
+- { call: service.send, params: { service: a, payload: { home: <home> } }, expect: { result: { said: "yes" } } }
+- { read: left, within: 5, expect: "0" }

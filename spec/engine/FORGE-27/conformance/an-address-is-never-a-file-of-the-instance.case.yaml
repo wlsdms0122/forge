@@ -1,0 +1,29 @@
+name: an-address-is-never-a-file-of-the-instance
+note: >-
+  Files of the working directory are spelled as addresses are, one of a package there is and one of none.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  document/tool:main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: own
+  document/none:main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: own
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { error: { type: WorkflowNotFound } } }
+- { call: workflow.dispatch, params: { path: 'none:main.yaml' }, expect: { error: { type: WorkflowNotFound  } } }

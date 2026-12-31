@@ -1,0 +1,19 @@
+name: a-stream-is-written-as-it-comes
+note: >-
+  The answer to the request comes first, and then each line of the stream, while the run waits for a file.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'until [ -e "$0" ] || [ ! -d <home> ]; do sleep 0.02; done', <home>/go ] } } } } }
+steps:
+- run: [workflow, dispatch, main.yaml, --stream]
+  open: stream
+- from: stream
+  expect: { result: { status: streaming } }
+- seek: stream
+  expect: { event: step.started }
+- write: { go: "" }
+- seek: stream
+  expect: { kind: workflow.result, result: { status: ok } }
+- from: stream
+  expect: !absent

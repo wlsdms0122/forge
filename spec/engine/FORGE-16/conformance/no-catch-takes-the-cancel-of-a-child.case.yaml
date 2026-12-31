@@ -28,7 +28,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { shell: [ /bin/sh, -c, 'trap "touch <home>/ended; exit" TERM; touch <home>/on; while :; do sleep 0.02; done' ] }
+        result: { shell: [ /bin/sh, -c, 'trap "touch <home>/ended; exit" TERM; touch <home>/on; while [ -d <home> ]; do sleep 0.02; done' ] }
 steps:
 - call: workflow.dispatch_stream
   params: { path: main.yaml }

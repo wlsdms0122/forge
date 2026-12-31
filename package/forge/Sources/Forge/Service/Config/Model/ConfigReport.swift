@@ -32,11 +32,14 @@ package struct ConfigReport: Sendable {
     // MARK: - Property
     package let tomlPath: String?
     package let entries: [Entry]
+    /// The tables that are written and not in force.
+    package let skipped: [SkippedTable]
     
     // MARK: - Initializer
-    package init(tomlPath: String?, entries: [Entry]) {
+    package init(tomlPath: String?, entries: [Entry], skipped: [SkippedTable] = []) {
         self.tomlPath = tomlPath
         self.entries = entries
+        self.skipped = skipped
     }
     
     // MARK: - Public

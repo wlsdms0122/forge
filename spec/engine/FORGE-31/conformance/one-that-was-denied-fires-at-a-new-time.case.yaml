@@ -1,0 +1,32 @@
+name: one-that-was-denied-fires-at-a-new-time
+note: >-
+  Its workflow is none at its time, so it is denied and stays. Given another time once the file is mended,
+  it fires then and is gone.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { word: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0"', <home>/ran, { ref: word } ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, after: 2s, inputs: { word: a } } }
+- write: { document/ran.yaml: "text" }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { id: a, last_outcome: denied, reason: workflow_invalid, spent: true } ] } } }
+- write:
+    document/ran.yaml: |
+      uses: [Forge]
+      procedures:
+        main:
+          access: public
+          parameters: [ { word: String } ]
+          returns: Any
+          failing: anything
+          result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0"', <home>/ran, { ref: word } ] } } }
+- { call: schedule.update, params: { id: a, after: 2s }, expect: { result: { id: a, fire_at: !present } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, spent: false } ] } } }
+- { read: ran, within: 15, expect: "a\n" }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [] } } }

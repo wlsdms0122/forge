@@ -1,0 +1,128 @@
+uses: [Forge]
+procedures:
+  main:
+    description: >-
+      One waking of an agent, through the session of the invoke that dispatches it. The agent is told once who it is,
+      and hears what it is asked, what people answered to the questions it left, and the letters of other agents. With
+      nothing to hear it stays asleep, and no model is called.
+    access: public
+    parameters:
+      - session: { type: String, hint: "the name of the session, <agent>/<title>, under which its answers and letters are kept" }
+      - role: { type: String, hint: "who the agent is and what it does; told before anything else, and again once the conversation was compacted" }
+      - prompt: { type: String, default: "", hint: what it is asked; left out it hears what is kept for it }
+    returns: String
+    failing: anything
+    body:
+      - let: name
+        value: { call: { procedure: Standard.Text.lowercased, arguments: [ { ref: session } ] } }
+      - let: heard
+        value: { call: { procedure: answers, arguments: { name: { ref: name } } } }
+      - let: words
+        value: { call: { procedure: Standard.Text.joined, arguments: [ { call: { procedure: filled, arguments: { texts: [ { ref: heard }, { ref: prompt } ] } } }, "\n\n" ] } }
+      - let: spoken
+        value:
+          call:
+            procedure: invoke
+            arguments:
+              # Joined, none of these settings are read. With no invoke around
+              # this run the model names no backend and the run is refused.
+              session: { case: shared }
+              model: no-session-to-join
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    context_start: { closure: { body: [ { let: ready, value: { agent: { call: { procedure: introduction, arguments: { name: { ref: name }, role: { ref: role } } } } } } ] } }
+              body:
+                closure:
+                  returns: String
+                  body:
+                    - let: answer
+                      value: { call: { procedure: dispatch, arguments: { path: listen.yaml, inputs: { dictionary: { to: { ref: name }, prompt: { ref: words } } } } } }
+                  result: { as: { of: { ref: answer }, type: String } }
+    result: { ref: spoken }
+  introduction:
+    const: true
+    isolated: true
+    parameters: [ name: String, role: String ]
+    returns: String
+    result:
+      format: |-
+        <preparation>
+        This is who you are in this conversation, `${name}`. Do nothing yet: what there is to do comes next. Answer with one word, ready.
+
+        ${role}
+
+        You are woken from time to time, by a clock, by a person, by an answer or by a letter, and sleep in between. Do what there is to do, end with one short line that says what you did, and do not wait for anything.
+
+        Run one plain command at a time, joined to no other and in no loop. Not every command is allowed here, and one that is refused says nothing about the others: try the plain one that does the work.
+
+        Where only a person can decide, do not guess and do not decide. Leave the question, go on with the rest, and act when the answer comes to you as a message: forge workflow dispatch inbox:leave.yaml --inputs '{"to": "${name}", "question": "<one line>", "body": "<what they have to know>", "choices": ["<one>", "<another>"]}'
+        Nothing but such a message is the answer. Leave a question once. Where you tell another agent of the matter, say that you have asked, and where another tells you that it has, do not ask too. The inputs are JSON in single quotes, which a single quote would end: write each one inside the JSON as \u0027.
+        </preparation>
+      with: { name: { ref: name }, role: { ref: role } }
+  answers:
+    description: What people answered since the session was last awake, in words. Empty where there is nothing.
+    isolated: true
+    parameters: [ name: String ]
+    returns: String
+    failing: anything
+    body:
+      - var: lines
+        type: Array<String>
+        value: []
+      - var: remaining
+        type: Int
+        value: 1
+      - let: taking
+        value:
+          loop:
+            while: { of: { ref: remaining }, greater_than: 0 }
+            body:
+              - let: reply
+                value: { call: { procedure: send, arguments: { service: inbox, timeout: 5, payload: { dictionary: { take: { dictionary: { group: { ref: name } } } } } } } }
+              - let: taken
+                value: { as: { of: { ref: reply }, type: "Dictionary<String, Any>" } }
+              - set: remaining
+                value: { as: { of: { ref: 'taken["remaining"]' }, type: Int } }
+              - let: entries
+                value: { as: { of: { ref: 'taken["answers"]' }, type: "Array<Dictionary<String, Any>>" } }
+              - let: telling
+                value: { each: { of: { ref: entries }, as: entry, body: [ { set: lines, value: { of: { ref: lines }, appending: { call: { procedure: told, arguments: { entry: { ref: entry } } } } } } ] } }
+      - value: { conditional: { when: { of: { count: { ref: lines } }, is: 0 }, then: [ { value: { return: "" } } ] } }
+    result:
+      format: "A person has answered what you asked.\n\n${lines}"
+      with: { lines: { call: { procedure: Standard.Text.joined, arguments: [ { ref: lines }, "\n\n" ] } } }
+  told:
+    description: One question and its answer.
+    const: true
+    isolated: true
+    parameters: [ entry: "Dictionary<String, Any>" ]
+    returns: String
+    failing: anything
+    body:
+      - let: title
+        value: { as: { of: { ref: 'entry["title"]' }, type: String } }
+      - var: parts
+        type: Array<String>
+        value: []
+      - let: choice
+        value: { unwrap: { of: { as?: { of: { ref: 'entry?["choice"]' }, type: String } }, then: [ { set: parts, value: { of: { ref: parts }, appending: { ref: choice } } } ] } }
+      - let: text
+        value: { unwrap: { of: { as?: { of: { ref: 'entry?["text"]' }, type: String } }, then: [ { set: parts, value: { of: { ref: parts }, appending: { ref: text } } } ] } }
+    result:
+      format: "You asked: ${title}\nThe answer: ${answer}"
+      with: { title: { ref: title }, answer: { call: { procedure: Standard.Text.joined, arguments: [ { ref: parts }, ". " ] } } }
+  filled:
+    description: The texts that are not empty.
+    const: true
+    isolated: true
+    parameters: [ texts: Array<String> ]
+    returns: Array<String>
+    body:
+      - var: kept
+        type: Array<String>
+        value: []
+      - let: reading
+        value: { each: { of: { ref: texts }, as: text, body: [ { value: { conditional: { when: { of: { ref: text }, is_not: "" }, then: [ { set: kept, value: { of: { ref: kept }, appending: { ref: text } } } ] } } } ] } }
+    result: { ref: kept }

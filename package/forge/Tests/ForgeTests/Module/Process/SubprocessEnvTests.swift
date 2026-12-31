@@ -20,15 +20,12 @@ struct SubprocessEnvTests {
         let env = SubprocessEnv.baseline(accessToken: nil)
 
         // Then
-        #expect(env["FORGE_BIN"] == SubprocessEnv.executablePath(), "FORGE_BIN equals executablePath")
-        let directory = (SubprocessEnv.executablePath() as NSString).deletingLastPathComponent
-        let path = try? #require(env["PATH"])
-        if !directory.isEmpty {
-            #expect(path?.hasPrefix(directory + ":") ?? false, "forge dir prepended to PATH: \(path ?? "nil")")
-        }
+        let executable = SubprocessEnv.executable
+        #expect(env["FORGE_BIN"] == executable.path)
+        #expect(env["PATH"]?.hasPrefix(executable.deletingLastPathComponent().path + ":") == true)
     }
     
-    @Test("the baseline env carries the access token it is handed, and none without one")
+    @Test("the baseline env carries the access token it is handed, and an empty one without one")
     func baselineCarriesTheHandedToken() {
         // Given
         let sut = SubprocessEnv.self
@@ -39,7 +36,7 @@ struct SubprocessEnvTests {
 
         // Then
         #expect(withToken["FORGE_ACCESS_TOKEN"] == "token")
-        #expect(withoutToken["FORGE_ACCESS_TOKEN"] == nil)
+        #expect(withoutToken["FORGE_ACCESS_TOKEN"] == "")
     }
     
     @Test("the baseline env carries no socket/runtime values — the spawner provides those")
@@ -58,7 +55,7 @@ struct SubprocessEnvTests {
         let shared = SubprocessEnv.forgeBinEnv()
 
         // Then
-        #expect(shared["FORGE_BIN"] == SubprocessEnv.executablePath())
+        #expect(shared["FORGE_BIN"] == SubprocessEnv.executable.path)
         let base = SubprocessEnv.baseline(accessToken: nil)
         #expect(base["FORGE_BIN"] == shared["FORGE_BIN"], "baseline includes forgeBinEnv")
         #expect(base["PATH"] == shared["PATH"], "same PATH source")

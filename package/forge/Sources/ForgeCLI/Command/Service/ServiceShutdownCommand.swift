@@ -15,8 +15,9 @@ struct ServiceShutdownCommand: ParsableCommand {
         commandName: "shutdown",
         abstract: "Stop a managed service (SIGTERM, then SIGKILL after 5s).",
         discussion: """
-            The stop is volatile: on the next daemon boot, `auto_spawn` in
-            the toml is the truth again and the service comes back up.
+            The stop is volatile: until `run`, no `send` starts the service,
+            and on the next daemon boot `auto_spawn` and `spawn_on_send` in
+            the toml are the truth again.
             """
     )
     

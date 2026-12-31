@@ -45,7 +45,7 @@ package enum Instance {
         env: [String: String] = ProcessInfo.processInfo.environment
     ) throws -> String {
         if instance?.isEmpty ?? true, let socket = env["FORGE_SOCKET"], !socket.isEmpty {
-            let path = expand(socket)
+            let path = UserHome(environment: env).expand(socket)
 
             try checkSocketLength(path)
 
@@ -92,19 +92,16 @@ package enum Instance {
     }
     
     private static func configRoot(env: [String: String]) -> URL {
+        let user = UserHome(environment: env)
+        
         if let xdg = env["XDG_CONFIG_HOME"], !xdg.isEmpty {
-            return URL(fileURLWithPath: expand(xdg), isDirectory: true)
+            return URL(fileURLWithPath: user.expand(xdg), isDirectory: true)
         }
         
-        return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".config", isDirectory: true)
+        return user.folder.appendingPathComponent(".config", isDirectory: true)
     }
     
     private static func validate(_ name: String) throws {
         guard name.wholeMatch(of: /[A-Za-z0-9._-]+/) != nil, name != ".", name != ".." else { throw InstanceError.invalidName(name) }
-    }
-    
-    private static func expand(_ raw: String) -> String {
-        (raw as NSString).expandingTildeInPath
     }
 }

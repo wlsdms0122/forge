@@ -5,16 +5,16 @@ version = "1.0.0"
 
 [package]
 name = "forge"
-version = "0.18.0"
+version = "0.19.0"
 description = "A daemon that runs workflows written in Warp: shell work, LLM agent sessions and dispatch between workflows, behind one CLI"
 requires = ["swift", "bash", "python3", "git", "plumb", "plumb-diff", "plumb-jsilver"]
 
-# `build` is what this package is for: the `forge` binary, at .build/forge, and
-# the services that come with it, `forge-job`, `forge-inbox` and `forge-mailbox`,
-# beside it.
+# `build` is what this package is for: `forge` and what comes with it, laid out in
+# .build as they are installed. The binary is .build/bin/forge, with `forge-job`,
+# `forge-inbox` and `forge-mailbox` beside it, and the packages are under .build/lib.
 [command]
 build = "tool/build.sh"
 test = "tool/test.sh"
-e2e = "tool/build.sh && test/run .build/forge"
+e2e = "tool/build.sh && test/run .build/bin/forge"
 embed-library = "tool/embed-library.sh"
 lint = "plumb-diff check develop --plugin \"$(command -v plumb-jsilver)\""

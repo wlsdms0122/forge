@@ -9,7 +9,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { call: { procedure: shell, arguments: { timeout: 1, command: [ /bin/sh, -c, 'trap "sleep 1; touch <home>/ended; exit 0" TERM; while :; do sleep 0.05; done' ] } } }
+        result: { call: { procedure: shell, arguments: { timeout: 1, command: [ /bin/sh, -c, 'trap "sleep 1; touch <home>/ended; exit 0" TERM; while [ -d <home> ]; do sleep 0.05; done' ] } } }
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml, inputs: {} }

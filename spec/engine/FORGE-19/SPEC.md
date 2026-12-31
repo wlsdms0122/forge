@@ -16,7 +16,7 @@ The command line, a service and a program of somebody's own all call one daemon,
 
 ### Lines
 
-A client connects to [the socket of the instance](../FORGE-25/SPEC.md#finding-the-daemon). Each side writes one JSON object per line, in UTF-8, and a line ends with a line feed.
+A client connects to [the socket of the instance](../FORGE-28/SPEC.md#finding-the-daemon). Each side writes one JSON object per line, in UTF-8, and a line ends with a line feed.
 
 A request:
 
@@ -32,7 +32,7 @@ A line that is no request is answered with a `ProtocolError`, under its `id` whe
 
 ### Fields
 
-The fields of a method are what its spec gives and `token`, the [token](../FORGE-17/SPEC.md) the caller speaks with. `params` is an object, and left out or null it has no fields. A field that is null is one that is left out. A field the method needs that is left out, and one of another type than it takes, refuse the request with `ProtocolError`, before the method does anything. So do `params` that are no object. A field the method does not have, and one the request does not, is passed over.
+The fields of a method are what its spec gives and `token`, the [token](../FORGE-29/SPEC.md) the caller speaks with. `params` is an object, and left out or null it has no fields. A field that is null is one that is left out. A field the method needs that is left out, and one of another type than it takes, refuse the request with `ProtocolError`, before the method does anything. So do `params` that are no object. A field the method does not have, and one the request does not, is passed over.
 
 ### Texts and moments
 
@@ -80,15 +80,15 @@ The type of a refusal is said by the spec whose rule refuses. These belong to no
 | `session.list`, `session.show`, `session.delete` | | [FORGE-21](../FORGE-21/SPEC.md) |
 | `session.hold` | yes | [FORGE-21](../FORGE-21/SPEC.md) |
 | `hook.call` | | [FORGE-24](../FORGE-24/SPEC.md) |
-| `service.register` | yes | [FORGE-8](../FORGE-8/SPEC.md) |
-| `service.send`, `service.list`, `service.ack`, `service.run`, `service.shutdown`, `service.restart`, `service.status` | | [FORGE-8](../FORGE-8/SPEC.md) |
-| `token.issue`, `policy.list`, `policy.check` | | [FORGE-17](../FORGE-17/SPEC.md) |
-| `schedule.list`, `schedule.create`, `schedule.set_enabled`, `schedule.delete` | | [FORGE-23](../FORGE-23/SPEC.md) |
-| `daemon.status`, `daemon.reload` | | [FORGE-25](../FORGE-25/SPEC.md) |
+| `service.register` | yes | [FORGE-26](../FORGE-26/SPEC.md) |
+| `service.send`, `service.list`, `service.ack`, `service.run`, `service.shutdown`, `service.restart`, `service.status` | | [FORGE-26](../FORGE-26/SPEC.md) |
+| `token.issue`, `policy.list`, `policy.check` | | [FORGE-29](../FORGE-29/SPEC.md) |
+| `schedule.list`, `schedule.create`, `schedule.update`, `schedule.set_enabled`, `schedule.delete` | | [FORGE-31](../FORGE-31/SPEC.md) |
+| `daemon.status`, `daemon.reload` | | [FORGE-28](../FORGE-28/SPEC.md) |
 
 ## Interactions
 
-A run that fails is no error of the request that started it ([FORGE-2](../FORGE-2/SPEC.md#starting-one)). The [command line](../FORGE-20/SPEC.md) is one client of this protocol.
+A run that fails is no error of the request that started it ([FORGE-2](../FORGE-2/SPEC.md#starting-one)). The [command line](../FORGE-30/SPEC.md) is one client of this protocol.
 
 ## Alternatives considered
 

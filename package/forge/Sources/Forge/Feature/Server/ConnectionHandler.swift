@@ -24,6 +24,7 @@ actor ConnectionHandler {
     // MARK: - Public
     func run() async {
         let sink = ConnectionSink(connection: connection)
+        let isOwner = connection.peerUser == geteuid()
         
         for await frame in await connection.frames() {
             let id = nextTaskID
@@ -33,6 +34,7 @@ actor ConnectionHandler {
                 await Self.handleOne(
                     frame: frame,
                     connection: connection,
+                    isOwner: isOwner,
                     router: router,
                     sink: sink
                 )
@@ -67,6 +69,7 @@ actor ConnectionHandler {
     private static func handleOne(
         frame: Data,
         connection: Connection,
+        isOwner: Bool,
         router: RPCRouter,
         sink: ConnectionSink
     ) async {
@@ -92,7 +95,7 @@ actor ConnectionHandler {
             return
         }
         
-        if let streamingHandler = router.streamingHandler(for: request.method) {
+        if let streamingHandler = router.streamingHandler(for: request.method, isOwner: isOwner) {
             do {
                 try await streamingHandler(request, sink)
             } catch is CancellationError {
@@ -108,7 +111,7 @@ actor ConnectionHandler {
         let response: RPCResponse
         
         do {
-            let result = try await router.dispatch(request)
+            let result = try await router.dispatch(request, isOwner: isOwner)
             response = RPCResponse(id: request.id, result: result)
         } catch {
             response = RPCResponse(id: request.id, error: error)

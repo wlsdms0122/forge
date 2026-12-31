@@ -1,6 +1,7 @@
 # FORGE-8: Services
 
 Status: accepted
+Superseded-By: FORGE-26
 Release: 0.15.0
 
 ## Summary

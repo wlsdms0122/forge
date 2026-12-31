@@ -15,13 +15,15 @@ struct DaemonStatusMethod: Sendable {
     let bootedAt: Date
     let configSnapshot: ConfigSnapshot
     let scheduleStore: ScheduleStore
+    let policyStore: PolicyStore
     let supervisor: ServiceSupervisor
     let serviceBus: ServiceBus
     
     // MARK: - Initializer
     // MARK: - Public
     func handle(_ request: RPCRequest) async throws -> JSONValue {
-        var config = await configSnapshot.report.fields
+        let report = await configSnapshot.report
+        var config = report.fields
         
         if var values = config["values"]?.arrayValue {
             values.append(["key": "socket", "value": .string(socketPath), "source": "instance"])
@@ -29,7 +31,10 @@ struct DaemonStatusMethod: Sendable {
             config["values"] = .array(values)
         }
         
-        let schedules = await scheduleStore.all()
+        let schedules = await scheduleStore.snapshot()
+        let policy = await policyStore.reload()
+        let isStopping = await supervisor.isStopping
+        let isUp = await supervisor.isUp
         let services = await supervisor.statuses()
         let registered = Set(await serviceBus.listing().map(\.0))
         
@@ -44,8 +49,8 @@ struct DaemonStatusMethod: Sendable {
         
         let runtime: JSONValue = [
             "schedules": [
-                "total": .int(schedules.count),
-                "enabled": .int(schedules.filter { schedule in schedule.enabled }.count)
+                "total": .int(schedules.entries.count),
+                "enabled": .int(schedules.entries.filter(\.standing.isEnabled).count)
             ],
             "services": .array(services.map { record in
                 var object = record.fields
@@ -55,7 +60,32 @@ struct DaemonStatusMethod: Sendable {
             })
         ]
         
+        var reasons = report.skipped.map(\.fields)
+        reasons += services.compactMap { record in
+            record.shortfall.map { shortfall in
+                .object(shortfall.merging(["table": .string("service.\(record.name)")]) { _, table in table })
+            }
+        }
+        reasons += schedules.unusable.map { failure in
+            ["schedule": .string(failure.path), "reason": .string(failure.reason)]
+        }
+        reasons += policy.failures.map { failure in
+            ["policy": .string(failure.path), "reason": .string(failure.reason)]
+        }
+        
+        let state: DaemonState
+        
+        if isStopping {
+            state = .stopping
+        } else if !isUp || !services.allSatisfy(\.isSettled) {
+            state = .starting
+        } else {
+            state = reasons.isEmpty ? .ready : .degraded
+        }
+        
         return [
+            "state": .string(state.rawValue),
+            "reasons": .array(reasons),
             "daemon": daemon,
             "config": .object(config),
             "runtime": runtime

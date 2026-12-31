@@ -12,9 +12,9 @@ import Foundation
 struct RPCMethod: Sendable {
     // What a caller presents to call a method that is not open.
     enum Access: Sendable {
-        // A token this daemon minted.
+        // A token this daemon minted, or no token from the daemon's own user.
         case token
-        // A token this daemon minted for anyone but a run.
+        // The same of anyone but a run.
         case `operator`
     }
 

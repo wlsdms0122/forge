@@ -1,0 +1,18 @@
+name: what-else-a-package-holds-is-its-own
+note: >-
+  Beside `package.toml` and `workflow` there are a file and a folder with a workflow in it. The package is there, nothing
+  is told of either, and the workflow outside of `workflow` has no address.
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/README.md: What it is for.
+  package/tool/sample/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: 1 } }
+config: |
+  [directory]
+  package = "package"
+steps:
+- { call: daemon.status, within: 10, expect: { result: { state: ready, reasons: [], config: { values: !holding [ { key: package.tool } ] } } } }
+- { call: workflow.dispatch, params: { path: "tool:sample/main.yaml" }, expect: { error: { type: WorkflowNotFound } } }

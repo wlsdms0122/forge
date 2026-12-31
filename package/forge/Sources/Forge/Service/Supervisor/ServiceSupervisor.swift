@@ -9,17 +9,25 @@ import Foundation
 
 actor ServiceSupervisor {
     private enum State: String {
-        case stopped, running, backoff, failed
+        case waiting, stopped, running, failed
+    }
+    
+    private enum Request {
+        case run, shutdown
     }
     
     private final class Instance {
         // MARK: - Property
+        /// What was last asked of the service, by anyone.
+        var lastRequest: Request?
         var desiredRunning = false
         var state: State = .stopped
         var process: ChildProcess?
         var startedAt: Date?
-        var consecutiveCrashes = 0
         var lastExitCode: Int32?
+        /// Why it is `failed`.
+        var failure: String?
+        var log: ServiceLog?
         var loop: Task<Void, Never>?
         
         // MARK: - Initializer
@@ -28,21 +36,48 @@ actor ServiceSupervisor {
     }
     
     // MARK: - Property
+    /// How long a service may take to register, and what is sent to it waits.
+    static let registrationLimit: Duration = .seconds(10)
+    
     private var specs: [String: ServiceConfig]
     private var instances: [String: Instance] = [:]
-    private var shuttingDown = false
+    /// The daemon is ending, and no service is started any more.
+    private(set) var isStopping = false
     private var booted = false
+    /// The boot is over, and what the daemon before left is gone.
+    private(set) var isUp = false
     
     private let tokenAuthority: TokenAuthority
     private let directory: URL
+    /// The last moment a service of a name was registered.
+    private let lastRegistered: @Sendable (String) async -> Date?
+    /// How long a program runs before its end is no failure to start.
+    private let stableUptime: Duration
+    private let registrationLimit: Duration
     
     // MARK: - Initializer
-    init(services: [ServiceConfig], directory: URL, tokenAuthority: TokenAuthority) {
+    init(
+        services: [ServiceConfig],
+        directory: URL,
+        tokenAuthority: TokenAuthority,
+        stableUptime: Duration = .seconds(60),
+        registrationLimit: Duration = ServiceSupervisor.registrationLimit,
+        lastRegistered: @escaping @Sendable (String) async -> Date?
+    ) {
         self.specs = Dictionary(
             uniqueKeysWithValues: services.map { service in (service.name, service) }
         )
         self.tokenAuthority = tokenAuthority
         self.directory = directory
+        self.stableUptime = stableUptime
+        self.registrationLimit = registrationLimit
+        self.lastRegistered = lastRegistered
+        
+        for service in services where service.autoSpawn {
+            let instance = Instance()
+            instance.lastRequest = .run
+            instances[service.name] = instance
+        }
     }
     
     // MARK: - Public
@@ -55,14 +90,14 @@ actor ServiceSupervisor {
         
         await reapStaleOrphans()
         
-        for name in specs.keys.sorted() where specs[name]?.autoSpawn == true {
-            await start(name)
-        }
+        for name in specs.keys.sorted() { await start(name) }
+        
+        isUp = true
     }
     
     /// Starts no service from here on; those that run stay up.
     func beginShutdown() {
-        shuttingDown = true
+        isStopping = true
     }
     
     func stopAll() async {
@@ -97,14 +132,16 @@ actor ServiceSupervisor {
             throw ProtocolError("service.run: '\(name)' is not in config: add [service.\(name)] to the daemon's config file (`forge status` names it), then `forge reload`")
         }
         
-        guard !shuttingDown else {
+        guard !isStopping else {
             throw DaemonShuttingDown("service.run: daemon is shutting down")
         }
+        
+        instance(name).lastRequest = .run
         
         await start(name)
         await waitFirstTransition(name)
         
-        return statusRecord(name)
+        return await statusRecord(name)
     }
     
     func shutdown(_ name: String) async throws -> ServiceStatusRecord {
@@ -112,9 +149,14 @@ actor ServiceSupervisor {
             throw ProtocolError("service.shutdown: unknown service '\(name)'")
         }
         
+        let instance = instance(name)
+        instance.lastRequest = .shutdown
+        
         await stop(name)
         
-        return statusRecord(name)
+        if instance.lastRequest == .shutdown { instance.state = .stopped }
+        
+        return await statusRecord(name)
     }
     
     func restart(_ name: String) async throws -> ServiceStatusRecord {
@@ -122,19 +164,64 @@ actor ServiceSupervisor {
             throw ProtocolError("service.restart: '\(name)' is not in config")
         }
         
-        guard !shuttingDown else {
+        guard !isStopping else {
             throw DaemonShuttingDown("service.restart: daemon is shutting down")
         }
+        
+        instance(name).lastRequest = .run
         
         await stop(name)
         await start(name)
         await waitFirstTransition(name)
         
-        return statusRecord(name)
+        return await statusRecord(name)
     }
     
-    func statuses() -> [ServiceStatusRecord] {
-        specs.keys.sorted().map { name in statusRecord(name) }
+    /// Returns where a service of the name is on its way, so what is sent to it
+    /// may wait, and starts one that starts by what is sent to it. Throws
+    /// `ServiceUnavailable` where none comes.
+    func summon(_ name: String) async throws {
+        guard let spec = specs[name] else {
+            throw ServiceUnavailable("no service '\(name)' is registered")
+        }
+        
+        let instance = instances[name]
+        
+        if isStopping, instance?.process == nil {
+            throw ServiceUnavailable("service '\(name)' is not running, and the daemon is shutting down")
+        }
+        
+        let remedy = "`forge service run \(name)` starts it"
+        
+        switch instance?.lastRequest {
+        case .run where instance?.state == .failed:
+            throw ServiceUnavailable("service '\(name)' \(instance?.failure ?? "failed"): \(remedy)")
+        
+        case .run:
+            return
+        
+        case .shutdown:
+            throw ServiceUnavailable("service '\(name)' was shut down: \(remedy)")
+        
+        case nil where spec.spawnOnSend && !isUp:
+            return
+        
+        case nil where spec.spawnOnSend:
+            self.instance(name).lastRequest = .run
+            
+            await start(name)
+        
+        case nil:
+            throw ServiceUnavailable("service '\(name)' is not running: \(remedy)")
+        }
+    }
+    
+    func statuses() async -> [ServiceStatusRecord] {
+        var records: [ServiceStatusRecord] = []
+        
+        for name in specs.keys.sorted() { records.append(await statusRecord(name)) }
+        
+        return records
     }
     
     func reload(_ newSpecs: [ServiceConfig]) async -> [String: [String]] {
@@ -149,11 +236,15 @@ actor ServiceSupervisor {
         
         specs = newMap
         
-        for name in removed {
+        // One declared again under the name was asked for nothing yet.
+        for name in removed { instances[name]?.lastRequest = nil }
+        for name in added where newMap[name]?.autoSpawn == true { instance(name).lastRequest = .run }
+        
+        // A reload that comes while this one waits may declare a name again, and
+        // start it.
+        for name in removed where specs[name] == nil {
             await stop(name)
             
-            // A reload that came while this one waited may have declared the
-            // name again, and started it.
             if specs[name] == nil { instances.removeValue(forKey: name) }
         }
         
@@ -165,11 +256,13 @@ actor ServiceSupervisor {
     }
     
     // MARK: - Private
+    /// Starts the service where that is still what was last asked of it, once
+    /// its old process is over.
     private func start(_ name: String) async {
         let instance = instance(name)
         
         while true {
-            if shuttingDown { return }
+            if isStopping || instance.lastRequest != .run { return }
             if instance.desiredRunning, instance.loop != nil { return }
             
             guard let old = instance.loop else { break }
@@ -178,8 +271,8 @@ actor ServiceSupervisor {
         }
         
         instance.desiredRunning = true
-        instance.consecutiveCrashes = 0
         instance.lastExitCode = nil
+        instance.failure = nil
         instance.state = .stopped
         instance.loop = Task { await self.superviseLoop(name) }
     }
@@ -223,46 +316,34 @@ actor ServiceSupervisor {
     private func superviseLoop(_ name: String) async {
         guard let instance = instances[name] else { return }
         
-        var delay = specs[name]?.restart.backoffInitial ?? .seconds(1)
-        
-        while instance.desiredRunning, let spec = specs[name] {
+        while instance.desiredRunning, !isStopping, let spec = specs[name] {
             let exitBox = ExitBox()
             let process: ChildProcess
+            instance.log = nil
             
             do {
-                process = try spawn(spec, exitBox: exitBox)
+                let log = try openLogFile(spec)
+                
+                defer { try? log.handle.close() }
+                
+                instance.log = log.record
+                process = try spawn(spec, output: log.handle, exitBox: exitBox)
             } catch {
-                instance.consecutiveCrashes += 1
+                fail(instance, "could not be started: '\(spec.command.first ?? "")': \(error)")
                 
                 await Log.shared.append(
                     "service.spawn_failed",
-                    [
-                        "service": name,
-                        "error": String(describing: error),
-                        "crashes": instance.consecutiveCrashes
-                    ],
+                    ["service": name, "error": String(describing: error)],
                     level: .default,
                     category: "service"
                 )
                 
-                if instance.consecutiveCrashes >= spec.restart.crashLoopLimit {
-                    instance.state = .failed
-                    instance.desiredRunning = false
-                    
-                    break
-                }
-                
-                instance.state = .backoff
-                
-                try? await Task.sleep(for: delay)
-                
-                delay = min(delay * 2, spec.restart.backoffMax)
-                
-                continue
+                break
             }
             
+            let startedAt = Date()
             instance.process = process
-            instance.startedAt = Date()
+            instance.startedAt = startedAt
             instance.state = .running
             
             writePidFile(name: name, pid: process.processIdentifier)
@@ -275,7 +356,8 @@ actor ServiceSupervisor {
             )
             
             let code = await exitBox.wait()
-            let uptime = Date().timeIntervalSince(instance.startedAt ?? Date())
+            let uptime = Date().timeIntervalSince(startedAt)
+            let lastRegistered = await lastRegistered(name)
             instance.process = nil
             instance.startedAt = nil
             instance.lastExitCode = code
@@ -295,46 +377,25 @@ actor ServiceSupervisor {
                 break
             }
             
-            let stableSeconds = TimeInterval(spec.restart.stableUptime.components.seconds)
-            
-            if uptime >= stableSeconds {
-                instance.consecutiveCrashes = 1
-                delay = spec.restart.backoffInitial
-            } else {
-                instance.consecutiveCrashes += 1
-            }
+            conclude(
+                name,
+                instance,
+                code: code,
+                uptime: uptime,
+                hasRegistered: lastRegistered.map { moment in moment >= startedAt } ?? false
+            )
             
             await Log.shared.append(
-                "service.crash",
+                "service.end",
                 [
                     "service": name,
                     "exit_code": Int(code),
                     "uptime_s": Int(uptime),
-                    "crashes": instance.consecutiveCrashes
+                    "failed": instance.state == .failed
                 ],
                 level: .default,
                 category: "service"
             )
-            
-            if instance.consecutiveCrashes >= spec.restart.crashLoopLimit {
-                instance.state = .failed
-                instance.desiredRunning = false
-                
-                await Log.shared.append(
-                    "service.crash_loop",
-                    ["service": name, "crashes": instance.consecutiveCrashes],
-                    level: .default,
-                    category: "service"
-                )
-                
-                break
-            }
-            
-            instance.state = .backoff
-            
-            try? await Task.sleep(for: delay)
-            
-            delay = min(delay * 2, spec.restart.backoffMax)
         }
         
         if instance.state != .failed { instance.state = .stopped }
@@ -342,7 +403,47 @@ actor ServiceSupervisor {
         instance.loop = nil
     }
     
-    private func spawn(_ spec: ServiceConfig, exitBox: ExitBox) throws -> ChildProcess {
+    /// Decides what becomes of a service whose process ended without having been
+    /// asked to. One that is neither failed nor left to what is sent to it is
+    /// started again.
+    private func conclude(
+        _ name: String,
+        _ instance: Instance,
+        code: Int32,
+        uptime: TimeInterval,
+        hasRegistered: Bool
+    ) {
+        let isStable = uptime >= stableUptime / .seconds(1)
+        let ending = "ended with exit code \(code) after \(Int(uptime)) s"
+        
+        if specs[name]?.spawnOnSend == true {
+            if !hasRegistered {
+                fail(instance, "\(ending), without having registered")
+            } else if code == 0 || isStable {
+                instance.lastRequest = nil
+                instance.desiredRunning = false
+                instance.state = .stopped
+            } else {
+                fail(instance, ending)
+            }
+        } else if isStable {
+            instance.state = .stopped
+        } else {
+            fail(instance, ending)
+        }
+    }
+    
+    private func fail(_ instance: Instance, _ reason: String) {
+        instance.state = .failed
+        instance.desiredRunning = false
+        instance.failure = reason
+    }
+    
+    private func spawn(
+        _ spec: ServiceConfig,
+        output: FileHandle,
+        exitBox: ExitBox
+    ) throws -> ChildProcess {
         let daemon = ProcessInfo.processInfo.environment
         var environment = daemon.merging(spec.environment) { _, written in written }
         
@@ -355,17 +456,13 @@ actor ServiceSupervisor {
         
         for (key, value) in SubprocessEnv.forgeBinEnv(path: environment["PATH"]) { environment[key] = value }
         
-        let log = try openLogFile(spec)
-        
-        defer { try? log.close() }
-        
         let process = try ChildProcess(
             command: spec.command,
             cwd: spec.workingDirectory?.path,
             environment: environment,
             standardInput: nil,
-            standardOutput: log.fileDescriptor,
-            standardError: log.fileDescriptor
+            standardOutput: output.fileDescriptor,
+            standardError: output.fileDescriptor
         )
         
         process.onExit { exitCode in exitBox.complete(exitCode) }
@@ -373,7 +470,7 @@ actor ServiceSupervisor {
         return process
     }
     
-    private func openLogFile(_ spec: ServiceConfig) throws -> FileHandle {
+    private func openLogFile(_ spec: ServiceConfig) throws -> (handle: FileHandle, record: ServiceLog) {
         let url = spec.logFile ?? directory.appendingPathComponent("\(spec.name).log")
         let fileManager = FileManager.default
         
@@ -387,9 +484,9 @@ actor ServiceSupervisor {
         }
         
         let handle = try FileHandle(forWritingTo: url)
-        try handle.seekToEnd()
+        let start = try handle.seekToEnd()
         
-        return handle
+        return (handle, ServiceLog(file: url, start: start))
     }
     
     private func pidFileURL(_ name: String) -> URL {
@@ -507,17 +604,35 @@ actor ServiceSupervisor {
         return created
     }
     
-    private func statusRecord(_ name: String) -> ServiceStatusRecord {
+    private func statusRecord(_ name: String) async -> ServiceStatusRecord {
+        let lastRegistered = await lastRegistered(name)
+        let spec = specs[name]
         let instance = instances[name]
+        let isWaiting = spec?.spawnOnSend == true && instance?.lastRequest == nil
+        let isAbsent = instance?.lastRequest == .run && instance?.process == nil && instance?.state != .failed
+        var isSettled = !isAbsent
+        var reason = instance?.state == .failed ? instance?.failure : nil
+        
+        if spec?.spawnOnSend == true, let startedAt = instance?.startedAt {
+            let silence = Date().timeIntervalSince(max(startedAt, lastRegistered ?? startedAt))
+            
+            if silence >= registrationLimit / .seconds(1) {
+                reason = "runs and has not been registered for \(Int(silence)) s"
+            } else if lastRegistered.map({ moment in moment < startedAt }) ?? true {
+                isSettled = false
+            }
+        }
         
         return ServiceStatusRecord(
             name: name,
-            state: (instance?.state ?? .stopped).rawValue,
+            state: (isWaiting ? .waiting : instance?.state ?? .stopped).rawValue,
             pid: instance?.process?.processIdentifier,
             startedAt: instance?.startedAt,
-            consecutiveCrashes: instance?.consecutiveCrashes ?? 0,
             lastExitCode: instance?.lastExitCode,
-            autoSpawn: specs[name]?.autoSpawn ?? false
+            autoSpawn: spec?.autoSpawn ?? false,
+            isSettled: isSettled,
+            reason: reason,
+            logFile: reason == nil ? nil : instance?.log.flatMap { log in log.hasGrown ? log.file : nil }
         )
     }
 }

@@ -44,6 +44,24 @@ struct DaemonStatusMethodTests {
         let runtime = try #require(result["runtime"]?.objectValue)
     }
     
+    @Test("A daemon that is ending is neither ready nor starting")
+    func endingDaemonIsStopping() async throws {
+        // Given
+        let home = try temporary.make("ending")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let (sut, _) = try makeMethod(home, socket: home.appendingPathComponent("forged.sock").path)
+        await sut.supervisor.boot()
+        let before = try await sut.handle(request([:]))
+        
+        // When
+        await sut.supervisor.beginShutdown()
+        
+        // Then
+        let after = try await sut.handle(request([:]))
+        #expect(before["state"] == .string("ready"))
+        #expect(after["state"] == .string("stopping"))
+    }
+    
     @Test("status queries stay open even without a token")
     func worksWithoutToken() async throws {
         // Given
@@ -53,18 +71,80 @@ struct DaemonStatusMethodTests {
         let reload = DaemonReloadMethod(
             configPath: nil,
             instanceHome: home,
+            packages: PackageSet(),
             hooks: BackendHookRelay(),
             configSnapshot: method.configSnapshot,
             pool: WorkflowPool(maximumConcurrentSteps: 1),
-            supervisor: method.supervisor
+            supervisor: method.supervisor,
+            reloadSchedules: { declared in await method.scheduleStore.reload(with: declared) }
         )
         let router = RPCRouter(methods: DaemonNamespace(status: method, reload: reload).methods, authority: authority)
         
         // When
-        let result = try await router.dispatch(request([:]))
+        let result = try await router.dispatch(request([:]), isOwner: false)
         
         // Then
         #expect(result["daemon"] != nil, "daemon section returned even without a token")
+    }
+    
+    @Test("The file of a schedule that does not read is a reason, and one whose id is written is none")
+    func unreadScheduleIsAReason() async throws {
+        // Given
+        let home = try temporary.make("unread")
+        let (sut, _) = try makeMethod(home, socket: "/tmp/s.sock")
+        try FileManager.default.createDirectory(at: sut.scheduleStore.directory, withIntermediateDirectories: true)
+        try "workflow: [".write(
+            to: sut.scheduleStore.directory.appendingPathComponent("torn.yaml"), atomically: true, encoding: .utf8)
+        try "workflow: w.yaml\nevery: 1h\n".made().write(
+            to: sut.scheduleStore.directory.appendingPathComponent("a.yaml"), atomically: true, encoding: .utf8)
+        await sut.supervisor.boot()
+        await sut.scheduleStore.reload(with: DeclaredSchedules([
+            DeclaredSchedule(
+                schedule: Schedule(id: "a", workflow: "x.yaml", trigger: .every(Interval(seconds: 60))),
+                file: home, package: nil)
+        ]))
+        
+        // When
+        let result = try await sut.handle(request([:]))
+        
+        // Then
+        let reasons = result["reasons"]?.arrayValue ?? []
+        #expect(result["state"] == "degraded")
+        #expect(reasons.map { reason in reason["schedule"] } == ["torn.yaml"])
+        #expect(result["runtime"]?["schedules"] == ["total": 1, "enabled": 1])
+    }
+    
+    @Test("What the policy leaves out is a reason, told after the schedules, until its file is mended")
+    func policyLeftOutIsAReason() async throws {
+        // Given
+        let home = try temporary.make("policy")
+        let policy = home.appendingPathComponent("policy")
+        let (sut, _) = try makeMethod(home, socket: "/tmp/s.sock")
+        try FileManager.default.createDirectory(at: policy, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: sut.scheduleStore.directory, withIntermediateDirectories: true)
+        try "workflow: [".write(
+            to: sut.scheduleStore.directory.appendingPathComponent("torn.yaml"), atomically: true, encoding: .utf8)
+        try "'cli:agent/*': [a.yaml, 'a*b']".write(
+            to: policy.appendingPathComponent("b.yaml"), atomically: true, encoding: .utf8)
+        try "cli:a.yaml: [".write(to: policy.appendingPathComponent("a.yaml"), atomically: true, encoding: .utf8)
+        await sut.supervisor.boot()
+        await sut.scheduleStore.reload(with: DeclaredSchedules([]))
+        
+        // When
+        let before = try await sut.handle(request([:]))
+        try "'cli:b.yaml': [a.yaml, 'a*b']".write(
+            to: policy.appendingPathComponent("b.yaml"), atomically: true, encoding: .utf8)
+        try FileManager.default.removeItem(at: policy.appendingPathComponent("a.yaml"))
+        let after = try await sut.handle(request([:]))
+        
+        // Then
+        let reasons = before["reasons"]?.arrayValue ?? []
+        #expect(before["state"] == "degraded")
+        #expect(reasons.map { reason in reason["schedule"] ?? reason["policy"] } == ["torn.yaml", "a.yaml", "b.yaml"])
+        #expect(reasons.last?["reason"]?.stringValue?.contains("cli:agent/*") == true)
+        let left = after["reasons"]?.arrayValue ?? []
+        #expect(left.map { reason in reason["schedule"] ?? reason["policy"] } == ["torn.yaml", "b.yaml"])
+        #expect(left.last?["reason"]?.stringValue?.contains("a*b") == true)
     }
     
     @Test("answers with the boot snapshot: values do not evaporate even if the toml is broken at response time")
@@ -81,8 +161,9 @@ struct DaemonStatusMethodTests {
             stateDirectory: Instance.stateDirectory(in: home),
             bootedAt: .fixture,
             configSnapshot: ConfigSnapshot(report),
-            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: try temporary.file("enabled-\(UUID().uuidString.prefix(6)).json")),
-            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
+            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), standingFile: try temporary.file("standing-\(UUID().uuidString.prefix(6)).json")),
+            policyStore: PolicyStore(directory: home.appendingPathComponent("policy")),
+            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: ServiceBus())
         
         // When
@@ -107,8 +188,9 @@ struct DaemonStatusMethodTests {
             bootedAt: .fixture,
             configSnapshot: ConfigSnapshot((try? ConfigLoader.loadResolved(configPath: nil, instanceHome: home, environment: [:]).report)
                 ?? ConfigReport(tomlPath: nil, entries: [])),
-            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), enabledFile: try temporary.file("enabled.json")),
-            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority),
+            scheduleStore: ScheduleStore(directory: home.appendingPathComponent("schedule"), standingFile: try temporary.file("standing.json")),
+            policyStore: PolicyStore(directory: home.appendingPathComponent("policy")),
+            supervisor: ServiceSupervisor(services: [], directory: home, tokenAuthority: authority, lastRegistered: { _ in nil }),
             serviceBus: ServiceBus())
         
         return (method, authority)

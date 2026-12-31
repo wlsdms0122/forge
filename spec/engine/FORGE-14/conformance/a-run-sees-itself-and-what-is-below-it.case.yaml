@@ -12,7 +12,7 @@ files:
   main.sh: |
     "$FORGE_BIN" workflow dispatch one.yaml > /dev/null
     "$FORGE_BIN" workflow watch > <home>/seen &
-    until [ -s <home>/seen ]; do sleep 0.02; done
+    until [ -s <home>/seen ] || [ ! -e "$0" ]; do sleep 0.02; done
     kill $!
     "$FORGE_BIN" workflow watch "$1" 2> <home>/refused
     echo $? > <home>/exit

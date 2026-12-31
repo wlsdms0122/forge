@@ -40,7 +40,7 @@ files:
         access: public
         returns: Any
         failing: anything
-        result: { shell: [ /bin/sh, -c, 'touch <home>/on; until [ -e <home>/go ]; do sleep 0.02; done' ] }
+        result: { shell: [ /bin/sh, -c, 'touch <home>/on; until [ -e <home>/go ] || [ ! -d <home> ]; do sleep 0.02; done' ] }
 steps:
 - call: workflow.dispatch
   params: { path: first.yaml, async: true }

@@ -37,7 +37,7 @@ A parameter of an optional type is null where it is left out, and one with a def
 | `agent` | a turn of the agent | | yes | [FORGE-21](../FORGE-21/SPEC.md) |
 | `events` | nothing | yes | | [FORGE-24](../FORGE-24/SPEC.md) |
 | `compact` | the conversation of a session | | yes | [FORGE-7](../FORGE-7/SPEC.md) |
-| `send` | a service | | | [FORGE-8](../FORGE-8/SPEC.md) |
+| `send` | a service | | | [FORGE-26](../FORGE-26/SPEC.md) |
 
 A const verb may be called where the language asks for what is const, and no other verb may. Every verb but `events` is isolated, so the pieces of a fan-out may call them beside one another.
 
@@ -60,7 +60,7 @@ The `error` of a run that a failure ended has the failure's type, and its detail
 
 A step is a call of a verb that is not const, from its beginning to its answer or its failure. What is told of each is [FORGE-14](../FORGE-14/SPEC.md)'s.
 
-A step holds a slot while a program or a model works for it: a `shell` while its command runs, and an `agent` and a `compact` while the backend does, except while a call of the turn waits for [its handler](../FORGE-24/SPEC.md#events-of-a-tool). The instance has as many slots as [`maximum_concurrent_steps`](../FORGE-25/SPEC.md#the-configuration) says, for all of its runs together. A step that finds none free waits, and a slot that comes free goes to the step that has waited longest. A step that waits is ended with its run as one that works is.
+A step holds a slot while a program or a model works for it: a `shell` while its command runs, and an `agent` and a `compact` while the backend does, except while a call of the turn waits for [its handler](../FORGE-24/SPEC.md#events-of-a-tool). The instance has as many slots as [`maximum_concurrent_steps`](../FORGE-28/SPEC.md#the-configuration) says, for all of its runs together. A step that finds none free waits, and a slot that comes free goes to the step that has waited longest. A step that waits is ended with its run as one that works is.
 
 A verb that waits for the work of another holds no slot, so a run can wait for a child whatever the number of slots.
 
@@ -76,11 +76,11 @@ A verb that waits for the work of another holds no slot, so a run can wait for a
 |---|---|---|---|
 | `command` | `Array<String>` | has to be handed | the program and its arguments |
 | `cwd` | `String?` | the working directory | the folder it runs in |
-| `env` | `Dictionary<String, String>` | none | variables set over [those a child is given](../FORGE-25/SPEC.md#the-variables-a-child-is-given) |
+| `env` | `Dictionary<String, String>` | none | variables set over [those a child is given](../FORGE-28/SPEC.md#the-variables-a-child-is-given) |
 | `stdin` | `String?` | nothing | the text it reads at its standard input, which ends after it |
 | `timeout` | `Double?` | no limit | [the seconds it may take](#a-timeout) |
 
-A program is named by a path where its name holds a `/`, under the folder the command runs in unless it is absolute. Any other name is looked for in the `PATH` the command is given. A `cwd` that is not absolute is under the working directory. It is a path as the system reads one, and `.` and `..` are parts of it.
+A program is named by a path where its name holds a `/`, under the folder the command runs in unless it is absolute. Any other name is looked for in the `PATH` the command is given. A `cwd` that is not absolute is under the working directory, or under [a package](../FORGE-27/SPEC.md#an-address) where it names one or a workflow of one writes it. It is a path as the system reads one, and `.` and `..` are parts of it.
 
 The program is handed each argument, each variable and its standard input as they are written, and no shell reads them on the way.
 
@@ -165,7 +165,7 @@ A text that is not JSON fails every `path` with `extract_refused`, and a `defaul
 
 ## Interactions
 
-What a workflow is built against and how a failure is told are [FORGE-2](../FORGE-2/SPEC.md)'s. A `shell` speaks to the daemon with the token of its run, which is given to it as to [any child](../FORGE-25/SPEC.md#the-variables-a-child-is-given).
+What a workflow is built against and how a failure is told are [FORGE-2](../FORGE-2/SPEC.md)'s. A `shell` speaks to the daemon with the token of its run, which is given to it as to [any child](../FORGE-28/SPEC.md#the-variables-a-child-is-given).
 
 ## Alternatives considered
 

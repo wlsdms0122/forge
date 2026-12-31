@@ -1,0 +1,24 @@
+name: a-service-comes-back-with-what-it-kept
+note: >-
+  The daemon is ended with no time for anything, and the services with it. What was answered for is
+  there.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "x" } } }
+    expect: { result: { id: !present  } }
+  - restart: killed
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [ { text: "x" } ], remaining: 0 } }

@@ -1,0 +1,22 @@
+name: a-schedule-that-was-made-gives-way-to-one-that-is-written
+note: >-
+  Under the same id but for the case of a letter. The one that is written is there, the other is told
+  of with its file, and it is back once the table is gone.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: 'String?' } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 3d } }
+- write: { config.toml: "[schedule.A]\nworkflow = 'ran.yaml'\nevery = '1d'\n" }
+- { call: daemon.reload, expect: { result: { schedules: { added: [], removed: [], changed: [ A ] } } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: A, trigger: { every: 1d } } ], failures: [ !only { path: a.yaml, reason: !matching 'config\.toml', mtime: !present } ] } } }
+- write: { config.toml: "" }
+- { call: daemon.reload, expect: { result: { applied: [ schedule.A ], schedules: { added: [], removed: [], changed: [ a ] } } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, trigger: { every: 3d }, enabled: true } ], failures: [] } } }

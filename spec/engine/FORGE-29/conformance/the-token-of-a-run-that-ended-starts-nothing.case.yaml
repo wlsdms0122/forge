@@ -1,0 +1,32 @@
+name: the-token-of-a-run-that-ended-starts-nothing
+note: >-
+  The token starts nothing once the run is over, whatever else is asked: some of the requests name nothing there is, or nothing at all. It still reads, and is still a run's: it is not as if there were no token.
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/token.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'printf %s "$FORGE_ACCESS_TOKEN"' ] } } }
+steps:
+- call: workflow.dispatch
+  params: { path: token.yaml }
+  expect: { result: { status: ok } }
+  keep: { ended: result.output, run: result.run_id }
+- { call: workflow.dispatch, as: <ended>, params: { path: token.yaml }, expect: { error: { type: TokenRejected, message: !present } } }
+- { call: schedule.create, as: <ended>, params: { workflow: token.yaml, every: 1d }, expect: { error: { type: TokenRejected, message: !present } } }
+- { call: service.send, as: <ended>, params: { service: a }, expect: { error: { type: TokenRejected, message: !present } } }
+- { call: workflow.dispatch_stream, as: <ended>, params: { path: token.yaml }, expect: { error: { type: TokenRejected } } }
+- { call: workflow.cancel, as: <ended>, params: { run_id: <run> }, expect: { error: { type: TokenRejected } } }
+- { call: workflow.cancel, as: <ended>, expect: { error: { type: TokenRejected } } }
+- { call: schedule.set_enabled, as: <ended>, params: { id: a, enabled: true }, expect: { error: { type: TokenRejected } } }
+- { call: schedule.update, as: <ended>, params: { id: a, every: 1d }, expect: { error: { type: TokenRejected } } }
+- { call: schedule.delete, as: <ended>, params: { id: a }, expect: { error: { type: TokenRejected } } }
+- { call: schedule.create, as: <ended>, expect: { error: { type: TokenRejected } } }
+- { call: service.send, as: <ended>, expect: { error: { type: TokenRejected } } }
+- { call: schedule.list, as: <ended>, expect: { result: { schedules: [] } } }
+- { call: token.issue, as: <ended>, params: { principal: system:runner }, expect: { error: { type: ProtocolError } } }
+- { call: daemon.reload, as: <ended>, expect: { error: { type: ProtocolError } } }

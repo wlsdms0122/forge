@@ -1,0 +1,48 @@
+name: a-link-among-the-packages-is-followed-as-the-daemon-starts
+note: >-
+  A link that is led elsewhere while the daemon goes on changes no package, and is told to need a restart. One that leads nowhere is told of. A file, and a folder whose name begins with a dot, are no packages and nothing is told of them.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/word: a
+  package/.hidden/word: a
+  one/package.toml: "format = 1\nname = 'tool'\n"
+  two/package.toml: "format = 1\nname = 'tool'\n"
+  one/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: one
+  two/workflow/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: two
+  document/link.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ from: String, to: String ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ ln, -sfn, { ref: from }, { ref: to } ], cwd: <home> } } }
+steps:
+- { call: workflow.dispatch, params: { path: link.yaml, inputs: { from: <home>/one, to: package/a } }, expect: { result: { status: ok } } }
+- restart: true
+- { call: daemon.status, expect: { result: { state: ready, reasons: [] } } }
+- { call: workflow.dispatch, params: { path: link.yaml, inputs: { from: <home>/two, to: package/a } }, expect: { result: { status: ok } } }
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok, output: one } } }
+- { call: daemon.reload, expect: { result: { applied: [], restart: [ package.tool ] } } }
+- restart: true
+- { call: workflow.dispatch, params: { path: 'tool:main.yaml' }, expect: { result: { status: ok, output: two } } }
+- { call: workflow.dispatch, params: { path: link.yaml, inputs: { from: <home>/none, to: package/a } }, expect: { result: { status: ok } } }
+- restart: true
+- { call: daemon.status, expect: { result: { state: degraded, reasons: [ { table: package.a } ] } } }

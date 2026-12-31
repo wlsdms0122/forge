@@ -31,16 +31,16 @@ struct WorkflowDispatchCommand: ParsableCommand {
             gated by that sigil).
 
             IDENTITY & ENVELOPE
-                The bearer token (FORGE_ACCESS_TOKEN or --token) carries the
-                caller's identity, which is asked only whether it may start
-                the workflow: the run acts as cli:<path>. A workflow
+                The token (FORGE_ACCESS_TOKEN or --token) says who the caller
+                is, and without one it is whoever runs the instance. It is
+                asked only whether it may start the workflow: the run acts as
+                cli:<path>. A workflow
                 subprocess's injected token is that cli:<path> token: root /
                 correlator / parameters / origin are then inherited from the
                 parent run server-side and the corresponding flags are
-                ignored (a nested run cannot forge its own coordinates). An
-                operator token (system:*)
-                carries no parent, so --parameters / --correlator / --origin
-                / --root-id / --parent-id apply.
+                ignored (a nested run cannot forge its own coordinates).
+                Anyone else has no parent, so --parameters / --correlator /
+                --origin / --root-id / --parent-id apply.
 
             BLOCKING vs --async vs --stream
                 `dispatch` blocks until the workflow completes and returns
@@ -77,7 +77,7 @@ struct WorkflowDispatchCommand: ParsableCommand {
     
     @OptionGroup var global: GlobalOptions
     
-    @Argument(help: "The workflow's path, absolute or under the working directory, e.g. `bot/code-review.yaml`. Omit when using --spec.")
+    @Argument(help: "The workflow's path, absolute or under the working directory, e.g. `bot/code-review.yaml`, or `<package>:<path>`. Omit when using --spec.")
     var path: String?
     
     @Option(help: "Inline workflow JSON, one procedure; use instead of the path argument.")

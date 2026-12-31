@@ -1,0 +1,22 @@
+name: a-workflow-of-a-package-goes-by-its-address
+note: >-
+  The address is what it is started, described and told by. Its file lies under `workflow` of the package.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/part/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:part/main.yaml' }, expect: { result: { status: ok, path: 'tool:part/main.yaml', output: done } } }
+- { call: workflow.describe, params: { path: 'tool:part/main.yaml' }, expect: { result: { path: 'tool:part/main.yaml', returns: Any } } }
+- { call: workflow.dispatch, params: { path: 'tool:other.yaml' }, expect: { error: { type: WorkflowNotFound } } }

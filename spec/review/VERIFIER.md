@@ -28,7 +28,7 @@ Read a spec at the sentence a finding cites, and further only as far as you need
 - **reject**: no change, with the reason. A finding that does not hold, one that would change an accepted rule without showing the rule's own reason fails, one that only prefers another design, and one a decision below settles.
 - **owner**: two designs both meet every criterion, and the specification does not choose. Give a concrete example and what each design answers for it.
 
-- The inbox and the mailbox are two services and are not made one (2026-12-27, [SERVICE-1](../service/SERVICE-1/SPEC.md#two-services)).
+- The inbox and the mailbox are two services and are not made one (2026-12-27, [SERVICE-9](../service/SERVICE-9/SPEC.md#two-services)).
 - An agent that runs by itself is a composition and not a part of the engine (2026-12-26, [FORGE-1](../engine/FORGE-1/SPEC.md#what-is-above)).
 - What a model is told is not written into the engine (2026-12-26, [FORGE-1](../engine/FORGE-1/SPEC.md#what-a-model-is-told)).
 

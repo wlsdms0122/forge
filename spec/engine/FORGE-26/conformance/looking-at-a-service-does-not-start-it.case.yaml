@@ -1,0 +1,36 @@
+name: looking-at-a-service-does-not-start-it
+note: >-
+  The list, the status and the daemon's own leave it as it is.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/bin/service", "a"]
+  spawn_on_send = true
+executables:
+  bin/service: |
+    #!/usr/bin/python3
+    # Registers under its name once `go` is there, and answers with its process.
+    import json, os, subprocess, sys, time
+    def note(name, text):
+        with open("<home>/" + name, "a") as file: file.write(text + "\n")
+    note("starts", "start")
+    while not os.path.exists("<home>/go") and os.path.exists("<home>"): time.sleep(0.01)
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", sys.argv[1]],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    for line in bridge.stdout:
+        message = json.loads(line)
+        if message["kind"] != "service.message": continue
+        note("heard", json.dumps(message["payload"]))
+        bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"process": os.getpid()}}) + "\n")
+        bridge.stdin.flush()
+steps:
+- { call: service.list, expect: { result: { services: [] } } }
+- { call: service.status, expect: { result: { services: [ { state: waiting } ] } } }
+- { call: daemon.status, expect: { result: { runtime: { services: [ { state: waiting } ] } } } }
+- { call: service.status, expect: { result: { services: [ { state: waiting } ] } } }
+- { read: starts, expect: !absent }

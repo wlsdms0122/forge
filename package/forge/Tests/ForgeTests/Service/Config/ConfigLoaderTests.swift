@@ -252,7 +252,7 @@ struct ConfigLoaderTests {
     @Test(
         "A key the loader does not read is refused, naming the table and the keys it reads",
         arguments: [
-            ("[directory]\nroot = \"doc\"", "config [directory]: unknown key 'root'; known keys: policy, working"),
+            ("[directory]\nroot = \"doc\"", "config [directory]: unknown key 'root'; known keys: package, policy, working"),
             ("[pool]\nmaximum = 3\nsteps = 2", "config [pool]: unknown keys 'maximum', 'steps'"),
             ("[session]\nlimit = 3", "config [session]: unknown key 'limit'; known keys: cold_compact_floor, compaction_prompt, context_limit, retention_days"),
             ("[service.bot]\ncommand = [\"x\"]\ncwd = \"/\"", "config [service.bot]: unknown key 'cwd'"),

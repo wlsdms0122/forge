@@ -11,6 +11,9 @@ import Foundation
 actor Connection {
     // MARK: - Property
     let id: UUID = UUID()
+    /// The user the peer ran as when it connected, as the kernel tells it, or
+    /// nil where it does not.
+    let peerUser: uid_t?
     
     private let fd: Int32
     private let readQueue = DispatchQueue(label: "forge.conn.read")
@@ -24,7 +27,11 @@ actor Connection {
     
     // MARK: - Initializer
     init(fd: Int32) {
+        var user: uid_t = 0
+        var group: gid_t = 0
+        
         self.fd = fd
+        self.peerUser = getpeereid(fd, &user, &group) == 0 ? user : nil
     }
     
     // MARK: - Public

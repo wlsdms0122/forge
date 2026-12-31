@@ -1,0 +1,16 @@
+name: a-take-of-nothing-is-answered-at-once
+note: >-
+  Nothing waits under the name, and the answer says so.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: !only { letters: [], remaining: 0 } }

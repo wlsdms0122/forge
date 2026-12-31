@@ -65,6 +65,30 @@ struct SpecDirectoryTests {
         #expect(ledger.announcement.hasPrefix("forge: thing load failed (broken.yaml): "))
     }
 
+    @Test("A file that does not decode or cannot be opened is told of in one line, on standard error as in the list")
+    func aFileThatDoesNotReadIsToldInALine() throws {
+        // Given
+        let directory = try temporary.make()
+        try temporary.write("- a\n", to: "broken.yaml")
+        let closed = try temporary.write("a: b\n", to: "closed.yaml")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
+        var sut = SpecDirectory<[String: String]>(directory: directory, kind: "thing")
+        var ledger = LoadFailureLedger(prior: [:])
+
+        // When
+        _ = sut.read(recording: &ledger) { _, data in try YAMLSpec.decode([String: String].self, from: data) }
+
+        // Then
+        let closing = try #require(ledger.fresh["closed.yaml"]?.reason)
+        #expect(ledger.fresh["broken.yaml"]?.reason == "the top level must be an object")
+        #expect(closing.contains("closed.yaml"))
+        #expect(!closing.contains("Domain="))
+        #expect(ledger.announcement.split(separator: "\n").sorted() == [
+            "forge: thing load failed (broken.yaml): the top level must be an object",
+            "forge: thing load failed (closed.yaml): \(closing)"
+        ])
+    }
+
     @Test("A directory that does not exist holds no file and hides none")
     func aMissingDirectoryIsEmpty() throws {
         // Given

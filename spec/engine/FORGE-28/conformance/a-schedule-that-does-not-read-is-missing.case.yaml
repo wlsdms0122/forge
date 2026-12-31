@@ -1,0 +1,18 @@
+name: a-schedule-that-does-not-read-is-missing
+note: >-
+  Its file is torn as the daemon starts, and is gone at a reload.
+files:
+  state/schedule/a.yaml: '['
+  document/remove.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'rm "$0"', <home>/state/schedule/a.yaml ] } } }
+steps:
+- { call: daemon.status, within: 10, expect: { result: { state: degraded, reasons: [ !only { schedule: a.yaml, reason: !matching . } ] } } }
+- { call: workflow.dispatch, params: { path: remove.yaml }, expect: { result: { status: ok } } }
+- { call: daemon.reload, expect: { result: { schedules: { added: [], removed: [], changed: [] } } } }
+- { call: daemon.status, expect: { result: { state: ready, reasons: [] } } }

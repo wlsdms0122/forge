@@ -1,0 +1,33 @@
+name: a-daemon-tells-what-is-missing
+note: >-
+  A service that failed and a table that was skipped are told with the reason. One that waits, one
+  that was shut down and one that nobody asked for are as they are to be.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.asked]
+  command = ["/bin/sleep", "300"]
+  auto_spawn = false
+
+  [service.broken]
+  command = ["/bin/sh", "-c", "echo why; exit 3"]
+
+  [service.down]
+  command = ["/usr/bin/false"]
+
+  [service.empty]
+
+  [service.waits]
+  command = ["/bin/sleep", "300"]
+  spawn_on_send = true
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ {}, { state: failed }, { state: failed }, {} ] } } }
+- { call: service.shutdown, params: { name: down }, expect: { result: { state: stopped } } }
+- { call: daemon.status, expect: { result: { state: degraded, reasons: [ !only { table: service.empty, reason: !matching . }, !only { table: service.broken, reason: !matching ., log_file: <home>/state/services/broken.log } ] } } }
+- { call: service.shutdown, params: { name: broken }, expect: { result: { state: stopped } } }
+- { call: daemon.status, expect: { result: { state: degraded, reasons: [ { table: service.empty } ] } } }
+- write: { config.toml: '' }
+- { call: daemon.reload, expect: { result: { skipped: [] } } }
+- { call: daemon.status, expect: { result: { state: ready, reasons: [] } } }

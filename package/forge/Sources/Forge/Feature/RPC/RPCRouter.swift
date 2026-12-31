@@ -21,31 +21,45 @@ struct RPCRouter: Sendable {
     }
     
     // MARK: - Public
-    func dispatch(_ request: RPCRequest) async throws -> JSONValue {
+    /// `isOwner` is whether the request came from the user this daemon runs as.
+    func dispatch(_ request: RPCRequest, isOwner: Bool) async throws -> JSONValue {
         switch methods[request.method]?.handler {
         case let .open(handle):
             return try await handle(request)
         
         case let .unary(access, handle):
-            return try await handle(request, try claims(of: request, access: access))
+            return try await handle(request, try claims(of: request, access: access, isOwner: isOwner))
         
         case .streaming, nil:
             throw UnknownMethod("unknown method: \(request.method)")
         }
     }
     
-    func streamingHandler(for method: String) -> StreamingHandler? {
+    func streamingHandler(for method: String, isOwner: Bool) -> StreamingHandler? {
         guard case let .streaming(access, handle) = methods[method]?.handler else { return nil }
         
         return { request, sink in
-            try await handle(request, try claims(of: request, access: access), sink)
+            try await handle(request, try claims(of: request, access: access, isOwner: isOwner), sink)
         }
     }
     
     // MARK: - Private
-    private func claims(of request: RPCRequest, access: RPCMethod.Access) throws -> TokenClaims {
-        guard let token = try? request.fields.text("token") else {
-            throw ProtocolError("'token' (string) required — issue one with `forge token issue`")
+    /// Who asks. A token says it, and a request without one is the owner's own.
+    /// An empty token is not one left out: whoever sent it meant to hand one.
+    private func claims(of request: RPCRequest, access: RPCMethod.Access, isOwner: Bool) throws -> TokenClaims {
+        guard let field = request.fields["token"] else {
+            guard isOwner else {
+                throw ProtocolError(
+                    "'token' required: only the user this daemon runs as asks without one"
+                        + " (they issue one with `forge token issue`)"
+                )
+            }
+            
+            return TokenClaims(principal: Principal.administrator)
+        }
+        
+        guard let token = field.stringValue, !token.isEmpty else {
+            throw ProtocolError("'token' must be a string that is not empty")
         }
         
         guard let claims = authority.verify(token) else {
@@ -55,7 +69,7 @@ struct RPCRouter: Sendable {
             )
         }
         
-        if case .operator = access, claims.principal.hasPrefix("cli:") {
+        if case .operator = access, Principal.workflow(of: claims.principal) != nil {
             throw ProtocolError(
                 "\(request.method): a workflow subprocess token cannot perform this operator action"
                     + " — use an operator/service token"

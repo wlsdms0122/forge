@@ -1,0 +1,31 @@
+name: a-file-of-a-schedule-stands-from-a-reload
+note: >-
+  By hand one is given another name, one is written with another duration and one is left. Until the
+  reload each is what it was, and the one that is disabled meanwhile is written as it is.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'exit 0', <home>/state/schedule ] } } }
+  document/touch.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'cd "$0" && mv a.yaml moved.yaml && for each in b c; do sed "s/1d/3d/g" $each.yaml > ../$each && mv ../$each $each.yaml; done', <home>/state/schedule ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1d } }
+- { call: schedule.create, params: { id: b, workflow: ran.yaml, every: 1d } }
+- { call: schedule.create, params: { id: c, workflow: ran.yaml, every: 1d } }
+- { call: schedule.create, params: { id: left, workflow: ran.yaml, every: 1d } }
+- { call: workflow.dispatch, params: { path: touch.yaml }, expect: { result: { status: ok } } }
+- { call: schedule.set_enabled, params: { id: c, enabled: false } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a }, { id: b, trigger: { every: 1d } }, { id: c, trigger: { every: 1d } }, { id: left } ] } } }
+- { call: daemon.reload, expect: { result: { applied: [], schedules: !only { added: [ moved ], removed: [ a ], changed: [ b ] } } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: b, trigger: { every: 3d } }, { id: c, trigger: { every: 1d }, enabled: false }, { id: left }, { id: moved, source: moved.yaml, trigger: { every: 1d } } ], failures: [] } } }

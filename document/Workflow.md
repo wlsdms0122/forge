@@ -235,7 +235,7 @@ procedures:
           timeout: 10
 ```
 
-What a payload may say is the service's to decide, and `forge service describe mailbox` prints it. Three services come with Forge, the [inbox](Inbox.md), the [mailbox](Mailbox.md) and [`job`](Job.md), and [Instance.md](Instance.md#run-a-service) says how to run one. Messages and their answers are [FORGE-8](../spec/engine/FORGE-8/SPEC.md).
+What a payload may say is the service's to decide, and `forge service describe mailbox` prints it. Three services come with Forge, the [inbox](Inbox.md), the [mailbox](Mailbox.md) and [`job`](Job.md), and [Instance.md](Instance.md#run-a-service) says how to run one. Messages and their answers are [FORGE-26](../spec/engine/FORGE-26/SPEC.md).
 
 ## Do several things at once
 
@@ -287,4 +287,4 @@ Commands and turns share the slots of the instance, so more pieces than there ar
 | `agent` | sends the session a turn and returns the answer | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#a-turn) |
 | `events` | makes the handlers an `invoke` takes under `on` | [FORGE-24](../spec/engine/FORGE-24/SPEC.md#events) |
 | `compact` | sums up the conversation of the session | [FORGE-7](../spec/engine/FORGE-7/SPEC.md#asking-for-it) |
-| `send` | hands an object to a service and returns its answer | [FORGE-8](../spec/engine/FORGE-8/SPEC.md#sending) |
+| `send` | hands an object to a service and returns its answer | [FORGE-26](../spec/engine/FORGE-26/SPEC.md#sending) |

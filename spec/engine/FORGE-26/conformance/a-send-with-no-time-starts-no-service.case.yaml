@@ -1,0 +1,43 @@
+name: a-send-with-no-time-starts-no-service
+note: >-
+  A `timeout` of zero has passed as the step begins.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["<home>/bin/service", "a"]
+  spawn_on_send = true
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: a, timeout: 0 } } }
+executables:
+  bin/service: |
+    #!/usr/bin/python3
+    # Registers under its name once `go` is there, and answers with its process.
+    import json, os, subprocess, sys, time
+    def note(name, text):
+        with open("<home>/" + name, "a") as file: file.write(text + "\n")
+    note("starts", "start")
+    while not os.path.exists("<home>/go") and os.path.exists("<home>"): time.sleep(0.01)
+    bridge = subprocess.Popen(
+        [os.environ["FORGE_BIN"], "service", "register", sys.argv[1]],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    for line in bridge.stdout:
+        message = json.loads(line)
+        if message["kind"] != "service.message": continue
+        note("heard", json.dumps(message["payload"]))
+        bridge.stdin.write(json.dumps({"message_id": message["message_id"], "result": {"process": os.getpid()}}) + "\n")
+        bridge.stdin.flush()
+steps:
+- { call: workflow.dispatch, params: { path: main.yaml }, expect: { result: { status: failed, error: { type: timeout } } } }
+- { call: service.status, expect: { result: { services: [ { state: waiting } ] } } }
+- { read: starts, expect: !absent }

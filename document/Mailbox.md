@@ -2,23 +2,24 @@
 
 `mailbox` holds the letters agents leave each other. It is a service that comes with Forge, and keeps them under the name they are for, until someone takes them. A name is a text and nothing more: whether anyone reads under it, and whether it is a session, is for those who write and read to agree on. The mailbox wakes no one.
 
-What it takes and what it promises is decided in [SERVICE-2](../spec/service/SERVICE-2/SPEC.md), and what the services do alike in [SERVICE-1](../spec/service/SERVICE-1/SPEC.md). This page says how to use it.
+What it takes and what it promises is decided in [SERVICE-2](../spec/service/SERVICE-2/SPEC.md), and what the services do alike in [SERVICE-9](../spec/service/SERVICE-9/SPEC.md). This page says how to use it.
 
 ## Run it
 
-`open-package build` leaves `forge-mailbox` beside `forge`, and it is to stay there: a daemon puts the folder of its own binary first on the `PATH` of what it starts, and so finds `forge-mailbox` by its name. Where `forge` is started through a link, that is the folder of the link, and `mailbox` needs a link there too. It runs as a managed service, declared in the instance's `config.toml`:
+There is nothing to do. The mailbox is a [package](Package.md) that lies beside the program, and it runs with the daemon. `forge service status` tells how it does. It keeps everything in `state/mailbox.json` of the instance.
+
+An instance that is to have none turns it off in its `config.toml`, and has none of the package's workflows then either:
 
 ```toml
-[service.mailbox]
-command = ["forge-mailbox", "serve", "--file", "mailbox.json"]
-working_directory = "state"
+[package.mailbox]
+enabled = false
 ```
 
-`forge reload` starts it, and `forge service status` tells how it does. `--file` is where it keeps everything. The directory of the file has to exist, as `state` of an instance does, and each instance needs a file of its own.
+A `[service.mailbox]` of yours stands before the package's. `forge-mailbox serve` takes the file it keeps with `--file`, whose directory has to exist, and each instance needs a file of its own.
 
 - **It touches neither the socket nor a token.** `serve` runs `forge service register` as a child and speaks to it over standard input and output.
 - **The other commands go through `forge service send`.** They take the instance and the token from `FORGE_INSTANCE` and `FORGE_ACCESS_TOKEN`, as `forge` does, run the `forge` that `FORGE_BIN` names, or the one on `PATH`, and exit with its status where the call fails.
-- **It keeps everything in one file**, which one process holds, by a lock on `<file>.lock`, an empty file that stays. Where the file does not read, the service does not start and leaves it alone: mend it, or move it away to begin anew. The daemon gives up after a few tries, and `forge service run mailbox` has it try again.
+- **It keeps everything in one file**, which one process holds, by a lock on `<file>.lock`, an empty file that stays. Where the file does not read, the service does not start and leaves it alone: mend it, or move it away to begin anew. `forge status` says that it has failed and why, and `forge service run mailbox` starts it again.
 
 ## Leave a letter and take it from a workflow
 
@@ -46,17 +47,17 @@ A letter holds 8,000 UTF-16 units. Keep what is longer in a file and send its pa
 
 ## Agents that write to each other
 
-The repository's `resource/workflow/` has agents hear their letters. `mailbox/listen.yaml` has a session hear them, between the tool calls of a turn and as turns of their own. `mailbox/tell.yaml` leaves a letter and starts the workflow that opens the reader's session, with an empty `prompt`. `agent/researcher.yaml` and `agent/builder.yaml` are two agents to begin from, and the commands of the second are allowed one by one through the [inbox](Inbox.md), which has to run for it.
+`mailbox:tell.yaml` leaves a letter and starts the workflow that opens the reader's session, with an empty `prompt`. It comes with the mailbox. `ember:listen.yaml` has a session hear its letters, between the tool calls of a turn and as turns of their own, and comes with [Ember](Ember.md). An agent that is made of Ember has all of this, and one that leaves no questions can call it by itself, with `to`, the name of its session, and `prompt`. In the repository, `resource/workflow/agent/researcher.yaml` and `builder.yaml` are two that only write to each other, and the commands of the second are allowed one by one through the [inbox](Inbox.md).
 
-1. Copy `resource/workflow/mailbox` and `resource/workflow/agent` into the instance's `document/`.
+1. Copy `resource/workflow/agent` into the instance's `document/`.
 2. Declare the permission the two agents name in `config.toml`. It lets `claude` run the one command that writes a letter, and nothing else:
 
 ```toml
 [permission.correspond]
-claude = ["--tools", "Bash", "--allowedTools", "Bash(forge workflow dispatch mailbox/tell.yaml *)", "--disallowedTools", "Read(//**)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config"]
+claude = ["--tools", "Bash", "--allowedTools", "Bash(forge workflow dispatch mailbox:tell.yaml *)", "--disallowedTools", "Read(//**)", "--permission-mode", "dontAsk", "--setting-sources=", "--strict-mcp-config"]
 ```
 
-3. Copy `resource/policy/mailbox.yaml` into the instance's `policy/`. A daemon refuses every start no rule allows, and the file allows those the letters take. Whoever starts the first agent needs a line as well, and the file has one for the token the daemon began with.
+3. Copy `resource/policy/mailbox.yaml` into the instance's `policy/`. A daemon refuses a run every start no rule allows, and the file allows those the letters take.
 4. `forge reload`, and start one:
 
 ```sh

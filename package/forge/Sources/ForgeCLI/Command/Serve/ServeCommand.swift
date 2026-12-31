@@ -45,8 +45,10 @@ struct ServeCommand: AsyncParsableCommand {
                 [directory]  working (default `<instanceHome>/document`) is
                         where a relative workflow or file path resolves; an
                         absolute path is used as written. policy defaults
-                        to `<instanceHome>/policy`. A relative value resolves
-                        against the toml's directory.
+                        to `<instanceHome>/policy`. package, the folder the packages
+                        are in, defaults to `lib/forge/package` beside the folder
+                        of the binary. A relative value resolves against the
+                        toml's directory.
                         (state is instance-owned at `<instanceHome>/state`,
                         not configurable.)
                 [log]   jsonl · error · maximum_bytes (default 50 MiB). Default under
@@ -78,10 +80,20 @@ struct ServeCommand: AsyncParsableCommand {
                         read, write and full ship with the binary; a kind written
                         under one of them replaces that kind alone. An option Forge
                         writes itself fails serve.
-                [service.<name>]    managed child processes (no default; must be declared):
-                        command (argv) · working_directory · environment · auto_spawn · log_file ·
-                        restart_backoff_initial_milliseconds · restart_backoff_maximum_milliseconds · restart_crash_loop_limit.
+                [service.<name>]    managed child processes, beside those of the packages:
+                        command (argv) · working_directory · environment · auto_spawn · spawn_on_send · log_file.
+                        One starts with the daemon, and with `spawn_on_send = true` by the
+                        first `send` to it instead.
                         A block without `command` is skipped with a warning.
+                [schedule.<name>]  a schedule that is there for as long as it is written:
+                        workflow · every, or at · days · timezone · inputs · concurrency,
+                        as `forge schedule create` takes them. One that gives no schedule
+                        is skipped with a warning.
+                [package.<name>]  `enabled = false` turns off the package of that name: a folder
+                        of workflows, services and schedules that ships with forge or was put
+                        beside those that do. Its workflows are called `<name>:<path>`, and
+                        its services and schedules are there without a table. One that does not read is
+                        skipped with a warning.
                 [interceptors] logging (default true).
                 A key outside this schema, or a value of another type than its
                 key takes, fails serve (and `forge reload`) naming the table.
@@ -89,7 +101,7 @@ struct ServeCommand: AsyncParsableCommand {
 
             CONFIG RELOAD
                 The file is read as the daemon starts and at each `forge reload`,
-                which puts in force [provider.*], [permission.*], [service.*],
+                which puts in force [provider.*], [permission.*], [service.*], [schedule.*],
                 and of [session] context_limit, cold_compact_floor and
                 compaction_prompt. The rest waits for a restart. FORGE_* env is
                 what the daemon was started with.

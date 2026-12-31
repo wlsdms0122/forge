@@ -62,24 +62,26 @@ final class Instance {
             "TMPDIR": root.path(),
             "XDG_CONFIG_HOME": root.path(),
             "FORGE_INSTANCE": Self.name
-        ].merging(setting.environment.mapValues { value in value.filled(with: words) }) { _, written in written }
+        ]
+        .merging(setting.isShipped ? ["FORGE_PACKAGE_DIRECTORY": home.appending(path: "package").path()] : [:]) { $1 }
+        .merging(setting.environment.mapValues { value in value.filled(with: words) }) { _, written in written }
         
         if setting.isShipped {
             try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
             
-            for (shipped, folder) in [("workflow", "document"), ("policy", "policy")] {
-                try FileManager.default.copyItem(
-                    at: Series.specification.appending(path: "../resource/\(shipped)").standardizedFileURL,
-                    to: home.appending(path: folder)
-                )
+            for (shipped, folder) in [
+                ("package", "package"),
+                ("workflow", "document"),
+                ("policy", "policy"),
+                ("package/ember/template", "")
+            ] {
+                try copy(shipped, into: home.appending(path: folder))
             }
+            
+            try linkPrograms(from: binaries)
         }
         
         try write(["policy/.keep": "", "document/.keep": "", "config.toml": setting.configuration])
-        
-        if !setting.isShipped, !setting.files.keys.contains(where: { path in path.hasPrefix("policy/") }) {
-            try write(["policy/all.yaml": "\"system:admin\": [\"*\"]\n"])
-        }
         
         try write(setting.files)
         try write(setting.executables)
@@ -146,6 +148,37 @@ final class Instance {
     }
     
     // MARK: - Private
+    /// Copies what is in a folder of `resource/`, beside what is there already.
+    private func copy(_ shipped: String, into folder: URL) throws {
+        let process = Process()
+        
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        process.executableURL = URL(filePath: "/bin/cp")
+        process.arguments = [
+            "-R",
+            Series.specification.appending(path: "../resource/\(shipped)/.").path(),
+            folder.path()
+        ]
+        try process.run()
+        process.waitUntilExit()
+        
+        guard process.terminationStatus == 0 else { throw ConformanceError("\(shipped) was not copied") }
+    }
+    
+    /// The package of a service holds its program, `bin/forge-<name>`, which the
+    /// repository has only once it is built.
+    private func linkPrograms(from binaries: URL) throws {
+        for name in ["inbox", "mailbox", "job"] {
+            let folder = home.appending(path: "package/\(name)/bin")
+            
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                at: folder.appending(path: "forge-\(name)"),
+                withDestinationURL: binaries.appending(path: "forge-\(name)")
+            )
+        }
+    }
+    
     private func boot() throws {
         let process = command([], token: nil)
         let log = root.appending(path: "daemon.log")
@@ -154,7 +187,7 @@ final class Instance {
         FileManager.default.createFile(atPath: log.path(), contents: nil)
         
         // A process here hands on no descriptor but the three, so a shell opens
-        // the one the daemon writes its first token to.
+        // the one the daemon writes a token to.
         process.executableURL = URL(filePath: "/bin/sh")
         process.arguments = [
             "-c",

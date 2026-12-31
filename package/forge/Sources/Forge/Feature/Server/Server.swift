@@ -72,7 +72,7 @@ package actor Server {
         )
         let scheduleStore = ScheduleStore(
             directory: config.stateDirectory.appendingPathComponent("schedule"),
-            enabledFile: config.stateDirectory.appendingPathComponent("schedule-enabled.json")
+            standingFile: config.stateDirectory.appendingPathComponent("schedule-standing.json")
         )
         let fireLedger = FireLedger(
             path: config.stateDirectory.appendingPathComponent("fire-ledger.json")
@@ -80,7 +80,7 @@ package actor Server {
         let sessionStore = SessionStore(
             directory: config.stateDirectory.appendingPathComponent("sessions", isDirectory: true)
         )
-        let workingDirectory = WorkingDirectory(directory: config.workingDirectory)
+        let workingDirectory = WorkingDirectory(directory: config.workingDirectory, packages: config.packages)
         let workflowsLocal = WorkflowReader(
             workingDirectory: workingDirectory,
             builder: WorkflowBuilder(vocabulary: vocabulary)
@@ -89,9 +89,20 @@ package actor Server {
         let bus = WorkflowEventBus()
         let serviceBus = ServiceBus()
         let workRegistryLocal = WorkRegistry()
-        let messenger = ServiceMessenger(serviceBus: serviceBus, workRegistry: workRegistryLocal)
         let tokenAuthorityLocal = TokenAuthority()
+        let supervisorLocal = ServiceSupervisor(
+            services: config.services,
+            directory: config.stateDirectory.appendingPathComponent("services", isDirectory: true),
+            tokenAuthority: tokenAuthorityLocal,
+            lastRegistered: { name in await serviceBus.lastRegistered(name) }
+        )
+        let messenger = ServiceMessenger(
+            serviceBus: serviceBus,
+            supervisor: supervisorLocal,
+            workRegistry: workRegistryLocal
+        )
         self.tokenAuthority = tokenAuthorityLocal
+        self.serviceSupervisor = supervisorLocal
         
         let workflowLoggerLocal = WorkflowLogger(bus: bus)
         let pool = WorkflowPool(
@@ -140,13 +151,6 @@ package actor Server {
         self.serviceBus = serviceBus
         self.workRegistry = workRegistryLocal
         
-        let supervisorLocal = ServiceSupervisor(
-            services: config.services,
-            directory: config.stateDirectory.appendingPathComponent("services", isDirectory: true),
-            tokenAuthority: tokenAuthorityLocal
-        )
-        self.serviceSupervisor = supervisorLocal
-        
         let daemonStatusMethod = DaemonStatusMethod(
             instance: instance,
             socketPath: socketPath,
@@ -154,6 +158,7 @@ package actor Server {
             bootedAt: self.bootedAt,
             configSnapshot: configSnapshot,
             scheduleStore: scheduleStore,
+            policyStore: policyStoreLocal,
             supervisor: supervisorLocal,
             serviceBus: serviceBus
         )
@@ -166,9 +171,7 @@ package actor Server {
             eventBus: bus
         )
         let schedule = ScheduleNamespace(
-            store: scheduleStore,
-            ledger: fireLedger,
-            workflows: workflowsLocal,
+            scheduler: scheduler,
             policyStore: policyStoreLocal,
             workRegistry: workRegistryLocal
         )
@@ -182,10 +185,12 @@ package actor Server {
             reload: DaemonReloadMethod(
                 configPath: configPath,
                 instanceHome: instanceHome,
+                packages: config.packages,
                 hooks: hookRelay,
                 configSnapshot: configSnapshot,
                 pool: pool,
-                supervisor: supervisorLocal
+                supervisor: supervisorLocal,
+                reloadSchedules: { declared in await scheduler.reload(with: declared) }
             )
         )
         let service = ServiceNamespace(
@@ -232,7 +237,7 @@ package actor Server {
         await Log.shared.setErrorSink(config.errorLog)
         await Log.shared.setMaxBytes(config.logMaximumBytes)
         await scheduleStore.ensureDirectory()
-        await scheduleStore.reload()
+        await workflowScheduler.reload(with: config.schedules)
         await policyStore.reload()
         await workflowLogger.start()
         await workflowScheduler.start()
@@ -240,7 +245,7 @@ package actor Server {
         
         try await acceptLoop.start()
         
-        emitBootstrapToken()
+        writeBootstrapToken()
         
         await serviceSupervisor.boot()
         
@@ -295,12 +300,6 @@ package actor Server {
         instanceLock = nil
     }
     
-    nonisolated static func bootstrapSink(descriptor: String?, isTTY: Bool) -> BootstrapSink {
-        if let descriptor, let number = Int32(descriptor), number >= 0 { return .fd(number) }
-        
-        return isTTY ? .stdout : .withheld
-    }
-    
     package static func run(configPath: String?, instance: String?) async throws {
         let absoluteConfigPath = configPath
             .map { path in URL(fileURLWithPath: path).standardizedFileURL.path }
@@ -330,31 +329,23 @@ package actor Server {
     }
     
     // MARK: - Private
-    private func emitBootstrapToken() {
-        let token = tokenAuthority.mint(TokenClaims(principal: "system:admin"))
+    /// Whoever starts the daemon and names a descriptor is written a token
+    /// there. Nobody needs one to begin with: its own user asks without.
+    private func writeBootstrapToken() {
+        let named = ProcessInfo.processInfo.environment["FORGE_BOOTSTRAP_FD"]
+        unsetenv("FORGE_BOOTSTRAP_FD")
         
-        switch Self.bootstrapSink(
-            descriptor: ProcessInfo.processInfo.environment["FORGE_BOOTSTRAP_FD"],
-            isTTY: isatty(1) != 0
-        ) {
-        case let .fd(fd):
-            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
-            do {
-                try handle.write(contentsOf: Data((token + "\n").utf8))
-                try handle.close()
-            } catch {
-                FileHandle.standardError.write(Data(
-                    "forge: bootstrap token not written to descriptor \(fd): \(error)\n".utf8))
-            }
-            unsetenv("FORGE_BOOTSTRAP_FD")
+        guard let descriptor = named.flatMap({ named in Int32(named) }), descriptor >= 0 else { return }
         
-        case .stdout:
-            FileHandle.standardOutput.write(Data("forge: bootstrap-token \(token)\n".utf8))
+        let token = tokenAuthority.mint(TokenClaims(principal: Principal.administrator))
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
         
-        case .withheld:
+        do {
+            try handle.write(contentsOf: Data((token + "\n").utf8))
+            try handle.close()
+        } catch {
             FileHandle.standardError.write(Data(
-                ("forge: FORGE_BOOTSTRAP_FD unset and stdout is not a tty: bootstrap token withheld " +
-                "(set FORGE_BOOTSTRAP_FD to receive it)\n").utf8))
+                "forge: bootstrap token not written to descriptor \(descriptor): \(error)\n".utf8))
         }
     }
     

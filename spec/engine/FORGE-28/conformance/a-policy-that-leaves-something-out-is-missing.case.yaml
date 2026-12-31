@@ -1,0 +1,11 @@
+name: a-policy-that-leaves-something-out-is-missing
+note: >-
+  One file does not read, and a pattern of another is none. Each is told by the path of its file,
+  and no longer once the files are mended, though nothing was reloaded.
+files:
+  policy/a.yaml: '{"cli:agent/*": [a.yaml], "cli:b.yaml": [a.yaml]}'
+  policy/deep/b.yaml: '['
+steps:
+- { call: daemon.status, within: 10, expect: { result: { state: degraded, reasons: [ !only { policy: a.yaml, reason: !matching 'cli:agent/\*' }, !only { policy: deep/b.yaml, reason: !matching . } ] } } }
+- write: { policy/a.yaml: '{"cli:b.yaml": [a.yaml]}', policy/deep/b.yaml: '{"cli:c.yaml": [a.yaml]}' }
+- { call: daemon.status, expect: { result: { state: ready, reasons: [] } } }

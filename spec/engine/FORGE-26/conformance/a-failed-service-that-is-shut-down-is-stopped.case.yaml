@@ -1,0 +1,13 @@
+name: a-failed-service-that-is-shut-down-is-stopped
+note: >-
+  It is missed no longer.
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [service.a]
+  command = ["/usr/bin/false"]
+steps:
+- { call: service.status, within: 10, expect: { result: { services: [ { state: failed, reason: !matching . } ] } } }
+- { call: service.shutdown, params: { name: a }, expect: { result: { state: stopped, reason: !absent } } }

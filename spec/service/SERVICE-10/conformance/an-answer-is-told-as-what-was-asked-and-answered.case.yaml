@@ -1,0 +1,48 @@
+name: an-answer-is-told-as-what-was-asked-and-answered
+note: >-
+  The choice and the text beside it are told in words, and the choices that were offered are not.
+shipped: true
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+  [permission.ember]
+  claude = ["--permission-mode", "dontAsk"]
+  [permission.correspond]
+  claude = ["--permission-mode", "dontAsk"]
+executables:
+  bin/claude: |
+    #!/usr/bin/python3
+    # Answers as claude does, and leaves what each turn was told in `turns/`.
+    import json, os, sys, time
+    def option(name): return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
+    prompt = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else ""
+    session = option("--resume") or option("--session-id")
+    os.makedirs("<home>/turns", exist_ok=True)
+    with open("<home>/turns/all", "a") as told: told.write(f"[{session}] {prompt}\n[end]\n")
+    context = 300000 if "FILL" in prompt else 1
+    if prompt == "/compact":
+        print(json.dumps({"type": "system", "subtype": "compact_boundary", "compact_metadata": {"trigger": "manual"}}))
+        print(json.dumps({"type": "result", "result": "", "usage": {"input_tokens": 0, "output_tokens": 0}}))
+        sys.exit(0)
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}], "usage": {"input_tokens": context, "output_tokens": 1}}}))
+    print(json.dumps({"type": "result", "result": "done", "usage": {"input_tokens": 1, "output_tokens": 1}}))
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "inbox:leave.yaml", inputs: { to: "ember/home", question: "Which?", choices: [ "yes", "never" ] } }
+    expect: { result: { status: "ok", output: !only { id: !present  } } }
+    keep: { id: "result.output.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", choice: "yes", text: "she knows" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", inputs: {} }
+    expect: { result: { status: "ok" } }
+  - read: turns/all
+    within: 10
+    expect: !matching "(?s)Which\\?(?:(?!\\[end\\]).)*yes(?:(?!\\[end\\]).)*she knows"
+  - read: turns/all
+    expect: !matching "^((?!never).|\n)*$"

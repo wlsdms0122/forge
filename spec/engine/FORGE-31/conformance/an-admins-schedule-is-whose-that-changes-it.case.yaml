@@ -1,0 +1,30 @@
+name: an-admins-schedule-is-whose-that-changes-it
+note: >-
+  A runner that may start the workflow changes one an admin made, which the policy is asked of from then on and denies. One of the runner's stays the runner's as the admin changes it. A runner that may not start the workflow changes neither.
+files:
+  policy/all.yaml: '{"system:runner": ["ran.yaml"], "system:schedule:own": ["ran.yaml"]}'
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { word: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0"', <home>/ran, { ref: word } ] } } }
+  document/other.yaml: |
+    procedures: { main: { access: public, returns: Int, result: 1 } }
+steps:
+- { call: token.issue, params: { principal: system:runner }, keep: { runner: result.token } }
+- { call: token.issue, params: { principal: admin:me }, keep: { me: result.token } }
+- { call: schedule.create, params: { id: made, workflow: ran.yaml, every: 1d, inputs: { word: made } } }
+- { call: schedule.create, params: { id: other, workflow: other.yaml, every: 1d } }
+- { call: schedule.create, as: <runner>, params: { id: own, workflow: ran.yaml, every: 1d, inputs: { word: own } } }
+- { call: schedule.update, as: <me>, params: { id: made, concurrency: skip } }
+- { call: schedule.update, as: <me>, params: { id: own, concurrency: skip } }
+- { call: schedule.update, as: <runner>, params: { id: other, every: 1s }, expect: { error: { type: PolicyDenied, message: !present } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: made, maker: 'system:admin' }, { id: other, maker: 'system:admin', trigger: { every: 1d } }, { id: own, maker: 'system:runner' } ] } } }
+- { call: schedule.update, as: <runner>, params: { id: made, every: 1s } }
+- { call: schedule.update, as: <runner>, params: { id: own, every: 1s } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { id: made, maker: 'system:runner', last_outcome: denied, reason: policy_denied }, { id: other }, { id: own, maker: 'system:runner', last_outcome: launched } ] } } }
+- { read: ran, within: 15, expect: !matching '^(own\n)+$' }

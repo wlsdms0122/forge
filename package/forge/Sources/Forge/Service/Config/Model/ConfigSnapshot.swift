@@ -26,7 +26,7 @@ actor ConfigSnapshot {
         let held = Dictionary(uniqueKeysWithValues: report.entries.map { entry in (entry.key, entry) })
         let fresh = Dictionary(uniqueKeysWithValues: read.entries.map { entry in (entry.key, entry) })
         var applied = Set(held.keys).union(fresh.keys).filter { key in held[key]?.value != fresh[key]?.value }
-        let restart = applied.filter { key in fresh[key]?.isReadAtStart == true }
+        let restart = applied.filter { key in (fresh[key] ?? held[key])?.isReadAtStart == true }
         
         applied.subtract(restart)
         
@@ -37,7 +37,8 @@ actor ConfigSnapshot {
         
         report = ConfigReport(
             tomlPath: read.tomlPath,
-            entries: read.entries.map { entry in entry.isReadAtStart ? held[entry.key] ?? entry : entry }
+            entries: report.entries.filter(\.isReadAtStart) + read.entries.filter { entry in !entry.isReadAtStart },
+            skipped: read.skipped
         )
         self.invoke = invoke
         

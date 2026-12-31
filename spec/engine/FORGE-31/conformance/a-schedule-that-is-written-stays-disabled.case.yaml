@@ -1,0 +1,44 @@
+name: a-schedule-that-is-written-stays-disabled
+note: >-
+  Past the end of the daemon and through a change of its table, the case of the letters of its name
+  among them, until it is enabled. One that was written no more and is again is another, and is enabled.
+config: |
+  [schedule.a]
+  workflow = "ran.yaml"
+  every = "1d"
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { who: 'String?' } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo ran >> "$0"', <home>/ran ] } } }
+steps:
+- { call: schedule.set_enabled, params: { id: a, enabled: false }, expect: { result: !only { id: a, enabled: false } } }
+- { restart: killed }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: false } ] } } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nevery = '2d'\n" }
+- { call: daemon.reload, expect: { result: { applied: [ schedule.a ] } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, trigger: { every: 2d }, enabled: false } ] } } }
+- write: { config.toml: "[schedule.a]\nevery = '2d'\n" }
+- { call: daemon.reload, expect: { result: { skipped: [ { table: schedule.a } ] } } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nevery = '2d'\n" }
+- { call: daemon.reload, expect: { result: { skipped: [] } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: false } ] } } }
+- write: { config.toml: "[schedule.A]\nworkflow = 'ran.yaml'\nevery = '2d'\n" }
+- { call: daemon.reload }
+- { call: schedule.list, expect: { result: { schedules: [ { id: A, enabled: false } ] } } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nevery = '2d'\n" }
+- { call: daemon.reload }
+- { call: schedule.set_enabled, params: { id: a, enabled: true } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: true, next_fire_at: !present } ] } } }
+- { call: schedule.set_enabled, params: { id: a, enabled: false } }
+- write: { config.toml: "" }
+- { call: daemon.reload }
+- { call: schedule.list, expect: { result: { schedules: [] } } }
+- write: { config.toml: "[schedule.a]\nworkflow = 'ran.yaml'\nevery = '2d'\n" }
+- { call: daemon.reload }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, enabled: true } ] } } }

@@ -67,6 +67,24 @@ struct UnixSocketServerTests {
         await sut.stop()
     }
     
+    @Test("a connection tells the user its peer runs as")
+    func connectionTellsItsPeersUser() async throws {
+        // Given
+        let path = "/tmp/forge-peer-\(UUID().uuidString.prefix(8)).sock"
+        let sut = UnixSocketServer(path: path)
+        var connections = try await sut.start().makeAsyncIterator()
+        
+        // When
+        let client = try connect(to: path)
+        let user = await connections.next()?.peerUser
+        
+        // Then
+        #expect(user == geteuid())
+        
+        Darwin.close(client)
+        await sut.stop()
+    }
+    
     // MARK: - Private
     private func connect(to path: String) throws -> Int32 {
         var address = sockaddr_un()

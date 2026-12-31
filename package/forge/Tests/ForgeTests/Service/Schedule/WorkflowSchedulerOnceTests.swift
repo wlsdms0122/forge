@@ -30,9 +30,9 @@ struct WorkflowSchedulerOnceTests {
 
         // When
         let records = try await LogSinkCapture.capture("sched-once-denied") { capture in
-            await sut.tickOnce()
+            await sut.tick()
             try await fixture.wait { await ledger.snapshot()["bad"]?.state != .pending }
-            await sut.tickOnce()
+            await sut.tick()
 
             return capture.records(kind: "schedule.denied")
         }
@@ -60,7 +60,7 @@ struct WorkflowSchedulerOnceTests {
         let file = schedules.appendingPathComponent("o.yaml")
         try fixture.write(
             fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "1", sleep: 0), to: workflows)
-        try "workflow: wf.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n".write(
+        try "workflow: wf.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: Asia/Seoul\n".made().write(
             to: file, atomically: true, encoding: .utf8)
         let pool = WorkflowPool(maximumConcurrentSteps: 1, maximumActiveRuns: 1)
 
@@ -75,15 +75,14 @@ struct WorkflowSchedulerOnceTests {
         let ledger = FireLedger(path: try fixture.temporary.file("refused.json"))
         let sut = WorkflowScheduler(
             workflows: reader,
-            store: try fixture.scheduleStore(directory: schedules, ids: ["o": "wf.yaml"]),
+            store: try await fixture.scheduleStore(directory: schedules),
             ledger: ledger,
-            runner: fixture.runner(workflows: reader, pool: pool),
-            tickIntervalSeconds: 1)
+            runner: fixture.runner(workflows: reader, pool: pool))
 
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { await ledger.snapshot()["o"]?.state != .pending }
-        await sut.tickOnce()
+        await sut.tick()
 
         // Then
         #expect(FileManager.default.fileExists(atPath: file.path))
@@ -102,11 +101,11 @@ struct WorkflowSchedulerOnceTests {
             directory: directory, marker: marker)
 
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { fixture.read(marker) == "1" }
         let fileAfterFire = FileManager.default.fileExists(atPath: onceFile.path)
-        let fired = await ledger.lastAttempt(id: "one")
-        await sut.tickOnce()
+        let fired = await ledger.lastAttempt(of: "one")
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(300))
 
         // Then
@@ -114,7 +113,7 @@ struct WorkflowSchedulerOnceTests {
         #expect(fired != nil, "the fire state must be recorded in the ledger")
         #expect(!FileManager.default.fileExists(atPath: onceFile.path), "the daemon must collect a spent once")
         #expect(fixture.read(marker) == "1", "the once must fire exactly once")
-        let cleared = await ledger.lastAttempt(id: "one")
+        let cleared = await ledger.lastAttempt(of: "one")
         #expect(cleared == nil, "the ledger entry must be cleaned up with the collection")
     }
 
@@ -124,17 +123,18 @@ struct WorkflowSchedulerOnceTests {
         let directory = try fixture.temporary.make("once-made")
         let marker = try fixture.temporary.make("once-made-m").appendingPathComponent("m")
         let (sut, ledger, store) = try await fixture.onceStage(directory: directory, marker: marker)
-        let created = try await store.create(Schedule(
+        try await store.create(Schedule(
             id: "made",
             workflow: "wfonce.yaml",
-            trigger: .once(fireAt: Date(timeIntervalSince1970: 1_577_804_400), timezone: .seoul)))
-        let onceFile = directory.appendingPathComponent("\(created.id).yaml")
+            trigger: .once(fireAt: Date(timeIntervalSince1970: 1_577_804_400), timezone: .seoul)),
+            at: Date(timeIntervalSince1970: 0))
+        let onceFile = directory.appendingPathComponent("made.yaml")
 
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { fixture.read(marker) == "1" }
-        let fired = await ledger.lastAttempt(id: "made")
-        await sut.tickOnce()
+        let fired = await ledger.lastAttempt(of: "made")
+        await sut.tick()
         try await Task.sleep(for: .milliseconds(300))
 
         // Then
@@ -143,8 +143,98 @@ struct WorkflowSchedulerOnceTests {
         let gone = await store.lookup("made")
         #expect(gone == nil, "a collected once is gone from the store")
         #expect(fixture.read(marker) == "1", "the once must fire exactly once")
-        let cleared = await ledger.lastAttempt(id: "made")
+        let cleared = await ledger.lastAttempt(of: "made")
         #expect(cleared == nil, "the ledger entry must be cleaned up with the collection")
+    }
+
+    @Test("One that was given another time after it fired is not spent, and fires again")
+    func onceOfAnotherTimeFiresAgain() async throws {
+        // Given
+        let directory = try fixture.temporary.make("once-again")
+        let marker = try fixture.marker("once-again")
+        let (sut, ledger, file) = try await fixture.onceScheduler(
+            onceYAML: "workflow: wfonce.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: UTC\n",
+            onceFileName: "o.yaml",
+            directory: directory,
+            marker: marker)
+        try await ledger.recordAttempt(of: "o", slot: Date(timeIntervalSince1970: 1_500_000_000))
+        await ledger.close("o", slot: Date(timeIntervalSince1970: 1_500_000_000), .launched)
+
+        // When
+        await sut.tick()
+        try await fixture.wait { await ledger.snapshot()["o"]?.state == .closed(.launched) }
+        let isThere = FileManager.default.fileExists(atPath: file.path)
+        try await fixture.wait { fixture.read(marker) == "1" }
+
+        // Then
+        #expect(isThere)
+        #expect(fixture.read(marker) == "1")
+    }
+
+    @Test(
+        "One that fires once heeds the run before it as any other does",
+        arguments: [("skip", "S", FireLedger.OutcomeState.closed(.skipped)), ("queue", "SES", .closed(.launched))]
+    )
+    func onceHeedsTheRunBeforeIt(concurrency: String, marks: String, outcome: FireLedger.OutcomeState) async throws {
+        // Given
+        let marker = try fixture.marker("once-\(concurrency)")
+        let sut = try await fixture.scheduler(
+            workflows: [fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "S", sleep: 1.5, endTag: "E")],
+            scheduleYAML: ["a": "workflow: wf.yaml\nevery: 1h\nconcurrency: \(concurrency)\n"
+                .made(at: Date().addingTimeInterval(-5_400))]
+        )
+        await sut.tick()
+        try await fixture.wait { fixture.read(marker) == "S" }
+        try "workflow: wf.yaml\nonce: \"2020-01-01 00:00:00\"\ntimezone: UTC\nconcurrency: \(concurrency)\n".made()
+            .write(
+                to: fixture.temporary.url.appendingPathComponent("schedule/a.yaml"),
+                atomically: true, encoding: .utf8)
+        await sut.reload(with: DeclaredSchedules())
+        try await sut.ledger.clear("a")
+
+        // When
+        await sut.tick()
+        let atOnce = fixture.read(marker)
+        try await fixture.wait { await sut.ledger.snapshot()["a"]?.state == outcome }
+        try await fixture.wait { fixture.read(marker).hasPrefix(marks) }
+
+        // Then
+        #expect(atOnce == "S")
+        #expect(await sut.ledger.snapshot()["a"]?.state == outcome)
+        #expect(fixture.read(marker).hasPrefix(marks))
+        await sut.drain()
+        #expect(await sut.store.lookup("a") != nil)
+    }
+
+    @Test("One that is disabled while it waits is gone once it was launched")
+    func onceDisabledAsItWaitsIsCollected() async throws {
+        // Given
+        let marker = try fixture.marker("once-disabled")
+        let sut = try await fixture.scheduler(
+            workflows: [fixture.markerWorkflow(path: "wf.yaml", marker: marker, tag: "S", sleep: 1)],
+            scheduleYAML: ["a": "workflow: wf.yaml\nevery: 1h\n".made(at: Date().addingTimeInterval(-5_400))]
+        )
+        await sut.tick()
+        try await fixture.wait { fixture.read(marker) == "S" }
+        try await sut.store.delete(id: "a")
+        try await sut.ledger.clear("a")
+        try await sut.store.create(
+            Schedule(id: "a", workflow: "wf.yaml", trigger: .once(fireAt: .fixture, timezone: .utc), maker: Principal.administrator),
+            at: Date(timeIntervalSince1970: 0))
+        await sut.tick()
+
+        // When
+        try await sut.store.setEnabled(id: "a", enabled: false, authorizedWorkflow: "wf.yaml")
+        await sut.tick()
+        let isWaiting = await sut.store.lookup("a") != nil
+        await sut.drain()
+        await sut.tick()
+
+        // Then
+        #expect(isWaiting)
+        #expect(fixture.read(marker) == "SS")
+        #expect(await sut.store.lookup("a") == nil)
+        #expect(await sut.ledger.snapshot()["a"] == nil)
     }
 
     @Test("A schedule's JSON integer is the Double its workflow's input declares")
@@ -174,7 +264,7 @@ struct WorkflowSchedulerOnceTests {
         )
 
         // When
-        await sut.tickOnce()
+        await sut.tick()
         try await fixture.wait { fixture.read(marker) == "ran" }
 
         // Then
@@ -188,9 +278,9 @@ struct WorkflowSchedulerOnceTests {
             workflows: [],
             scheduleYAML: ["ghost": "id: ghost\nworkflow: nope\nevery: 1s\n"])
         let records = try await LogSinkCapture.capture("sched-denied") { capture in
-            await scheduler.tickOnce()
+            await scheduler.tick()
             try await Task.sleep(for: .milliseconds(1_100))
-            await scheduler.tickOnce()
+            await scheduler.tick()
 
             return capture.records()
         }

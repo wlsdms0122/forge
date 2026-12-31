@@ -1,0 +1,7 @@
+format = 1
+name = "mailbox"
+
+[service.mailbox]
+command = ["bin/forge-mailbox", "serve"]
+auto_spawn = true
+spawn_on_send = true

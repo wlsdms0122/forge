@@ -67,6 +67,24 @@ struct WorkflowRunnerTests {
         // MARK: - Private
     }
     
+    /// A backend that exits by the signal its cancelled call is ended with, as
+    /// a command does.
+    private struct SignalledBackend: Backend {
+        // MARK: - Property
+        let began: AsyncStream<Void>.Continuation
+        
+        // MARK: - Initializer
+        // MARK: - Public
+        func invoke(_ invocation: AgentInvocation) async throws -> BackendResponse {
+            began.yield()
+            try? await Task.sleep(for: .seconds(600))
+            
+            throw BackendNonzeroExit("exit 143", exitCode: 143)
+        }
+        
+        // MARK: - Private
+    }
+    
     /// A backend whose every turn makes two calls named after its prompt. It
     /// answers the end of `<prompt> ran`, and leaves `<prompt> left` open, whose
     /// end is told once the turn is over.
@@ -992,6 +1010,41 @@ struct WorkflowRunnerTests {
         // Then
         #expect(result.failure?.kind == .cancelled)
         #expect(result.failure?.object.type == "RunCancelled")
+    }
+    
+    @Test("a cancelled run reports RunCancelled though what it ran fails of the cancelling first")
+    func failureOfTheCancellingReportsRunCancelled() async throws {
+        // Given
+        let (begins, began) = AsyncStream<Void>.makeStream()
+        let harness = try makeRunner(
+            workflows: [
+                "ask.yaml": """
+                failing: anything
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments: { model: claude, body: { closure: { returns: String, result: { agent: hello } } } }
+                """
+            ],
+            backend: SignalledBackend(began: began)
+        )
+        let workflow = try await harness.reader.workflow(at: "ask.yaml")
+        var begun = begins.makeAsyncIterator()
+        var types: [String: Int] = [:]
+        
+        // When: the cancel signal goes at the priority of whoever cancels, so a low one is
+        // overtaken by the failure, and often enough to be seen in this many runs
+        for _ in 0..<50 {
+            let task = Task(priority: .high) { try await harness.dispatch(workflow) }
+            
+            await begun.next()
+            Task.detached(priority: .background) { task.cancel() }
+            types[try await task.value.failure?.object.type ?? "none", default: 0] += 1
+        }
+        
+        // Then
+        #expect(types == ["RunCancelled": 50])
     }
     
     @Test("for invoke, cwd null means unset, and an empty permission is an author error")

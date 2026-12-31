@@ -15,29 +15,35 @@ enum Trigger: Sendable, Equatable {
     /// The last second of the year 9999, the last a wall clock is written for.
     static let lastMoment = Date(timeIntervalSince1970: 253_402_300_799)
     
-    var isOneShot: Bool {
-        if case .once = self { return true }
+    /// The slot of one that fires once, nil of any other.
+    var onlySlot: Date? {
+        if case let .once(fireAt, _) = self { return fireAt }
         
-        return false
+        return nil
     }
     
-    // The slot after the last one fired, or the first where none has. A slot
-    // that passed before the schedule was enabled is none of its slots.
-    func nextFire(after lastFired: Date?, created: Date, enabledAt: Date?) -> Date? {
-        if let enabledAt { return advance(after: max(lastFired ?? enabledAt, enabledAt)) }
-        if let lastFired { return advance(after: lastFired) }
-
-        return firstFire(created: created)
-    }
-
-    func firstFire(created: Date) -> Date? {
+    /// The fields it is written in, on one line.
+    var summary: String {
         switch self {
-        case .once:
-            return advance(after: .distantPast)
-
-        case .every, .at:
-            return advance(after: created)
+        case let .every(interval):
+            return "every=\(Interval.format(interval.seconds))"
+        
+        case let .once(fireAt, timezone):
+            return "once=\(Self.formatWallClock(fireAt, timezone: timezone))  timezone=\(timezone.name)"
+        
+        case let .at(hour, minute, days, timezone):
+            let named = Weekday.allCases.filter { day in days.contains(day) }.map(\.rawValue)
+            
+            return "at=\(String(format: "%02d:%02d", hour, minute))"
+                + (named.isEmpty ? "" : "  days=\(named.joined(separator: ","))")
+                + "  timezone=\(timezone.name)"
         }
+    }
+    
+    /// The slot after the last one fired, or the first where none has, of those
+    /// after the moment it counts from.
+    func nextFire(after lastFired: Date?, countingFrom moment: Date) -> Date? {
+        advance(after: max(lastFired ?? moment, moment))
     }
     
     func advance(after moment: Date) -> Date? {
@@ -287,5 +293,24 @@ extension Trigger {
         formatter.isLenient = false
         
         return formatter
+    }
+}
+
+extension Trigger {
+    /// The trigger the fields give, as a request and a table write them alike.
+    init(reading fields: [String: JSONValue], now: Date = Date()) throws(ScheduleDeclarationError) {
+        do {
+            self = try JSONDecoder().decode(
+                Trigger.self,
+                from: try JSONEncoder().encode(JSONValue.object(fields))
+            )
+        } catch {
+            throw ScheduleDeclarationError((error as? DecodingError)?.reason ?? "\(error)")
+        }
+        
+        if case let .every(interval) = self,
+            now.addingTimeInterval(Double(interval.seconds)) > Trigger.lastMoment {
+            throw ScheduleDeclarationError("'every' reaches past the year 9999: '\(Interval.format(interval.seconds))'")
+        }
     }
 }

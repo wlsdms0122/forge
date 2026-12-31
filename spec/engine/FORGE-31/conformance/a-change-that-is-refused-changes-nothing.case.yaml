@@ -1,0 +1,26 @@
+name: a-change-that-is-refused-changes-nothing
+note: >-
+  What is started, nothing at all, a trigger that is none, two of them, a time that has passed, a policy there is not, and an id of none.
+files:
+  document/ran.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { word: String } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo "$1" >> "$0"', <home>/ran, { ref: word } ] } } }
+steps:
+- { call: schedule.create, params: { id: a, workflow: ran.yaml, every: 1d, inputs: { word: a } } }
+- { call: schedule.list, keep: { next: result.schedules.0.next_fire_at } }
+- { call: schedule.update, params: { id: a, workflow: ran.yaml, every: 2d }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.update, params: { id: a, spec: { result: 1 }, every: 2d }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.update, params: { id: a }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.update, params: { id: a, inputs: { word: b }, timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.update, params: { id: a, every: 2d, at: '09:00', timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.update, params: { id: a, once: '2000-01-01 00:00:00', timezone: UTC }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.update, params: { id: a, every: 2d, concurrency: none }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.update, params: { id: b, every: 2d }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.update, params: { every: 2d }, expect: { error: { type: ProtocolError, message: !present } } }
+- { call: schedule.list, expect: { result: { schedules: [ { id: a, trigger: !only { every: 1d }, inputs: !only { word: a }, concurrency: queue, next_fire_at: <next> } ] } } }

@@ -86,6 +86,30 @@ struct ConfigSnapshotTests {
     }
     
     // MARK: - Public
+    @Test("a key read at start that comes or goes waits, and the report tells what is in force")
+    func keysReadAtStartThatComeAndGo() async {
+        // Given
+        let sut = ConfigSnapshot(
+            ConfigReport(tomlPath: nil, entries: [
+                .init(key: "package.gone", value: "/a", source: .toml, isReadAtStart: true)
+            ]),
+            invoke: Self.invoke()
+        )
+        
+        // When
+        let change = await sut.replace(
+            with: ConfigReport(tomlPath: nil, entries: [
+                .init(key: "package.come", value: "/b", source: .toml, isReadAtStart: true)
+            ]),
+            invoke: Self.invoke()
+        )
+        
+        // Then
+        #expect(change.applied.isEmpty)
+        #expect(change.restart == ["package.come", "package.gone"])
+        #expect(await sut.report.entries.map(\.key) == ["package.gone"])
+    }
+    
     // MARK: - Private
     private static func retention(_ value: String, _ source: ConfigSource) -> ConfigReport.Entry {
         ConfigReport.Entry(

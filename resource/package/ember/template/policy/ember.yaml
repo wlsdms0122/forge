@@ -1,0 +1,6 @@
+# What an agent may start: its waking, a question it leaves and a letter it writes. Another agent needs this line under
+# its own name.
+"cli:agent/ember.yaml": ["ember:turn.yaml", "inbox:leave.yaml", "mailbox:tell.yaml"]
+# An answer and a letter wake every agent in `agent/`.
+"cli:inbox:wake.yaml": ["agent/*"]
+"cli:mailbox:tell.yaml": ["agent/*"]

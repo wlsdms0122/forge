@@ -1,0 +1,28 @@
+name: a-take-gives-what-waits-in-its-order
+note: >-
+  Three letters wait, and one take has them all, the first first.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "x" } } }
+    expect: { result: { id: !present  } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "y" } } }
+    expect: { result: { id: !present  } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "z" } } }
+    expect: { result: { id: !present  } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [ { text: "x" }, { text: "y" }, { text: "z" } ], remaining: 0 } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [], remaining: 0 } }

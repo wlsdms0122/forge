@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-10
+Superseded-By: FORGE-31
 Release: 0.18.0
 
 ## Summary
@@ -69,7 +70,7 @@ A time at which a schedule is to fire is a slot. The first of `every` is the dur
 - Slots that pass while the daemon is not there fire once, together, when it is there again.
 - Slots that pass while the schedule is disabled do not fire. Enabled again, it counts from that moment, and one that fires once and whose time has passed does not fire any more.
 
-As it fires, the schedule starts its workflow as it is then, with its inputs, as the principal [`system:schedule:<id>`](../FORGE-17/SPEC.md#principals). The run is told of as [started by](../FORGE-14/SPEC.md#what-a-caller-says-of-a-run) `{"kind": "schedule", "id": <id>}`. What comes of the slot is its outcome:
+As it fires, the schedule starts its workflow as it is then, with its inputs, as the principal [`system:schedule:<id>`](../FORGE-29/SPEC.md#principals). The run is told of as [started by](../FORGE-14/SPEC.md#what-a-caller-says-of-a-run) `{"kind": "schedule", "id": <id>}`. What comes of the slot is its outcome:
 
 | outcome | |
 |---|---|
@@ -83,7 +84,7 @@ As it fires, the schedule starts its workflow as it is then, with its inputs, as
 | `workflow_missing` | there is no file at the path |
 | `workflow_invalid` | the file is no workflow |
 | `spec_decode` | the `spec` is no workflow |
-| `policy_denied` | the [policy](../FORGE-17/SPEC.md#the-policy) does not grant it to the schedule |
+| `policy_denied` | the [policy](../FORGE-29/SPEC.md#the-policy) does not grant it to the schedule |
 | `run_cap_exceeded` | the daemon has as many runs as it takes |
 | `daemon_shutting_down` | the daemon is ending |
 
@@ -97,7 +98,7 @@ Where a run the schedule started before still goes as a slot comes:
 
 A fire that waits has the workflow it had as its slot came, and is no run until its turn does. Then it is asked of the policy and the limits, and only then is the outcome of its slot known. Deleting or disabling its schedule does not reach it. To the slot after it, it is the one before: where that one replaces it, its run is cancelled as it begins and does nothing.
 
-A daemon that is [asked to end](../FORGE-25/SPEC.md#starting-and-ending) cancels the run a fire waits for, so its turn comes and it is `denied`. A fire whose turn has not come when the daemon is gone is lost.
+A daemon that is [asked to end](../FORGE-28/SPEC.md#starting-and-ending) cancels the run a fire waits for, so its turn comes and it is `denied`. A fire whose turn has not come when the daemon is gone is lost.
 
 What is kept of a schedule is kept of its last slot. Once a later one has come, that a run was started or refused for a slot is in the [log](../FORGE-14/SPEC.md#the-log) alone.
 
@@ -121,7 +122,7 @@ A schedule that fires once is gone once it was `launched`. One that was `denied`
 
 ## Interactions
 
-Who may make and change a schedule is said by [FORGE-17](../FORGE-17/SPEC.md#the-policy). A schedule is granted what it starts apart from whoever made it, so a policy that grants the maker alone lets it be made and denies each fire.
+Who may make and change a schedule is said by [FORGE-29](../FORGE-29/SPEC.md#the-policy). A schedule is granted what it starts apart from whoever made it, so a policy that grants the maker alone lets it be made and denies each fire.
 
 ## Alternatives considered
 

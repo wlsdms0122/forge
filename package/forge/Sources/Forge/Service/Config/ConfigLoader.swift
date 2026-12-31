@@ -11,9 +11,14 @@ import TOMLKit
 enum ConfigLoader {
     struct PartialConfig {
         // MARK: - Property
+        /// The file it was read from.
+        var file: URL?
         var providers: [PartialProvider]?
         var permissions: [String: [BackendKind: [String]]] = [:]
-        var services: [PartialService]?
+        var services: [ServiceTable]?
+        var schedules: [ScheduleTable] = []
+        var packages: [PartialPackage] = []
+        var packageDirectory: String?
         var workingDirectory: String?
         var policyDirectory: String?
         var logJSONL: String?
@@ -48,17 +53,10 @@ enum ConfigLoader {
         // MARK: - Private
     }
     
-    struct PartialService {
+    struct PartialPackage {
         // MARK: - Property
         var name: String
-        var command: [String] = []
-        var workingDirectory: String?
-        var environment: [String: String] = [:]
-        var autoSpawn: Bool?
-        var logFile: String?
-        var backoffInitialMilliseconds: Int?
-        var backoffMaximumMilliseconds: Int?
-        var crashLoopLimit: Int?
+        var enabled: Bool?
         
         // MARK: - Initializer
         // MARK: - Public
@@ -88,6 +86,13 @@ enum ConfigLoader {
     }
     
     // MARK: - Property
+    /// The folder of the packages that ship: `lib/forge/package` beside the
+    /// folder the binary itself is in.
+    static let shippedPackages = SubprocessEnv.executable
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appendingPathComponent("lib/forge/package", isDirectory: true)
+    
     // MARK: - Initializer
     // MARK: - Public
     /// A file the caller named is the one read, so a name with no file behind
@@ -116,10 +121,15 @@ enum ConfigLoader {
         try loadResolved(configPath: configPath, instanceHome: instanceHome, environment: environment).report
     }
     
+    /// The packages of a daemon are those it started with. `inForce` hands
+    /// them to a read that comes later, which takes what they declare and what
+    /// was wrong with them, and tells of the packages found by then alone.
     static func loadResolved(
         configPath: String? = nil,
         instanceHome: URL,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        shippedPackages: URL = shippedPackages,
+        inForce: PackageSet? = nil
     ) throws -> (config: ForgeConfig, report: ConfigReport) {
         let tomlURL = try resolveConfigPath(configPath, instanceHome: instanceHome)
         let fromFile = try tomlURL.map { url in try parse(url) } ?? PartialConfig()
@@ -127,7 +137,9 @@ enum ConfigLoader {
             file: fromFile,
             tomlDirectory: tomlURL?.deletingLastPathComponent(),
             instanceHome: instanceHome,
-            environment: environment
+            environment: environment,
+            shippedPackages: shippedPackages,
+            inForce: inForce
         )
         
         func source(toml: String?, environmentName: String) -> ConfigSource {
@@ -227,7 +239,30 @@ enum ConfigLoader {
             }
         }
         
-        let servicesSource: ConfigSource = (fromFile.services?.isEmpty == false) ? .toml : .none
+        entries.append(
+            .init(
+                key: "directory.package",
+                value: config.packageDirectory.path,
+                source: source(toml: fromFile.packageDirectory, environmentName: "FORGE_PACKAGE_DIRECTORY"),
+                isReadAtStart: true
+            )
+        )
+        
+        let packages = config.packages.packages.map { package in (name: package.name, value: package.directory.path) }
+            + config.packages.disabled.map { name in (name: name, value: "(off)") }
+        
+        for package in packages.sorted(by: { left, right in left.name < right.name }) {
+            entries.append(
+                .init(
+                    key: "package.\(package.name)",
+                    value: package.value,
+                    source: fromFile.packages.contains { written in written.name == package.name } ? .toml : .builtin,
+                    isReadAtStart: true
+                )
+            )
+        }
+        
+        let written = Set((fromFile.services ?? []).filter(\.hasCommand).map(\.name))
         
         for service in config.services {
             let command = service.command.joined(separator: " ")
@@ -237,8 +272,24 @@ enum ConfigLoader {
                 .init(
                     key: "service.\(service.name)",
                     value: "command=\(command)\(workingDirectoryDescription)"
-                        + "  auto_spawn=\(service.autoSpawn)",
-                    source: servicesSource,
+                        + "  auto_spawn=\(service.autoSpawn)"
+                        + "  spawn_on_send=\(service.spawnOnSend)",
+                    source: written.contains(service.name)
+                        ? .toml
+                        : (inForce ?? config.packages).declaring(service.name).first
+                            .map { package in .package(package.name) } ?? .none,
+                    isReadAtStart: false
+                )
+            )
+        }
+        
+        for declared in config.schedules.schedules {
+            entries.append(
+                .init(
+                    key: "schedule.\(declared.schedule.id)",
+                    value: "workflow=\(declared.schedule.workflow)  \(declared.schedule.trigger.summary)"
+                        + "  concurrency=\(declared.schedule.concurrency.rawValue)",
+                    source: declared.package.map(ConfigSource.package) ?? .toml,
                     isReadAtStart: false
                 )
             )
@@ -343,7 +394,7 @@ enum ConfigLoader {
             )
         )
         
-        return (config, ConfigReport(tomlPath: tomlURL?.path, entries: entries))
+        return (config, ConfigReport(tomlPath: tomlURL?.path, entries: entries, skipped: config.skipped))
     }
     
     static func parse(_ url: URL) throws -> PartialConfig {
@@ -356,14 +407,16 @@ enum ConfigLoader {
         }
         
         var partial = PartialConfig()
+        partial.file = url
         
-        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "permission", "service"])
+        try file.admit(["directory", "log", "interceptors", "pool", "session", "provider", "permission", "service", "schedule", "package"])
         
         if let directory = try file.table("directory") {
-            try directory.admit(["working", "policy"])
+            try directory.admit(["working", "policy", "package"])
             
             partial.workingDirectory = try directory.path("working")
             partial.policyDirectory = try directory.path("policy")
+            partial.packageDirectory = try directory.path("package")
         }
         
         if let log = try file.table("log") {
@@ -405,7 +458,23 @@ enum ConfigLoader {
         }
         
         if let services = try file.table("service") {
-            partial.services = try services.tables().map { name, block in try service(name, block) }
+            partial.services = try services.tables().map { name, block in try ServiceTable(name, block) }
+        }
+        
+        if let schedules = try file.table("schedule") {
+            partial.schedules = try schedules.tables().map { name, block in try ScheduleTable(name, block) }
+        }
+        
+        if let packages = try file.table("package") {
+            partial.packages = try packages.tables().map { name, block in
+                guard Package.isName(name) else {
+                    throw block.refusal("'\(name)' is no name of a package")
+                }
+                
+                try block.admit(["enabled"])
+                
+                return PartialPackage(name: name, enabled: try block.bool("enabled"))
+            }
         }
         
         return partial
@@ -415,7 +484,9 @@ enum ConfigLoader {
         file: PartialConfig,
         tomlDirectory: URL?,
         instanceHome: URL,
-        environment: [String: String]
+        environment: [String: String],
+        shippedPackages: URL = shippedPackages,
+        inForce: PackageSet? = nil
     ) throws -> ForgeConfig {
         var skipped: [SkippedTable] = []
         let providers = resolveProviders(file.providers, environment: environment, skipped: &skipped)
@@ -460,6 +531,12 @@ enum ConfigLoader {
         
         let workingDirectory = directory("FORGE_WORKING_DIRECTORY", file.workingDirectory, "document")
         let policyDirectory = directory("FORGE_POLICY_DIRECTORY", file.policyDirectory, "policy")
+        let writtenPackageDirectory = resolveURL(
+            environmentName: "FORGE_PACKAGE_DIRECTORY",
+            environment: environment,
+            toml: file.packageDirectory,
+            anchor: anchor
+        )
         
         let defaultInterceptors = ForgeConfig.InterceptorToggles()
         let interceptors = ForgeConfig.InterceptorToggles(
@@ -507,44 +584,31 @@ enum ConfigLoader {
             )
         )
         
-        let services: [ServiceConfig] = (file.services ?? []).compactMap { service in
-            guard !service.command.isEmpty else {
-                skipped.append(
-                    SkippedTable(
-                        table: "service.\(service.name)",
-                        reason: "'command' (non-empty string array) required"
-                    )
-                )
+        let written: [ServiceConfig] = (file.services ?? []).compactMap { service in
+            do throws(ServiceDeclarationError) {
+                return try service.declared(under: anchor)
+            } catch {
+                skipped.append(SkippedTable(table: "service.\(service.name)", reason: error.message))
                 
                 return nil
             }
-            
-            let defaultRestart = ServiceConfig.RestartPolicy()
-            let restart = ServiceConfig.RestartPolicy(
-                backoffInitial: service.backoffInitialMilliseconds.map { milliseconds in
-                    .milliseconds(milliseconds)
-                } ?? defaultRestart.backoffInitial,
-                backoffMax: service.backoffMaximumMilliseconds.map { milliseconds in
-                    .milliseconds(milliseconds)
-                } ?? defaultRestart.backoffMax,
-                crashLoopLimit: service.crashLoopLimit ?? defaultRestart.crashLoopLimit
-            )
-            
-            var command = service.command
-            
-            if command[0].contains("/"), !command[0].hasPrefix("/") {
-                command[0] = resolveURL(command[0], anchor: anchor).path
-            }
-            
-            return ServiceConfig(
-                name: service.name,
-                command: command,
-                workingDirectory: service.workingDirectory.map { workingDirectory in resolveURL(workingDirectory, anchor: anchor) },
-                environment: service.environment,
-                autoSpawn: service.autoSpawn ?? true,
-                logFile: service.logFile.map { logFile in resolveURL(logFile, anchor: anchor) },
-                restart: restart
-            )
+        }
+        
+        let packages = packages(
+            writtenPackageDirectory,
+            or: shippedPackages,
+            enabled: Dictionary(uniqueKeysWithValues: file.packages.map { package in
+                (package.name, package.enabled ?? true)
+            })
+        )
+        
+        skipped += (inForce ?? packages).skipped
+        
+        let services = seat(written, among: inForce ?? packages, skipped: &skipped)
+        var skippedSchedules: Set<String> = []
+        let schedules = ScheduleTable.schedules(file.schedules, in: file.file ?? anchor) { name, reason in
+            skipped.append(SkippedTable(table: "schedule.\(name)", reason: reason))
+            skippedSchedules.insert(name)
         }
         
         return ForgeConfig(
@@ -556,26 +620,21 @@ enum ConfigLoader {
             permissions: permissions,
             workingDirectory: workingDirectory,
             policyDirectory: policyDirectory,
+            packageDirectory: writtenPackageDirectory ?? shippedPackages,
+            packages: packages,
             services: services,
+            schedules: (inForce ?? packages).schedules(beside: schedules, skipped: skippedSchedules),
             interceptors: interceptors,
             pool: pool,
             session: session,
-            skipped: skipped
+            skipped: skipped.sorted { left, right in (left.table, left.reason) < (right.table, right.reason) }
         )
     }
     
     // MARK: - Private
-    /// The name of a table goes into a path or a variable, so it is written as
-    /// the name of an instance is.
-    private static func requireName(_ name: String, of table: String) throws {
-        guard name.wholeMatch(of: /[A-Za-z0-9._-]+/) != nil, name != ".", name != ".." else {
-            throw ConfigError("config [\(table).\(name)]: a name is letters, digits, '.', '_' and '-'")
-        }
-    }
-    
     /// Every key but `kind` is a setting, which the provider's kind admits.
     private static func provider(_ name: String, _ block: ConfigTable) throws -> PartialProvider {
-        try requireName(name, of: "provider")
+        try block.requireName(name)
         
         var provider = PartialProvider(name: name)
         
@@ -596,37 +655,6 @@ enum ConfigLoader {
         for kind in BackendKind.allCases { words[kind] = try block.strings(kind.rawValue) }
         
         return words
-    }
-    
-    private static func service(_ name: String, _ block: ConfigTable) throws -> PartialService {
-        try requireName(name, of: "service")
-        
-        try block.admit([
-            "command",
-            "working_directory",
-            "environment",
-            "auto_spawn",
-            "log_file",
-            "restart_backoff_initial_milliseconds",
-            "restart_backoff_maximum_milliseconds",
-            "restart_crash_loop_limit"
-        ])
-        
-        var service = PartialService(name: name)
-        
-        service.command = try block.strings("command") ?? []
-        service.workingDirectory = try block.path("working_directory")
-        service.autoSpawn = try block.bool("auto_spawn")
-        service.logFile = try block.path("log_file")
-        service.backoffInitialMilliseconds = try block.positiveInt("restart_backoff_initial_milliseconds")
-        service.backoffMaximumMilliseconds = try block.positiveInt("restart_backoff_maximum_milliseconds")
-        service.crashLoopLimit = try block.positiveInt("restart_crash_loop_limit")
-        
-        if let environment = try block.table("environment") {
-            for key in environment.keys { service.environment[key] = try environment.string(key) }
-        }
-        
-        return service
     }
     
     private static func resolveProviders(
@@ -654,6 +682,61 @@ enum ConfigLoader {
                 return nil
             }
         }
+    }
+    
+    /// The packages in the folder that is written, or else in the one that ships,
+    /// which may not be there.
+    private static func packages(
+        _ written: URL?,
+        or shipped: URL,
+        enabled: [String: Bool]
+    ) -> PackageSet {
+        let found = PackageLoader(directory: written ?? shipped).load(enabled: enabled)
+        var isDirectory: ObjCBool = false
+        
+        guard
+            let written,
+            !(FileManager.default.fileExists(atPath: written.path, isDirectory: &isDirectory) && isDirectory.boolValue)
+        else {
+            return found
+        }
+        
+        let absent = SkippedTable(table: "directory.package", reason: "no folder at \(written.path)")
+        
+        return PackageSet(packages: found.packages, disabled: found.disabled, skipped: [absent] + found.skipped)
+    }
+    
+    /// One service for each name: the file's, or else that of the one package
+    /// that declares it.
+    private static func seat(
+        _ written: [ServiceConfig],
+        among packages: PackageSet,
+        skipped: inout [SkippedTable]
+    ) -> [ServiceConfig] {
+        var services = written
+        let names = Set(written.map(\.name))
+        
+        for package in packages.packages {
+            for service in package.services where !names.contains(service.name) {
+                let others = packages.declaring(service.name).map(\.name).filter { name in name != package.name }
+                
+                guard others.isEmpty else {
+                    skipped.append(
+                        SkippedTable(
+                            table: "package.\(package.name)",
+                            reason: "[service.\(service.name)]: declared as well by the package"
+                                + " \(others.map { name in "'\(name)'" }.joined(separator: ", "))"
+                        )
+                    )
+                    
+                    continue
+                }
+                
+                services.append(service)
+            }
+        }
+        
+        return services
     }
     
     /// The names the binary ships and the file's, by name. A kind the file
@@ -741,7 +824,7 @@ enum ConfigLoader {
         anchor: URL,
         fallback: URL
     ) -> URL {
-        if let cli, !cli.isEmpty { return resolveURL(cli, anchor: anchor) }
+        if let cli, !cli.isEmpty { return ConfigTable.url(cli, under: anchor) }
         
         return resolveURL(
             environmentName: environmentName,
@@ -760,16 +843,6 @@ enum ConfigLoader {
     ) -> URL? {
         let named = toml ?? environment[environmentName].flatMap { value in value.isEmpty ? nil : value }
         
-        return named.map { path in resolveURL(path, anchor: anchor) }
-    }
-    
-    private static func resolveURL(_ raw: String, anchor: URL) -> URL {
-        let expanded = (raw as NSString).expandingTildeInPath
-        
-        if expanded.hasPrefix("/") {
-            return URL(fileURLWithPath: expanded)
-        }
-        
-        return URL(fileURLWithPath: expanded, relativeTo: anchor).standardizedFileURL
+        return named.map { path in ConfigTable.url(path, under: anchor) }
     }
 }

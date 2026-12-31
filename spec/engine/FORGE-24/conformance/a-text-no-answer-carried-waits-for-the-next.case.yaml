@@ -32,7 +32,7 @@ files:
                 closure:
                   returns: String
                   result:
-                    agent: '[{"tool": "Read", "id": "a", "refused": true}, {"do": "until grep -q a <home>/seen; do sleep 0.02; done"}, {"tool": "Read", "id": "b"}, {"tool": "Read", "id": "c"}, {"tool": "Read", "id": "d"}, {"tell": "read"}]'
+                    agent: '[{"tool": "Read", "id": "a", "refused": true}, {"do": "until grep -q a <home>/seen || [ ! -d <home> ]; do sleep 0.02; done"}, {"tool": "Read", "id": "b"}, {"tool": "Read", "id": "c"}, {"tool": "Read", "id": "d"}, {"tell": "read"}]'
 steps:
 - call: workflow.dispatch
   params: { path: main.yaml }

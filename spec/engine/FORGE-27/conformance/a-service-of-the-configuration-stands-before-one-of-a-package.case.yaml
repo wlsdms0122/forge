@@ -1,0 +1,27 @@
+name: a-service-of-the-configuration-stands-before-one-of-a-package
+note: >-
+  Both declare the name, and nothing is told of the package's. A reload without the table of the configuration leaves that of the package, one with a table that is skipped does too, and one with a table that reads takes the name again.
+config: |
+  [service.a]
+  command = ["/usr/bin/true"]
+  auto_spawn = false
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+    [service.a]
+    command = ["/usr/bin/false"]
+    auto_spawn = false
+steps:
+- { call: daemon.reload, expect: { result: { skipped: [] } } }
+- { call: daemon.status, expect: { result: { config: { values: !holding [ { key: service.a, value: !matching '/usr/bin/true', source: toml } ] } } } }
+- write: { config.toml: "[directory]\npackage = 'package'\n" }
+- { call: daemon.reload, expect: { result: { skipped: [], services: { added: [], removed: [], changed: [ a ] } } } }
+- { call: daemon.status, expect: { result: { config: { values: !holding [ { key: service.a, value: !matching '/usr/bin/false', source: package (tool) } ] } } } }
+- write: { config.toml: "[service.a]\n[directory]\npackage = 'package'\n" }
+- { call: daemon.reload, expect: { result: { skipped: [ { table: service.a } ], services: { added: [], removed: [], changed: [] } } } }
+- write: { config.toml: "[service.a]\ncommand = ['/usr/bin/true']\nauto_spawn = false\n[directory]\npackage = 'package'\n" }
+- { call: daemon.reload, expect: { result: { services: { added: [], removed: [], changed: [ a ] } } } }
+- { call: daemon.status, expect: { result: { config: { values: !holding [ { key: service.a, value: !matching '/usr/bin/true', source: toml } ] } } } }

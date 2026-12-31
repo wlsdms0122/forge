@@ -1,0 +1,75 @@
+name: what-crosses-the-edge-of-a-package-is-granted
+note: >-
+  A run of a package starts a workflow of the instance's own by a command, in which a path without a name is the instance's wherever it runs, one of another package and one of its own by the absolute path, and a run of the instance's own starts one of the package. None is granted.
+config: |
+  [directory]
+  package = "package"
+files:
+  policy/all.yaml: '{"system:admin": ["*"], "cli:own.yaml": ["part.yaml"]}'
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/other/package.toml: |
+    format = 1
+    name = "other"
+  package/tool/workflow/own.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, '"$FORGE_BIN" workflow dispatch part.yaml --json 2>&1 || true' ], cwd: . } } }
+  package/tool/workflow/other.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: 'other:part.yaml' } } }
+  package/tool/workflow/absolute.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: <home>/package/tool/workflow/part.yaml } } }
+  document/own.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: { call: { procedure: dispatch, arguments: { path: 'tool:part.yaml' } } }
+  package/tool/workflow/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  package/other/workflow/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+  document/part.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result: done
+steps:
+- { call: workflow.dispatch, params: { path: 'tool:own.yaml' }, expect: { result: { status: ok, output: !matching PolicyDenied } } }
+- { call: workflow.dispatch, params: { path: 'tool:other.yaml' }, expect: { result: { status: failed, error: { type: PolicyDenied } } } }
+- { call: workflow.dispatch, params: { path: 'tool:absolute.yaml' }, expect: { result: { status: failed, error: { type: PolicyDenied } } } }
+- { call: workflow.dispatch, params: { path: own.yaml }, expect: { result: { status: failed, error: { type: PolicyDenied } } } }

@@ -10,17 +10,17 @@ The service `job` keeps the record of a piece of work that outlives the sessions
 
 ## Motivation
 
-Work that takes several agents, or one agent several times, has to be told of somewhere that none of them owns. A file they share would do until two of them write it at once, or until one ends without having said so. What such a record needs of Forge is who asks and whether a run is over, and Forge tells any service both ([FORGE-8](../../engine/FORGE-8/SPEC.md#a-message), [FORGE-14](../../engine/FORGE-14/SPEC.md#following-runs)). So it stands beside the engine, and can say what the engine could not: which words a status has.
+Work that takes several agents, or one agent several times, has to be told of somewhere that none of them owns. A file they share would do until two of them write it at once, or until one ends without having said so. What such a record needs of Forge is who asks and whether a run is over, and Forge tells any service both ([FORGE-26](../../engine/FORGE-26/SPEC.md#a-message), [FORGE-14](../../engine/FORGE-14/SPEC.md#following-runs)). So it stands beside the engine, and can say what the engine could not: which words a status has.
 
 ## Rules
 
-What [SERVICE-1](../SERVICE-1/SPEC.md) says of a request holds here. The command is `forge-job`.
+What [SERVICE-9](../SERVICE-9/SPEC.md) says of a request holds here. The command is `forge-job`.
 
 ### A job
 
 | field | |
 |---|---|
-| `id` | an id, written as [that of a schedule](../../engine/FORGE-23/SPEC.md#an-id) is. No other job has it |
+| `id` | an id, written as [that of a schedule](../../engine/FORGE-31/SPEC.md#an-id) is. No other job has it |
 | `title` | what it is, a text that is not blank |
 | `status` | [how far it has come](#a-status), left out where nobody said |
 | `brief` | what is to be done, a text, empty where none was given |
@@ -94,7 +94,7 @@ Each job has a file of its own, `<id>.json`, in the directory `forge-job serve -
 - Its children are served as they are, with their `parent_job`, and `list` finds them by it.
 - What it says is not known, so it is no child of any job, and does not keep its parent from being deleted.
 
-One process keeps a directory, as [one keeps a file](../SERVICE-1/SPEC.md#what-is-kept).
+One process keeps a directory, as [one keeps a file](../SERVICE-9/SPEC.md#what-is-kept).
 
 **Note.** The jobs a daemon before 0.16 kept are not read. Something else kept them, in another place, so they are not what an earlier version of this service kept. Whoever still works from them brings them over.
 
@@ -110,11 +110,11 @@ Each prints for a person, and with `--json` what the service answered. `<json>` 
 | `update <id> [--note <text>] [--brief <text>] [--status <status>] [--ref <text> [--ref-note <text>]] [--item <number> [--item-desc <text>] [--item-status <status>]]` | `update` |
 | `delete <id>` | `delete` |
 
-Each sends with [`forge service send`](../../engine/FORGE-20/SPEC.md#the-commands), by the `forge` that `FORGE_BIN` names, or else the first on `PATH`. The daemon and the token are those `forge` takes from the environment, and the command [writes](../../engine/FORGE-20/SPEC.md#what-it-writes) and [exits](../../engine/FORGE-20/SPEC.md#how-it-exits) as `forge` does, but for one status: a text that is not the JSON an option takes is refused with 64, as is every other argument that has not the form the table gives it. Nothing is sent then.
+Each sends with [`forge service send`](../../engine/FORGE-30/SPEC.md#the-commands), by the `forge` that `FORGE_BIN` names, or else the first on `PATH`. The daemon and the token are those `forge` takes from the environment, and the command [writes](../../engine/FORGE-30/SPEC.md#what-it-writes) and [exits](../../engine/FORGE-30/SPEC.md#how-it-exits) as `forge` does, but for one status: a text that is not the JSON an option takes is refused with 64, as is every other argument that has not the form the table gives it. Nothing is sent then.
 
 ## Interactions
 
-The token of a run ends with the run for a [`service.send`](../../engine/FORGE-17/SPEC.md#a-token), so a process that a run left behind cannot write on a job. Whoever may send to the service may do all of this to every job.
+The token of a run ends with the run for a [`service.send`](../../engine/FORGE-29/SPEC.md#a-token), so a process that a run left behind cannot write on a job. Whoever may send to the service may do all of this to every job.
 
 A job starts nothing and wakes nobody. A run that closes the last part of a job tells whoever waits for it by a [letter](../SERVICE-2/SPEC.md), or starts the run that goes on.
 
@@ -122,7 +122,7 @@ A question in the [inbox](../SERVICE-4/SPEC.md) may end with the run that asked 
 
 ## Alternatives considered
 
-- **Jobs in the engine.** Every workflow could then share a job without anybody running a service. But what a job needs of the engine, who asks and whether a run is over, the engine tells any service, and which words a status has would be the engine's to say. That a job is shared only where the service runs is as with questions and letters: an instance declares what its workflows work with, and since the service comes with Forge, it is the same one wherever it is declared.
+- **Jobs in the engine.** Every workflow could then share a job without anybody running a service. But what a job needs of the engine, who asks and whether a run is over, the engine tells any service, and which words a status has would be the engine's to say. That a job is shared only where the service runs is as with questions and letters, and since the service comes with Forge, it is the same one wherever it runs.
 - **A status that is any text.** Each way of working would have words of its own, and whoever picks up a job made by another could not tell what is open.
 - **A run that takes a job up by reading it.** One that only looks at the parts of a job would be shown as doing them.
 - **The children on the parent.** The same fact would stand in two files, and a request would have to change both.

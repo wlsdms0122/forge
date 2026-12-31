@@ -6,7 +6,7 @@ environment: { FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "2" }
 files:
   document/wait.yaml: |
     uses: [Forge]
-    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo >> "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done', <home>/begun, <home>/go ] } } } } }
   document/one.yaml: |
     procedures: { main: { access: public, returns: Int, result: 1 } }
 steps:

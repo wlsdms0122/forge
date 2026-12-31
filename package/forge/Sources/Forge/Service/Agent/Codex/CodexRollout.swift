@@ -24,10 +24,7 @@ struct CodexRollout {
         if let home = environment["CODEX_HOME"], !home.isEmpty {
             self.init(home: URL(fileURLWithPath: home))
         } else {
-            let user = environment["HOME"].map { path in URL(fileURLWithPath: path) }
-                ?? FileManager.default.homeDirectoryForCurrentUser
-            
-            self.init(home: user.appendingPathComponent(".codex"))
+            self.init(home: UserHome(environment: environment).folder.appendingPathComponent(".codex"))
         }
     }
     

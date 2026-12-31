@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: FORGE-15
+Superseded-By: FORGE-30
 Release: 0.16.0
 
 ## Summary
@@ -20,7 +21,7 @@ A command is `forge`, its words, its arguments and its options, in the table [be
 
 | option | |
 |---|---|
-| `--instance <name>` | [the instance to ask](../FORGE-25/SPEC.md#finding-the-daemon) |
+| `--instance <name>` | [the instance to ask](../FORGE-28/SPEC.md#finding-the-daemon) |
 | `--token <token>` | the [token](../FORGE-17/SPEC.md) to speak with, or else the one in `FORGE_ACCESS_TOKEN` |
 | `--json` | the answer as JSON, on every command that does not write lines of JSON as it is |
 
@@ -43,7 +44,7 @@ The text for a reader is not held to a form: its words, its order and its column
 | status | |
 |---|---|
 | 0 | what was asked was done |
-| 1 | the command itself came to a no: `serve` did not start, `service register` was not registered or lost the daemon, `policy check` found the start denied, `workflow check` found a file that is no workflow. The first two are 1 whatever the reason |
+| 1 | the command itself came to a no: `serve` did not start, `service register` was not registered or lost the daemon, `policy check` found the start denied, `workflow check` found a file that is no workflow, `status --wait` found the daemon not ready. The first two are 1 whatever the reason |
 | 4 | the request could not be made: no token, an option whose text is not the JSON it takes, two options that exclude each other, a name or a path that leads to no socket |
 | 5 | the request was refused, no daemon answered it to the end, or `service describe` found no service of the name |
 | 6 | the token was refused, with `TokenRejected` |
@@ -66,18 +67,18 @@ The status is of the request and not of the work it started. A run that fails wa
 | `resource list`, `resource read <path> [--max-bytes <count>]` | [`resource.*`](../FORGE-16/SPEC.md) |
 | `session list`, `session show <name>`, `session delete <name>`, `session hold <name> [-- <command>...]` | [`session.*`](../FORGE-21/SPEC.md) |
 | `hook <name>` | [`hook.call`](../FORGE-24/SPEC.md) |
-| `service list`, `service describe <name>` | [`service.list`](../FORGE-8/SPEC.md) |
-| `service send <name> --payload <json> [--async]` | [`service.send`](../FORGE-8/SPEC.md) |
-| `service register <name> [--schema <json>]` | [`service.register`, `service.ack`](../FORGE-8/SPEC.md) |
-| `service run <name>`, `service shutdown <name>`, `service restart <name>`, `service status` | [the method of the same name](../FORGE-8/SPEC.md) |
+| `service list`, `service describe <name>` | [`service.list`](../FORGE-26/SPEC.md) |
+| `service send <name> --payload <json> [--async]` | [`service.send`](../FORGE-26/SPEC.md) |
+| `service register <name> [--schema <json>]` | [`service.register`, `service.ack`](../FORGE-26/SPEC.md) |
+| `service run <name>`, `service shutdown <name>`, `service restart <name>`, `service status` | [the method of the same name](../FORGE-26/SPEC.md) |
 | `token issue <principal>` | [`token.issue`](../FORGE-17/SPEC.md) |
 | `policy list`, `policy check <principal> <path>` | [`policy.*`](../FORGE-17/SPEC.md) |
 | `schedule list`, `schedule delete <id>` | [`schedule.*`](../FORGE-23/SPEC.md) |
 | `schedule create (--workflow <path> \| --spec <json>) (--every <duration> \| --after <duration> \| --at <HH:mm> --timezone <zone> [--days <days>] \| --once <time> --timezone <zone>) [--id <id>] [--inputs <json>] [--concurrency <name>]` | [`schedule.create`](../FORGE-23/SPEC.md) |
 | `schedule enable <id>`, `schedule disable <id>` | [`schedule.set_enabled`](../FORGE-23/SPEC.md) |
-| `status` | [`daemon.status`](../FORGE-25/SPEC.md#what-the-daemon-tells-of-itself) |
-| `reload` | [`daemon.reload`](../FORGE-25/SPEC.md#reading-it-again) |
-| `serve [--instance <name>] [--config <file>]` | none: it is [the daemon](../FORGE-25/SPEC.md#starting-and-ending) |
+| `status [--wait]` | [`daemon.status`](../FORGE-28/SPEC.md#what-the-daemon-tells-of-itself) |
+| `reload` | [`daemon.reload`](../FORGE-28/SPEC.md#reading-it-again) |
+| `serve [--instance <name>] [--config <file>]` | none: it is [the daemon](../FORGE-28/SPEC.md#starting-and-ending) |
 
 An option is spelled with `-` where its field has `_`. `<json>` is one text of JSON, and `<days>` the days with a comma between them.
 
@@ -93,11 +94,11 @@ An option is spelled with `-` where its field has `_`. `<json>` is one text of J
 
 | where | what |
 |---|---|
-| standard output | each line the [service is handed](../FORGE-8/SPEC.md#a-message), as it comes. The answer to the registration is not among them |
-| standard input | the answers, each the `message_id` and either `result` or `error`, as [`service.ack`](../FORGE-8/SPEC.md#answering) takes them |
+| standard output | each line the [service is handed](../FORGE-26/SPEC.md#a-message), as it comes. The answer to the registration is not among them |
+| standard input | the answers, each the `message_id` and either `result` or `error`, as [`service.ack`](../FORGE-26/SPEC.md#answering) takes them |
 | standard error | that it is registered, each answer that is passed over or refused, and what it ends for |
 
-It registers once. It exits 0 as its input ends, and 1 where it is not registered or the connection closes.
+It registers once. It exits 0 as its input has ended and the daemon has answered each `service.ack`, and 1 where it is not registered or the connection closes before that. Once its input has ended, or nothing can read its output any more, it has 10 seconds left for that, and exits 1 after them.
 
 ### Checking a file
 
@@ -105,9 +106,13 @@ It registers once. It exits 0 as its input ends, and 1 where it is not registere
 
 **Note.** A string is a literal, so `${` in one is most often a reference that will not be read. A command that needs a variable of the shell can write it without the braces.
 
+### Waiting for the daemon
+
+`status --wait` asks until the [`state`](../FORGE-28/SPEC.md#how-the-daemon-stands) is no longer `starting`, and writes that answer. It exits 0 where the state is `ready` and 1 where it is any other. It waits up to 10 seconds for a daemon to answer, and exits 5 where none does, or at once where one that had answered no longer does.
+
 ### Where there is no daemon
 
-`status` without a daemon to answer exits 5, and says whether [the record of one](../FORGE-25/SPEC.md#what-the-daemon-tells-of-itself) is left, with its `pid` and when it started. It needs no token.
+`status` without a daemon to answer exits 5, and says whether [the record of one](../FORGE-28/SPEC.md#what-the-daemon-tells-of-itself) is left, with its `pid` and when it started. It needs no token.
 
 ## Interactions
 

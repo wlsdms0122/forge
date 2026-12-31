@@ -31,6 +31,38 @@ struct ServiceSendMethodTests {
         #expect(error?.message.contains("'svc'") == true)
     }
     
+    @Test("a service on its way is waited for as long as the messenger has patience", arguments: [false, true])
+    func patienceEnds(isAsync: Bool) async throws {
+        // Given
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("forge-send-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let supervisor = ServiceSupervisor(
+            services: [ServiceConfig(name: "svc", command: ["/bin/sleep", "60"], autoSpawn: false, spawnOnSend: true)],
+            directory: directory,
+            tokenAuthority: TokenAuthority(),
+            lastRegistered: { _ in nil }
+        )
+        await supervisor.boot()
+        let sut = ServiceSendMethod(
+            messenger: ServiceMessenger(
+                serviceBus: bus,
+                supervisor: supervisor,
+                workRegistry: WorkRegistry(),
+                patience: .milliseconds(200)
+            )
+        )
+        
+        // When
+        let error = await #expect(throws: ServiceUnavailable.self) {
+            try await sut.handle(Self.request(isAsync: isAsync), claims: Self.claims)
+        }
+        
+        // Then
+        #expect(error?.message.contains("did not register") == true)
+        #expect(await supervisor.statuses().map(\.state) == ["running"])
+        await supervisor.stopAll()
+    }
+    
     @Test("a send the service answers with an error fails with ServiceFailed and the service's message")
     func errorAnswerIsServiceFailed() async throws {
         // Given

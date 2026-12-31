@@ -11,10 +11,13 @@ actor DaemonReloadMethod {
     // MARK: - Property
     private let configPath: String?
     private let instanceHome: URL
+    private let packages: PackageSet
     private let hooks: BackendHookRelay
     private let configSnapshot: ConfigSnapshot
     private let pool: WorkflowPool
     private let supervisor: ServiceSupervisor
+    /// Reads the schedules again, with those that are written.
+    private let reloadSchedules: @Sendable (DeclaredSchedules) async -> ScheduleStore.Change
     /// The reload that came last; the next one starts once it is over.
     private var last: Task<JSONValue, any Error>?
     
@@ -22,17 +25,21 @@ actor DaemonReloadMethod {
     init(
         configPath: String?,
         instanceHome: URL,
+        packages: PackageSet,
         hooks: BackendHookRelay,
         configSnapshot: ConfigSnapshot,
         pool: WorkflowPool,
-        supervisor: ServiceSupervisor
+        supervisor: ServiceSupervisor,
+        reloadSchedules: @escaping @Sendable (DeclaredSchedules) async -> ScheduleStore.Change
     ) {
         self.configPath = configPath
         self.instanceHome = instanceHome
+        self.packages = packages
         self.hooks = hooks
         self.configSnapshot = configSnapshot
         self.pool = pool
         self.supervisor = supervisor
+        self.reloadSchedules = reloadSchedules
     }
     
     // MARK: - Public
@@ -55,7 +62,11 @@ actor DaemonReloadMethod {
     // MARK: - Private
     /// Everything that can refuse the file comes before the first change.
     private func reload() async throws -> JSONValue {
-        let (config, report) = try ConfigLoader.loadResolved(configPath: configPath, instanceHome: instanceHome)
+        let (config, report) = try ConfigLoader.loadResolved(
+            configPath: configPath,
+            instanceHome: instanceHome,
+            inForce: packages
+        )
         let invoke = try config.invokeConfiguration(hooks: hooks)
         
         let change = await configSnapshot.replace(with: report, invoke: invoke)
@@ -67,15 +78,23 @@ actor DaemonReloadMethod {
         
         let services = await supervisor.reload(config.services)
         
-        // The report prints a part of a service's settings.
+        let schedules = await reloadSchedules(config.schedules)
+        
+        // The report prints a part of the settings of a service and a schedule.
         let changed = (services["changed"] ?? []).map { name in "service.\(name)" }
+            + schedules.written.map { id in "schedule.\(id)" }
         let applied = Set(change.applied).union(changed).sorted()
         
         return [
             "applied": .array(applied.map(JSONValue.string)),
             "restart": .array(change.restart.map(JSONValue.string)),
             "skipped": .array(config.skipped.map(\.fields)),
-            "services": .object(services.mapValues { names in .array(names.map(JSONValue.string)) })
+            "services": .object(services.mapValues { names in .array(names.map(JSONValue.string)) }),
+            "schedules": [
+                "added": .array(schedules.added.map(JSONValue.string)),
+                "removed": .array(schedules.removed.map(JSONValue.string)),
+                "changed": .array(schedules.changed.map(JSONValue.string))
+            ]
         ]
     }
 }

@@ -1,0 +1,9 @@
+name: a-skipped-provider-leaves-no-default
+note: >-
+  The file has a provider's table, so the default backend is not there though the table declares nothing.
+config: |
+  [provider.bare]
+  kind = "openai-compat"
+steps:
+- run: [status, --json]
+  expect: { output: !matching '^(?!.*"key":"provider\.)' }

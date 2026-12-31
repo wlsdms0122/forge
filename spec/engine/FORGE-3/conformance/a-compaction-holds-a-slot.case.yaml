@@ -21,7 +21,7 @@ files:
                   result: { call: { procedure: compact } }
   summary.txt: |-
     sum up
-    [{"do": "touch <home>/summing; until [ -e <home>/go ]; do sleep 0.02; done"}, {"say": "short"}]
+    [{"do": "touch <home>/summing; until [ -e <home>/go ] || [ ! -d <home> ]; do sleep 0.02; done"}, {"say": "short"}]
 config: |
   [provider.claude]
   kind = "claude"

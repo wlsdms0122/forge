@@ -1,0 +1,15 @@
+name: a-slot-the-daemon-has-no-room-for-is-denied
+note: >-
+  The daemon takes no more runs as a slot of `every` comes. No run begins, and the slot is `denied` for it.
+environment: { FORGE_POOL_MAXIMUM_ACTIVE_RUNS: "1" }
+files:
+  policy/all.yaml: '{"*": ["*"]}'
+  document/wait.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'echo begin >> "$0"; until [ -e "$1" ] || [ ! -e "$0" ]; do sleep 0.02; done; echo end >> "$0"', <home>/said, <home>/go ] } } } } }
+steps:
+- { call: workflow.dispatch, params: { path: wait.yaml, async: true } }
+- { read: said, within: 15, expect: "begin\n" }
+- { call: schedule.create, params: { id: a, workflow: wait.yaml, every: 1s } }
+- { call: schedule.list, within: 15, expect: { result: { schedules: [ { last_outcome: denied, reason: run_cap_exceeded } ], flags: [ { kind: schedule_denied, schedule_id: a, reason: run_cap_exceeded } ] } } }
+- { read: said, expect: "begin\n" }

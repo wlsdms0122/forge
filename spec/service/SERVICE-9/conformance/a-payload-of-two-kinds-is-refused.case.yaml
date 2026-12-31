@@ -1,0 +1,19 @@
+name: a-payload-of-two-kinds-is-refused
+note: >-
+  Which of the two is asked is not said, and neither is done.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+files:
+  state/.keep: ''
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "x" }, list: {} } }
+    expect: { error: { type: "ServiceFailed", message: !matching "." } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [], remaining: 0 } }

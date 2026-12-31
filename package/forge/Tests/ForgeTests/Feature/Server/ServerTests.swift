@@ -28,6 +28,7 @@ struct ServerTests {
         "schedule.list": "token",
         "schedule.set_enabled": "token",
         "schedule.create": "token",
+        "schedule.update": "token",
         "schedule.delete": "token",
         "session.list": "token",
         "session.show": "token",
@@ -84,10 +85,10 @@ struct ServerTests {
         
         // When
         let refusal = await #expect(throws: ProtocolError.self) {
-            if let stream = router.streamingHandler(for: method) {
+            if let stream = router.streamingHandler(for: method, isOwner: false) {
                 try await stream(request, DiscardingSink())
             } else {
-                _ = try await router.dispatch(request)
+                _ = try await router.dispatch(request, isOwner: false)
             }
         }
         
@@ -109,10 +110,10 @@ struct ServerTests {
         )
         
         // When
-        _ = try await router.dispatch(RPCRequest(id: "1", method: "daemon.reload", params: ["token": .string(token)]))
+        _ = try await router.dispatch(RPCRequest(id: "1", method: "daemon.reload", params: ["token": .string(token)]), isOwner: false)
         
         // Then
-        let status = try await router.dispatch(RPCRequest(id: "2", method: "daemon.status", params: [:]))
+        let status = try await router.dispatch(RPCRequest(id: "2", method: "daemon.status", params: [:]), isOwner: false)
         let limit = status["config"]?["values"]?.arrayValue?
             .first { value in value["key"] == "session.context_limit" }
         
@@ -128,7 +129,7 @@ struct ServerTests {
         let router = await sut.router
         let pool = await sut.workflowPool
         let ask = { (method: String) in
-            try await router.dispatch(RPCRequest(id: "1", method: method, params: ["token": .string(token)]))
+            try await router.dispatch(RPCRequest(id: "1", method: method, params: ["token": .string(token)]), isOwner: false)
         }
         
         for run in ["holder", "waiter"] {

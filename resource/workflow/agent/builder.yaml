@@ -31,7 +31,7 @@ procedures:
               returns: String
               body:
                 - let: answer
-                  value: { call: { procedure: dispatch, arguments: { path: mailbox/listen.yaml, inputs: { dictionary: { to: { ref: session }, prompt: { ref: prompt } } } } } }
+                  value: { call: { procedure: dispatch, arguments: { path: "ember:listen.yaml", inputs: { dictionary: { to: { ref: session }, prompt: { ref: prompt } } } } } }
               result: { as: { of: { ref: answer }, type: String } }
   permit:
     description: Ask a person whether a command may run. Where no one can be asked, it may not.

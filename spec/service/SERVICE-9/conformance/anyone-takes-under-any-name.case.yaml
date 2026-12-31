@@ -1,0 +1,31 @@
+name: anyone-takes-under-any-name
+note: >-
+  The letter is left for a name and taken by a caller that is outside every run, then by none again.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+files:
+  state/.keep: ''
+  document/send.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { service: String }, { payload: "Dictionary<String, Any>" } ]
+        returns: Any
+        failing: anything
+        result: { call: { procedure: send, arguments: { service: { ref: service }, payload: { ref: payload } } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "send.yaml", inputs: { service: "mailbox", payload: { send: { to: "a", text: "x" } } } }
+    expect: { result: { status: "ok" } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [ { text: "x" } ], remaining: 0 } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [], remaining: 0 } }

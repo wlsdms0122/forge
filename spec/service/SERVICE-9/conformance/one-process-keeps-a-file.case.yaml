@@ -1,0 +1,30 @@
+name: one-process-keeps-a-file
+note: >-
+  A second mailbox is started on the file of the first, says so and ends, and the first answers on.
+config: |
+  [service.mailbox]
+  command = ["<mailbox>", "serve", "--file", "mailbox.json"]
+  working_directory = "state"
+files:
+  state/.keep: ''
+  document/second.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: String
+        failing: anything
+        result: { call: { procedure: shell, arguments: { command: [ <mailbox>, serve, --file, <home>/state/mailbox.json ] } } }
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "mailbox" } ] } }
+  - call: service.send
+    params: { service: "mailbox", payload: { send: { to: "a", text: "x" } } }
+    expect: { result: { id: !present  } }
+  - call: workflow.dispatch
+    params: { path: "second.yaml" }
+    expect: { result: { status: "failed", error: { type: "BackendNonzeroExit", exit_code: 1, stderr: !matching "another process" } } }
+  - call: service.send
+    params: { service: "mailbox", payload: { take: { name: "a" } } }
+    expect: { result: { letters: [ { text: "x" } ], remaining: 0 } }

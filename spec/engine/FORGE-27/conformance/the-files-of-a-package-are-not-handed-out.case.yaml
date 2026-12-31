@@ -1,0 +1,16 @@
+name: the-files-of-a-package-are-not-handed-out
+note: >-
+  What is listed and read from outside is the working directory's, but for a file there that is spelled as an address.
+config: |
+  [directory]
+  package = "package"
+files:
+  package/tool/package.toml: |
+    format = 1
+    name = "tool"
+  package/tool/workflow/word.md: a
+  document/own.md: a
+  document/tool:word.md: b
+steps:
+- { call: resource.list, expect: { result: { resources: [ { path: own.md } ] } } }
+- { call: resource.read, params: { path: 'tool:word.md' }, expect: { error: { type: ResourceError } } }

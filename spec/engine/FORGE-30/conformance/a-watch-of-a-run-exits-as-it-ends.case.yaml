@@ -1,0 +1,24 @@
+name: a-watch-of-a-run-exits-as-it-ends
+note: >-
+  The command writes the row the run has, and the line of its end, and is over.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures: { main: { access: public, returns: Any, failing: anything, result: { call: { procedure: shell, arguments: { command: [ /bin/sh, -c, 'until [ -e "$0" ] || [ ! -d <home> ]; do sleep 0.02; done', <home>/go ] } } } } }
+steps:
+- run: [workflow, dispatch, main.yaml, --async, --json]
+  expect: { exit: 0, json: { status: running } }
+  keep: { run: json.run_id }
+- run: [workflow, watch, <run>]
+  open: watch
+- from: watch
+  expect: { result: { runs: [ { run_id: <run> } ] } }
+- write: { go: "" }
+- seek: watch
+  expect: { run: { run_id: <run>, state: ended } }
+- from: watch
+  expect: !absent
+- run: [workflow, watch, <run>]
+  expect: { exit: 0, json: { result: { runs: [ { state: ended } ] } } }
+- run: [workflow, watch, wf-none]
+  expect: { exit: 0, json: { result: { runs: [] } } }

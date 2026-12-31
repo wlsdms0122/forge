@@ -13,17 +13,18 @@ struct ServiceSendCommand: ParsableCommand {
     // MARK: - Property
     static let configuration = CommandConfiguration(
         commandName: "send",
-        abstract: "Send a JSON payload to a registered service.",
+        abstract: "Send a JSON payload to a service.",
         discussion: """
             Hands a payload to a registered service
             (e.g. `slack`). The payload schema is service-specific; see
-            `forge service describe <name>`.
+            `forge service describe <name>`. One the daemon is starting is
+            waited for, and one with `spawn_on_send` is started.
 
             IDENTITY
-                The bearer token (FORGE_ACCESS_TOKEN or --token) carries the
-                caller's identity. principal / run_id / origin /
-                correlator are derived server-side from the token, so a
-                caller cannot set them.
+                The token (FORGE_ACCESS_TOKEN or --token) says who the caller
+                is, and without one it is whoever runs the instance.
+                principal / run_id / origin / correlator are derived
+                server-side from that, so a caller cannot set them.
 
             BLOCKING vs --async
                 `send` blocks until the service acks and returns its result.
