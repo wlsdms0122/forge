@@ -159,7 +159,6 @@ struct AgentService: AgentServing {
                     with: binding.lifecycle,
                     slots: slots
                 )
-                session.pendingRenewal = nil
                 
                 return true
             }
@@ -172,17 +171,14 @@ struct AgentService: AgentServing {
                 throw lost.exit
             }
             
-            let target = session.pendingRenewal?.target ?? session.effectiveTarget
-            
             try await renewConversation(
                 session,
-                to: target,
+                to: session.effectiveTarget,
                 using: .journalOnly,
                 reason: .conversationLost,
                 with: binding.lifecycle,
                 slots: slots
             )
-            session.pendingRenewal = nil
             
             return session.summary != nil
         }
@@ -724,7 +720,6 @@ struct AgentService: AgentServing {
                 with: lifecycle,
                 slots: slots
             )
-            session.pendingRenewal = nil
         } else {
             try await compactIfDue(session, with: lifecycle, slots: slots)
         }
@@ -954,6 +949,7 @@ struct AgentService: AgentServing {
         session.compaction = target.compaction
         session.compactionMode = target.compactionMode
         session.pendingSettings = nil
+        session.pendingRenewal = nil
         session.handle = newHandle
         
         if let summary = outcome.summary {

@@ -392,6 +392,45 @@ struct AgentServiceRenewalTests {
         #expect(second.invocations.elements.isEmpty)
     }
     
+    @Test("lost old conversation with empty journal renews once across multiple turns in a provider switch")
+    func lostOriginWithEmptyJournalRenewsOnceAcrossMultipleTurns() async throws {
+        // Given
+        let directory = try temporary.make("lost-origin-empty-journal-multi-turn")
+        let store = SessionStore(directory: directory)
+        let first = TranscriptBackend()
+        let second = TranscriptBackend()
+        let name = try SessionName("kept")
+        let sut = Self.service(["first": first, "second": second], sessions: store)
+        
+        _ = try await sut.withSession(AgentSessionSettings(model: "first:large", session: .named(name))) {
+            .string(try await sut.send(prompt: "before"))
+        }
+        
+        first.forgetAll()
+        await store.deleteJournal(name)
+        
+        // When
+        let reply = try await sut.withSession(AgentSessionSettings(model: "second:small", session: .named(name))) {
+            _ = try await sut.send(prompt: "one")
+            
+            return .string(try await sut.send(prompt: "two"))
+        }
+        
+        // Then
+        let record = try #require(try await store.record(name))
+        let sessionIDs = Set(
+            second.invocations.elements.compactMap { invocation in
+                (invocation.session as? TranscriptBackend.Session)?.id
+            }
+        )
+        
+        #expect(reply == .string("one,two"))
+        #expect(second.invocations.elements.count == 2)
+        #expect(sessionIDs.count == 1)
+        #expect(record.provider == "second")
+        #expect(record.turns == 2)
+    }
+    
     @Test("logging interceptor never writes journal prompts, summary responses, or prepended summaries", .exclusive(.logSink))
     func loggingInterceptorRedactsSummaryAndJournalText() async throws {
         // Given
