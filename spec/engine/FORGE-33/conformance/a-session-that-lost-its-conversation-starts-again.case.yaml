@@ -1,7 +1,8 @@
 name: a-session-that-lost-its-conversation-starts-again
 note: >-
-  The turn of the body finds it gone, and both handlers run in the new one before the turn goes again.
-  What was before the turn is not called twice.
+  The turn of the body finds the conversation gone. Forge renews the session from its journal, runs
+  context_start (not session_start) in the new conversation, and sends the turn again without repeating
+  turn_start.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -47,6 +48,9 @@ steps:
     resume work
     turn work
     resume work
-    new greet
-    resume read up
+    new <conversation>
+    new <summary>
     resume work
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { turns: 5, compactions: 0 } } }

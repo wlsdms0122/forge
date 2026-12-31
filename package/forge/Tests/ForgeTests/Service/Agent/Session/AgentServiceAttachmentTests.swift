@@ -88,11 +88,19 @@ struct AgentServiceAttachmentTests {
         }
         
         // Then
-        let sent = backend.invocations.elements.dropFirst()
+        let sent = Array(backend.invocations.elements.dropFirst())
         
-        #expect(reply == .string("after"))
-        #expect(sent.map(\.prompt) == ["after", "after"])
-        #expect(sent.map(\.attachments) == [[Self.shot], [Self.shot]])
+        guard case let .string(text) = reply else {
+            Issue.record("expected string reply")
+            return
+        }
+        
+        #expect(text.contains("<summary>"))
+        #expect(text.hasSuffix("\n\nafter"))
+        #expect(sent.map(\.isSummaryRequest) == [false, true, false])
+        #expect(sent.first?.prompt == "after")
+        #expect(sent.last?.prompt.hasSuffix("\n\nafter") == true)
+        #expect(sent.map(\.attachments) == [[Self.shot], [], [Self.shot]])
     }
     
     @Test("the turn that opens with a summary goes with its attachments, and the turn that asks for it with none")

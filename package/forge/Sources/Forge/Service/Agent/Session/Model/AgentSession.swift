@@ -51,6 +51,11 @@ final class AgentSession: @unchecked Sendable {
     var summary: String?
     // Whether a turn has gone into the conversation since it was opened or last compacted.
     var hasTurns: Bool
+    /// Settings changed in place by the entering invoke, written to the record
+    /// once a turn or compaction succeeds.
+    var pendingSettings: SessionRenewalTarget?
+    /// A renewal due before the invoke's first turn or compaction step.
+    var pendingRenewal: SessionPendingRenewal?
     // What `tool_end` handlers returned and no agent is known to have read,
     // since the last `turn_end`.
     var unread: [AddedContext] = []
@@ -65,6 +70,38 @@ final class AgentSession: @unchecked Sendable {
     // The backend's own compaction, where the session takes it.
     var compactingBackend: (any CompactingBackend)? {
         compactionMode == .builtin ? nil : backend as? any CompactingBackend
+    }
+    
+    /// Target settings representing this session as it currently stands (including
+    /// any pending in-place update).
+    var effectiveTarget: SessionRenewalTarget {
+        if let pendingSettings { return pendingSettings }
+        
+        let storedModel: String?
+        let storedEffort: String?
+        let storedPermission: String?
+        
+        if case let .record(record, _, _) = keeping {
+            storedModel = record.model
+            storedEffort = record.effort
+            storedPermission = record.permission
+        } else {
+            storedModel = agent.model?.spelling
+            storedEffort = agent.effort
+            storedPermission = agent.permission
+        }
+        
+        return SessionRenewalTarget(
+            agent: agent,
+            provider: provider,
+            backend: backend,
+            backendConfiguration: backendConfiguration,
+            model: storedModel,
+            effort: storedEffort,
+            permission: storedPermission,
+            compaction: compaction,
+            compactionMode: compactionMode
+        )
     }
     
     // MARK: - Initializer
@@ -83,7 +120,9 @@ final class AgentSession: @unchecked Sendable {
         usedAt: Date? = nil,
         due: Set<AgentSessionEvent> = Set(AgentSessionEvent.allCases),
         summary: String? = nil,
-        hasTurns: Bool = false
+        hasTurns: Bool = false,
+        pendingSettings: SessionRenewalTarget? = nil,
+        pendingRenewal: SessionPendingRenewal? = nil
     ) {
         self.agent = agent
         self.provider = provider
@@ -100,6 +139,8 @@ final class AgentSession: @unchecked Sendable {
         self.due = due
         self.summary = summary
         self.hasTurns = hasTurns
+        self.pendingSettings = pendingSettings
+        self.pendingRenewal = pendingRenewal
     }
     
     // MARK: - Public

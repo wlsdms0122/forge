@@ -105,10 +105,14 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
         case let nonzeroExit as BackendNonzeroExit:
             stage = "nonzero_exit"
             
+            let detail = invocation.isSummaryRequest
+                ? "model=\(resolvedModel) exit=\(nonzeroExit.exitCode)\nSTDERR:\n\(nonzeroExit.stderr)"
+                : "model=\(resolvedModel) exit=\(nonzeroExit.exitCode)"
+                    + "\nSTDERR:\n\(nonzeroExit.stderr)\nSTDOUT:\n\(nonzeroExit.stdout)"
+            
             await log.appendError(
                 "agent.nonzero_exit",
-                "model=\(resolvedModel) exit=\(nonzeroExit.exitCode)"
-                    + "\nSTDERR:\n\(nonzeroExit.stderr)\nSTDOUT:\n\(nonzeroExit.stdout)",
+                detail,
                 category: Self.category
             )
         
@@ -149,7 +153,7 @@ struct LoggingInterceptor: PreInterceptor, PostInterceptor, ErrorInterceptor {
             errorObject["exit_code"] = Int(nonzeroExit.exitCode)
             errorObject["stderr_preview"] = stderrPreview
             
-            if stderrPreview.isEmpty {
+            if !invocation.isSummaryRequest && stderrPreview.isEmpty {
                 let tail = Diagnostics.stdoutTail(nonzeroExit.stdout)
                 
                 if !tail.isEmpty {

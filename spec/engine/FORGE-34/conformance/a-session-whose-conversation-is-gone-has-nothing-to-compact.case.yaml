@@ -1,7 +1,8 @@
 name: a-session-whose-conversation-is-gone-has-nothing-to-compact
 note: >-
-  The agent no longer knows the conversation as the step asks it to compact. The name starts a new one,
-  in which there is nothing yet, and the step answers false.
+  The agent no longer knows the conversation when compact is called. Because Forge holds the session
+  journal, compact renews the conversation from the journal, returns true, and opens the next turn with
+  the summary while keeping turns counted on.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -41,12 +42,13 @@ steps:
 - write: { lost: '' }
 - call: workflow.dispatch
   params: { path: main.yaml }
-  expect: { result: { status: ok, output: false } }
+  expect: { result: { status: ok, output: true } }
 - read: turns
   expect: |
     new one
     resume /compact
-    new two
+    new <conversation>
+    new <summary>
 - call: session.show
   params: { name: kept }
-  expect: { result: { session: { turns: 1, compactions: 0 } } }
+  expect: { result: { session: { turns: 2, compactions: 0 } } }

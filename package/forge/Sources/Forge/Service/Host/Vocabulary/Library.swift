@@ -62,8 +62,8 @@ enum Library {
               - cwd: { type: String?, hint: "the directory the session works in: an absolute path, `<package>:<path>`, or one under the working directory, which for a workflow of a package is the package; the backend's own where left out" }
               - session: { type: Forge.Session?, hint: "the session the body speaks through: shared the session of an enclosing invoke where there is one, named the session of that name kept past this invoke, made where there is none; left out, one of the invoke's own, which ends with it" }
               - on: { type: Forge.Events?, hint: "the handlers of the events of the session, its turns and their tool calls, made by events; none where left out" }
-              - compact: { type: Forge.Compaction, default: { case: auto }, hint: "when the daemon compacts a kept session as an invoke takes it up: auto past the daemon's sizes, none never, limit past its tokens; the session's own where it already exists" }
-              - compact_mode: { type: Forge.CompactionMode, default: { case: auto }, hint: "whose compaction shrinks the conversation: auto the provider's own where it has one and Forge's where it has none, provider the provider's own, builtin Forge's, which has the conversation summarize itself and opens a new one with the summary; the session's own where it already exists" }
+              - compact: { type: "Forge.Compaction?", hint: "when the daemon compacts a kept session as an invoke takes it up: auto past the daemon's sizes, none never, limit past its tokens; left out, auto for a new session or the session's own where it exists" }
+              - compact_mode: { type: "Forge.CompactionMode?", hint: "whose compaction shrinks the conversation: auto the provider's own where it has one and Forge's where it has none, provider the provider's own, builtin Forge's; left out, auto for a new session or the session's own where it exists" }
               - timeout: { type: Double?, hint: "seconds before the invoke fails with timeout, the wait for a held session counted" }
               - body: { type: "() throws -> some Result", hint: "the turns the session runs" }
             returns: some Result
@@ -300,8 +300,8 @@ enum Library {
           (parameter cwd (type (optional String)))
           (parameter session (type (optional Forge.Session)))
           (parameter on (type (optional Forge.Events)))
-          (parameter compact (type Forge.Compaction))
-          (parameter compact_mode (type Forge.CompactionMode))
+          (parameter compact (type (optional Forge.Compaction)))
+          (parameter compact_mode (type (optional Forge.CompactionMode)))
           (parameter timeout (type (optional Double)))
           (parameter body (type (procedure (parameters) (failing (anything)) (returns (some Result)))))
           (returns (some Result))

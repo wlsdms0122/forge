@@ -1,0 +1,114 @@
+name: changing-provider-falls-back-to-journal-when-old-provider-fails
+note: >-
+  When changing provider and self-summary fails on the old provider, Forge summarizes the session
+  journal on the target provider, carrying tool calls and tool_end added context while keeping
+  journal and summary text out of forge.log.jsonl.
+files:
+  prompt.txt: |
+    Summarize the conversation concisely.
+  document/first.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              model: first:large
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    tool_end:
+                      closure:
+                        parameters: [ use: Forge.ToolUse, outcome: Forge.ToolOutcome ]
+                        returns: String?
+                        result: secret-added-context-42
+              body:
+                closure:
+                  returns: String
+                  result:
+                    agent: |-
+                      turn-one
+                      [{"tool": "Bash", "output": "ok"}, {"say": "done-one"}]
+  document/second.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              model: second:small
+              body:
+                closure:
+                  returns: String
+                  result:
+                    agent: |-
+                      turn-two
+                      [{"tell": "prompt"}]
+executables:
+  failing: |
+    #!/bin/sh
+    echo "provider unavailable" >&2
+    exit 1
+  summarizer: |
+    #!/usr/bin/env python3
+    import json, os, sys
+    args = sys.argv[1:]
+    prompt = args[args.index("--") + 1] if "--" in args else ""
+    if prompt.startswith("<conversation>"):
+        with open("<home>/journal_prompt.txt", "w") as f:
+            f.write(prompt)
+        summary = "<summary>carried-secret-summary-99</summary>"
+        print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": summary}]}}))
+        print(json.dumps({"type": "result", "result": summary, "session_id": "sum-1", "usage": {"input_tokens": 1, "output_tokens": 1}}))
+        sys.exit(0)
+    os.execv(sys.executable, [sys.executable, "<agent>", *args])
+config: |
+  [provider.first]
+  kind = "claude"
+  executable = "<agent>"
+
+  [provider.second]
+  kind = "claude"
+  executable = "<home>/summarizer"
+
+  [session]
+  compaction_prompt = "prompt.txt"
+steps:
+- call: workflow.dispatch
+  params: { path: first.yaml }
+  expect: { result: { status: ok, output: done-one } }
+- write:
+    config.toml: |
+      [provider.first]
+      kind = "claude"
+      executable = "<home>/failing"
+
+      [provider.second]
+      kind = "claude"
+      executable = "<home>/summarizer"
+
+      [session]
+      compaction_prompt = "prompt.txt"
+- call: daemon.reload
+  expect: { result: { applied: !holding [ provider.first ] } }
+- call: workflow.dispatch
+  params: { path: second.yaml }
+  expect: { result: { status: ok, output: !matching '<summary>\ncarried-secret-summary-99\n</summary>\n\nturn-two' } }
+- read: journal_prompt.txt
+  expect: !matching 'secret-added-context-42'
+- read: log/forge.log.jsonl
+  expect: !matching '^((?!carried-secret-summary-99)(?!secret-added-context-42).)*$'
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { provider: second, model: second:small, turns: 2, compactions: 0 } } }

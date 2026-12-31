@@ -166,7 +166,7 @@ struct AgentServiceCompactionTests {
         #expect(backend.compactions.elements.isEmpty)
     }
     
-    @Test("a session made with compact none is never compacted, whatever a later invoke asks")
+    @Test("omitting compact preserves compact none while explicitly writing automatic compacts the session")
     func sessionMadeWithCompactOffIsNeverCompacted() async throws {
         // Given
         let directory = try temporary.make("off")
@@ -174,18 +174,22 @@ struct AgentServiceCompactionTests {
         let sut = Self.agent(backend, directory, contextLimit: 500)
         let name = try SessionName("kept")
         
-        _ = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .none)) {
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: CompactionPolicy.none)) {
             .string(try await sut.send(prompt: "one"))
         }
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .automatic)) {
+        let stayed = try await sut.withSession(AgentSessionSettings(session: .named(name))) {
             .string(try await sut.send(prompt: "two"))
+        }
+        let reconciled = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .automatic)) {
+            .string(try await sut.send(prompt: "three"))
         }
         
         // Then
-        #expect(reply == .string("one,two"))
-        #expect(backend.compactions.elements.isEmpty)
+        #expect(stayed == .string("one,two"))
+        #expect(reconciled == .string("…,three"))
+        #expect(backend.compactions.elements.count == 1)
     }
     
     @Test("a session without a name is never compacted by the daemon")
@@ -206,7 +210,7 @@ struct AgentServiceCompactionTests {
         #expect(backend.compactions.elements.isEmpty)
     }
     
-    @Test("a kept session whose conversation is gone when it is compacted starts a new one")
+    @Test("a kept session whose conversation is gone when it is compacted renews from its journal")
     func compactionThatFindsTheConversationGoneRenewsTheSession() async throws {
         // Given
         let directory = try temporary.make("lost")
@@ -224,8 +228,14 @@ struct AgentServiceCompactionTests {
         // Then
         let record = try #require(try await SessionStore(directory: directory).record(name))
         
-        #expect(reply == .string("two"))
-        #expect(record.turns == 1)
+        guard case let .string(text) = reply else {
+            Issue.record("expected string reply")
+            return
+        }
+        
+        #expect(text.contains("<summary>"))
+        #expect(text.hasSuffix("\n\ntwo"))
+        #expect(record.turns == 2)
         #expect(record.compactions == 0)
     }
     
@@ -286,7 +296,7 @@ struct AgentServiceCompactionTests {
         let name = try SessionName("kept")
         
         // When
-        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .none)) {
+        let reply = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: CompactionPolicy.none)) {
             _ = try await sut.send(prompt: "one")
             
             let isCompacted = try await sut.compact()
@@ -312,7 +322,7 @@ struct AgentServiceCompactionTests {
         let called = OrderedCollector<String?>()
         
         // When
-        _ = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: .none)) {
+        _ = try await sut.withSession(AgentSessionSettings(session: .named(name), compact: CompactionPolicy.none)) {
             _ = try await LogContext.childNode {
                 called.append(LogContext.nodeID)
                 
@@ -354,27 +364,48 @@ struct AgentServiceCompactionTests {
         await #expect(throws: AgentSessionMissing.self) { _ = try await sut.compact() }
     }
     
-    @Test("a compact step that finds a kept session's conversation gone starts a new one")
+    @Test("a compact step that finds a kept session's conversation gone renews from journal, or returns false when journal is empty")
     func compactStepThatFindsTheConversationGoneStartsANewOne() async throws {
         // Given
         let directory = try temporary.make("asked-lost")
         let backend = TranscriptBackend()
-        let sut = Self.agent(backend, directory)
+        let store = SessionStore(directory: directory)
+        let sut = AgentService(
+            backend: backend,
+            sessions: store,
+            compaction: CompactionSettings(summary: Self.summaryCompaction)
+        )
         let name = try SessionName("kept")
         let settings = AgentSessionSettings(session: .named(name))
         
         _ = try await sut.withSession(settings) { .string(try await sut.send(prompt: "one")) }
         backend.forgetAll()
         
-        // When
-        let reply = try await sut.withSession(settings) {
+        // When (journal present)
+        let renewed = try await sut.withSession(settings) {
             let isCompacted = try await sut.compact()
             
             return .array([.bool(isCompacted), .string(try await sut.send(prompt: "two"))])
         }
         
+        // When (empty journal)
+        await store.deleteJournal(name)
+        backend.forgetAll()
+        let empty = try await sut.withSession(settings) {
+            let isCompacted = try await sut.compact()
+            
+            return .array([.bool(isCompacted), .string(try await sut.send(prompt: "three"))])
+        }
+        
         // Then
-        #expect(reply == .array([.bool(false), .string("two")]))
+        if case let .array(items) = renewed, items.count == 2, case let .string(text) = items[1] {
+            #expect(items[0] == .bool(true))
+            #expect(text.contains("<summary>"))
+            #expect(text.hasSuffix("\n\ntwo"))
+        } else {
+            Issue.record("expected array result")
+        }
+        #expect(empty == .array([.bool(false), .string("three")]))
     }
     
     @Test("a session made with compact mode builtin is compacted by Forge, whatever its backend has")

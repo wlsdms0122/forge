@@ -1,7 +1,7 @@
 name: a-context-that-finds-the-conversation-gone-starts-the-session-first
 note: >-
-  The turn of the context's handler finds it gone. The session's handler runs in the new one, the turn
-  goes again, and the context is built once.
+  The turn of the context's handler finds the conversation gone. Forge renews from the session journal,
+  and the context handler retries once in the new conversation with the summary before the body turn runs.
 files:
   document/main.yaml: |
     uses: [Forge]
@@ -51,6 +51,6 @@ steps:
     new greet
     resume first
     resume read up
-    new greet
-    resume read up
+    new <conversation>
+    new <summary>
     resume work

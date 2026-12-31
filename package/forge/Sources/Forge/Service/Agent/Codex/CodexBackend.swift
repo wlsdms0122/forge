@@ -131,15 +131,22 @@ struct CodexBackend: InstallationReportingBackend {
     }
     
     func session(from record: JSONValue) throws -> any BackendSession {
-        guard let record: CodexSessionRecord = try? record.decoded() else {
+        guard
+            case let .object(fields) = record,
+            fields["session_id"] == nil,
+            fields["conversation_id"] == nil,
+            fields["messages"] == nil,
+            let decoded: CodexSessionRecord = try? record.decoded(),
+            decoded.turnIndex == 0 || decoded.threadIdentifier != nil
+        else {
             throw BackendSessionNotKept("the record does not name a codex session")
         }
         
         return CodexSession(
-            threadIdentifier: record.threadIdentifier,
-            turnIndex: record.turnIndex,
-            cumulativeUsage: record.usage,
-            rolloutPath: record.rolloutPath
+            threadIdentifier: decoded.threadIdentifier,
+            turnIndex: decoded.turnIndex,
+            cumulativeUsage: decoded.usage,
+            rolloutPath: decoded.rolloutPath
         )
     }
     

@@ -44,11 +44,12 @@ struct AgentServiceNamedSessionTests {
         #expect(record.contextTokens == 2000)
     }
     
-    @Test("the model, the effort and the permission are the session's, and the working directory is each invoke's")
+    @Test("omitted settings keep the session's own, explicit same-provider settings reconcile in place, and cwd is each invoke's")
     func sessionSettingsStandOverALaterInvoke() async throws {
         // Given
+        let directory = try temporary.make("settings")
         let backend = TranscriptBackend()
-        let sut = Self.agent(backend, try temporary.make("settings"))
+        let sut = Self.agent(backend, directory)
         let first = AgentSessionSettings(
             model: "claude:haiku",
             effort: "high",
@@ -56,26 +57,42 @@ struct AgentServiceNamedSessionTests {
             cwd: "/first",
             session: .named(try SessionName("kept"))
         )
-        let second = AgentSessionSettings(
+        let omitted = AgentSessionSettings(
+            cwd: "/second",
+            session: .named(try SessionName("kept"))
+        )
+        let updated = AgentSessionSettings(
             model: "claude:opus",
             effort: "low",
             permission: "full",
-            cwd: "/second",
+            cwd: "/third",
             session: .named(try SessionName("kept"))
         )
         
         _ = try await sut.withSession(first) { .string(try await sut.send(prompt: "one")) }
         
         // When
-        _ = try await sut.withSession(second) { .string(try await sut.send(prompt: "two")) }
+        _ = try await sut.withSession(omitted) { .string(try await sut.send(prompt: "two")) }
+        let keptAgent = try #require(backend.invocations.elements.last?.agent)
+        
+        _ = try await sut.withSession(updated) { .string(try await sut.send(prompt: "three")) }
+        let updatedAgent = try #require(backend.invocations.elements.last?.agent)
         
         // Then
-        let agent = try #require(backend.invocations.elements.last?.agent)
+        let record = try #require(try await SessionStore(directory: directory).record(try SessionName("kept")))
         
-        #expect(agent.model?.displayName == "claude:haiku")
-        #expect(agent.effort == "high")
-        #expect(agent.permission == "read")
-        #expect(agent.workingDirectory == "/second")
+        #expect(keptAgent.model?.displayName == "claude:haiku")
+        #expect(keptAgent.effort == "high")
+        #expect(keptAgent.permission == "read")
+        #expect(keptAgent.workingDirectory == "/second")
+        #expect(updatedAgent.model?.displayName == "claude:opus")
+        #expect(updatedAgent.effort == "low")
+        #expect(updatedAgent.permission == "full")
+        #expect(updatedAgent.workingDirectory == "/third")
+        #expect(record.model == "claude:opus")
+        #expect(record.effort == "low")
+        #expect(record.permission == "full")
+        #expect(record.turns == 3)
     }
     
     @Test("two invokes of one name run one after the other")
@@ -167,7 +184,7 @@ struct AgentServiceNamedSessionTests {
         }
     }
     
-    @Test("a name whose conversation the backend lost starts a new one under the same name")
+    @Test("a name whose conversation the backend lost renews from its journal under the same name")
     func lostConversationStartsOver() async throws {
         // Given
         let directory = try temporary.make("lost")
@@ -193,8 +210,14 @@ struct AgentServiceNamedSessionTests {
         // Then
         let after = try #require(try await SessionStore(directory: directory).record(try SessionName("kept")))
         
-        #expect(reply == .string("after"))
-        #expect(after.turns == 1)
+        guard case let .string(text) = reply else {
+            Issue.record("expected string reply")
+            return
+        }
+        
+        #expect(text.contains("<summary>"))
+        #expect(text.hasSuffix("\n\nafter"))
+        #expect(after.turns == 2)
         #expect(after.handle != before.handle)
         #expect(after.model == "claude:haiku")
         #expect(after.effort == "high")

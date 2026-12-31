@@ -199,6 +199,33 @@ struct SessionJournalTests {
         #expect(prompts == ["first", "second"])
     }
     
+    @Test("priority trimming shrinks tool outputs and inputs before dropping prompts, added context, or replies")
+    func priorityTrimmingPreservesPromptsAddedContextAndRepliesOverToolNoise() throws {
+        // Given
+        let directory = try temporary.make("priority-trim")
+        let sut = SessionJournal(sessionsDirectory: directory, maximumBytes: 1_100)
+        let name = try SessionName("kept")
+        let bigToolOutput = String(repeating: "x", count: 600)
+        let bigToolInput = String(repeating: "y", count: 600)
+        
+        // When
+        try sut.append(.turnStart(prompt: "important-prompt-keep", attachments: []), for: name)
+        try sut.append(.toolStart(id: "c1", name: "Bash", command: "ls", input: bigToolInput, subagent: false), for: name)
+        try sut.append(.toolEnd(id: "c1", name: "Bash", status: "succeeded", output: bigToolOutput), for: name)
+        try sut.append(.contextAdded(id: "c1", name: "Bash", text: "important-letter-keep"), for: name)
+        try sut.append(.turnEnd(text: "important-reply-keep"), for: name)
+        
+        // Then
+        let entries = sut.read(name)
+        let rendered = try #require(SessionJournal.render(entries, maximumCharacters: 500))
+        
+        #expect(rendered.contains("important-prompt-keep"))
+        #expect(rendered.contains("important-letter-keep"))
+        #expect(rendered.contains("important-reply-keep"))
+        #expect(!rendered.contains(bigToolOutput))
+        #expect(!rendered.contains(bigToolInput))
+    }
+    
     // MARK: - Public
     // MARK: - Private
 }

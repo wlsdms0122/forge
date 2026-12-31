@@ -16,8 +16,10 @@ struct AgentSessionSettings: Sendable {
     let environment: [String: String]
     // nil for a session of the invoke's own, which ends with it.
     let session: SessionSelection?
-    let compact: CompactionPolicy
-    let compactMode: CompactionMode
+    /// nil leaves a kept session's own setting and defaults to `.automatic` for a new one.
+    let compact: CompactionPolicy?
+    /// nil leaves a kept session's own setting and defaults to `.automatic` for a new one.
+    let compactMode: CompactionMode?
     
     // MARK: - Initializer
     init(
@@ -27,8 +29,8 @@ struct AgentSessionSettings: Sendable {
         cwd: String? = nil,
         environment: [String: String] = [:],
         session: SessionSelection? = nil,
-        compact: CompactionPolicy = .automatic,
-        compactMode: CompactionMode = .automatic
+        compact: CompactionPolicy? = nil,
+        compactMode: CompactionMode? = nil
     ) {
         self.model = model
         self.effort = effort

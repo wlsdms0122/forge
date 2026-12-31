@@ -108,6 +108,19 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
     
     func validate(_ attachments: [Attachment]) throws { try BackendKind.antigravity.validate(attachments) }
     
+    func canContinue(_ session: any BackendSession, with agent: Agent) throws -> Bool {
+        let configuration = try translator.translate(agent)
+        
+        guard
+            let session = session as? AntigravitySession,
+            session.conversationIdentifier != nil
+        else {
+            return true
+        }
+        
+        return session.agentName == configuration.agentName
+    }
+    
     func openSession() -> any BackendSession { AntigravitySession() }
     
     func probeInstallation(timeout: Duration) async throws -> BackendInstallation {
@@ -196,14 +209,21 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
     }
     
     func session(from record: JSONValue) throws -> any BackendSession {
-        guard let record: AntigravitySessionRecord = try? record.decoded() else {
+        guard
+            case let .object(fields) = record,
+            fields["session_id"] == nil,
+            fields["thread_id"] == nil,
+            fields["messages"] == nil,
+            let decoded: AntigravitySessionRecord = try? record.decoded(),
+            decoded.turnIndex == 0 || decoded.conversationIdentifier != nil
+        else {
             throw BackendSessionNotKept("the record does not name an agy session")
         }
         
         return AntigravitySession(
-            conversationIdentifier: record.conversationIdentifier,
-            agentName: record.agentName,
-            turnIndex: record.turnIndex
+            conversationIdentifier: decoded.conversationIdentifier,
+            agentName: decoded.agentName,
+            turnIndex: decoded.turnIndex
         )
     }
     

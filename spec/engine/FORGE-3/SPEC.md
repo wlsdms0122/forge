@@ -33,10 +33,10 @@ A parameter of an optional type is null where it is left out, and one with a def
 | `dispatch` | another workflow | | | [FORGE-16](../FORGE-16/SPEC.md#running-another-workflow) |
 | `run`, `origin` | what the daemon knows of the run | | | [FORGE-16](../FORGE-16/SPEC.md#which-run-this-is) |
 | `resource`, `locate` | a file | | | [FORGE-16](../FORGE-16/SPEC.md#a-file-of-the-workflows) |
-| `invoke` | a session with an agent | | | [FORGE-21](../FORGE-21/SPEC.md) |
-| `agent` | a turn of the agent | | yes | [FORGE-21](../FORGE-21/SPEC.md) |
-| `events` | nothing | yes | | [FORGE-24](../FORGE-33/SPEC.md) |
-| `compact` | the conversation of a session | | yes | [FORGE-7](../FORGE-7/SPEC.md) |
+| `invoke` | a session with an agent | | | [FORGE-35](../FORGE-35/SPEC.md) |
+| `agent` | a turn of the agent | | yes | [FORGE-35](../FORGE-35/SPEC.md) |
+| `events` | nothing | yes | | [FORGE-33](../FORGE-33/SPEC.md) |
+| `compact` | the conversation of a session | | yes | [FORGE-34](../FORGE-34/SPEC.md) |
 | `send` | a service | | | [FORGE-26](../FORGE-26/SPEC.md) |
 
 A const verb may be called where the language asks for what is const, and no other verb may. Every verb but `events` is isolated, so the pieces of a fan-out may call them beside one another.
@@ -51,7 +51,7 @@ The `error` of a run that a failure ended has the failure's type, and its detail
 
 | type | `catch` reads | details |
 |---|---|---|
-| `BackendNonzeroExit`, of a program that ended badly, a command or [an agent](../FORGE-21/SPEC.md#a-turn) | `nonzero_exit` | `exit_code`, `stderr`, `stdout` |
+| `BackendNonzeroExit`, of a program that ended badly, a command or [an agent](../FORGE-35/SPEC.md#a-turn) | `nonzero_exit` | `exit_code`, `stderr`, `stdout` |
 | `timeout` | `timeout` | `seconds`, the `timeout` that was handed |
 | `OutputResolutionError` | `extract_refused` | none |
 | `OutputDeclarationError` | not taken | none |

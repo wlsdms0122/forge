@@ -24,7 +24,7 @@ struct SessionJournal: Sendable {
     static let messageCharacterLimit = 16_000
     static let toolInputCharacterLimit = 1_000
     static let toolOutputCharacterLimit = 1_500
-    static let addedContextCharacterLimit = 4_000
+    static let addedContextCharacterLimit = 16_000
     static let errorCharacterLimit = 1_000
     
     private static let truncationMarker = " [truncated]"
@@ -134,8 +134,8 @@ struct SessionJournal: Sendable {
     }
     
     /// Renders journal entries into chronological text suitable for a summary
-    /// turn, preserving any leading summary and the most recent turns within
-    /// `maximumCharacters`.
+    /// turn, shrinking tool payloads before dropping prompts, added context,
+    /// or replies, and preserving any leading summary.
     static func render(
         _ entries: [SessionJournalEntry],
         maximumCharacters: Int = defaultMaximumRenderCharacters
@@ -147,14 +147,31 @@ struct SessionJournal: Sendable {
             
             return id
         })
-        let blocks = entries.map { entry in format(entry, endedToolIDs: endedToolIDs) }
+        var working = entries
+        var blocks = working.map { entry in format(entry, endedToolIDs: endedToolIDs) }
+        var total = blocks.reduce(0) { sum, block in sum + block.count + 2 }
         
-        let hasLeadingSummary: Bool
-        if case .summary = entries.first { hasLeadingSummary = true } else { hasLeadingSummary = false }
+        if total > maximumCharacters {
+            // Shrink tool outputs and inputs first so prompts, added context,
+            // and assistant messages stay intact as long as possible.
+            for index in working.indices where total > maximumCharacters {
+                guard let shrunk = shrinkToolPayload(working[index]) else { continue }
+                
+                let oldBlock = blocks[index]
+                let newBlock = format(shrunk, endedToolIDs: endedToolIDs)
+                
+                working[index] = shrunk
+                blocks[index] = newBlock
+                total += newBlock.count - oldBlock.count
+            }
+        }
         
         let full = blocks.joined(separator: "\n\n")
         
         guard full.count > maximumCharacters else { return full }
+        
+        let hasLeadingSummary: Bool
+        if case .summary = working.first { hasLeadingSummary = true } else { hasLeadingSummary = false }
         
         let prefix = hasLeadingSummary ? [blocks[0]] : []
         let tailBlocks = hasLeadingSummary ? Array(blocks.dropFirst()) : blocks
@@ -236,12 +253,38 @@ struct SessionJournal: Sendable {
         return data
     }
     
+    private static func shrinkToolPayload(_ entry: SessionJournalEntry) -> SessionJournalEntry? {
+        switch entry {
+        case let .toolEnd(id, name, status, output) where output != "[trimmed]" && !output.isEmpty:
+            return .toolEnd(id: id, name: name, status: status, output: "[trimmed]")
+        
+        case let .toolStart(id, name, command, input, subagent) where input != nil:
+            return .toolStart(id: id, name: name, command: command, input: nil, subagent: subagent)
+        
+        default:
+            return nil
+        }
+    }
+    
     private func trim(_ name: SessionName) throws {
-        let entries = read(name)
+        var entries = read(name)
         
         guard !entries.isEmpty else { return }
         
-        let encoded = try entries.map(Self.encodeLine)
+        var encoded = try entries.map(Self.encodeLine)
+        var total = encoded.reduce(0) { sum, line in sum + line.count }
+        
+        // Shrink tool outputs and inputs from oldest entries first so prompts,
+        // added context, and answers survive trimming longest.
+        for index in entries.indices where total > maximumBytes {
+            guard let shrunk = Self.shrinkToolPayload(entries[index]) else { continue }
+            
+            let replacement = try Self.encodeLine(shrunk)
+            total += replacement.count - encoded[index].count
+            entries[index] = shrunk
+            encoded[index] = replacement
+        }
+        
         let hasLeadingSummary: Bool
         if case .summary = entries.first { hasLeadingSummary = true } else { hasLeadingSummary = false }
         
@@ -254,12 +297,12 @@ struct SessionJournal: Sendable {
         }
         
         var kept: [Data] = []
-        var total = prefix.count
+        var keptBytes = prefix.count
         
         for line in tail.reversed() {
-            if total + line.count <= maximumBytes || kept.isEmpty {
+            if keptBytes + line.count <= maximumBytes || kept.isEmpty {
                 kept.append(line)
-                total += line.count
+                keptBytes += line.count
             } else {
                 break
             }

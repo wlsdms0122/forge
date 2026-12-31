@@ -133,7 +133,7 @@ Where a backend reports used utilization `u`, `remaining` is `1 - u` clamped to 
 
 ## Interactions
 
-`provider.status` follows [FORGE-19](../FORGE-19/SPEC.md) for framing and errors and [FORGE-29](../FORGE-29/SPEC.md) for token access. Providers are configured and reloaded under [FORGE-28](../FORGE-28/SPEC.md), agent turns and `env_extra` are defined in [FORGE-21](../FORGE-21/SPEC.md), and `forge provider status [<name>] [--json]` is listed in [FORGE-30](../FORGE-30/SPEC.md).
+`provider.status` follows [FORGE-19](../FORGE-19/SPEC.md) for framing and errors and [FORGE-29](../FORGE-29/SPEC.md) for token access. Providers are configured and reloaded under [FORGE-28](../FORGE-28/SPEC.md), agent turns and `env_extra` are defined in [FORGE-35](../FORGE-35/SPEC.md), and `forge provider status [<name>] [--json]` is listed in [FORGE-30](../FORGE-30/SPEC.md).
 
 ## Alternatives considered
 
