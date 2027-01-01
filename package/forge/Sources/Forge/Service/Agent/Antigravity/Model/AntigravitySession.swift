@@ -14,10 +14,6 @@ final class AntigravitySession: BackendSession, @unchecked Sendable {
     /// The agent the conversation was opened with, nil for agy's own.
     var agentName: String?
     var turnIndex: Int
-    /// Names the folder each turn's process is given. The path is in what `agy`
-    /// sends the model ahead of the conversation, so another one would have the
-    /// whole conversation read again uncached.
-    let folderName: String
     /// agy said that it runs Forge's hooks under the session's permission.
     var hasConfirmedHooks = false
     
@@ -25,13 +21,11 @@ final class AntigravitySession: BackendSession, @unchecked Sendable {
     init(
         conversationIdentifier: String? = nil,
         agentName: String? = nil,
-        turnIndex: Int = 0,
-        folderName: String = UUID().uuidString
+        turnIndex: Int = 0
     ) {
         self.conversationIdentifier = conversationIdentifier
         self.agentName = agentName
         self.turnIndex = turnIndex
-        self.folderName = folderName
     }
     
     // MARK: - Public

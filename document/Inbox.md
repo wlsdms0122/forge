@@ -138,10 +138,10 @@ procedures:
 An agent that can go on without the answer leaves the question. It gets the `id` at once and no one waits. The question is there through any restart until a person answers it, and then the answer waits under its `group` until someone takes it:
 
 ```console
-$ forge service send inbox --json --payload '{"leave": {"group": "librarian/desk", "title": "Where does my-years-at-sea.txt belong?", "choices": [{"id": "fiction", "title": "Fiction"}, {"id": "fact", "title": "Fact"}]}}'
+$ forge service send inbox --json --payload '{"leave": {"group": "librarian", "title": "Where does my-years-at-sea.txt belong?", "choices": [{"id": "fiction", "title": "Fiction"}, {"id": "fact", "title": "Fact"}]}}'
 {"id":"f0a112c0"}
 $ forge-inbox answer f0a112c0 fiction
-$ forge service send inbox --json --payload '{"take": {"group": "librarian/desk"}}'
+$ forge service send inbox --json --payload '{"take": {"group": "librarian"}}'
 ```
 
 - Leave the question where the work can go on, and ask it where it cannot, as before a command.
@@ -151,17 +151,17 @@ $ forge service send inbox --json --payload '{"take": {"group": "librarian/desk"
 
 ## Who wakes the one who asked
 
-The one who answers. `forge-inbox answer` keeps the answer and then runs `inbox:wake.yaml`, which starts `agent/<agent>.yaml` for every group `<agent>/<title>` an answer waits under. Where that does not come about, the answer is kept all the same:
+The one who answers. `forge-inbox answer` keeps the answer and then runs `inbox:wake.yaml`, which starts `agent/<agent>.yaml` for every group `<agent>` (or `<agent>/<title>`) an answer waits under. Where that does not come about, the answer is kept all the same:
 
 ```console
 $ forge-inbox answer 3f9a12bc allow
-The answer is kept, but ember/home is not woken yet: PolicyDenied: dispatch: principal 'cli:inbox:wake.yaml' is not allowed to call workflow 'agent/ember.yaml' (policy/*.yaml)
+The answer is kept, but ember is not woken yet: PolicyDenied: dispatch: principal 'cli:inbox:wake.yaml' is not allowed to call workflow 'agent/ember.yaml' (policy/*.yaml)
 To try again: forge workflow dispatch inbox:wake.yaml
 ```
 
 - `inbox:wake.yaml` needs a line in your policy to start your agents: `"cli:inbox:wake.yaml": ["agent/*"]`.
 - The command waits for `inbox:wake.yaml` for 10 seconds at most. Where every step slot of the instance is taken, by agents in their turns say, the run waits for one, goes on without the command and wakes them then.
-- The command exits 0 once the answer is kept, so a program that wants to know who was woken reads `--json`: `{"left":[{"group":"ember/home","reason":"…"}],"woken":[]}`. It tells of every group an answer waits under, and not only of the one whose question was answered.
+- The command exits 0 once the answer is kept, so a program that wants to know who was woken reads `--json`: `{"left":[{"group":"ember","reason":"…"}],"woken":[]}`. It tells of every group an answer waits under, and not only of the one whose question was answered.
 - Waking twice does no harm. The first turn reads the answer, and the second finds nothing and calls no model.
 - An answer that nobody woke for waits for the next run of `inbox:wake.yaml`, by whoever answers next. To have it looked for now and then as well, write a schedule in `config.toml`:
 

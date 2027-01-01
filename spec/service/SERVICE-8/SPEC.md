@@ -2,6 +2,7 @@
 
 Status: accepted
 Supersedes: SERVICE-5
+Superseded-By: SERVICE-11
 Release: 0.19.0
 
 ## Summary
@@ -22,7 +23,7 @@ agent   = the first part, the name of a file, agent/<agent>.yaml
 title   = one or more parts
 ```
 
-The whole is [a session's name](../../engine/FORGE-21/SPEC.md#which-session), and is in lowercase, so the file is named in lowercase too.
+The whole is [a session's name](../../engine/FORGE-35/SPEC.md#which-session), and is in lowercase, so the file is named in lowercase too.
 
 - A session is opened by the workflow of its agent, and by no other.
 - That workflow takes `prompt`, a text, and `session`, the whole name. With an empty `prompt` it has the session hear what is kept for it, and where nothing is, it ends without a turn.
@@ -71,7 +72,7 @@ A group of one part is among the `left`, and so is one whose workflow is not the
 
 `forge-inbox answer <id> [<choice>] [--text <text>] [--remember] [--json]` sends the `answer` to the inbox, and where the question was left it then runs `inbox:wake.yaml` and waits for it to end, for 10 seconds at most. A run that takes longer goes on.
 
-- Its status says whether the answer is kept: 0 where it is, whatever became of the waking, and that of [`forge service send`](../../engine/FORGE-30/SPEC.md#how-it-exits) where it is not. Nobody is woken then.
+- Its status says whether the answer is kept: 0 where it is, whatever became of the waking, and that of [`forge service send`](../../engine/FORGE-36/SPEC.md#how-it-exits) where it is not. Nobody is woken then.
 - Where it does not know that somebody was woken for the group of the question, it says so on standard error, with the reason and with the command that tries again. Of any other group it says nothing.
 - With `--json` it prints instead what `inbox:wake.yaml` answered, and both fields empty where the question was not left. Where the workflow did not start, failed or took longer, the group of the question is what is `left`.
 

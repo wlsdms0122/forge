@@ -842,7 +842,7 @@ struct EffectActionTests {
         let harness = Harness()
         let spec = try harness.frontend.workflow("""
         returns: String
-        failing: [nonzero_exit]
+        failing: [nonzero_exit, unavailable]
         result: { agent: "hello?" }
         """)
         let sut = try harness.executor()

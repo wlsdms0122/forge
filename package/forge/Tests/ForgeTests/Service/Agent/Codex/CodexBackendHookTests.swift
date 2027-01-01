@@ -74,12 +74,14 @@ struct CodexBackendHookTests {
         _ = try await sut.invoke(Self.invocation(at: codex, observer: StubToolCallObserver()))
         
         // Then
-        let turn = try #require(try codex.calls().first?.arguments)
+        let call = try #require(try codex.calls().first)
+        let turn = call.arguments
         let questions = try codex.questions()
-        let name = try Self.hookName(in: turn)
-        let handler = #"[{matcher="*",hooks=[{type="command",command="'/a folder/forge' hook \#(name)",timeout=86400,onFailure="block",additionalContextLimit=0}]}]"#
+        let name = try #require(call.hookVariable)
+        let handler = #"[{matcher="*",hooks=[{type="command",command="'/a folder/forge' hook",timeout=86400,onFailure="block",additionalContextLimit=0}]}]"#
         let state = #"hooks.state={"/<session-flags>/config.toml:pre_tool_use:0:0"={trusted_hash="sha256:pre"},"/<session-flags>/config.toml:post_tool_use:0:0"={trusted_hash="sha256:post"}}"#
         
+        #expect(!name.isEmpty)
         #expect(turn.contains("hooks.PreToolUse=\(handler)"), "\(turn)")
         #expect(turn.contains("hooks.PostToolUse=\(handler)"), "\(turn)")
         #expect(turn.contains(state), "\(turn)")
@@ -87,6 +89,27 @@ struct CodexBackendHookTests {
         #expect(questions.count == 2)
         // The last question is under the turn's own settings.
         #expect(questions.last?.dropLast() == turn.dropFirst(3).dropLast())
+    }
+    
+    @Test("a turn without a tool handler strips FORGE_HOOK from the codex process environment")
+    func turnWithoutAHandlerStripsHookVariable() async throws {
+        // Given
+        let codex = try FakeCodex(hooks: .off)
+        defer { codex.remove() }
+        let sut = Self.backend(codex)
+        let agent = try Agent(
+            model: "codex",
+            permission: "read",
+            workingDirectory: codex.directory.path,
+            environment: [BackendHookRelay.environmentVariable: "leaked"]
+        )
+        
+        // When
+        _ = try await sut.invoke(AgentInvocation(id: "t", agent: agent, prompt: "go"))
+        
+        // Then
+        let call = try #require(try codex.calls().first)
+        #expect(call.hookVariable == nil)
     }
     
     @Test("a turn that takes a thread up is handed the hooks too")
@@ -101,10 +124,13 @@ struct CodexBackendHookTests {
         _ = try await sut.invoke(Self.invocation(at: codex, observer: StubToolCallObserver(), session: session))
         
         // Then
-        let turn = try #require(try codex.calls().first?.arguments)
+        let call = try #require(try codex.calls().first)
+        let turn = call.arguments
+        let name = try #require(call.hookVariable)
         
         #expect(turn.contains("resume"))
-        #expect(throws: Never.self) { try Self.hookName(in: turn) }
+        #expect(!name.isEmpty)
+        #expect(turn.contains { argument in argument.hasPrefix("hooks.PreToolUse=") })
     }
     
     @Test("a codex that would not run the hooks is not started on the turn, and the failure says why", arguments: [
@@ -186,7 +212,8 @@ struct CodexBackendHookTests {
         // When
         let invocation = try Self.invocation(at: codex, observer: observer)
         let turn = Task { try await sut.invoke(invocation) }
-        let name = try Self.hookName(in: try await codex.heldTurn())
+        let held = try await codex.heldTurn()
+        let name = try #require(held.hookVariable)
         let reply = try await relay.call(name, payload: thread.start("c1"))
         
         // Then
@@ -227,12 +254,5 @@ struct CodexBackendHookTests {
             toolCalls: observer,
             onEvent: onEvent
         )
-    }
-    
-    private static func hookName(in arguments: [String]) throws -> String {
-        let hook = try #require(arguments.first { argument in argument.hasPrefix("hooks.PreToolUse=") })
-        let match = try #require(hook.firstMatch(of: /hook ([0-9A-F-]+)"/))
-        
-        return String(match.1)
     }
 }

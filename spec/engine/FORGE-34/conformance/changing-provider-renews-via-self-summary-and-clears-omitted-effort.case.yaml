@@ -1,0 +1,85 @@
+name: changing-provider-renews-via-self-summary-and-clears-omitted-effort
+note: >-
+  Changing to another provider summarizes the prior conversation via self-summary, opens a new
+  conversation on the target provider with omitted effort cleared, runs context_start (not
+  session_start), and leaves compactions unchanged.
+files:
+  prompt.txt: |
+    Summarize this conversation.
+  document/first.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              model: first:large
+              effort: high
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    session_start: { closure: { body: [ { value: { agent: greet } } ] } }
+                    context_start: { closure: { body: [ { value: { agent: boot } } ] } }
+              body: { closure: { returns: String, result: { agent: work-one } } }
+  document/second.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              model: second:small
+              on:
+                call:
+                  procedure: events
+                  arguments:
+                    session_start: { closure: { body: [ { value: { agent: greet-again } } ] } }
+                    context_start: { closure: { body: [ { value: { agent: boot-again } } ] } }
+              body:
+                closure:
+                  returns: String
+                  result:
+                    agent: |-
+                      work-two
+                      [{"tell": "arguments"}]
+config: |
+  [provider.first]
+  kind = "claude"
+  executable = "<agent>"
+
+  [provider.second]
+  kind = "claude"
+  executable = "<agent>"
+
+  [session]
+  compaction_prompt = "prompt.txt"
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params: { path: first.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: second.yaml }
+  expect: { result: { status: ok, output: !matching '^((?!--effort).)*"--model", "small"((?!--effort).)*$' } }
+- read: turns
+  expect: |
+    new greet
+    resume boot
+    resume work-one
+    resume Summarize this conversation.
+    new <summary>
+    resume work-two
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { provider: second, model: second:small, effort: !absent, turns: 5, compactions: 0 } } }

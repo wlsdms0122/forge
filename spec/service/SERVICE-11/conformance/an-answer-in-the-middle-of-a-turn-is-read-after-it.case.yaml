@@ -1,0 +1,56 @@
+name: an-answer-in-the-middle-of-a-turn-is-read-after-it
+note: >-
+  The session is in a turn as its question is answered, and is woken twice. One turn after it reads the answer, and
+  the other waking finds nothing and opens none.
+shipped: true
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<home>/bin/claude"
+  [permission.ember]
+  claude = ["--permission-mode", "dontAsk"]
+executables:
+  bin/claude: |
+    #!/usr/bin/python3
+    # Answers as claude does, and leaves what each turn was told in `turns/all`. A turn told to HOLD goes on until there is a file `go`.
+    import json, os, sys, time
+    prompt = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else ""
+    os.makedirs("<home>/turns", exist_ok=True)
+    with open("<home>/turns/all", "a") as told: told.write(f"{prompt}\n[end]\n")
+    while "HOLD" in prompt and os.path.isdir("<home>") and not os.path.exists("<home>/go"): time.sleep(0.02)
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}))
+    print(json.dumps({"type": "result", "result": "done", "usage": {"input_tokens": 1, "output_tokens": 1}}))
+steps:
+  - call: service.list
+    within: 10
+    expect: { result: { services: !holding [ { service: "inbox" }, { service: "mailbox" } ] } }
+  - call: workflow.dispatch
+    params: { path: "agent/ember.yaml", async: true, inputs: { prompt: "HOLD" } }
+    expect: { result: { status: "running" } }
+    keep: { turn: "result.run_id" }
+  - read: turns/all
+    within: 10
+    expect: !matching "HOLD\n\\[end\\]\n$"
+  - call: service.send
+    params: { service: "inbox", payload: { leave: { group: "ember", title: "Which?", choices: [] } } }
+    expect: { result: !only { id: !present  } }
+    keep: { id: "result.id" }
+  - call: service.send
+    params: { service: "inbox", payload: { answer: { id: "<id>", text: "late" } } }
+    expect: { result: !present  }
+  - call: workflow.dispatch
+    params: { path: "inbox:wake.yaml" }
+    expect: { result: { status: "ok", output: { woken: [ "ember" ] } } }
+  - call: workflow.dispatch
+    params: { path: "inbox:wake.yaml" }
+    expect: { result: { status: "ok", output: { woken: [ "ember" ] } } }
+  - call: service.send
+    params: { service: "inbox", payload: { list: {} } }
+    expect: { result: { answered: [ { group: "ember" } ] } }
+  - write: { go: '' }
+  - call: workflow.list_active
+    within: 10
+    expect: { result: { runs: [] } }
+  - read: turns/all
+    within: 10
+    expect: !matching "HOLD\n\\[end\\]\n[^\\[]*The answer: late\n\\[end\\]\n$"

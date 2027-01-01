@@ -1,0 +1,60 @@
+name: a-default-model-opens-new-sessions-without-one
+note: >-
+  With two backends and `[session] default_model`, an invoke without `model` opens on that default.
+  Reloading `default_model` applies to new sessions and leaves an existing named session as it was.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { name: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: { ref: name } } } }
+              body: { closure: { returns: String, result: { agent: arguments } } }
+config: |
+  [provider.first]
+  kind = "claude"
+  executable = "<agent>"
+
+  [provider.second]
+  kind = "claude"
+  executable = "<agent>"
+
+  [session]
+  default_model = "second:small"
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: one } }
+  expect: { result: { status: ok, output: !matching '--model small' } }
+- call: session.show
+  params: { name: one }
+  expect: { result: { session: { provider: second, model: 'second:small' } } }
+- write:
+    config.toml: |
+      [provider.first]
+      kind = "claude"
+      executable = "<agent>"
+
+      [provider.second]
+      kind = "claude"
+      executable = "<agent>"
+
+      [session]
+      default_model = "first:large"
+- call: daemon.reload
+  expect: { result: { applied: !holding [ session.default_model ] } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: one } }
+  expect: { result: { status: ok, output: !matching '--model small' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: two } }
+  expect: { result: { status: ok, output: !matching '--model large' } }
+- call: session.show
+  params: { name: two }
+  expect: { result: { session: { provider: first, model: 'first:large' } } }

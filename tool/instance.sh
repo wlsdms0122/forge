@@ -36,6 +36,8 @@ leave() {
         kill -KILL "$pid" 2>/dev/null
     done
     
+    # The folder a daemon gives an agy process lets nothing in it be removed.
+    chmod -R u+w "$home" 2>/dev/null
     rm -rf "$home"
 }
 trap leave EXIT

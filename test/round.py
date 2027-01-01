@@ -244,7 +244,7 @@ def installed(x):
     values = {value["key"]: value["value"] for value in stands["config"]["values"]}
     names = [folder.name for folder in (PROJECT / "resource/package").iterdir() if folder.is_dir()]
     x.check(stands["state"] == "ready" and names and all(f"package.{name}" in values for name in names), "the daemon is ready with every package that ships", (stands["state"], stands.get("reasons"), values))
-    left = x.run("inbox:leave.yaml", to="ember/home", question="Which?")
+    left = x.run("inbox:leave.yaml", to="ember", question="Which?")
     x.check([entry["id"] for entry in x.send("inbox", list={})["open"]] == [left.get("output", {}).get("id")], "a question is left in the inbox that came with it", left)
     x.check((x.home / "state/inbox.json").is_file(), "the inbox keeps what it holds in the state of the instance")
 

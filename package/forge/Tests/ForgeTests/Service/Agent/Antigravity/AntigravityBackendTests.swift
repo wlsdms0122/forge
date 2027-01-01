@@ -77,67 +77,47 @@ struct AntigravityBackendTests {
         _ = try await sut.invoke(invocation("two", session: sut.session(from: record)))
         
         // Then
-        let folder = try #require((session as? AntigravitySession)?.folderName)
-        #expect(record == ["conversation_id": "conversation-1", "turn_index": 1, "folder": .string(folder)])
+        #expect(record == ["conversation_id": "conversation-1", "turn_index": 1])
         #expect(try agy.calls()[1].arguments.suffix(2) == ["--conversation", "conversation-1"])
     }
     
-    @Test("a record written before it named a folder still finds the conversation")
-    func recordWithoutAFolderFindsTheConversation() async throws {
+    @Test("a legacy record carrying a folder field ignores it and still finds the conversation")
+    func legacyRecordWithFolderIgnoresFolder() async throws {
         // Given
         let agy = try FakeAgy()
         defer { agy.remove() }
         let sut = AntigravityBackend(executable: agy.executable.path)
         
         // When
-        let session = try sut.session(from: ["conversation_id": "conversation-1", "turn_index": 1])
+        let session = try sut.session(
+            from: ["conversation_id": "conversation-1", "turn_index": 1, "folder": "legacy-folder-id"]
+        )
         _ = try await sut.invoke(invocation("two", session: session))
         
         // Then
         #expect(try agy.calls()[0].arguments.suffix(2) == ["--conversation", "conversation-1"])
     }
     
-    @Test("the turns of a session are given one folder, its kept record's too, and another session is given another")
-    func sessionKeepsItsFolder() async throws {
+    @Test("sessions with the same agent share one folder, while another agent gets another")
+    func sessionsShareContentAddressedFolder() async throws {
         // Given
         let agy = try FakeAgy()
         defer { agy.remove() }
-        let sut = backend(agy, permission: ["--agent", "forge-read"])
-        let session = sut.openSession()
+        let readBackend = backend(agy, permission: ["--agent", "forge-read"])
+        let writeBackend = backend(agy, permission: ["--agent", "forge-write"])
+        let session = readBackend.openSession()
         
         // When
-        _ = try await sut.invoke(invocation("one", permission: "p", session: session))
-        _ = try await sut.invoke(invocation("two", permission: "p", session: session))
-        let kept = try sut.session(from: sut.record(of: session))
-        _ = try await sut.invoke(invocation("three", permission: "p", session: kept))
-        _ = try await sut.invoke(invocation("one", permission: "p", session: sut.openSession()))
+        _ = try await readBackend.invoke(invocation("one", permission: "p", session: session))
+        let kept = try readBackend.session(from: readBackend.record(of: session))
+        _ = try await readBackend.invoke(invocation("two", permission: "p", session: kept))
+        _ = try await readBackend.invoke(invocation("three", permission: "p", session: readBackend.openSession()))
+        _ = try await writeBackend.invoke(invocation("four", permission: "p", session: writeBackend.openSession()))
         
         // Then
         let folders = try agy.calls().map { call in try folder(of: call) }
         #expect(Set(folders.prefix(3)).count == 1)
         #expect(folders[3] != folders[0])
-    }
-    
-    @Test("a folder an ended forge left behind is made anew")
-    func leftFolderIsMadeAnew() async throws {
-        // Given
-        let agy = try FakeAgy()
-        defer { agy.remove() }
-        let sut = backend(agy, permission: ["--agent", "forge-read"])
-        let session = AntigravitySession()
-        _ = try AntigravityDirectory(
-            name: session.folderName,
-            agent: AntigravityAgent(rawValue: "forge-write"),
-            hooks: ["left": true]
-        )
-        
-        // When
-        _ = try await sut.invoke(invocation("one", permission: "p", session: session))
-        
-        // Then
-        let call = try #require(try agy.calls().first)
-        #expect(call.files == ["./.agents/agents/forge-read.md"])
-        #expect(try !FileManager.default.fileExists(atPath: folder(of: call)))
     }
     
     @Test("a conversation agy does not have is lost, and another failure is not")
@@ -231,7 +211,7 @@ struct AntigravityBackendTests {
         #expect(try !agy.isHoldingTurn())
     }
     
-    @Test("a permission that names an agent of Forge's goes with its definition, which is gone after the turn", arguments: [
+    @Test("a permission that names an agent of Forge's goes with its shared read-only definition", arguments: [
         ("read", "forge-read"),
         ("write", "forge-write")
     ])
@@ -252,9 +232,10 @@ struct AntigravityBackendTests {
         
         // Then
         let call = try #require(try agy.calls().first)
+        let directoryPath = try folder(of: call)
         #expect(call.files == ["./.agents/agents/\(agent).md"])
         #expect(call.arguments.suffix(words.count) == words[...])
-        #expect(try !FileManager.default.fileExists(atPath: folder(of: call)))
+        #expect(FileManager.default.fileExists(atPath: directoryPath))
     }
     
     @Test("a conversation is not gone on with under another agent, whose tools it would not have", arguments: [

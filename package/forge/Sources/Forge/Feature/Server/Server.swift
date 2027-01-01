@@ -245,6 +245,7 @@ package actor Server {
         
         setenv("FORGE_SOCKET", socketPath, 1)
         setenv("FORGE_STATE", config.stateDirectory.path, 1)
+        unsetenv(BackendHookRelay.environmentVariable)
         
         await Log.shared.setSink(config.logJSONL)
         await Log.shared.setErrorSink(config.errorLog)

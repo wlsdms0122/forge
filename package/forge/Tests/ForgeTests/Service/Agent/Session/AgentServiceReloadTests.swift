@@ -117,7 +117,7 @@ struct AgentServiceReloadTests {
         
         // Then
         #expect(before.invocations.elements.map(\.prompt) == ["opened", "held"])
-        #expect(after.invocations.elements.map(\.prompt).last == "waited")
+        #expect(after.invocations.elements.last?.prompt.hasSuffix("waited") == true)
     }
     
     // MARK: - Public

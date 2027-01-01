@@ -84,7 +84,7 @@ struct CodexAttachmentTests {
         let sut = CodexBackend(executable: codex.executable.path)
         let invocation = try Self.invocation()
         let turn = Task { try await sut.invoke(invocation) }
-        let paths = Self.images(in: try await codex.heldTurn())
+        let paths = Self.images(in: try await codex.heldTurn().arguments)
         let stood = !paths.contains(where: Self.isGone)
         
         // When

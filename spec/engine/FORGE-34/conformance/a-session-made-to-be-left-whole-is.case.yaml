@@ -1,0 +1,82 @@
+name: a-session-made-to-be-left-whole-is
+note: >-
+  Omitting compact on a kept session leaves compact: none in force, while explicitly writing a limit
+  reconciles the setting and compacts the session.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { prompt: String } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              compact: { case: none }
+              body: { closure: { returns: String, result: { agent: { ref: prompt } } } }
+  document/omitted.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: stay } } }
+  document/later.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              compact: { case: { limit: { tokens: 1 } } }
+              body: { closure: { returns: String, result: { agent: 'on' } } }
+config: |
+  [provider.claude]
+  kind = "claude"
+  executable = "<agent>"
+
+  [session]
+  context_limit = 100
+environment: { AGENT_STUB_LOG: <home>/turns }
+steps:
+- call: workflow.dispatch
+  params:
+    path: main.yaml
+    inputs:
+      prompt: |-
+        grow
+        [{"tokens": 499}, {"say": "hi"}]
+  expect: { result: { status: ok, output: !present } }
+- call: workflow.dispatch
+  params: { path: omitted.yaml }
+  expect: { result: { status: ok, output: !present } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { compact: none, compactions: 0 } } }
+- call: workflow.dispatch
+  params: { path: later.yaml }
+  expect: { result: { status: ok, output: !present } }
+- read: turns
+  expect: |
+    new grow
+    resume stay
+    resume /compact
+    resume on
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { compact: 1, compactions: 1 } } }

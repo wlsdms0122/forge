@@ -254,7 +254,7 @@ struct ConfigLoaderTests {
         arguments: [
             ("[directory]\nroot = \"doc\"", "config [directory]: unknown key 'root'; known keys: package, policy, working"),
             ("[pool]\nmaximum = 3\nsteps = 2", "config [pool]: unknown keys 'maximum', 'steps'"),
-            ("[session]\nlimit = 3", "config [session]: unknown key 'limit'; known keys: cold_compact_floor, compaction_prompt, context_limit, retention_days"),
+            ("[session]\nlimit = 3", "config [session]: unknown key 'limit'; known keys: cold_compact_floor, compaction_prompt, context_limit, default_model, retention_days"),
             ("[service.bot]\ncommand = [\"x\"]\ncwd = \"/\"", "config [service.bot]: unknown key 'cwd'"),
             ("[logs]\njsonl = \"x\"", "config top level: unknown key 'logs'")
         ]
@@ -382,6 +382,82 @@ struct ConfigLoaderTests {
         
         // Then
         #expect(sut == nil)
+    }
+    
+    @Test("default_model resolves from TOML before environment and validates provider")
+    func defaultModelResolvesAndValidates() throws {
+        // Given
+        let directory = try temporary.make("default-model")
+        let home = try temporary.make("default-model-home")
+        defer { for folder in [directory, home] { try? FileManager.default.removeItem(at: folder) } }
+        let url = try writeTOML("""
+        [provider.first]
+        kind = "claude"
+        [provider.second]
+        kind = "agy"
+        [session]
+        default_model = "second:gemini-4-neon"
+        """, in: directory)
+        
+        // When
+        let (configuration, report) = try ConfigLoader.loadResolved(
+            configPath: url.path,
+            instanceHome: home,
+            environment: ["FORGE_SESSION_DEFAULT_MODEL": "first"]
+        )
+        
+        // Then
+        #expect(configuration.session.defaultModel == (try ModelReference("second:gemini-4-neon")))
+        #expect(report.entries.contains { entry in
+            guard case .toml = entry.source else { return false }
+            
+            return entry.key == "session.default_model"
+                && entry.value == "second:gemini-4-neon"
+                && !entry.isReadAtStart
+        })
+    }
+    
+    @Test("default_model refuses invalid spelling or an unconfigured provider")
+    func defaultModelRefusesInvalidOrMissingProvider() throws {
+        // Given
+        let directory = try temporary.make("default-model-bad")
+        let home = try temporary.make("default-model-bad-home")
+        defer { for folder in [directory, home] { try? FileManager.default.removeItem(at: folder) } }
+        let missing = try writeTOML("""
+        [provider.first]
+        kind = "claude"
+        [session]
+        default_model = "other"
+        """, in: directory)
+        
+        // When / Then
+        #expect(throws: ConfigError.self) {
+            _ = try ConfigLoader.loadResolved(configPath: missing.path, instanceHome: home, environment: [:])
+        }
+        
+        let malformed = try writeTOML("""
+        [session]
+        default_model = "claude:"
+        """, in: directory)
+        #expect(throws: ConfigError.self) {
+            _ = try ConfigLoader.loadResolved(configPath: malformed.path, instanceHome: home, environment: [:])
+        }
+        
+        let empty = try writeTOML("""
+        [session]
+        default_model = ""
+        """, in: directory)
+        #expect(throws: ConfigError.self) {
+            _ = try ConfigLoader.loadResolved(configPath: empty.path, instanceHome: home, environment: [:])
+        }
+        
+        let environmentEmpty = try writeTOML("", in: directory)
+        let (unsetConfig, _) = try ConfigLoader.loadResolved(
+            configPath: environmentEmpty.path,
+            instanceHome: home,
+            environment: ["FORGE_SESSION_DEFAULT_MODEL": ""]
+        )
+        #expect(unsetConfig.session.defaultModel == nil)
     }
     
     // MARK: - Public

@@ -1,8 +1,0 @@
-name: a-hook-with-no-daemon-blocks-its-tool
-note: >-
-  No daemon runs, so there is no one to say that the tool may.
-stopped: true
-steps:
-- run: [ hook, any ]
-  input: '{}'
-  expect: { exit: 2, output: '', error: !present }

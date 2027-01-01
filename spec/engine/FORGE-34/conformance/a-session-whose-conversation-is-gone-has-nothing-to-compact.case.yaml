@@ -1,0 +1,54 @@
+name: a-session-whose-conversation-is-gone-has-nothing-to-compact
+note: >-
+  The agent no longer knows the conversation when compact is called. Because Forge holds the session
+  journal, compact renews the conversation from the journal, returns true, and opens the next turn with
+  the summary while keeping turns counted on.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body:
+                closure:
+                  returns: Bool
+                  body: [ { let: compacted, value: { call: { procedure: compact } } }, { value: { agent: two } } ]
+                  result: { ref: compacted }
+  document/work.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              body: { closure: { returns: String, result: { agent: one } } }
+environment: { AGENT_STUB_LOG: <home>/turns, AGENT_STUB_LOST: <home>/lost }
+steps:
+- call: workflow.dispatch
+  params: { path: work.yaml }
+  expect: { result: { status: ok, output: !present } }
+- write: { lost: '' }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: true } }
+- read: turns
+  expect: |
+    new one
+    resume /compact
+    new <conversation>
+    new <summary>
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { turns: 2, compactions: 0 } } }

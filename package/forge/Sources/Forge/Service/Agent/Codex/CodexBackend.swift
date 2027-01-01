@@ -131,15 +131,18 @@ struct CodexBackend: InstallationReportingBackend {
     }
     
     func session(from record: JSONValue) throws -> any BackendSession {
-        guard let record: CodexSessionRecord = try? record.decoded() else {
+        guard
+            let decoded: CodexSessionRecord = try? record.decoded(),
+            decoded.turnIndex == 0 || decoded.threadIdentifier != nil
+        else {
             throw BackendSessionNotKept("the record does not name a codex session")
         }
         
         return CodexSession(
-            threadIdentifier: record.threadIdentifier,
-            turnIndex: record.turnIndex,
-            cumulativeUsage: record.usage,
-            rolloutPath: record.rolloutPath
+            threadIdentifier: decoded.threadIdentifier,
+            turnIndex: decoded.turnIndex,
+            cumulativeUsage: decoded.usage,
+            rolloutPath: decoded.rolloutPath
         )
     }
     
@@ -179,7 +182,7 @@ struct CodexBackend: InstallationReportingBackend {
             configuration: native,
             agentArguments: agentArguments
         )
-        .arguments(running: hooks.command(of: name))
+        .arguments(running: hooks.command)
         
         return try await run(
             invocation,
@@ -187,6 +190,7 @@ struct CodexBackend: InstallationReportingBackend {
             agentArguments: agentArguments + hookArguments,
             images: images?.paths ?? [],
             hook: hook,
+            hookName: name,
             terminator: terminator
         )
     }
@@ -200,6 +204,7 @@ struct CodexBackend: InstallationReportingBackend {
         agentArguments: [String],
         images: [String],
         hook: CodexToolHook? = nil,
+        hookName: String? = nil,
         terminator: SubprocessTerminator? = nil
     ) async throws -> BackendResponse {
         let session = invocation.session as? CodexSession
@@ -210,6 +215,9 @@ struct CodexBackend: InstallationReportingBackend {
         let eventLogContext = AgentEventLogContext.current
         let reader = CodexEventStream.Reader(tellsHookedCalls: hook == nil, onEvent: invocation.onEvent)
         let started = ContinuousClock.now
+        var environment = native.environment
+        environment[BackendHookRelay.environmentVariable] = hookName
+        
         let result: SubprocessResult
         
         do {
@@ -217,7 +225,7 @@ struct CodexBackend: InstallationReportingBackend {
                 executable: executable,
                 arguments: arguments,
                 cwd: native.workingDirectory,
-                environment: native.environment,
+                environment: environment,
                 stdin: invocation.prompt,
                 terminator: terminator,
                 onStdoutLine: { frame, at in reader.feed(frame: frame, at: at) }

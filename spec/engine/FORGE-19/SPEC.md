@@ -77,10 +77,10 @@ The type of a refusal is said by the spec whose rule refuses. These belong to no
 | `workflow.dispatch_stream`, `workflow.watch` | yes | [FORGE-14](../FORGE-14/SPEC.md) |
 | `workflow.list_active`, `workflow.health`, `workflow.cancel` | | [FORGE-14](../FORGE-14/SPEC.md) |
 | `resource.list`, `resource.read` | | [FORGE-16](../FORGE-16/SPEC.md) |
-| `session.list`, `session.show`, `session.delete` | | [FORGE-21](../FORGE-21/SPEC.md) |
-| `session.hold` | yes | [FORGE-21](../FORGE-21/SPEC.md) |
+| `session.list`, `session.show`, `session.delete` | | [FORGE-35](../FORGE-35/SPEC.md) |
+| `session.hold` | yes | [FORGE-35](../FORGE-35/SPEC.md) |
 | `provider.status` | | [FORGE-32](../FORGE-32/SPEC.md) |
-| `hook.call` | | [FORGE-24](../FORGE-24/SPEC.md) |
+| `hook.call` | | [FORGE-33](../FORGE-33/SPEC.md) |
 | `service.register` | yes | [FORGE-26](../FORGE-26/SPEC.md) |
 | `service.send`, `service.list`, `service.ack`, `service.run`, `service.shutdown`, `service.restart`, `service.status` | | [FORGE-26](../FORGE-26/SPEC.md) |
 | `token.issue`, `policy.list`, `policy.check` | | [FORGE-29](../FORGE-29/SPEC.md) |
@@ -89,7 +89,7 @@ The type of a refusal is said by the spec whose rule refuses. These belong to no
 
 ## Interactions
 
-A run that fails is no error of the request that started it ([FORGE-2](../FORGE-2/SPEC.md#starting-one)). The [command line](../FORGE-30/SPEC.md) is one client of this protocol.
+A run that fails is no error of the request that started it ([FORGE-2](../FORGE-2/SPEC.md#starting-one)). The [command line](../FORGE-36/SPEC.md) is one client of this protocol.
 
 ## Alternatives considered
 

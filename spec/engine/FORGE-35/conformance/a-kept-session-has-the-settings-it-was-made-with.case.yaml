@@ -1,0 +1,40 @@
+name: a-kept-session-has-the-settings-it-was-made-with
+note: >-
+  Omitting settings on a kept session preserves its model and permission, while writing new values on
+  the same provider reconciles them in place and refuses an unknown provider or permission.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { model: 'String?' }, { permission: 'String?' } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              model: { ref: model }
+              permission: { ref: permission }
+              body: { closure: { returns: String, result: { agent: arguments } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { model: 'claude:large', permission: write } }
+  expect: { result: { status: ok, output: !matching '--model large.*acceptEdits' } }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: !matching '--resume.*--model large|--model large.*--resume' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { model: 'nobody:small', permission: write } }
+  expect: { result: { status: failed, error: { type: BackendNotRegistered } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { model: 'claude:small', permission: unheard } }
+  expect: { result: { status: failed, error: { type: AgentValidationError } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { model: 'claude:small', permission: full } }
+  expect: { result: { status: ok, output: !matching '--resume.*--model small.*bypass|--model small.*--resume.*bypass' } }
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { model: 'claude:small', permission: full, turns: 3 } } }

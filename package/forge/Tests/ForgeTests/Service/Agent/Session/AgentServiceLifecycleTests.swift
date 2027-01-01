@@ -130,7 +130,13 @@ struct AgentServiceLifecycleTests {
         }
         
         // Then
-        #expect(reply == .string("boot,two"))
+        guard case let .string(text) = reply else {
+            Issue.record("expected string reply")
+            return
+        }
+        
+        #expect(text.contains("<summary>"))
+        #expect(text.hasSuffix("\n\nboot,two"))
     }
     
     @Test("a context start handler that fails leaves the session in need of one")
@@ -278,7 +284,13 @@ struct AgentServiceLifecycleTests {
         }
         
         // Then
-        #expect(reply == .string("boot,one,two"))
+        guard case let .string(text) = reply else {
+            Issue.record("expected string reply")
+            return
+        }
+        
+        #expect(text.contains("<summary>"))
+        #expect(text.hasSuffix("\n\nboot,one,two"))
     }
     
     @Test("a handler that sends no turn leaves a conversation that is gone to start over at the invoke's first turn")
@@ -301,7 +313,13 @@ struct AgentServiceLifecycleTests {
         }
         
         // Then
-        #expect(reply == .string("one"))
+        guard case let .string(text) = reply else {
+            Issue.record("expected string reply")
+            return
+        }
+        
+        #expect(text.contains("<summary>"))
+        #expect(text.hasSuffix("\n\none"))
         // The new conversation holds none of the context built for the one that was gone.
         #expect(events.elements == ["context", "context"])
     }
@@ -399,33 +417,51 @@ struct AgentServiceLifecycleTests {
         #expect(record.compactions == 1)
     }
     
-    @Test("a kept session whose conversation was gone starts again")
+    @Test("a kept session whose conversation was gone renews with context_start, or runs session_start when journal is empty")
     func keptSessionWhoseConversationWasGoneStartsAgain() async throws {
         // Given
+        let directory = try temporary.make("session-lost")
+        let store = SessionStore(directory: directory)
         let backend = TranscriptBackend()
-        let sut = Self.agent(backend, try temporary.make("session-lost"))
-        let settings = AgentSessionSettings(session: .named(try SessionName("kept")))
+        let sut = AgentService(backend: backend, sessions: store)
+        let name = try SessionName("kept")
+        let settings = AgentSessionSettings(session: .named(name))
         
         _ = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
             .string(try await sut.send(prompt: "one"))
         }
         backend.forgetAll()
         
-        // When
-        let reply = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
+        // When (journal present)
+        let renewed = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
             .string(try await sut.send(prompt: "two"))
         }
         
+        // When (empty journal)
+        await store.deleteJournal(name)
+        backend.forgetAll()
+        let restarted = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
+            .string(try await sut.send(prompt: "three"))
+        }
+        
         // Then
-        #expect(reply == .string("greet,boot,two"))
+        guard case let .string(renewedText) = renewed else {
+            Issue.record("expected string reply")
+            return
+        }
+        
+        #expect(renewedText.contains("<summary>"))
+        #expect(renewedText.hasSuffix("\n\nboot,two"))
+        #expect(restarted == .string("greet,boot,three"))
     }
     
-    @Test("a conversation a context start handler finds gone starts the session again before the handler's turn")
+    @Test("a conversation a context start handler finds gone renews cleanly, or starts the session first when journal is empty")
     func conversationAContextStartFindsGoneStartsTheSessionFirst() async throws {
         // Given
         let directory = try temporary.make("context-lost")
+        let store = SessionStore(directory: directory)
         let backend = TranscriptBackend()
-        let sut = Self.agent(backend, directory)
+        let sut = AgentService(backend: backend, sessions: store)
         let name = try SessionName("kept")
         let settings = AgentSessionSettings(session: .named(name))
         let greet = AgentSessionLifecycle(onSessionStart: { _ = try await sut.send(prompt: "greet") })
@@ -433,16 +469,39 @@ struct AgentServiceLifecycleTests {
         _ = try await sut.withSession(settings, lifecycle: greet) { .string(try await sut.send(prompt: "one")) }
         backend.forgetAll()
         
-        // When
-        let reply = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
+        // When (journal present)
+        let renewed = try await sut.withSession(settings, lifecycle: Self.greetAndBoot(sut)) {
             .string(try await sut.send(prompt: "two"))
         }
+        let record = try #require(try await store.record(name))
+        
+        // When (empty journal)
+        let emptyDirectory = try temporary.make("context-lost-empty")
+        let emptyStore = SessionStore(directory: emptyDirectory)
+        let emptyBackend = TranscriptBackend()
+        let emptySut = AgentService(backend: emptyBackend, sessions: emptyStore)
+        let emptyGreet = AgentSessionLifecycle(onSessionStart: { _ = try await emptySut.send(prompt: "greet") })
+        
+        _ = try await emptySut.withSession(settings, lifecycle: emptyGreet) { .string(try await emptySut.send(prompt: "one")) }
+        await emptyStore.deleteJournal(name)
+        emptyBackend.forgetAll()
+        
+        let restarted = try await emptySut.withSession(settings, lifecycle: Self.greetAndBoot(emptySut)) {
+            .string(try await emptySut.send(prompt: "two"))
+        }
+        let emptyRecord = try #require(try await emptyStore.record(name))
         
         // Then
-        let record = try #require(try await SessionStore(directory: directory).record(name))
+        guard case let .string(renewedText) = renewed else {
+            Issue.record("expected string reply")
+            return
+        }
         
-        #expect(reply == .string("greet,boot,two"))
+        #expect(renewedText.contains("<summary>"))
+        #expect(renewedText.hasSuffix("\n\nboot,two"))
         #expect(record.due.isEmpty)
+        #expect(restarted == .string("greet,boot,two"))
+        #expect(emptyRecord.due.isEmpty)
     }
     
     @Test("a session an invoke without a session start handler used stays in need of one")

@@ -148,7 +148,7 @@ procedures:
 - `attachments` of an `agent` are paths of images and other files that go with the prompt.
 - The text of an `agent` goes to the backend as it is written, and the backend may have a use for it: `claude` reads in the file of an `@/path/to/file`, runs a `/command` at the beginning, and leaves the conversation for an empty one at `/clear`. In the first turn after a compaction of Forge's own (`builtin`) the summary stands before the text, so a command there is not run. Where the text holds what somebody else wrote, [the permission](Instance.md#choose-backends-and-permissions) is what keeps the agent from a file.
 
-Sessions and turns are [FORGE-21](../spec/engine/FORGE-21/SPEC.md).
+Sessions and turns are [FORGE-35](../spec/engine/FORGE-35/SPEC.md).
 
 ## Go on with a conversation
 
@@ -172,7 +172,7 @@ procedures:
           body: { closure: { returns: String, result: { agent: { ref: message } } } }
 ```
 
-The model, the effort and the permission are those the session was first made with. To change them, `forge session delete` the name and begin anew. Runs that use one name at once take turns. A conversation grows and each turn pays for all of it, so give it a size past which it is summed up, here or for the whole instance, or call `compact` where a body has reached a good place for it. Named sessions are [FORGE-21](../spec/engine/FORGE-21/SPEC.md#which-session), and their compaction is [FORGE-7](../spec/engine/FORGE-7/SPEC.md).
+An invoke's `model`, `effort`, `permission`, `compact` and `compact_mode` are the desired settings for that session: leaving one out keeps what the session already has (except that `effort` resets when changing provider), and changing one updates the session in place when the backend can continue or renews the conversation with a summary when it cannot. A model reads a long conversation it goes on with anew, for what a backend keeps of one is for the model that read it: to spare that, call `compact` in an invoke that leaves `model` out, and name the new one in the next. Runs that use one name at once take turns. A conversation grows and each turn pays for all of it, so give it a size past which it is summed up, here or for the whole instance, or call `compact` where a body has reached a good place for it. Named sessions are [FORGE-35](../spec/engine/FORGE-35/SPEC.md#which-session), and their compaction and renewal are [FORGE-34](../spec/engine/FORGE-34/SPEC.md).
 
 ## Handle the events of a session
 
@@ -213,7 +213,7 @@ procedures:
           body: { closure: { returns: String, result: { agent: { ref: message } } } }
 ```
 
-A `tool_start` that returns null leaves the call to the permission. `tool_end` may return a text, which the agent reads before it goes on. `turn_start` and `turn_end` stand around every turn of the body. A handler that fails fails its turn, so put a `try` around what may go wrong. [Inbox.md](Inbox.md#ask-from-a-workflow) has a handler that asks a person before each command. Every event, and what its handler is handed, is in [FORGE-24](../spec/engine/FORGE-24/SPEC.md).
+A `tool_start` that returns null leaves the call to the permission. `tool_end` may return a text, which the agent reads before it goes on. `turn_start` and `turn_end` stand around every turn of the body. A handler that fails fails its turn, so put a `try` around what may go wrong. [Inbox.md](Inbox.md#ask-from-a-workflow) has a handler that asks a person before each command. Every event, and what its handler is handed, is in [FORGE-33](../spec/engine/FORGE-33/SPEC.md).
 
 ## Send to a service
 
@@ -284,8 +284,8 @@ Commands and turns share the slots of the instance, so more pieces than there ar
 | `locate` | returns the absolute path of a file | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#a-file-of-the-workflows) |
 | `run` | tells the id of this run and of the first of its chain | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#which-run-this-is) |
 | `origin` | tells what started this run | [FORGE-16](../spec/engine/FORGE-16/SPEC.md#which-run-this-is) |
-| `invoke` | opens a session with an agent around a body | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#opening-a-session) |
-| `agent` | sends the session a turn and returns the answer | [FORGE-21](../spec/engine/FORGE-21/SPEC.md#a-turn) |
-| `events` | makes the handlers an `invoke` takes under `on` | [FORGE-24](../spec/engine/FORGE-24/SPEC.md#events) |
-| `compact` | sums up the conversation of the session | [FORGE-7](../spec/engine/FORGE-7/SPEC.md#asking-for-it) |
+| `invoke` | opens a session with an agent around a body | [FORGE-35](../spec/engine/FORGE-35/SPEC.md#opening-a-session) |
+| `agent` | sends the session a turn and returns the answer | [FORGE-35](../spec/engine/FORGE-35/SPEC.md#a-turn) |
+| `events` | makes the handlers an `invoke` takes under `on` | [FORGE-33](../spec/engine/FORGE-33/SPEC.md#events) |
+| `compact` | sums up the conversation of the session | [FORGE-34](../spec/engine/FORGE-34/SPEC.md#asking-for-it) |
 | `send` | hands an object to a service and returns its answer | [FORGE-26](../spec/engine/FORGE-26/SPEC.md#sending) |

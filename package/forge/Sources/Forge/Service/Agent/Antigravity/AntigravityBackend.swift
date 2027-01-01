@@ -108,6 +108,19 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
     
     func validate(_ attachments: [Attachment]) throws { try BackendKind.antigravity.validate(attachments) }
     
+    func canContinue(_ session: any BackendSession, with agent: Agent) throws -> Bool {
+        let configuration = try translator.translate(agent)
+        
+        guard
+            let session = session as? AntigravitySession,
+            session.conversationIdentifier != nil
+        else {
+            return true
+        }
+        
+        return session.agentName == configuration.agentName
+    }
+    
     func openSession() -> any BackendSession { AntigravitySession() }
     
     func probeInstallation(timeout: Duration) async throws -> BackendInstallation {
@@ -190,22 +203,23 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
             encoding: AntigravitySessionRecord(
                 conversationIdentifier: session.conversationIdentifier,
                 agentName: session.agentName,
-                turnIndex: session.turnIndex,
-                folderName: session.folderName
+                turnIndex: session.turnIndex
             )
         )
     }
     
     func session(from record: JSONValue) throws -> any BackendSession {
-        guard let record: AntigravitySessionRecord = try? record.decoded() else {
+        guard
+            let decoded: AntigravitySessionRecord = try? record.decoded(),
+            decoded.turnIndex == 0 || decoded.conversationIdentifier != nil
+        else {
             throw BackendSessionNotKept("the record does not name an agy session")
         }
         
         return AntigravitySession(
-            conversationIdentifier: record.conversationIdentifier,
-            agentName: record.agentName,
-            turnIndex: record.turnIndex,
-            folderName: record.folderName ?? UUID().uuidString
+            conversationIdentifier: decoded.conversationIdentifier,
+            agentName: decoded.agentName,
+            turnIndex: decoded.turnIndex
         )
     }
     
@@ -213,15 +227,12 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         let configuration = try translator.translate(invocation.agent)
         let session = invocation.session as? AntigravitySession
         let agent = configuration.agentName.flatMap(AntigravityAgent.init)
-        let folderName = session?.folderName ?? UUID().uuidString
         
         try Self.validate(configuration, in: session)
         try Task.checkCancellation()
         
         guard let toolCalls = invocation.toolCalls else {
-            let directory = try agent.map { agent in try AntigravityDirectory(name: folderName, agent: agent) }
-            
-            defer { directory?.remove() }
+            let directory = try agent.map { agent in try AntigravityDirectory(agent: agent) }
             
             return try await run(invocation, configuration: configuration, folder: directory?.path)
         }
@@ -233,12 +244,9 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         defer { hooks.remove(name) }
         
         let directory = try AntigravityDirectory(
-            name: folderName,
             agent: agent,
-            hooks: AntigravityToolHook.declaration(running: hooks.command(of: name))
+            hooks: AntigravityToolHook.declaration(running: hooks.command)
         )
-        
-        defer { directory.remove() }
         
         if session?.hasConfirmedHooks != true {
             try await AntigravityHookInquiry(
@@ -246,7 +254,7 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
                 configuration: configuration,
                 folder: directory.path
             )
-            .confirm(name)
+            .confirm(running: hooks.command)
             
             session?.hasConfirmedHooks = true
         }
@@ -256,6 +264,7 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
             configuration: configuration,
             folder: directory.path,
             hook: hook,
+            hookName: name,
             terminator: terminator
         )
     }
@@ -268,6 +277,7 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         configuration: AntigravityAgentConfiguration,
         folder: String?,
         hook: AntigravityToolHook? = nil,
+        hookName: String? = nil,
         terminator: SubprocessTerminator? = nil
     ) async throws -> BackendResponse {
         let session = invocation.session as? AntigravitySession
@@ -275,6 +285,9 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
         let resumed = session?.conversationIdentifier
         let reader = AntigravityStreamReader(tellsCalls: hook == nil, onEvent: invocation.onEvent)
         let started = ContinuousClock.now
+        var environment = configuration.environment
+        environment[BackendHookRelay.environmentVariable] = hookName
+        
         let output: SubprocessResult
         
         do {
@@ -282,7 +295,7 @@ struct AntigravityBackend: InstallationReportingBackend, QuotaProbingBackend {
                 executable: executable,
                 arguments: Self.arguments(configuration: configuration, folder: folder, resume: resumed),
                 cwd: configuration.workingDirectory,
-                environment: configuration.environment,
+                environment: environment,
                 stdin: Self.line(of: invocation.prompt),
                 terminator: terminator,
                 onStdoutLine: { frame, at in reader.feed(frame: frame, at: at) }

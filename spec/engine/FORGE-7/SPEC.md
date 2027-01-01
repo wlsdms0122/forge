@@ -1,6 +1,7 @@
 # FORGE-7: Compacting a conversation
 
 Status: accepted
+Superseded-By: FORGE-34
 Release: 0.15.0
 
 ## Summary
@@ -65,7 +66,7 @@ Forge's compaction is a turn that asks the conversation for a summary of itself.
 
 ### After one
 
-A session is the same after a compaction, with its name, its settings and its turns counted on. `compactions` is one more, a compaction the agent did inside a turn counted as well, and [`context_start` is due](../FORGE-24/SPEC.md#events-of-a-session). `session_start` is not, though Forge's compaction opened a new conversation.
+A session is the same after a compaction, with its name, its settings and its turns counted on. `compactions` is one more, a compaction the agent did inside a turn counted as well, and [`context_start` is due](../FORGE-33/SPEC.md#events-of-a-session). `session_start` is not, though Forge's compaction opened a new conversation.
 
 A compaction that fails fails the turn or the step it was done for, as a turn would. One that ended well and left the conversation as it was, and a summary that is empty, fail with `BackendProtocolViolation`. The session stays in the conversation it had.
 

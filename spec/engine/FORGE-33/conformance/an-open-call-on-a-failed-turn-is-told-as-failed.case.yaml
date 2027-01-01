@@ -1,0 +1,34 @@
+name: an-open-call-on-a-failed-turn-is-told-as-failed
+note: >-
+  A call that started without ending before the turn failed stands in `tools` with status `failed`.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        body:
+          - { var: seen, type: 'Forge.Turn?' }
+          - let: tried
+            value:
+              try:
+                body:
+                  - value:
+                      call:
+                        procedure: invoke
+                        arguments:
+                          on:
+                            call:
+                              procedure: events
+                              arguments:
+                                turn_end:
+                                  closure: { parameters: [ { turn: Forge.Turn } ], body: [ { set: seen, value: { ref: turn } } ] }
+                          body: { closure: { returns: String, result: { agent: '[{"tool": "Bash", "open": true}, {"fail": "limit"}]' } } }
+                catch: [ { let: caught, value: true } ]
+        result: { ref: seen }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: { failed: true, text: !matching limit, tools: [ { use: { name: Bash }, outcome: { status: failed } } ] } } }

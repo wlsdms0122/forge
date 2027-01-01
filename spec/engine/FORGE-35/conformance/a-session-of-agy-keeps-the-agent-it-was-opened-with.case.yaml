@@ -1,0 +1,63 @@
+name: a-session-of-agy-keeps-the-agent-it-was-opened-with
+note: >-
+  The words of the permission come to name another agy agent between two invokes. Forge renews the
+  session from its journal onto a new conversation with the new agent instead of failing.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: kept } } }
+              permission: a
+              body: { closure: { returns: String, result: { agent: work } } }
+executables:
+  agy: |
+    #!/bin/sh
+    cat > /dev/null
+    agent=""
+    prev=""
+    for arg in "$@"; do
+      if [ "$prev" = "--agent" ]; then agent="$arg"; fi
+      prev="$arg"
+    done
+    echo "$agent" >> <home>/turns
+    echo '{"event":"init","conversation_id":"c-'"$agent"'","init":{}}'
+    echo '{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"done-'"$agent"'"}}'
+    echo '{"event":"result","result":{"conversation_id":"c-'"$agent"'","status":"SUCCESS"}}'
+config: |
+  [provider.agy]
+  kind = "agy"
+  executable = "<home>/agy"
+  [permission.a]
+  agy = ["--agent", "one"]
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: done-one } }
+- write:
+    config.toml: |
+      [provider.agy]
+      kind = "agy"
+      executable = "<home>/agy"
+      [permission.a]
+      agy = ["--agent", "two"]
+- call: daemon.reload
+  expect: { result: { applied: !holding [ permission.a.agy ] } }
+- call: workflow.dispatch
+  params: { path: main.yaml }
+  expect: { result: { status: ok, output: done-two } }
+- read: turns
+  expect: |
+    one
+    two
+    two
+- call: session.show
+  params: { name: kept }
+  expect: { result: { session: { handle: { conversation_id: c-two, agent: two }, turns: 2 } } }

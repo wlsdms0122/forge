@@ -14,10 +14,19 @@ final class BackendHookRelay: @unchecked Sendable {
     typealias Answer = @Sendable (JSONValue) async -> BackendHookReply
     
     // MARK: - Property
+    /// Hands `forge hook` the name of the process it runs in. A process whose
+    /// tools nobody handles has none.
+    static let environmentVariable = "FORGE_HOOK"
+    
     // The forge a hook runs to come back.
     private let executable: String
     private let lock = NSLock()
     private var answers: [String: Answer] = [:]
+    
+    /// The command line a backend runs as its hook.
+    var command: String {
+        "\(shellWord(executable)) hook"
+    }
     
     // MARK: - Initializer
     init(executable: String = SubprocessEnv.executable.path) {
@@ -32,11 +41,6 @@ final class BackendHookRelay: @unchecked Sendable {
         lock.withLock { answers[name] = answer }
         
         return name
-    }
-    
-    /// The command line a backend runs as the hook of this name.
-    func command(of name: String) -> String {
-        "\(shellWord(executable)) hook \(name)"
     }
     
     func remove(_ name: String) {

@@ -57,6 +57,7 @@ A value is the file's, or else that of its variable, or else its default. What i
 | `[interceptors]` `logging` | a bool | `true` | | at the start |
 | `[pool]` `maximum_concurrent_steps` | a positive integer | 10 | `FORGE_POOL_MAXIMUM_CONCURRENT_STEPS` | at a reload |
 | `[pool]` `maximum_active_runs` | a positive integer | 256 | `FORGE_POOL_MAXIMUM_ACTIVE_RUNS` | at a reload |
+| `[session]` `default_model` | `<provider>` or `<provider>:<model>` | none | `FORGE_SESSION_DEFAULT_MODEL` | at a reload |
 | `[session]` `context_limit` | a positive integer | none | `FORGE_SESSION_CONTEXT_LIMIT` | at a reload |
 | `[session]` `cold_compact_floor` | a positive integer | none | `FORGE_SESSION_COLD_COMPACT_FLOOR` | at a reload |
 | `[session]` `retention_days` | a positive integer | 7 | `FORGE_SESSION_RETENTION_DAYS` | at the start |
@@ -69,7 +70,7 @@ A value is the file's, or else that of its variable, or else its default. What i
 
 A path that is not absolute is under the folder of the file, or under the home where no file is read, and `~` at its beginning is [the home of the user](#the-instance-and-its-home). An empty path is none. A default path is under the home, but for that of the [packages](../FORGE-27/SPEC.md#where-packages-are).
 
-The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). The sizes and the prompt of `[session]` are [FORGE-7](../FORGE-7/SPEC.md)'s, `retention_days` is [FORGE-21](../FORGE-21/SPEC.md)'s, what a `[service.<name>]` may write is [FORGE-26](../FORGE-26/SPEC.md)'s, what a `[schedule.<name>]` may is [FORGE-31](../FORGE-31/SPEC.md#one-that-is-written)'s, and the packages are [FORGE-27](../FORGE-27/SPEC.md)'s.
+The logs are [FORGE-14](../FORGE-14/SPEC.md#the-log)'s, and so are [the limits of `[pool]`](../FORGE-14/SPEC.md#limits). `default_model` is the `<provider>` or `<provider>:<model>` an `invoke` opens a new session with when it leaves `model` out: it is refused with `ConfigError` where its spelling is no model or its provider is not configured. The sizes and the prompt of `[session]` are [FORGE-34](../FORGE-34/SPEC.md)'s, `retention_days` is [FORGE-35](../FORGE-35/SPEC.md)'s, what a `[service.<name>]` may write is [FORGE-26](../FORGE-26/SPEC.md)'s, what a `[schedule.<name>]` may is [FORGE-31](../FORGE-31/SPEC.md#one-that-is-written)'s, and the packages are [FORGE-27](../FORGE-27/SPEC.md)'s.
 
 `logging` says whether each request to an agent, its answer and its failure are written to the log.
 
@@ -122,7 +123,7 @@ The words handed to a command are its own, and Forge does not judge them, but fo
 | `codex` | `--model`, `--json`, `--image`, `-i`, and a `-c` whose key is `model_reasoning_effort` or is under `hooks` or `shell_environment_policy` |
 | `agy` | `-p`, `--print`, `--prompt`, `-i`, `--prompt-interactive`, `--model`, `--effort`, `--input-format`, `--output-format`, `-r`, `--resume`, `--conversation`, `-c`, `--continue`, `--server`, `--no-server` |
 
-**Note.** The words of the shipped names follow the versions of the commands, so they are told by `daemon.status` and not here. What a command does with them is not Forge's, and no case holds it. Another spelling a command takes for one of Forge's options is not looked for. How a pattern is held to what a model asks is measured with the agents of [FORGE-21](../FORGE-21/SPEC.md).
+**Note.** The words of the shipped names follow the versions of the commands, so they are told by `daemon.status` and not here. What a command does with them is not Forge's, and no case holds it. Another spelling a command takes for one of Forge's options is not looked for. How a pattern is held to what a model asks is measured with the agents of [FORGE-35](../FORGE-35/SPEC.md).
 
 ### Reading it again
 
@@ -219,7 +220,7 @@ A program that starts a daemon and names a descriptor in `FORGE_BOOTSTRAP_FD` is
 
 ## Interactions
 
-What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-21](../FORGE-21/SPEC.md), services in [FORGE-26](../FORGE-26/SPEC.md) and schedules in [FORGE-31](../FORGE-31/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
+What an instance keeps in `state/` is said where each thing is: named sessions in [FORGE-35](../FORGE-35/SPEC.md), services in [FORGE-26](../FORGE-26/SPEC.md) and schedules in [FORGE-31](../FORGE-31/SPEC.md). A permission is the name [FORGE-1](../FORGE-1/SPEC.md#backends) gives as the example of a meaning the configuration holds.
 
 ## Alternatives considered
 

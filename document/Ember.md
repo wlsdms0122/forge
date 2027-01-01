@@ -60,9 +60,9 @@ Every waking with a `prompt` is a turn of the model, whether there is anything t
 
 ## Make one of your own
 
-Copy `agent/ember.yaml` to `agent/<name>.yaml`. The name of the file is the agent's, and its conversations are `<name>/<title>`. In the file:
+Copy `agent/ember.yaml` to `agent/<name>.yaml`. The name of the file is the agent's, and its session is `<name>` (or `<name>/<title>` when several conversations share one file). In the file:
 
-- `session`: the default is the conversation it goes on with where none is given. Change it to `<name>/home`.
+- `session`: the default is the conversation it goes on with where none is given. Change it to `<name>`.
 - `role`: who it is and what it does. What a command is for, say it here. How it asks, what a letter is and how it sleeps it is told by `ember:turn.yaml`. It is told once: a conversation that is open goes by the role it was told, and hears an edited one after a `compact` or a `/clear`.
 - `permission`, `model`, `effort`, `cwd`: what it may do, what it thinks with, how deeply and where it works. Two agents that may do the same can name one permission.
 

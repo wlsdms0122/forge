@@ -94,7 +94,7 @@ An event is a line of the kind `workflow.event`:
 | `step.completed` | it returned | `step`, `output`, left out where it has no JSON form |
 | `step.failed` | it failed, whether or not a `catch` takes it | `step`, `error_type`, `error_message` |
 | `agent.message` | the agent of a turn has written a text | `step`, `text` |
-| `agent.tool_started` | the agent of a turn calls a tool | `step`, `tool`: the `id`, `name`, `input` and `subagent` of the [tool use](../FORGE-24/SPEC.md), and its `command` where it runs one |
+| `agent.tool_started` | the agent of a turn calls a tool | `step`, `tool`: the `id`, `name`, `input` and `subagent` of the [tool use](../FORGE-33/SPEC.md), and its `command` where it runs one |
 | `agent.tool_ended` | the call is over | `step`, `tool`: its `id` and `name`, `status`: `succeeded`, `failed` or `denied`, `output` |
 | `agent.context_added` | a text a handler returned is handed to the agent | `step`, `tool`: its `id` and `name`, `text` |
 
@@ -102,7 +102,7 @@ A run is a node by its `run_id`, and each call of a step is a node of its own. A
 
 Beside `inputs`, `output` and `text` stand a preview and a length: `input_preview` and `input_len`, `output_preview` and `output_len`, `text_preview` and `text_len`. The preview is the first 2000 [characters](../FORGE-19/SPEC.md#texts-and-moments) of the text, or of the value as JSON, and the length counts those of the whole.
 
-The events of a turn come between the `step.started` and the end of its step, in the order the backend tells of them. A text is told once and whole, never empty and never a subagent's, and the last of them is the answer of the turn. A call whose end the backend does not tell has no `agent.tool_ended`. The work of a [compaction](../FORGE-7/SPEC.md) is not told.
+The events of a turn come between the `step.started` and the end of its step, in the order the backend tells of them. A text is told once and whole, never empty and never a subagent's, and the last of them is the answer of the turn. A call whose end the backend does not tell has no `agent.tool_ended`. The work of a [compaction or renewal](../FORGE-34/SPEC.md) is not told.
 
 **Note.** An event of an `unawaited` run may be the last that comes of it, since the stream ends with the run it was opened for. `workflow.watch` tells how such a run ends.
 

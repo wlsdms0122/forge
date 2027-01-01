@@ -1,0 +1,51 @@
+name: a-kept-session-keeps-its-effort
+note: >-
+  Omitting effort on a kept session of the same provider preserves its effort (or none), writing a new
+  effort updates it in place, and a joining invoke's effort is not read.
+files:
+  document/main.yaml: |
+    uses: [Forge]
+    procedures:
+      main:
+        access: public
+        parameters: [ { name: String }, { effort: 'String?' } ]
+        returns: Any
+        failing: anything
+        result:
+          call:
+            procedure: invoke
+            arguments:
+              session: { case: { named: { name: { ref: name } } } }
+              effort: { ref: effort }
+              body:
+                closure:
+                  returns: String
+                  result:
+                    call:
+                      procedure: invoke
+                      arguments:
+                        session: { case: shared }
+                        effort: ''
+                        body: { closure: { returns: String, result: { agent: arguments } } }
+steps:
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: with-effort, effort: high } }
+  expect: { result: { status: ok, output: !matching '--effort high' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: with-effort } }
+  expect: { result: { status: ok, output: !matching '--resume.*--effort high|--effort high.*--resume' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: with-effort, effort: low } }
+  expect: { result: { status: ok, output: !matching '--resume.*--effort low|--effort low.*--resume' } }
+- call: session.show
+  params: { name: with-effort }
+  expect: { result: { session: { effort: low, turns: 3 } } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: without-effort } }
+  expect: { result: { status: ok, output: !matching '^((?!--effort).)*$' } }
+- call: workflow.dispatch
+  params: { path: main.yaml, inputs: { name: without-effort } }
+  expect: { result: { status: ok, output: !matching '^((?!--effort).)*$' } }
+- call: session.show
+  params: { name: without-effort }
+  expect: { result: { session: { effort: !absent, turns: 2 } } }

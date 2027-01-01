@@ -27,8 +27,6 @@ struct ForgeCommand: AsyncParsableCommand {
                               JSON-RPC over the daemon's Unix socket, the
                               single surface for using forge. nothing else
                               opens the socket directly.
-                forge hook    what the daemon has an agent backend run as
-                              its hook around a tool. internal.
 
             The client side serves both workflow subprocesses (LLM agents,
             shell steps) and people at a terminal. At a terminal you need no

@@ -208,7 +208,7 @@ The documents say how to use Forge, and [spec/](spec/README.md) says what is dec
 | [Ember.md](document/Ember.md) | the agent that comes with Forge: lighting it, and making others of it |
 | [Mailbox.md](document/Mailbox.md) | the `mailbox` service: running it, and the workflows of agents that write to each other |
 | [Job.md](document/Job.md) | the `job` service: running it, and working from a job |
-| [spec/engine](spec/engine/FORGE-1/SPEC.md) | the engine: [the methods](spec/engine/FORGE-19/SPEC.md#methods) and [the commands](spec/engine/FORGE-30/SPEC.md#the-commands), each with the spec it is in |
+| [spec/engine](spec/engine/FORGE-1/SPEC.md) | the engine: [the methods](spec/engine/FORGE-19/SPEC.md#methods) and [the commands](spec/engine/FORGE-36/SPEC.md#the-commands), each with the spec it is in |
 | [spec/service](spec/service/SERVICE-9/SPEC.md) | the services and the workflows made for them |
 
 ## Development
